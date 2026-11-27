@@ -270,7 +270,7 @@ onMounted(async () => setProfile(await api.get('/api/profile')))
 .wp-sig-drop { height: 170px; }
 .wp-sigs { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .wp-sig { border: 1px solid var(--wp-line); border-radius: 10px; overflow: hidden; background: var(--wp-surface-2); display: flex; flex-direction: column; }
-.wp-sig--default { border-color: rgba(184, 240, 74, 0.55); box-shadow: 0 0 0 1px rgba(184, 240, 74, 0.3); }
+.wp-sig--default { border-color: rgba(var(--wp-lime-rgb), 0.55); box-shadow: 0 0 0 1px rgba(var(--wp-lime-rgb), 0.3); }
 .wp-sig-paper { height: 110px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 12px 16px; }
 .wp-sig-paper img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .wp-sig-paper--big { height: 150px; border-radius: 10px; }

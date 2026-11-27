@@ -46,7 +46,7 @@
       </template>
       <template #body-cell-actions="p">
         <q-td :props="p" class="text-right no-wrap">
-          <q-btn unelevated dense no-caps size="sm" icon="info" label="Details" color="positive" class="q-mr-xs q-px-sm" @click.stop="details = p.row" />
+          <q-btn dense no-caps size="sm" icon="info" label="Details" color="primary" outline class="q-mr-xs q-px-sm" @click.stop="details = p.row" />
           <q-btn flat round dense size="sm" icon="chevron_right" color="primary" :to="`/runs/${p.row.id}`" @click.stop><q-tooltip>Open the report</q-tooltip></q-btn>
         </q-td>
       </template>

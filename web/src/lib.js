@@ -1,3 +1,4 @@
+import { PRODUCT } from './product.js'
 import { Notify } from 'quasar'
 
 // Called when the API returns 401 mid-session (e.g. the cookie expired), set from main.js.
@@ -160,7 +161,7 @@ export const parseBox = (s) => {
 }
 
 // Names the browser tab: "Shirts · Testimonial".
-export const setTabTitle = (t) => { document.title = t ? `${t} · Testimonial` : "Testimonial — Every Shirt's Testimonial" }
+export const setTabTitle = (t) => { document.title = t ? `${t} · ${PRODUCT.name}` : `${PRODUCT.name} — ${PRODUCT.tagline}` }
 
 /** Fetches an image as a data URL, so it can be stored inside a report and the PDFs never depend on the original later. */
 export async function imageDataUrl(url) {

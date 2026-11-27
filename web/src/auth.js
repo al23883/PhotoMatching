@@ -1,3 +1,4 @@
+import { PRODUCT } from './product.js'
 import { reactive } from 'vue'
 import { api } from './lib.js'
 
@@ -20,7 +21,7 @@ export async function loadMe() {
 class AuthError extends Error {
   constructor(kind, message) { super(message); this.kind = kind }
 }
-const OFFLINE = 'We couldn’t reach Testimonial. Check your internet connection and try again.'
+const OFFLINE = `We couldn’t reach ${PRODUCT.name}. Check your internet connection and try again.`
 const SERVER = 'Something went wrong on our side. Please try again in a moment.'
 
 async function post(url, body) {

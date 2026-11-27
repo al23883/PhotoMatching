@@ -4,7 +4,7 @@
     <div class="wp-print-cover print-only" v-if="run.report">
       <div class="wp-print-cover-brand">
         <WornprintMark :size="60" tone="onDark" />
-        <div class="wp-print-cover-word">TESTIMONIAL</div>
+        <div class="wp-print-cover-word">{{ PRODUCT_WORD }}</div>
       </div>
       <div>
         <div class="wp-print-cover-kicker">Photo-Match Evidence Report</div>
@@ -38,9 +38,9 @@
     <q-card class="q-mb-md wp-report-head">
       <q-card-section>
         <div class="row items-center no-wrap q-mb-md">
-          <WornprintMark :size="30" tone="onDark" />
+          <WornprintMark :size="30" tone="onLight" />
           <div class="q-ml-sm">
-            <div class="font-display text-weight-bold" style="letter-spacing: 0.18em; color: var(--wp-text)">TESTIMONIAL</div>
+            <div class="font-display text-weight-bold" style="letter-spacing: 0.18em; color: var(--wp-text)">{{ PRODUCT_WORD }}</div>
             <div class="wp-eyebrow" style="font-size: 10px">Photo-Match Evidence Report</div>
           </div>
           <q-space />
@@ -290,6 +290,7 @@
 </template>
 
 <script setup>
+import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'

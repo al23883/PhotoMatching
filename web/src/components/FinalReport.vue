@@ -9,7 +9,7 @@
       <div class="wp-print-cover-brand">
         <template v-if="t.showProductBrand">
           <WornprintMark :size="60" :tone="coverDark ? 'onDark' : 'onLight'" />
-          <div class="wp-print-cover-word">TESTIMONIAL</div>
+          <div class="wp-print-cover-word">{{ PRODUCT_WORD }}</div>
         </template>
         <!-- Who issued it: the user's own logo, on a white tile so any logo reads on the dark cover -->
         <div v-if="showLogo || companyName" class="wp-final-issuer wp-final-issuer--cover">
@@ -36,7 +36,7 @@
           <template v-if="t.showProductBrand">
             <WornprintMark :size="30" tone="onLight" />
             <div class="q-ml-sm">
-              <div class="font-display text-weight-bold" style="letter-spacing: 0.18em">TESTIMONIAL</div>
+              <div class="font-display text-weight-bold" style="letter-spacing: 0.18em">{{ PRODUCT_WORD }}</div>
               <div class="wp-eyebrow" style="font-size: 10px">{{ fillT(t.kicker) }}</div>
             </div>
           </template>
@@ -155,6 +155,7 @@
 </template>
 
 <script setup>
+import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed } from 'vue'
 import { fmtDate, verdictColor, verdictLabel, confidenceColor, splitWords } from '../lib.js'
 import { on, reportHelpers, reportRef, groupByGame, templateContext } from '../reportDoc.js'
@@ -233,6 +234,8 @@ defineExpose({ cover, sheet })
 .wp-print-cover-brand { width: 100%; }
 .wp-final-issuer--cover .wp-final-issuer-name { color: var(--doc-cover-text, #FFFFFF); }
 .wp-final-issuer--cover .wp-final-issuer-by { color: var(--doc-cover-accent, #B8F04A); }
+/* Badges in the brand colour carry whichever text colour reads on it. */
+.wp-final :deep(.q-badge.bg-primary) { color: var(--doc-on-primary, #FFFFFF) !important; }
 .wp-final-issuer-tag { display: block; font-weight: 400; font-size: 0.85em; opacity: 0.8; }
 .wp-final-contact-body { display: flex; gap: 16px; align-items: flex-start; font-size: 13px; line-height: 1.5; color: #3F443B; }
 .wp-final-contact-logo { height: 48px; max-width: 140px; object-fit: contain; }

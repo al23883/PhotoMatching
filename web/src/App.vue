@@ -5,8 +5,8 @@
         <router-link to="/" class="row items-center no-wrap" style="text-decoration: none">
           <WornprintMark :size="34" tone="onDark" />
           <div class="q-ml-md">
-            <div class="wp-wordmark">TESTIMONIAL</div>
-            <div class="wp-tagline gt-sm">Every Shirt's Testimonial</div>
+            <div class="wp-wordmark">{{ PRODUCT_WORD }}</div>
+            <div class="wp-tagline gt-sm">{{ PRODUCT.tagline }}</div>
           </div>
         </router-link>
         <q-space />
@@ -86,18 +86,22 @@
 </template>
 
 <script setup>
+import { PRODUCT, PRODUCT_WORD } from './product.js'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api, dialogButtons } from './lib.js'
 import { auth, logout, currentCompany, canManageCompany, switchCompany } from './auth.js'
 import WornprintMark from './components/WornprintMark.vue'
+import { loadAppTheme } from './branding.js'
 
 const router = useRouter()
 const route = useRoute()
 const $q = useQuasar()
 const status = ref(null)
 const company = computed(() => currentCompany())
+// The app takes on the current company's primary colour.
+watch(() => [auth.user?.currentCompanyId, company.value?.primaryColor], ([id]) => loadAppTheme(id), { immediate: true })
 
 // Pages that list the company's things just reload; anything else (one shirt or report) belongs to the old
 // company, so go to the shirts list.
@@ -138,5 +142,5 @@ async function signOut() {
 .wp-company-btn { padding: 4px 10px !important; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12); }
 .wp-company-logo { display: inline-flex; align-items: center; justify-content: center; height: 26px; max-width: 64px; padding: 2px 4px; background: #fff; border-radius: 6px; }
 .wp-company-logo img { max-height: 22px; max-width: 56px; object-fit: contain; display: block; }
-.wp-company-active { color: inherit; background: rgba(184, 240, 74, 0.08); }
+.wp-company-active { color: inherit; background: rgba(var(--wp-lime-rgb), 0.08); }
 </style>

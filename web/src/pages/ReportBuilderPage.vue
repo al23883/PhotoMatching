@@ -17,6 +17,16 @@
       </q-btn>
     </PageHeader>
 
+    <!-- The company's branding has changed since this report was built -->
+    <q-banner v-if="brandOutdated" rounded dense class="q-mb-md wp-brand-banner">
+      <template #avatar><q-icon name="palette" color="primary" /></template>
+      <b>{{ runCompany.name }}’s branding has changed since this report was built.</b>
+      This report still uses the old logo, colours or templates until you update it. Your wording on this report is kept.
+      <template #action>
+        <q-btn color="primary" unelevated no-caps icon="sync" label="Use The Latest Branding" :loading="reloadingBrand" @click="reloadBranding" />
+      </template>
+    </q-banner>
+
     <!-- Checks: what must be fixed before the documents can be generated -->
     <q-card class="q-mb-md wp-checks" :class="issues.length ? 'wp-checks--todo' : 'wp-checks--ok'">
       <q-card-section class="q-py-sm">
@@ -313,7 +323,7 @@ import { useQuasar } from 'quasar'
 import { api, verdictColor, verdictLabel, confidenceColor, splitWords, dialogButtons } from '../lib.js'
 import { on, uid, item, reportHelpers, reportRef, certificateImageId, validateBuilder, builderFromReport, loadBuilder, saveBuilder, groupByGame,
   loadProfile, applyNewReportDefaults, applyCompanyBranding, applySavedSignature, loadRunCompany, templateContext } from '../reportDoc.js'
-import { fill } from '../branding.js'
+import { fill, brandStamp } from '../branding.js'
 import BuilderItem from '../components/BuilderItem.vue'
 import BoxOverlay from '../components/BoxOverlay.vue'
 import SignaturePad from '../components/SignaturePad.vue'
@@ -398,11 +408,15 @@ function startOver() {
 // ---- Your profile (saved signatures) and the company's branding ----
 const profile = ref(null)
 const reloadingBrand = ref(false)
+// The report keeps its own copy of the brand; when the company's has changed since, offer to bring it up to date.
+const runCompany = ref(null)
+const brandOutdated = computed(() => !!runCompany.value && !!b.value && b.value.branding?.stamp !== brandStamp(runCompany.value))
 async function reloadBranding() {
   reloadingBrand.value = true
   try {
     const company = await loadRunCompany(run.value)
     if (!company) { $q.notify({ type: 'negative', message: 'The company’s branding couldn’t be loaded.' }); return }
+    runCompany.value = company
     await applyCompanyBranding(b.value, run.value, company)
     $q.notify({ type: 'positive', icon: 'check', message: `Branding updated from ${company.name}` })
   } finally { reloadingBrand.value = false }
@@ -455,7 +469,8 @@ async function generate() {
 onMounted(async () => {
   run.value = await api.get(`/api/runs/${props.id}`)
   try { profile.value = await loadProfile() } catch { /* the builder works without it */ }
-  const { b: doc, isNew } = await loadBuilder(run.value, profile.value, await loadRunCompany(run.value))
+  runCompany.value = await loadRunCompany(run.value)
+  const { b: doc, isNew } = await loadBuilder(run.value, profile.value, runCompany.value)
   b.value = doc
   setTimeout(() => { ready = true; if (isNew) save() }, 0)
 })
@@ -471,9 +486,10 @@ onMounted(async () => {
 .wp-circle-pick { display: grid; grid-template-columns: minmax(0, 260px) 1fr; gap: 14px; align-items: start; }
 @media (max-width: 599px) { .wp-circle-pick { grid-template-columns: 1fr; } }
 
+.wp-brand-banner { border-left: 4px solid var(--q-primary); background: rgba(var(--wp-lime-rgb), 0.08); }
 .wp-checks { border-left: 4px solid; }
-.wp-checks--todo { border-left-color: #FF5A5F; background: rgba(255, 90, 95, 0.08); color: #FFC9CA; }
-.wp-checks--ok { border-left-color: var(--q-positive); background: rgba(61, 214, 140, 0.08); color: #BDF5D8; }
+.wp-checks--todo { border-left-color: #D64545; background: #FDF0F0; color: #8A1F1F; }
+.wp-checks--ok { border-left-color: var(--q-positive); background: #EEF8F1; color: #14532D; }
 .wp-check-row { display: flex; align-items: center; font-size: 13.5px; padding: 1px 0; }
 .wp-sec-error { color: #C1272D; font-size: 13px; margin: -4px 0 8px; display: flex; align-items: center; }
 .wp-sign--error { border-color: #E5484D !important; }

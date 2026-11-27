@@ -4,8 +4,8 @@
     <div class="wp-auth-side">
     <q-card class="wp-auth-card">
       <div class="wp-auth-brand">
-        <WornprintMark :size="42" tone="onDark" />
-        <div class="wp-auth-word">TESTIMONIAL</div>
+        <WornprintMark :size="42" tone="onLight" />
+        <div class="wp-auth-word">{{ PRODUCT_WORD }}</div>
       </div>
       <div class="wp-auth-title"><q-icon name="login" class="wp-title-icon" />{{ remembered ? 'Welcome Back' : 'Sign In' }}</div>
       <div class="wp-auth-sub">{{ remembered ? 'Good to see you again. Enter your password to pick up where you left off.' : 'Sign in to see your shirts and reports.' }}</div>
@@ -36,7 +36,7 @@
           <span class="text-caption text-grey-6 cursor-pointer" @click="forgotOpen = !forgotOpen">Forgotten your password?</span>
         </div>
         <div v-if="forgotOpen" class="text-caption text-grey-5 q-mb-xs">
-          Ask the person who runs your Testimonial account to reset it for you from the Admin page.
+          Ask the person who runs your {{ PRODUCT.name }} account to reset it for you from the Admin page.
         </div>
 
         <div v-if="error" class="wp-auth-alert" role="alert">
@@ -48,13 +48,14 @@
           <template #loading><q-spinner size="18px" class="q-mr-sm" />Signing In…</template>
         </q-btn>
       </q-form>
-      <div class="wp-auth-foot">New to Testimonial? <router-link to="/signup">Create a free account</router-link></div>
+      <div class="wp-auth-foot">New to {{ PRODUCT.name }}? <router-link to="/signup">Create a free account</router-link></div>
     </q-card>
     </div>
   </div>
 </template>
 
 <script setup>
+import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { login, isEmail } from '../auth.js'

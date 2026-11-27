@@ -4,8 +4,8 @@
     <div class="wp-auth-side">
     <q-card class="wp-auth-card">
       <div class="wp-auth-brand">
-        <WornprintMark :size="42" tone="onDark" />
-        <div class="wp-auth-word">TESTIMONIAL</div>
+        <WornprintMark :size="42" tone="onLight" />
+        <div class="wp-auth-word">{{ PRODUCT_WORD }}</div>
       </div>
       <div class="wp-auth-title"><q-icon name="person_add" class="wp-title-icon" />Create Your Account</div>
       <div class="wp-auth-sub">It takes a minute. Your shirts and reports are private to your company.</div>
@@ -61,6 +61,7 @@
 </template>
 
 <script setup>
+import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { register, passwordRules, isEmail } from '../auth.js'

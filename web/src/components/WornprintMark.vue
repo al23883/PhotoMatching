@@ -1,9 +1,9 @@
 <template>
   <!--
-    Testimonial mark: a shirt whose fabric resolves into a fingerprint whorl. Floodlight lime with dark ridges on the
-    dark site; pitch-black with white ridges on paper (report, certificate).
+    Testimonial mark: a shirt whose fabric resolves into a fingerprint whorl. Sky blue with navy ridges on dark
+    backgrounds (the header, report covers); navy with white ridges on light ones (pages, paper).
   -->
-  <svg :width="size" :height="size" viewBox="0 0 64 64" role="img" aria-label="Testimonial" :class="{ 'wp-mark--glow': tone === 'onDark' && glow }">
+  <svg :width="size" :height="size" viewBox="0 0 64 64" role="img" :aria-label="PRODUCT.name" :class="{ 'wp-mark--glow': tone === 'onDark' && glow }">
     <defs>
       <clipPath :id="clipId"><path :d="shirt" /></clipPath>
     </defs>
@@ -20,23 +20,24 @@
 </template>
 
 <script setup>
+import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { computed } from 'vue'
 
 const props = defineProps({
   size: { type: [Number, String], default: 32 },
-  /** 'onDark' = lime shirt for the dark site, 'onLight' = pitch-black shirt for paper. */
+  /** 'onDark' = sky-blue shirt for dark backgrounds, 'onLight' = navy shirt for light pages and paper. */
   tone: { type: String, default: 'onDark' },
-  /** A soft floodlight glow (small marks only; big watermarks don't need it). */
+  /** A soft glow (small marks only; big watermarks don't need it). */
   glow: { type: Boolean, default: true },
 })
 
 const shirt = 'M23 7 L13 10.5 L3 20 L10.5 30 L16 26.5 V57 H48 V26.5 L53.5 30 L61 20 L51 10.5 L41 7 C39.5 11.5 36 14 32 14 C28 14 24.5 11.5 23 7 Z'
 const clipId = `wp-clip-${Math.random().toString(36).slice(2, 8)}`
 const small = computed(() => Number(props.size) < 48)
-const body = computed(() => (props.tone === 'onDark' ? '#B8F04A' : '#0E1512'))
-const ridge = computed(() => (props.tone === 'onDark' ? '#0A0F0C' : '#FFFFFF'))
+const body = computed(() => (props.tone === 'onDark' ? '#3FA7D6' : '#16233F'))
+const ridge = computed(() => (props.tone === 'onDark' ? '#16233F' : '#FFFFFF'))
 </script>
 
 <style>
-.wp-mark--glow { filter: drop-shadow(0 0 10px rgba(184, 240, 74, 0.35)); }
+.wp-mark--glow { filter: drop-shadow(0 0 10px rgba(63, 167, 214, 0.3)); }
 </style>

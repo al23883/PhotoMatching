@@ -12,7 +12,7 @@
           <span v-if="showIssuer && t.showProductBrand" />
           <span v-if="t.showProductBrand" class="wp-cert-head-brand">
             <WornprintMark :size="28" tone="onLight" class="wp-cert-mark" />
-            <span class="wp-cert-brand">TESTIMONIAL</span>
+            <span class="wp-cert-brand">{{ PRODUCT_WORD }}</span>
           </span>
           <!-- Who issued it: the company's logo and name -->
           <span v-if="showIssuer" class="wp-cert-issuer" :class="{ 'wp-cert-issuer--centre': !t.showProductBrand }">
@@ -68,6 +68,7 @@
 </template>
 
 <script setup>
+import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed } from 'vue'
 import WornprintMark from './WornprintMark.vue'
 import { normalizeBranding, certificateStyle, contactLines, fill } from '../branding.js'

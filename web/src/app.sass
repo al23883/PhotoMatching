@@ -1,18 +1,28 @@
-// ---- Testimonial brand: "floodlights" — matchday at night: pitch-dark surfaces, floodlight lime, scoreboard type ----
+// ---- Brand: "navy professional" — light pages, a navy header, one blue accent ----
+// A company's own colours replace the accent and the header at runtime (applyAppTheme in branding.js); every
+// accent-coloured thing below reads these variables, so it follows.
 :root
-  --wp-bg: #0A0F0C
-  --wp-surface: #111915
-  --wp-surface-2: #17211C
-  --wp-text: #EEF3EE
-  --wp-muted: #92A097
-  --wp-line: rgba(255, 255, 255, 0.08)
-  --wp-line-strong: rgba(255, 255, 255, 0.16)
-  // Primary accent: floodlight lime (highlights, focus, active tab, primary buttons; carries dark ink).
-  --wp-lime: #B8F04A
-  --wp-tint: rgba(184, 240, 74, 0.14)
-  --wp-lime-soft: rgba(184, 240, 74, 0.22)
-  --wp-ink: #0A0F0C
-  --wp-display: 'Barlow Condensed', 'Arial Narrow', sans-serif
+  --wp-bg: #F3F5F9
+  --wp-surface: #FFFFFF
+  --wp-surface-2: #F7F9FC
+  --wp-text: #16233F
+  --wp-muted: #66718A
+  --wp-line: rgba(22, 35, 63, 0.10)
+  --wp-line-strong: rgba(22, 35, 63, 0.20)
+  // The accent (buttons, links, focus, active tab). Named "lime" for history: it was the old floodlight green.
+  --wp-lime: #1F6FB2
+  // The same colour as "r, g, b", so tints and washes follow a company's brand colour.
+  --wp-lime-rgb: 31, 111, 178
+  --wp-tint: rgba(31, 111, 178, 0.10)
+  --wp-lime-soft: rgba(31, 111, 178, 0.18)
+  // Text on the accent.
+  --wp-ink: #FFFFFF
+  // The header bar: navy, with a sky-blue highlight.
+  --wp-header: #16233F
+  --wp-header-accent: #3FA7D6
+  --wp-header-text: #FFFFFF
+  --wp-header-muted: rgba(255, 255, 255, 0.68)
+  --wp-display: 'Plus Jakarta Sans Variable', 'Inter Variable', system-ui, sans-serif
   // Second accent: gold — kept for the occasional medal-like signal.
   --wp-teal: #C8A24A
   --wp-teal-deep: #A9842F
@@ -851,93 +861,85 @@ body
   border-top: 1px solid var(--wp-line)
 
 // =================================================================================
-// ---- Brand: Floodlights ------------------------------------------------------------
-// Matchday at night: pitch-dark surfaces, one floodlight-lime accent that carries dark ink, and a
-// condensed scoreboard face for titles and numbers. Documents (report, certificate, print) stay on paper.
+// ---- Brand: Navy professional -----------------------------------------------------
+// Light pages and white cards, a navy header bar, one blue accent with white text, and a clean sans for titles.
+// Documents (report, certificate, print) have their own paper styles below.
 // =================================================================================
 
-body.body--dark
+body
   background: var(--wp-bg)
   color: var(--wp-text)
-// A floodlight wash across the top of every page.
-.q-page-container
-  background: radial-gradient(80% 460px at 50% -120px, rgba(184, 240, 74, 0.075) 0%, rgba(184, 240, 74, 0) 70%) no-repeat
 
-// Lime (and the other bright fills) carry dark ink.
-.bg-primary, .bg-accent, .bg-positive, .bg-warning, .bg-primary.text-white, .bg-accent.text-white, .bg-positive.text-white
+// Solid fills carry white text; the gold and amber ones carry navy.
+.bg-primary, .bg-positive, .bg-negative, .bg-info, .bg-primary.text-white, .bg-positive.text-white
   color: var(--wp-ink) !important
+.bg-positive, .bg-negative, .bg-info
+  color: #FFFFFF !important
+.bg-accent, .bg-warning
+  color: var(--wp-text) !important
 .q-badge.bg-accent
-  background: var(--wp-lime) !important
-  color: var(--wp-ink) !important
-// Quasar's light-theme greys are too dark on pitch-dark: lift them to the muted text colour.
-.text-grey-4
-  color: #C9D2CC !important
-.text-grey-6, .text-grey-7, .text-grey-8, .text-grey-9, .text-black
+  background: var(--wp-teal) !important
+  color: #3E3008 !important
+.text-grey-6, .text-grey-7, .text-grey-8
   color: var(--wp-muted) !important
-.bg-grey-3
-  background: rgba(255, 255, 255, 0.1) !important
-.bg-red-1
-  background: rgba(255, 90, 95, 0.12) !important
-.text-red-10
-  color: #FFB3B5 !important
 .q-btn-group .q-btn.bg-white
-  background: var(--wp-surface-2) !important
+  background: var(--wp-surface) !important
   color: var(--wp-muted) !important
 .q-skeleton
-  background: rgba(255, 255, 255, 0.07)
+  background: rgba(22, 35, 63, 0.07)
 
-// Scoreboard type for anything that's a title or a number.
+// Titles: a clean, confident sans.
 .font-display, .text-h4, .text-h5, .text-h6, .wp-title, .wp-form-title, .wp-auth-title, .wp-empty-title,
-.wp-verdict-line, .wp-hero h1, .wp-print-cover-title, .wp-game-name
+.wp-verdict-line, .wp-hero h1, .wp-game-name
   font-family: var(--wp-display) !important
-  letter-spacing: 0.005em !important
+  letter-spacing: -0.02em !important
 .wp-title
   font-weight: 800
-  font-size: 54px
-  line-height: 0.98
-  color: #FFFFFF
+  font-size: 36px
+  line-height: 1.1
+  color: var(--wp-text)
 .wp-form-title, .wp-auth-title
   font-weight: 700
-  font-size: 30px
+  font-size: 24px
 .wp-empty-title
   font-weight: 700
-  font-size: 26px
+  font-size: 22px
 .q-card .text-subtitle1.text-weight-medium, .q-card-section.text-subtitle1
   font-family: var(--wp-display)
   font-weight: 700
-  font-size: 21px
-  letter-spacing: 0.01em
+  font-size: 18px
 
-// Header: darker than the page, with a floodlight-lime hairline.
+// Header: the navy bar (or the company's own dark colour).
 .wp-header
-  background: #060A08
-  border-bottom: 1px solid rgba(184, 240, 74, 0.3)
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35)
+  background: var(--wp-header)
+  color: var(--wp-header-text)
+  border-bottom: none
+  box-shadow: 0 1px 0 rgba(22, 35, 63, 0.08), 0 4px 16px rgba(22, 35, 63, 0.12)
 .wp-wordmark
   font-family: var(--wp-display)
   font-weight: 800
-  font-size: 24px
-  letter-spacing: 0.06em
-  color: #FFFFFF
+  font-size: 18px
+  letter-spacing: 0.08em
+  color: var(--wp-header-text)
 .wp-tagline
   font-size: 10px
   font-weight: 600
-  letter-spacing: 0.22em
+  letter-spacing: 0.18em
   text-transform: uppercase
-  color: var(--wp-lime)
+  color: var(--wp-header-accent)
 .wp-tabs .q-tab
-  font-family: var(--wp-display)
-  font-weight: 700
-  letter-spacing: 0.02em
-  color: rgba(238, 243, 238, 0.62)
+  font-weight: 600
+  color: var(--wp-header-muted)
+.wp-tabs .q-tab:hover, .wp-tabs .q-tab--active
+  color: var(--wp-header-text)
 .wp-tabs .q-tab__label
-  font-size: 18px
+  font-size: 14px
 .wp-tabs .q-tab__indicator
   height: 3px
   border-radius: 3px 3px 0 0
-  box-shadow: 0 0 14px rgba(184, 240, 74, 0.8)
+  background: var(--wp-header-accent) !important
 
-// Eyebrow: a lit "live" dot and lime capitals.
+// Eyebrow: small accent capitals with a dot.
 .wp-eyebrow
   display: inline-flex
   align-items: center
@@ -947,56 +949,53 @@ body.body--dark
   color: var(--wp-lime)
   font-size: 11px
   font-weight: 700
-  letter-spacing: 0.22em
+  letter-spacing: 0.18em
 .wp-eyebrow::before
   content: ''
-  width: 7px
-  height: 7px
+  width: 6px
+  height: 6px
   border-radius: 50%
   background: var(--wp-lime)
-  box-shadow: 0 0 10px var(--wp-lime)
 
-// Title icons: a lit lime tile.
+// Title icons: a soft accent tile.
 .wp-title-icon
-  border-radius: 0.28em !important
-  background: var(--wp-lime) !important
-  color: var(--wp-ink) !important
-  box-shadow: 0 0 24px rgba(184, 240, 74, 0.35)
-  font-size: 0.46em
-  width: 1.85em
-  height: 1.85em
-  margin-right: 0.5em
-  top: -0.08em
+  border-radius: 0.3em !important
+  background: var(--wp-tint) !important
+  color: var(--wp-lime) !important
+  font-size: 0.6em
+  width: 1.7em
+  height: 1.7em
+  margin-right: 0.45em
+  top: -0.06em
 .wp-page-head
-  padding-bottom: 22px
+  padding-bottom: 20px
   border-bottom: 1px solid var(--wp-line)
 .wp-page-head-sub
   font-size: 15px
 
-// Surfaces
+// Surfaces: white cards with a hairline and a whisper of shadow.
 .q-card, .q-table__card, .q-table--bordered
   background: var(--wp-surface)
   border: 1px solid var(--wp-line)
-  border-radius: 10px
-  box-shadow: none
+  border-radius: 12px
+  box-shadow: 0 1px 2px rgba(22, 35, 63, 0.05)
 .q-dialog .q-card
-  border: 1px solid var(--wp-line-strong)
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6)
+  border: none
+  box-shadow: 0 24px 64px rgba(22, 35, 63, 0.25)
 .q-card.cursor-pointer:hover
-  border-color: var(--wp-lime)
-  box-shadow: 0 0 0 3px var(--wp-lime-soft), 0 20px 40px rgba(0, 0, 0, 0.45)
+  border-color: rgba(var(--wp-lime-rgb), 0.5)
+  box-shadow: 0 0 0 3px var(--wp-lime-soft), 0 14px 32px rgba(22, 35, 63, 0.12)
 .q-table thead tr
-  background: rgba(255, 255, 255, 0.02)
+  background: var(--wp-surface-2)
 .q-table tbody tr:hover
   background: var(--wp-surface-2)
 .thumb
   background: var(--wp-surface-2)
-  border-radius: 9px 9px 0 0
+  border-radius: 11px 11px 0 0
 .wp-row-thumb
   background: var(--wp-surface-2)
 .wp-report-head::before
   background: var(--wp-lime)
-  box-shadow: 0 0 16px rgba(184, 240, 74, 0.7)
 
 // Buttons and fields
 .q-btn
@@ -1004,95 +1003,95 @@ body.body--dark
 .q-btn.bg-primary
   font-weight: 700
 .q-btn.bg-primary:hover
-  box-shadow: 0 0 0 4px var(--wp-lime-soft), 0 8px 28px rgba(184, 240, 74, 0.25)
+  box-shadow: 0 0 0 4px var(--wp-lime-soft), 0 6px 18px rgba(var(--wp-lime-rgb), 0.25)
 .q-field--outlined .q-field__control, .wp-field .q-field__control
   border-radius: 8px
 .wp-field .q-field__control
-  background: var(--wp-surface-2)
+  background: var(--wp-surface)
 
-// Scores: big lit scoreboard numbers.
+// Scores
 .wp-score
   font-family: var(--wp-display)
   font-weight: 800
-  font-size: 46px
+  font-size: 40px
   color: var(--wp-lime)
   background: none
   padding: 0
-  text-shadow: 0 0 22px rgba(184, 240, 74, 0.35)
 .wp-game-head
   background: var(--wp-surface)
   border-radius: 10px
 .wp-game-score
   font-family: var(--wp-display)
-  font-size: 20px
+  font-size: 18px
 
 // Empty states
 .wp-empty
   background: var(--wp-surface)
-  border-radius: 10px
+  border-radius: 12px
 .wp-empty-icon
   border-radius: 14px
-  background: var(--wp-lime)
-  color: var(--wp-ink)
-  box-shadow: 0 0 30px rgba(184, 240, 74, 0.35)
+  background: var(--wp-tint)
+  color: var(--wp-lime)
 
-// Hero: a pitch under the lights, with the halfway line and centre circle marked out.
+// Hero: a navy panel with the pitch lines marked out faintly.
 .wp-hero
   border-radius: 14px
-  border: 1px solid var(--wp-line)
-  background: radial-gradient(60% 90% at 85% 0%, rgba(184, 240, 74, 0.16) 0%, rgba(184, 240, 74, 0) 60%), linear-gradient(180deg, #13201A 0%, #0D1511 100%)
+  border: none
+  background: linear-gradient(135deg, var(--wp-header) 0%, #1F3360 100%)
+  color: #FFFFFF
 .wp-hero::before
-  background-image: linear-gradient(90deg, transparent calc(70% - 1px), rgba(255, 255, 255, 0.07) calc(70% - 1px), rgba(255, 255, 255, 0.07) 70%, transparent 70%), radial-gradient(circle at 70% 50%, transparent 119px, rgba(255, 255, 255, 0.07) 120px, rgba(255, 255, 255, 0.07) 121px, transparent 122px)
+  background-image: linear-gradient(90deg, transparent calc(70% - 1px), rgba(255, 255, 255, 0.08) calc(70% - 1px), rgba(255, 255, 255, 0.08) 70%, transparent 70%), radial-gradient(circle at 70% 50%, transparent 119px, rgba(255, 255, 255, 0.08) 120px, rgba(255, 255, 255, 0.08) 121px, transparent 122px)
   background-size: 100% 100%
   mask-image: none
 .wp-hero h1
   font-weight: 800
-  font-size: clamp(44px, 6vw, 80px)
-  line-height: 0.95
+  font-size: clamp(36px, 4.5vw, 60px)
+  line-height: 1.02
   color: #FFFFFF
 .wp-hero h1 em
   font-style: normal
-  color: var(--wp-lime)
+  color: var(--wp-header-accent)
   background: none
-  text-shadow: 0 0 30px rgba(184, 240, 74, 0.35)
 .wp-hero p
-  color: var(--wp-muted)
+  color: rgba(255, 255, 255, 0.78)
 .wp-hero-mark
-  opacity: 0.05
+  opacity: 0.06
 .wp-step
-  color: #C9D2CC
+  color: rgba(255, 255, 255, 0.85)
 .wp-step b
   font-family: var(--wp-display)
   font-weight: 800
-  font-size: 15px
-  background: var(--wp-lime)
-  color: var(--wp-ink)
+  font-size: 14px
+  background: var(--wp-header-accent)
+  color: var(--wp-header)
 
 // Sign-in
 .wp-auth-side
-  background: radial-gradient(60% 50% at 50% 0%, rgba(184, 240, 74, 0.08) 0%, rgba(184, 240, 74, 0) 60%), var(--wp-bg)
+  background: var(--wp-bg)
 .wp-auth-card
   background: var(--wp-surface)
-  border: 1px solid var(--wp-line-strong)
-  border-radius: 12px
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5) !important
+  border: 1px solid var(--wp-line)
+  border-radius: 14px
+  box-shadow: 0 24px 64px rgba(22, 35, 63, 0.14) !important
 .wp-auth-word
   font-family: var(--wp-display)
   font-weight: 800
-  font-size: 22px
-  letter-spacing: 0.06em
+  font-size: 20px
+  letter-spacing: 0.08em
 .wp-auth-btn
   border-radius: 8px
 
-// Panels that were tinted for a light page
+// Panels
 .wp-closeup-grid .wp-boxes
   background: var(--wp-surface-2)
 .wp-closeup-card--on
-  background: rgba(61, 214, 140, 0.07)
-
+  background: rgba(22, 163, 74, 0.06)
 // ---- Paper: the report, certificate and anything printed stay black ink on white ----
 .wp-final, .wp-cert-wrap, .wp-pdf-stage
   --q-primary: #0E1512
+  // Documents keep their condensed headline face (a company can pick another in its templates).
+  --wp-display: 'Barlow Condensed', 'Arial Narrow', sans-serif
+  --wp-bg: #FFFFFF
   --q-positive: #16A34A
   --q-negative: #E5484D
   --wp-surface: #FFFFFF
@@ -1111,10 +1110,10 @@ body.body--dark
   .wp-score
     text-shadow: none
 
-// Printed / PDF cover: a floodlit night cover.
+// Printed / PDF cover: navy, with a sky-blue accent.
 // A company's brand can override these through --doc-* variables set on the document (see branding.js).
 .wp-print-cover
-  background: radial-gradient(70% 60% at 80% 0%, var(--doc-cover-glow, rgba(184, 240, 74, 0.22)) 0%, rgba(0, 0, 0, 0) 60%), var(--doc-cover-bg, #0A0F0C) !important
+  background: radial-gradient(70% 60% at 80% 0%, var(--doc-cover-glow, rgba(63, 167, 214, 0.22)) 0%, rgba(0, 0, 0, 0) 60%), var(--doc-cover-bg, #16233F) !important
   color: var(--doc-cover-text, #EEF3EE)
 .wp-print-cover-word
   font-family: var(--wp-display)
@@ -1122,7 +1121,7 @@ body.body--dark
   font-size: 30px
   letter-spacing: 0.06em
 .wp-print-cover-kicker
-  color: var(--doc-cover-accent, #B8F04A)
+  color: var(--doc-cover-accent, #3FA7D6)
   font-weight: 700
 .wp-print-cover-title
   font-weight: 800
@@ -1130,7 +1129,7 @@ body.body--dark
   line-height: 0.98
   color: var(--doc-cover-title, #FFFFFF)
 .wp-print-cover-verdict
-  border-left-color: var(--doc-cover-accent, #B8F04A)
+  border-left-color: var(--doc-cover-accent, #3FA7D6)
 
 @media print
   :root
@@ -1163,7 +1162,7 @@ body.body--dark
   overflow: hidden
   transition: border-color 0.2s var(--wp-ease), box-shadow 0.2s var(--wp-ease)
   &:hover
-    border-color: rgba(184, 240, 74, 0.45)
+    border-color: rgba(var(--wp-lime-rgb), 0.45)
     box-shadow: 0 0 0 3px var(--wp-lime-soft), 0 20px 40px rgba(0, 0, 0, 0.4)
 // A 2×2 peek at the library's photos (fewer photos fill the space instead).
 .wp-lib-mosaic
@@ -1204,7 +1203,7 @@ body.body--dark
   left: 10px
   background: rgba(6, 10, 8, 0.78) !important
   color: var(--wp-lime) !important
-  border: 1px solid rgba(184, 240, 74, 0.35)
+  border: 1px solid rgba(var(--wp-lime-rgb), 0.35)
   backdrop-filter: blur(4px)
 .wp-lib-open
   position: absolute
@@ -1227,7 +1226,7 @@ body.body--dark
   font-weight: 700
   font-size: 24px
   line-height: 1.05
-  color: #FFFFFF
+  color: var(--wp-text)
 .wp-lib-stats
   display: flex
   gap: 22px
@@ -1290,7 +1289,7 @@ body.body--dark
   background: var(--wp-lime)
   color: var(--wp-ink)
   font-size: 28px
-  box-shadow: 0 0 30px rgba(184, 240, 74, 0.35)
+  box-shadow: 0 0 30px rgba(var(--wp-lime-rgb), 0.35)
 .wp-lib-add-title
   font-family: var(--wp-display)
   font-weight: 700
@@ -1328,7 +1327,7 @@ body.body--dark
     letter-spacing: 0.14em
     text-transform: uppercase
     color: var(--wp-muted)
-    background: rgba(255, 255, 255, 0.025)
+    background: var(--wp-surface-2)
   .q-table td
     height: 56px
     font-size: 14px
@@ -1348,7 +1347,7 @@ body.body--dark
 .wp-table--click tbody tr
   cursor: pointer
 
-// ---- Autofilled fields: no light box inside dark inputs -----------------------------
+// ---- Autofilled fields: no browser-yellow box inside inputs -----------------------------
 .q-field input:-webkit-autofill, .q-field input:-webkit-autofill:hover, .q-field input:-webkit-autofill:focus
   -webkit-text-fill-color: var(--wp-text) !important
   caret-color: var(--wp-text)
@@ -1400,14 +1399,14 @@ body.body--dark
   border-radius: 8px
   font-size: 14px
   line-height: 1.45
-  background: rgba(255, 90, 95, 0.1)
-  border: 1px solid rgba(255, 90, 95, 0.35)
-  color: #FFD0D1
+  background: #FDECEC
+  border: 1px solid #F4B4B4
+  color: #8A1F1F
   .q-icon
-    color: #FF8A8E
+    color: #C53030
     margin-top: 1px
   b
-    color: #FFFFFF
+    color: #6B1414
 .wp-auth-hint
   display: flex
   align-items: center
@@ -1439,8 +1438,8 @@ body.body--dark
 
 // ---- Photos waiting to be uploaded (crop first) ---------------------------------------
 .wp-pending
-  border: 1px solid rgba(184, 240, 74, 0.35)
-  background: rgba(184, 240, 74, 0.04)
+  border: 1px solid rgba(var(--wp-lime-rgb), 0.35)
+  background: rgba(var(--wp-lime-rgb), 0.04)
   border-radius: 10px
   padding: 12px
   margin-bottom: 14px
@@ -1459,7 +1458,7 @@ body.body--dark
     width: 100%
     aspect-ratio: 1
     object-fit: contain
-    background: #060A08
+    background: #E9EDF3
     cursor: pointer
 .wp-pending-badge
   position: absolute

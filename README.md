@@ -72,4 +72,13 @@ compare the verdicts. Treat its output as a strong shortlist for an examiner, no
 
 ## Brand
 
-Light + cobalt. Page `#F5F6F8`, cards white, text and buttons near-black `#0E1012`, muted `#6B7078`. Cobalt `#2B59FF` (with a pale tint `#DCE5FF`) is used only as a highlight: label pills, highlighter underlines on key words and scores, tab indicator, match badges. Type: Space Grotesk (display), Inter (UI), JetBrains Mono (references and numbers). The mark (a shirt whose fabric becomes a fingerprint whorl) is `web/src/components/WornprintMark.vue`; the favicon is `web/public/favicon.svg`.
+Navy professional. Page `#F3F5F9`, cards white, text navy `#16233F`, muted `#66718A`. A navy header bar `#16233F` with a
+sky-blue highlight `#3FA7D6`; buttons, links and focus in blue `#1F6FB2` with white text. Type: Plus Jakarta Sans
+(titles), Inter (UI), JetBrains Mono (references and numbers); documents keep Barlow Condensed for headlines. The
+tokens are the `:root` variables at the top of `web/src/app.sass` and `web/src/quasar-variables.sass`.
+
+A company's colours re-theme the app at runtime (`applyAppTheme` in `web/src/branding.js`): its primary colour becomes
+the accent (darkened if it wouldn't read on white) and a dark secondary colour becomes the header.
+
+The product name and tagline live in `web/src/product.js`; change them there to rename the app. The mark (a shirt
+whose fabric becomes a fingerprint whorl) is `web/src/components/WornprintMark.vue`; the favicon is `web/public/favicon.svg`.
