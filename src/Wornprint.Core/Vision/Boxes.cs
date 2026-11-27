@@ -1,0 +1,49 @@
+namespace Wornprint.Core.Vision;
+
+/// <summary>
+/// Feature locations are boxes [x, y, width, height] in thousandths of the image's width and height (0-1000),
+/// so they hold whatever size the image is displayed at. Stored as "x,y,w,h".
+///
+/// A box that runs outside 0-1000 is rejected rather than clamped: it almost always means the model answered in
+/// pixels, and squashing pixel values into range puts the highlight in the wrong place. No box beats a wrong box.
+/// </summary>
+public static class Boxes
+{
+    private const int Tolerance = 10;   // allow a hair over the edge for features touching the border
+
+    /// <summary>True if the box is the right shape and lies within the image (in thousandths).</summary>
+    public static bool InRange(IReadOnlyList<int>? box) =>
+        box is { Count: 4 } && box[0] >= -Tolerance && box[1] >= -Tolerance && box[2] > 0 && box[3] > 0
+        && box[0] + box[2] <= 1000 + Tolerance && box[1] + box[3] <= 1000 + Tolerance;
+
+    /// <summary>
+    /// True when a set of boxes from one answer looks like it was given in pixels (any box out of range).
+    /// Callers then drop every box in that answer, since the in-range ones are probably pixels too.
+    /// </summary>
+    public static bool LooksLikePixels(IEnumerable<IReadOnlyList<int>?> boxes) =>
+        boxes.Any(b => b is { Count: 4 } && !InRange(b));
+
+    /// <summary>Validates a model-supplied box; null if it isn't a usable box in thousandths.</summary>
+    public static string? Format(IReadOnlyList<int>? box)
+    {
+        if (!InRange(box)) return null;
+        var x = Math.Clamp(box![0], 0, 999);
+        var y = Math.Clamp(box[1], 0, 999);
+        var w = Math.Min(box[2], 1000 - x);
+        var h = Math.Min(box[3], 1000 - y);
+        if (w < 5 || h < 5) return null;            // degenerate: not worth drawing
+        if (w > 950 && h > 950) return null;        // "the whole image" isn't a location
+        return $"{x},{y},{w},{h}";
+    }
+
+    public static int[]? Parse(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return null;
+        var parts = s.Split(',');
+        if (parts.Length != 4) return null;
+        var v = new int[4];
+        for (var i = 0; i < 4; i++)
+            if (!int.TryParse(parts[i], out v[i])) return null;
+        return v;
+    }
+}

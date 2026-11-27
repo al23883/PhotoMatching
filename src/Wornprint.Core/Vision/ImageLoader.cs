@@ -1,0 +1,249 @@
+using System.Security.Cryptography;
+using Microsoft.Extensions.Options;
+using SkiaSharp;
+
+namespace Wornprint.Core.Vision;
+
+public sealed record PreparedImage(string Base64, string MediaType, int Width, int Height);
+
+/// <summary>Loads images from disk and makes them fit the API's size limits while keeping as much detail as possible.</summary>
+public class ImageLoader(IOptions<ClaudeOptions> options)
+{
+    public static readonly string[] SupportedExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
+
+    public static bool IsSupported(string path) =>
+        SupportedExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
+
+    public static string Hash(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
+
+    public static string MediaTypeFor(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".png" => "image/png",
+        ".webp" => "image/webp",
+        ".gif" => "image/gif",
+        _ => "image/jpeg",
+    };
+
+    /// <summary>
+    /// Cuts out part of an image at full resolution ("zoom"). The box is [x, y, w, h] in thousandths of the image.
+    /// Small crops are enlarged so their long edge is at least <paramref name="minLongEdge"/> pixels: the model looks
+    /// at images in fixed-size patches, so enlarging a small region gives its fine detail (a tonal pattern, a crease,
+    /// a stitch) many more patches to work with. It adds no information; it stops detail being averaged away.
+    /// </summary>
+    public PreparedImage Crop(string path, IReadOnlyList<int> box, int minLongEdge = 1400) =>
+        Crop(path, box, enhance: false, minLongEdge);
+
+    /// <param name="enhance">
+    /// Return the pattern-enhanced version (see <see cref="EnhancePattern"/>) instead of the natural colours.
+    /// </param>
+    /// <param name="negative">With <paramref name="enhance"/>: invert, so the pattern prints as dark lines on light.</param>
+    public PreparedImage Crop(string path, IReadOnlyList<int> box, bool enhance, int minLongEdge = 1400, bool negative = false)
+    {
+        var (resized, scale) = CropBitmap(path, box, minLongEdge);
+        using (resized)
+        {
+            using var output = enhance ? EnhancePattern(resized, scale, negative) : resized.Copy();
+            using var image = SKImage.FromBitmap(output);
+            using var data = image.Encode(SKEncodedImageFormat.Jpeg, 93);
+            return new PreparedImage(Convert.ToBase64String(data.ToArray()), "image/jpeg", output.Width, output.Height);
+        }
+    }
+
+    /// <summary>
+    /// Brings out a faint tonal fabric pattern. Converts to brightness, removes large-scale shading (folds, creases
+    /// in a moving shirt, lighting) by subtracting a heavily blurred copy, lightly smooths away JPEG noise, then
+    /// amplifies what is left - the fine lines of the pattern - to fill the grey range. Printed logos and lettering
+    /// saturate to white/black, which keeps them as landmarks to measure the pattern against.
+    /// </summary>
+    internal static SKBitmap EnhancePattern(SKBitmap src, double upscale, bool negative = false)
+    {
+        int w = src.Width, h = src.Height, n = w * h;
+        var pixels = src.Pixels;
+        var lum = new float[n];
+        for (var i = 0; i < n; i++)
+        {
+            var c = pixels[i];
+            lum[i] = 0.299f * c.Red + 0.587f * c.Green + 0.114f * c.Blue;
+        }
+
+        // Radii are in output pixels; one source pixel is `upscale` output pixels wide.
+        // Pattern lines are 1-2 source pixels wide; folds and creases in a moving shirt are much wider. Removing
+        // everything broader than ~3.5 source pixels keeps the pattern and drops the folds.
+        var noiseRadius = Math.Max(1, (int)Math.Round(upscale * 0.5));
+        var shadingRadius = Math.Max(4, (int)Math.Round(upscale * 3.5));
+        var fine = BoxBlur3(lum, w, h, noiseRadius);
+        var shading = BoxBlur3(lum, w, h, shadingRadius);
+
+        var detail = new float[n];
+        for (var i = 0; i < n; i++) detail[i] = fine[i] - shading[i];
+
+        // Robust spread (median absolute deviation) so big white logos don't swamp the gain.
+        var sample = new float[Math.Min(n, 200_000)];
+        var step = Math.Max(1, n / sample.Length);
+        var count = 0;
+        for (var i = 0; i < n && count < sample.Length; i += step) sample[count++] = Math.Abs(detail[i]);
+        Array.Sort(sample, 0, count);
+        var mad = Math.Max(0.25f, sample[count / 2]);
+        var gain = 26f / (1.4826f * mad);
+
+        var output = new SKBitmap(new SKImageInfo(w, h, SKColorType.Gray8));
+        var bytes = new byte[n];
+        for (var i = 0; i < n; i++) bytes[i] = (byte)Math.Clamp(128f + detail[i] * gain, 0f, 255f);
+        if (negative)
+            for (var i = 0; i < n; i++) bytes[i] = (byte)(255 - bytes[i]);
+        System.Runtime.InteropServices.Marshal.Copy(bytes, 0, output.GetPixels(), n);
+        return output;
+    }
+
+    /// <summary>Three passes of a separable box blur: a fast approximation of a Gaussian.</summary>
+    private static float[] BoxBlur3(float[] input, int w, int h, int r)
+    {
+        var a = (float[])input.Clone();
+        var b = new float[a.Length];
+        for (var pass = 0; pass < 3; pass++)
+        {
+            BoxBlurH(a, b, w, h, r);
+            BoxBlurV(b, a, w, h, r);
+        }
+        return a;
+    }
+
+    private static void BoxBlurH(float[] src, float[] dst, int w, int h, int r)
+    {
+        for (var y = 0; y < h; y++)
+        {
+            var row = y * w;
+            float sum = 0;
+            for (var x = -r; x <= r; x++) sum += src[row + Math.Clamp(x, 0, w - 1)];
+            for (var x = 0; x < w; x++)
+            {
+                dst[row + x] = sum / (2 * r + 1);
+                sum += src[row + Math.Min(x + r + 1, w - 1)] - src[row + Math.Max(x - r, 0)];
+            }
+        }
+    }
+
+    private static void BoxBlurV(float[] src, float[] dst, int w, int h, int r)
+    {
+        for (var x = 0; x < w; x++)
+        {
+            float sum = 0;
+            for (var y = -r; y <= r; y++) sum += src[Math.Clamp(y, 0, h - 1) * w + x];
+            for (var y = 0; y < h; y++)
+            {
+                dst[y * w + x] = sum / (2 * r + 1);
+                sum += src[Math.Min(y + r + 1, h - 1) * w + x] - src[Math.Max(y - r, 0) * w + x];
+            }
+        }
+    }
+
+    /// <summary>
+    /// Decodes an image the right way up. Phone photos are often stored sideways with an EXIF "orientation" tag that
+    /// browsers obey; SkiaSharp ignores it, so without this the model would see (and draw boxes on) a sideways photo
+    /// while people see it upright, and every box on it would land in the wrong place.
+    /// </summary>
+    public static SKBitmap DecodeUpright(byte[] bytes, out bool rotated)
+    {
+        using var codec = SKCodec.Create(new SKMemoryStream(bytes)) ?? throw new InvalidOperationException("Could not decode the image.");
+        var origin = codec.EncodedOrigin;
+        var bitmap = SKBitmap.Decode(codec) ?? throw new InvalidOperationException("Could not decode the image.");
+        rotated = origin != SKEncodedOrigin.TopLeft;
+        if (!rotated) return bitmap;
+        using (bitmap) return ApplyOrigin(bitmap, origin);
+    }
+
+    /// <summary>The EXIF orientation of an image file (1 = upright, 6 = stored rotated a quarter turn, ...).</summary>
+    public static SKEncodedOrigin OriginOf(string path)
+    {
+        using var codec = SKCodec.Create(path);
+        return codec?.EncodedOrigin ?? SKEncodedOrigin.TopLeft;
+    }
+
+    private static SKBitmap ApplyOrigin(SKBitmap src, SKEncodedOrigin origin)
+    {
+        int w = src.Width, h = src.Height;
+        var swap = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        var dst = new SKBitmap(swap ? h : w, swap ? w : h, src.ColorType, src.AlphaType);
+        using var canvas = new SKCanvas(dst);
+        switch (origin)
+        {
+            case SKEncodedOrigin.TopRight: canvas.Translate(w, 0); canvas.Scale(-1, 1); break;                    // 2: mirrored
+            case SKEncodedOrigin.BottomRight: canvas.Translate(w, h); canvas.RotateDegrees(180); break;           // 3: upside down
+            case SKEncodedOrigin.BottomLeft: canvas.Translate(0, h); canvas.Scale(1, -1); break;                  // 4: flipped
+            // 5: transposed, (x, y) -> (y, x)
+            case SKEncodedOrigin.LeftTop: canvas.SetMatrix(new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1)); break;
+            case SKEncodedOrigin.RightTop: canvas.Translate(h, 0); canvas.RotateDegrees(90); break;               // 6: quarter turn clockwise
+            // 7: transverse, (x, y) -> (h - y, w - x)
+            case SKEncodedOrigin.RightBottom: canvas.SetMatrix(new SKMatrix(0, -1, h, -1, 0, w, 0, 0, 1)); break;
+            case SKEncodedOrigin.LeftBottom: canvas.Translate(0, w); canvas.RotateDegrees(270); break;            // 8: quarter turn anticlockwise
+        }
+        canvas.DrawBitmap(src, 0, 0);
+        return dst;
+    }
+
+    /// <summary>
+    /// Converts a box drawn on the sideways (as-stored) pixels of a photo to the same place on the upright photo.
+    /// Used to repair boxes saved before images were decoded upright. Boxes are [x, y, w, h] in thousandths.
+    /// </summary>
+    public static int[] BoxToUpright(int[] b, SKEncodedOrigin origin) => origin switch
+    {
+        SKEncodedOrigin.RightTop => [1000 - (b[1] + b[3]), b[0], b[3], b[2]],
+        SKEncodedOrigin.LeftBottom => [b[1], 1000 - (b[0] + b[2]), b[3], b[2]],
+        SKEncodedOrigin.BottomRight => [1000 - (b[0] + b[2]), 1000 - (b[1] + b[3]), b[2], b[3]],
+        _ => b,
+    };
+
+    private (SKBitmap Bitmap, double Scale) CropBitmap(string path, IReadOnlyList<int> box, int minLongEdge)
+    {
+        var opts = options.Value;
+        using var bitmap = DecodeUpright(File.ReadAllBytes(path), out _);
+
+        var x = Math.Clamp(box[0], 0, 999) * bitmap.Width / 1000;
+        var y = Math.Clamp(box[1], 0, 999) * bitmap.Height / 1000;
+        var w = Math.Clamp(box[2] * bitmap.Width / 1000, 16, Math.Max(16, bitmap.Width - x));
+        var h = Math.Clamp(box[3] * bitmap.Height / 1000, 16, Math.Max(16, bitmap.Height - y));
+        w = Math.Min(w, bitmap.Width - x);
+        h = Math.Min(h, bitmap.Height - y);
+
+        using var cropped = new SKBitmap(w, h);
+        if (!bitmap.ExtractSubset(cropped, new SKRectI(x, y, x + w, y + h)))
+            throw new InvalidOperationException("Could not crop the image.");
+
+        var longest = Math.Max(w, h);
+        var scale = longest < minLongEdge ? (double)minLongEdge / longest : 1.0;
+        scale = Math.Min(scale, (double)opts.MaxImageEdge / longest);   // never past the size the API can use
+        var info = new SKImageInfo(Math.Max(1, (int)(w * scale)), Math.Max(1, (int)(h * scale)));
+        var resized = Math.Abs(scale - 1.0) < 0.01 ? cropped.Copy() : cropped.Resize(info, new SKSamplingOptions(SKCubicResampler.Mitchell));
+        return (resized, scale);
+    }
+
+    public PreparedImage Load(string path)
+    {
+        var opts = options.Value;
+        var bytes = File.ReadAllBytes(path);
+        using var bitmap = DecodeUpright(bytes, out var rotated);
+
+        var longest = Math.Max(bitmap.Width, bitmap.Height);
+        // A photo stored sideways is always re-encoded upright, so the model sees it the way people do.
+        if (!rotated && bytes.Length <= opts.MaxImageBytes && longest <= opts.MaxImageEdge)
+            return new PreparedImage(Convert.ToBase64String(bytes), MediaTypeFor(path), bitmap.Width, bitmap.Height);
+
+        // Re-encode as JPEG: shrink to the max edge, then step quality down until it fits.
+        var scale = Math.Min(1.0, (double)opts.MaxImageEdge / longest);
+        var info = new SKImageInfo(Math.Max(1, (int)(bitmap.Width * scale)), Math.Max(1, (int)(bitmap.Height * scale)));
+        using var resized = bitmap.Resize(info, new SKSamplingOptions(SKCubicResampler.Mitchell)) ?? bitmap;
+        using var image = SKImage.FromBitmap(resized);
+
+        foreach (var quality in new[] { 92, 85, 75, 65 })
+        {
+            using var data = image.Encode(SKEncodedImageFormat.Jpeg, quality);
+            if (data.Size <= opts.MaxImageBytes || quality == 65)
+                return new PreparedImage(Convert.ToBase64String(data.ToArray()), "image/jpeg", info.Width, info.Height);
+        }
+        throw new InvalidOperationException("unreachable");
+    }
+}

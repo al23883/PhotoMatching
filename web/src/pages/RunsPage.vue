@@ -1,0 +1,133 @@
+<template>
+  <div class="page">
+    <Breadcrumbs :items="[{ label: 'Reports' }]" />
+    <PageHeader eyebrow="History" icon="description" title="Reports"
+      subtitle="Every analysis you've run. Open one to read the evidence, or to build the final report and certificate." />
+
+    <PageSkeleton v-if="!loaded" variant="table" bare />
+    <EmptyState v-else-if="!runs.length" icon="description" title="No Reports Yet"
+      text="Open a shirt and choose Goto Library to search a photo library for the games it was worn in. Each search becomes a report here.">
+      <q-btn color="primary" unelevated icon="checkroom" label="Go To Shirts" to="/" />
+    </EmptyState>
+
+    <!-- Compact list: the shirt first, then status and matches. Everything else is in the details popup. -->
+    <q-table v-else :rows="runs" :columns="columns" row-key="id" flat bordered class="wp-table wp-table--click"
+             :pagination="{ rowsPerPage: 10 }" :rows-per-page-options="[10, 25, 50, 0]"
+             no-data-label="No reports yet. Open a shirt and choose ‘Goto Library’."
+             @row-click="(_, r) => $router.push(`/runs/${r.id}`)">
+      <template #body-cell-thumb="p">
+        <q-td :props="p" style="width: 56px">
+          <router-link :to="`/shirts/${p.row.shirtId}`" @click.stop>
+            <q-avatar size="40px" rounded class="wp-row-thumb">
+              <img v-if="p.row.shirtCoverImageId" :src="`/api/shirt-images/${p.row.shirtCoverImageId}/file`" />
+              <q-icon v-else name="checkroom" color="grey-5" />
+            </q-avatar>
+            <q-tooltip>Open the shirt</q-tooltip>
+          </router-link>
+        </q-td>
+      </template>
+      <template #body-cell-shirt="p">
+        <q-td :props="p">
+          <router-link :to="`/shirts/${p.row.shirtId}`" class="wp-runs-shirt" @click.stop>{{ p.row.shirtTitle }}</router-link>
+          <div class="text-caption text-grey-7">Report #{{ p.row.id }} · {{ fmtDay(p.row.createdUtc) }}</div>
+        </q-td>
+      </template>
+      <template #body-cell-status="p">
+        <q-td :props="p">
+          <q-badge :color="statusColor(p.value)">{{ p.value }}</q-badge>
+          <q-spinner-dots v-if="!finished(p.row)" color="primary" size="16px" class="q-ml-xs" />
+        </q-td>
+      </template>
+      <template #body-cell-matches="p">
+        <q-td :props="p">
+          <span v-if="finished(p.row)" :class="p.value ? 'text-weight-bold text-primary' : 'text-grey-6'">{{ p.value }}</span>
+          <span v-else class="text-grey-5">—</span>
+        </q-td>
+      </template>
+      <template #body-cell-actions="p">
+        <q-td :props="p" class="text-right no-wrap">
+          <q-btn unelevated dense no-caps size="sm" icon="info" label="Details" color="positive" class="q-mr-xs q-px-sm" @click.stop="details = p.row" />
+          <q-btn flat round dense size="sm" icon="chevron_right" color="primary" :to="`/runs/${p.row.id}`" @click.stop><q-tooltip>Open the report</q-tooltip></q-btn>
+        </q-td>
+      </template>
+    </q-table>
+
+    <!-- Details popup -->
+    <q-dialog :model-value="!!details" @update:model-value="(v) => { if (!v) details = null }">
+      <q-card v-if="details" class="wp-form-card" style="width: 480px; max-width: 94vw">
+        <div class="wp-form-head">
+          <div class="row items-center no-wrap" style="gap: 12px; min-width: 0">
+            <q-avatar size="56px" rounded class="wp-row-thumb">
+              <img v-if="details.shirtCoverImageId" :src="`/api/shirt-images/${details.shirtCoverImageId}/file`" />
+              <q-icon v-else name="checkroom" color="grey-5" />
+            </q-avatar>
+            <div style="min-width: 0">
+              <div class="wp-form-title ellipsis">{{ details.shirtTitle }}</div>
+              <div class="wp-form-sub">Report #{{ details.id }}<span v-if="details.shirtDetails"> · {{ details.shirtDetails }}</span></div>
+            </div>
+          </div>
+          <q-btn flat round dense icon="close" class="wp-form-close" v-close-popup />
+        </div>
+        <q-card-section class="wp-form-body">
+          <div class="row items-center q-mb-md">
+            <q-badge :color="statusColor(details.status)" class="q-mr-sm">{{ details.status }}</q-badge>
+            <!-- The status message only adds something while a report is running or if it failed (not "Finished."). -->
+            <span v-if="details.status !== 'Completed'" class="text-caption text-grey-7">{{ details.statusMessage }}</span>
+          </div>
+          <div class="wp-runs-facts">
+            <div><span>Photos searched</span><b>{{ details.totalImages }}</b></div>
+            <div><span>Possible sightings</span><b>{{ details.candidateCount }}</b></div>
+            <div><span>Matches and probable matches</span><b>{{ details.matches }}</b></div>
+            <div><span>Started</span><b>{{ fmtDate(details.createdUtc) }}</b></div>
+            <div v-if="details.finishedUtc"><span>Finished</span><b>{{ fmtDate(details.finishedUtc) }}</b></div>
+            <div><span>Cost</span><b>{{ details.costUsd ? `$${Number(details.costUsd).toFixed(2)}` : '—' }}<span v-if="details.economy" class="text-weight-regular text-grey-7"> · economy</span></b></div>
+          </div>
+        </q-card-section>
+        <div class="wp-form-actions">
+          <q-btn flat icon="checkroom" label="Open Shirt" :to="`/shirts/${details.shirtId}`" />
+          <q-btn v-if="details.status === 'Completed'" flat icon="edit_note" label="Report Builder" :to="`/runs/${details.id}/builder`" />
+          <q-btn color="primary" unelevated icon="description" label="Open Report" :to="`/runs/${details.id}`" />
+        </div>
+      </q-card>
+    </q-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted, onUnmounted } from 'vue'
+import { api, fmtDate } from '../lib.js'
+
+const runs = ref([])
+const loaded = ref(false)
+const details = ref(null)
+const columns = [
+  { name: 'thumb', label: '', field: 'shirtCoverImageId', align: 'left' },
+  { name: 'shirt', label: 'Shirt', field: 'shirtTitle', align: 'left', sortable: true },
+  { name: 'status', label: 'Status', field: 'status', align: 'left', sortable: true },
+  { name: 'matches', label: 'Matches', field: 'matches', align: 'center', sortable: true },
+  { name: 'actions', label: '', field: 'id', align: 'right' },
+]
+const statusColor = (s) => ({ Completed: 'positive', Failed: 'negative', Queued: 'grey-6' }[s] || 'info')
+const finished = (r) => r.status === 'Completed' || r.status === 'Failed'
+const fmtDay = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
+
+let timer
+async function load() {
+  runs.value = await api.get('/api/runs')
+  loaded.value = true
+  // Keep an open popup up to date while a report is still running.
+  if (details.value) details.value = runs.value.find((r) => r.id === details.value.id) || details.value
+}
+onMounted(() => { load(); timer = setInterval(load, 5000) })
+onUnmounted(() => clearInterval(timer))
+</script>
+
+<style scoped>
+.wp-runs-shirt { font-weight: 600; color: var(--wp-text); text-decoration: none; }
+.wp-runs-shirt:hover { color: var(--q-primary); text-decoration: underline; }
+.wp-runs-facts { display: flex; flex-direction: column; }
+.wp-runs-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--wp-line); font-size: 14px; }
+.wp-runs-facts > div:last-child { border-bottom: none; }
+.wp-runs-facts span:first-child { color: var(--wp-muted); }
+.wp-runs-facts b { text-align: right; font-weight: 400; color: var(--wp-text); }
+</style>

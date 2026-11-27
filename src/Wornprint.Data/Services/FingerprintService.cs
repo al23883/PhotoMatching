@@ -1,0 +1,137 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Wornprint.Core;
+using Wornprint.Core.Domain;
+using Wornprint.Core.Vision;
+
+namespace Wornprint.Data.Services;
+
+/// <summary>Stage 1: studies the reference photos of the physical shirt and records its identifying features.</summary>
+public class FingerprintService(
+    WornprintDbContext db, ClaudeVisionClient vision, IOptions<ClaudeOptions> options, ILogger<FingerprintService> log)
+{
+    public async Task<(long In, long Out)> BuildAsync(int shirtId, CancellationToken ct)
+    {
+        var shirt = await db.Shirts.Include(s => s.Images).Include(s => s.Features)
+            .FirstOrDefaultAsync(s => s.Id == shirtId, ct) ?? throw new KeyNotFoundException($"Shirt {shirtId} not found.");
+        if (shirt.Images.Count == 0)
+            throw new InvalidOperationException("Upload at least one reference photo (ideally front, back and both sides) first.");
+
+        shirt.FingerprintStatus = FingerprintStatus.Building;
+        shirt.FingerprintError = null;
+        await db.SaveChangesAsync(ct);
+
+        try
+        {
+            var parts = new List<VisionPart> { VisionPart.FromText(DescribeShirt(shirt)) };
+            var ordered = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).ToList();
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                var img = ordered[i];
+                parts.Add(VisionPart.FromText($"Reference photo {i + 1} (zoom name \"ref{i + 1}\"): {img.View} view{(string.IsNullOrWhiteSpace(img.Notes) ? "" : $" ({img.Notes})")}"));
+                parts.Add(VisionPart.FromImage(img.FilePath));
+            }
+            var userFeatures = shirt.Features.Where(f => f.CreatedByUser && !f.Archived).ToList();
+            if (userFeatures.Count > 0)
+                parts.Add(VisionPart.FromText("Features already recorded by a human examiner (do not repeat them):\n" +
+                    string.Join("\n", userFeatures.Select(f => $"- {f.Category} at {f.Region}: {f.Description}"))));
+
+            var zoomable = ordered.Select((img, i) => (Name: $"ref{i + 1}", img.FilePath)).ToDictionary(x => x.Name, x => x.FilePath);
+            var result = await vision.RequestAsync<FingerprintResult>(
+                "fingerprint", Prompts.Fingerprint, parts, Schemas.Fingerprint, options.Value.FingerprintEffort,
+                zoomable, options.Value.FingerprintMaxZooms, ct);
+            var fp = result.Value;
+
+            // Replace model-generated features; keep anything a person added or verified. Old features that earlier
+            // reports still refer to are archived rather than deleted, so those reports keep their detail.
+            var replaced = shirt.Features.Where(f => !f.CreatedByUser && !f.UserVerified && !f.Archived).ToList();
+            var replacedIds = replaced.Select(f => f.Id).ToList();
+            var stillReferenced = (await db.FeatureFindings
+                .Where(ff => ff.ShirtFeatureId != null && replacedIds.Contains(ff.ShirtFeatureId.Value))
+                .Select(ff => ff.ShirtFeatureId!.Value).Distinct().ToListAsync(ct)).ToHashSet();
+            foreach (var old in replaced)
+            {
+                if (stillReferenced.Contains(old.Id)) old.Archived = true;
+                else db.ShirtFeatures.Remove(old);
+            }
+
+            // If any box is out of range the model answered in pixels; keep the features but drop every box.
+            var useBoxes = !Boxes.LooksLikePixels(fp.Features.Select(x => (IReadOnlyList<int>?)x.Box));
+            foreach (var f in fp.Features)
+            {
+                var refImage = f.ReferencePhoto >= 1 && f.ReferencePhoto <= ordered.Count ? ordered[f.ReferencePhoto - 1] : null;
+                var box = refImage is null || !useBoxes ? null : Boxes.Format(f.Box);
+                shirt.Features.Add(new ShirtFeature
+                {
+                    Category = Enum.TryParse<FeatureCategory>(f.Category, out var c) ? c : FeatureCategory.Other,
+                    Permanence = Enum.TryParse<Permanence>(f.Permanence, out var p) ? p : Permanence.SemiPermanent,
+                    Region = Truncate(f.Region, 300),
+                    Description = f.Description,
+                    Distinctiveness = Math.Clamp(f.Distinctiveness, 1, 5),
+                    BestViews = string.Join(",", f.BestViews.Distinct()),
+                    RefImageId = box is null ? null : refImage!.Id,
+                    RefBox = box,
+                });
+            }
+
+            // Fill in any kit details the user left blank.
+            shirt.Club ??= Blank(fp.Kit.Club);
+            shirt.Season ??= Blank(fp.Kit.Season);
+            shirt.KitType ??= Blank(fp.Kit.KitType);
+            shirt.Manufacturer ??= Blank(fp.Kit.Manufacturer);
+            shirt.SquadNumber ??= Blank(fp.Kit.SquadNumber);
+            shirt.NameOnBack ??= Blank(fp.Kit.NameOnBack);
+
+            // What the photos actually show. Searching uses this, so a wrongly typed season or kit can't hide matches.
+            var k = fp.Kit;
+            shirt.ObservedKit = Truncate(string.Join(", ", new[]
+            {
+                string.Join(" ", new[] { Blank(k.Club), Blank(k.Season), Blank(k.KitType) }.Where(x => x is not null)),
+                Blank(k.Manufacturer) is { } m ? $"made by {m}" : null,
+                Blank(k.SquadNumber) is { } n ? $"number {n}" : null,
+                Blank(k.NameOnBack) is { } nb ? $"name {nb}" : null,
+            }.Where(x => !string.IsNullOrWhiteSpace(x))), 300);
+
+            // Where the logo, crest and sponsor are on the best front photo: comparisons zoom on these areas.
+            var lm = fp.FrontLandmarks;
+            var lmImage = lm is not null && lm.ReferencePhoto >= 1 && lm.ReferencePhoto <= ordered.Count ? ordered[lm.ReferencePhoto - 1] : null;
+            shirt.LandmarksJson = lmImage is null ? null : LandmarkSet.From(lmImage.Id, lm!.ManufacturerLogo, lm.Crest, lm.Sponsor)?.ToJson();
+
+            shirt.FingerprintSummary = fp.Summary +
+                (string.IsNullOrWhiteSpace(fp.PhotographyGaps) ? "" : "\n\nTo improve matching: " + fp.PhotographyGaps);
+            shirt.FingerprintStatus = FingerprintStatus.Ready;
+            shirt.FingerprintUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+            return (result.InputTokens, result.OutputTokens);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogError(ex, "Fingerprint failed for shirt {ShirtId}", shirtId);
+            shirt.FingerprintStatus = FingerprintStatus.Failed;
+            shirt.FingerprintError = ex.Message;
+            await db.SaveChangesAsync(CancellationToken.None);
+            throw;
+        }
+    }
+
+    public static string DescribeShirt(Shirt s)
+    {
+        var bits = new List<string>();
+        void Add(string label, string? v) { if (!string.IsNullOrWhiteSpace(v)) bits.Add($"{label}: {v}"); }
+        Add("Club", s.Club); Add("Season", s.Season); Add("Kit", s.KitType); Add("Manufacturer", s.Manufacturer);
+        Add("Player", s.PlayerName); Add("Squad number", s.SquadNumber); Add("Name on back", s.NameOnBack); Add("Notes", s.Notes);
+        var typed = bits.Count == 0 ? "Target shirt: no details supplied." : "Target shirt (details typed by the user). " + string.Join("; ", bits);
+        if (!string.IsNullOrWhiteSpace(s.ObservedKit))
+            typed += $"\nKit as identified from the reference photos: {s.ObservedKit}. " +
+                     "If the typed details disagree with the reference photos, trust the photos.";
+        var emphasis = MatchTargets.GuidanceFor(s.MatchOn).ToList();
+        if (emphasis.Count > 0)
+            typed += "\nThe examiner has asked you to pay particular attention to " + string.Join("; ", emphasis) +
+                     ". Look especially hard at these and make sure they are well covered, but still record every other identifying feature you find.";
+        return typed;
+    }
+
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) || s.Equals("unknown", StringComparison.OrdinalIgnoreCase) ? null : s.Trim();
+    private static string Truncate(string s, int n) => s.Length <= n ? s : s[..n];
+}

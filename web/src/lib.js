@@ -1,0 +1,176 @@
+import { Notify } from 'quasar'
+
+// Called when the API returns 401 mid-session (e.g. the cookie expired), set from main.js.
+let onUnauthorized = null
+export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn }
+
+async function request(method, url, body, isForm = false) {
+  const opts = { method, headers: {} }
+  if (body !== undefined) {
+    if (isForm) opts.body = body
+    else {
+      opts.headers['Content-Type'] = 'application/json'
+      opts.body = JSON.stringify(body)
+    }
+  }
+  const res = await fetch(url, opts)
+  if (res.status === 401 && onUnauthorized && !url.startsWith('/api/auth/')) {
+    onUnauthorized()
+    throw new Error('Not signed in')
+  }
+  if (!res.ok) {
+    let msg = `${res.status} ${res.statusText}`
+    try {
+      const text = await res.text()
+      try {
+        const j = JSON.parse(text)
+        msg = j.detail || j.title || text
+      } catch { if (text) msg = text }
+    } catch { /* ignore */ }
+    Notify.create({ type: 'negative', message: msg, timeout: 6000 })
+    throw new Error(msg)
+  }
+  if (res.status === 204) return null
+  const type = res.headers.get('content-type') || ''
+  return type.includes('json') ? res.json() : res.text()
+}
+
+export const api = {
+  get: (u) => request('GET', u),
+  post: (u, b) => request('POST', u, b),
+  put: (u, b) => request('PUT', u, b),
+  del: (u) => request('DELETE', u),
+  upload: (u, form) => request('POST', u, form, true),
+  putForm: (u, form) => request('PUT', u, form, true),
+}
+
+// Turns a paragraph into bullet points for PointList (used for reports written before they had bullet points).
+// Short sentences become a point on their own; long ones show their opening words, with the full sentence behind a click.
+export function toPoints(text) {
+  if (!text) return []
+  return text.split(/(?<=[.!?])\s+(?=[A-Z0-9“"(])/).map((s) => s.trim()).filter(Boolean).map((s) => {
+    if (s.length <= 130) return { point: s, detail: '' }
+    const cut = s.slice(0, 100)
+    const at = Math.max(cut.lastIndexOf(', '), cut.lastIndexOf('; '), cut.lastIndexOf(': '))
+    const lead = (at > 40 ? cut.slice(0, at) : cut.slice(0, cut.lastIndexOf(' '))).replace(/[,;:]$/, '')
+    return { point: `${lead}…`, detail: s }
+  })
+}
+
+// OK / Cancel buttons (with icons) for $q.dialog confirmations: $q.dialog({ title, ...dialogButtons('Delete', 'delete', 'negative') })
+export const dialogButtons = (label = 'OK', icon = 'check', color = 'primary') => ({
+  ok: { label, icon, color, unelevated: true },
+  cancel: { label: 'Cancel', icon: 'close', flat: true, color: 'grey-8' },
+})
+
+// A short name for a set of picked photos, from their top-level folders: "Season 24-25, Cup" / "Season 24-25 + 3 more folders".
+export const photoSetLabel = (photos) => {
+  const tops = [...new Set(photos.map((p) => p.top).filter(Boolean))]
+  return tops.length ? (tops.length <= 2 ? tops.join(', ') : `${tops[0]} + ${tops.length - 1} more folders`) : 'Uploaded photos'
+}
+
+// Uploads photos from MatchPhotoPicker ([{ file, path }]) as a new saved set, keeping "<folder>/<event>/<photo>" so
+// each sub-folder becomes an event, then indexes it. Sent in batches (by count and size) so big folders don't hit
+// request limits. onProgress(fraction, message). Returns the new library's { id, summary }.
+export async function uploadPhotoSet(name, photos, onProgress = () => {}) {
+  onProgress(0, 'Preparing…')
+  let id = null
+  try {
+    ;({ id } = await api.post('/api/libraries/upload/start', { name }))
+    const total = photos.reduce((n, p) => n + p.file.size, 0) || 1
+    let sent = 0
+    for (let i = 0; i < photos.length;) {
+      const fd = new FormData()
+      let bytes = 0, n = 0
+      while (i < photos.length && n < 50 && (n === 0 || bytes + photos[i].file.size <= 40_000_000)) {
+        fd.append('files', photos[i].file)
+        fd.append('paths', photos[i].path)
+        bytes += photos[i].file.size; n++; i++
+      }
+      onProgress(sent / total, `Uploading photos… ${i} of ${photos.length}`)
+      await api.upload(`/api/libraries/${id}/files`, fd)
+      sent += bytes
+      onProgress(sent / total, `Uploading photos… ${i} of ${photos.length}`)
+    }
+    onProgress(1, 'Indexing photos and events…')
+    const summary = await api.post(`/api/libraries/${id}/index`)
+    return { id, summary }
+  } catch (e) {
+    // Don't leave a half-uploaded set behind.
+    if (id) api.del(`/api/libraries/${id}`).catch(() => {})
+    throw e
+  }
+}
+
+export const categories = ['NamePlacement', 'NumberPlacement', 'LetteringDefect', 'BadgeOrCrest', 'SponsorPrint', 'SleevePatch',
+  'PatternAlignment', 'SeamOrStitching', 'Crease', 'MudOrStain', 'DamageOrRepair', 'FabricWear', 'CollarOrCuff', 'Other']
+  .sort((a, b) => a.localeCompare(b))
+export const permanences = ['Permanent', 'SemiPermanent', 'MatchSpecific'].sort((a, b) => a.localeCompare(b))
+export const views = ['Front', 'Back', 'Left', 'Right', 'Sleeve', 'Collar'].sort((a, b) => a.localeCompare(b))
+
+// Kit types offered in the shirt form (the field still accepts free text for anything unusual).
+export const kitTypes = ['Home', 'Away', 'Third', 'Goalkeeper'].sort((a, b) => a.localeCompare(b))
+
+// Kit manufacturers (the field still accepts free text for anything not listed).
+export const manufacturers = [
+  'Nike', 'adidas', 'Puma', 'Umbro', 'Castore', 'New Balance', 'Hummel', 'Macron', 'Kappa', 'Joma',
+  'Erreà', 'Le Coq Sportif', 'Mizuno', 'Under Armour', 'Kelme', 'Lotto', 'Diadora', 'Uhlsport', 'Jako',
+  'Admiral', 'Canterbury', 'Craft', 'Capelli Sport', 'Meyba', 'Luanvi', 'Givova', 'Acerbis', 'Saller',
+  'Patrick', 'Legea', "O'Neills", 'Hind', 'Robey',
+].sort((a, b) => a.localeCompare(b))
+
+// The last 30 seasons, newest first, as "2026/27". A season is taken to start in July.
+export const seasons = (() => {
+  const now = new Date()
+  const startYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1
+  return Array.from({ length: 30 }, (_, i) => {
+    const y = startYear - i
+    return `${y}/${String((y + 1) % 100).padStart(2, '0')}`
+  })
+})()
+
+// What the analyser should concentrate on when fingerprinting a shirt (optional emphasis hints).
+// Keys must stay in step with Wornprint.Core.MatchTargets on the backend.
+export const matchTargets = [
+  { value: 'patterns', label: 'Patterns on shirt' },
+  { value: 'badgeSponsor', label: 'Alignment of badge & sponsor' },
+  { value: 'namesetNumbers', label: 'Alignment of namesets & numbers' },
+  { value: 'mud', label: 'Mud & stains' },
+  { value: 'creases', label: 'Creases & folds' },
+  { value: 'pressFlaws', label: 'Heat-press & lettering flaws' },
+  { value: 'patches', label: 'Sleeve patches' },
+  { value: 'stitching', label: 'Stitching & seams' },
+  { value: 'damage', label: 'Damage & repairs' },
+  { value: 'wear', label: 'Fabric wear & pilling' },
+  { value: 'collar', label: 'Collar & cuffs' },
+].sort((a, b) => a.label.localeCompare(b.label))
+
+export const verdictColor = (v) => ({ Match: 'primary', ProbableMatch: 'positive', Inconclusive: 'grey-7', NotMatch: 'negative' }[v] || 'grey')
+export const verdictLabel = (v) => ({ Match: 'Match', ProbableMatch: 'Probable match', Inconclusive: 'Inconclusive', NotMatch: 'Not a match' }[v] || v)
+export const resultColor = (r) => ({ Consistent: 'positive', Inconsistent: 'negative', NotVisible: 'grey-6' }[r] || 'grey')
+export const confidenceColor = (c) => ({ Confirmed: 'primary', Strong: 'positive', Moderate: 'teal-7', Weak: 'grey-7', Excluded: 'negative' }[c] || 'grey')
+export const splitWords = (s) => (s || '').replace(/([a-z])([A-Z])/g, '$1 $2')
+export const fmtDate = (d) => d ? new Date(d).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : ''
+
+// Feature boxes are stored as 'x,y,w,h' in thousandths of the image size.
+export const parseBox = (s) => {
+  if (!s) return null
+  const v = String(s).split(',').map(Number)
+  return v.length === 4 && v.every(Number.isFinite) ? v : null
+}
+
+// Names the browser tab: "Shirts · Testimonial".
+export const setTabTitle = (t) => { document.title = t ? `${t} · Testimonial` : "Testimonial — Every Shirt's Testimonial" }
+
+/** Fetches an image as a data URL, so it can be stored inside a report and the PDFs never depend on the original later. */
+export async function imageDataUrl(url) {
+  const res = await fetch(url, { cache: 'no-cache' })
+  if (!res.ok) throw new Error(`Couldn't load the image (${res.status})`)
+  const blob = await res.blob()
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
+    r.readAsDataURL(blob)
+  })
+}

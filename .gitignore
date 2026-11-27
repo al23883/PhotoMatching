@@ -1,0 +1,8 @@
+bin/
+obj/
+node_modules/
+src/Wornprint.Api/wwwroot/
+src/Wornprint.Api/App_Data/
+*.user
+.vs/
+appsettings.Local.json

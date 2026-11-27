@@ -1,0 +1,101 @@
+import { reactive } from 'vue'
+import { api } from './lib.js'
+
+// Current signed-in user: { id, email, displayName, isAdmin, currentCompanyId, companies: [{ id, name, role, isCurrent }] } or null.
+export const auth = reactive({ user: null, ready: false })
+
+export async function loadMe() {
+  // Raw fetch so a 401 (not signed in) doesn't pop an error toast on startup.
+  try {
+    const res = await fetch('/api/auth/me')
+    auth.user = res.ok ? await res.json() : null
+  } catch {
+    auth.user = null
+  }
+  auth.ready = true
+  return auth.user
+}
+
+// An error with a friendly message, and a `kind` the sign-in pages can react to.
+class AuthError extends Error {
+  constructor(kind, message) { super(message); this.kind = kind }
+}
+const OFFLINE = 'We couldn’t reach Testimonial. Check your internet connection and try again.'
+const SERVER = 'Something went wrong on our side. Please try again in a moment.'
+
+async function post(url, body) {
+  let res
+  try {
+    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  } catch {
+    throw new AuthError('offline', OFFLINE)
+  }
+  if (res.status >= 500) throw new AuthError('server', SERVER)
+  if (!res.ok) throw new AuthError(res.status === 401 ? 'credentials' : 'invalid', (await res.text()) || '')
+  return res.json()
+}
+
+export async function login(email, password, rememberMe = true) {
+  try {
+    auth.user = await post('/api/auth/login', { email: email.trim(), password, rememberMe })
+  } catch (e) {
+    if (e.kind === 'credentials' || e.kind === 'invalid')
+      throw new AuthError('credentials', 'That email and password don’t match an account. Check for typos (passwords are case-sensitive), or create an account if you’re new.')
+    throw e
+  }
+  return auth.user
+}
+
+// Turns the server's account-creation errors into plain English.
+function friendlyRegisterError(text) {
+  if (/already taken/i.test(text)) return { field: 'email', message: 'There’s already an account with this email. Sign in instead?' }
+  if (/email.*invalid/i.test(text)) return { field: 'email', message: 'That doesn’t look like a valid email address.' }
+  if (/password/i.test(text)) return { field: 'password', message: 'That password isn’t strong enough. Use at least 8 characters, with a lowercase letter and a number.' }
+  return { field: null, message: text || 'We couldn’t create your account. Please check your details and try again.' }
+}
+
+export async function register(email, password, displayName, companyName = '') {
+  try {
+    auth.user = await post('/api/auth/register', { email: email.trim(), password, displayName: displayName.trim(), companyName: companyName.trim() })
+  } catch (e) {
+    if (e.kind !== 'invalid') throw e
+    const f = friendlyRegisterError(e.message)
+    const err = new AuthError(f.field === 'email' && /already/.test(f.message) ? 'exists' : 'invalid', f.message)
+    err.field = f.field
+    throw err
+  }
+  return auth.user
+}
+
+// Live checks for the sign-up password, matching the server's rules (8+ characters, a lowercase letter, a number).
+export const passwordRules = [
+  { key: 'length', label: '8+ characters', test: (p) => p.length >= 8 },
+  { key: 'lower', label: 'A lowercase letter', test: (p) => /[a-z]/.test(p) },
+  { key: 'digit', label: 'A number', test: (p) => /\d/.test(p) },
+]
+export const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim())
+
+export async function logout() {
+  try { await api.post('/api/auth/logout') } catch { /* ignore */ }
+  auth.user = null
+}
+
+// ---- Companies ----
+/** The company the user is working in ({ id, name, role, hasLogo, logoVersion, primaryColor }), or null. */
+export const currentCompany = () => auth.user?.companies?.find((c) => c.id === auth.user.currentCompanyId) || null
+/** True when the user can change a company's branding and members (its owners and admins, and site admins). */
+export const canManageCompany = (c = currentCompany()) => !!c && (c.role === 'Owner' || c.role === 'Admin' || !!auth.user?.isAdmin)
+
+/** Re-reads the user (and their companies) from the server, e.g. after a company is renamed or its logo changes. */
+export async function refreshMe() {
+  const res = await fetch('/api/auth/me')
+  if (res.ok) auth.user = await res.json()
+  return auth.user
+}
+
+/** Switches the company the user is working in. Lists of shirts, libraries and reports then show that company's. */
+export async function switchCompany(id) {
+  const companies = await api.post(`/api/companies/${id}/switch`)
+  auth.user = { ...auth.user, currentCompanyId: id, companies }
+  return auth.user
+}

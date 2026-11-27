@@ -1,0 +1,73 @@
+import { createApp } from 'vue'
+import { createRouter, createWebHistory } from 'vue-router'
+import { Quasar, Dialog, Notify } from 'quasar'
+import '@fontsource-variable/plus-jakarta-sans'
+import '@fontsource-variable/inter'
+import '@fontsource/barlow-condensed/600.css'
+import '@fontsource/barlow-condensed/700.css'
+import '@fontsource/barlow-condensed/800.css'
+import '@fontsource/jetbrains-mono/400.css'
+import '@quasar/extras/material-icons/material-icons.css'
+import 'quasar/src/css/index.sass'
+import './app.sass'
+import App from './App.vue'
+import ShirtsPage from './pages/ShirtsPage.vue'
+import ShirtPage from './pages/ShirtPage.vue'
+import LibrariesPage from './pages/LibrariesPage.vue'
+import RunsPage from './pages/RunsPage.vue'
+import RunPage from './pages/RunPage.vue'
+import LoginPage from './pages/LoginPage.vue'
+import SignupPage from './pages/SignupPage.vue'
+import AdminPage from './pages/AdminPage.vue'
+import ReportBuilderPage from './pages/ReportBuilderPage.vue'
+import CertificatePage from './pages/CertificatePage.vue'
+import ProfilePage from './pages/ProfilePage.vue'
+import CompanyPage from './pages/CompanyPage.vue'
+import Breadcrumbs from './components/Breadcrumbs.vue'
+import { auth, loadMe } from './auth.js'
+import { loadLookups } from './lookups.js'
+import { setUnauthorizedHandler, setTabTitle } from './lib.js'
+import PageHeader from './components/PageHeader.vue'
+import EmptyState from './components/EmptyState.vue'
+import PageSkeleton from './components/PageSkeleton.vue'
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/login', component: LoginPage, meta: { public: true, title: 'Sign In' } },
+    { path: '/signup', component: SignupPage, meta: { public: true, title: 'Create Your Account' } },
+    { path: '/admin', component: AdminPage, meta: { admin: true, title: 'Admin' } },
+    { path: '/', component: ShirtsPage, meta: { title: 'Shirts' } },
+    { path: '/shirts/:id', component: ShirtPage, props: true, meta: { title: 'Shirt' } },
+    { path: '/libraries', component: LibrariesPage, meta: { title: 'Photo Libraries' } },
+    { path: '/runs', component: RunsPage, meta: { title: 'Reports' } },
+    { path: '/runs/:id', component: RunPage, props: true, meta: { title: 'Report' } },
+    { path: '/runs/:id/builder', component: ReportBuilderPage, props: true, meta: { title: 'Report Builder' } },
+    { path: '/runs/:id/certificate', component: CertificatePage, props: true, meta: { title: 'Certificate' } },
+    { path: '/profile', component: ProfilePage, meta: { title: 'My Profile' } },
+    { path: '/company/:id', component: CompanyPage, props: true, meta: { title: 'Company Settings' } },
+  ],
+  scrollBehavior: () => ({ top: 0 }),
+})
+
+// Auth guard: load the user once, gate private and admin routes.
+router.beforeEach(async (to) => {
+  if (!auth.ready) await loadMe()
+  if (to.meta.public) return auth.user && (to.path === '/login' || to.path === '/signup') ? '/' : true
+  if (!auth.user) return { path: '/login', query: { redirect: to.fullPath } }
+  if (to.meta.admin && !auth.user.isAdmin) return '/'
+  loadLookups().catch(() => {})
+  return true
+})
+// Name the tab straight away; pages with their own header refine it once their data loads.
+router.afterEach((to) => setTabTitle(to.meta.title))
+setUnauthorizedHandler(() => { auth.user = null; if (router.currentRoute.value.path !== '/login') router.push('/login') })
+
+createApp(App)
+  .component('Breadcrumbs', Breadcrumbs)
+  .component('PageHeader', PageHeader)
+  .component('EmptyState', EmptyState)
+  .component('PageSkeleton', PageSkeleton)
+  .use(router)
+  .use(Quasar, { plugins: { Dialog, Notify }, config: { dark: true } })
+  .mount('#app')

@@ -1,0 +1,523 @@
+<template>
+  <div class="page" v-if="shirt">
+    <Breadcrumbs :items="[{ label: 'Shirts', to: '/' }, { label: shirt.title || `Shirt #${shirt.id}` }]" />
+    <PageHeader back="/" eyebrow="Shirt" icon="checkroom" :title="shirt.title || `Shirt #${shirt.id}`"
+      :subtitle="[shirt.club, shirt.season, shirt.kitType, shirt.playerName, shirt.squadNumber && `#${shirt.squadNumber}`].filter(Boolean).join(' · ') || 'Add the shirt’s details and photos, then search for the games it was worn in.'">
+      <q-btn flat color="negative" icon="delete" label="Delete" @click="remove" />
+      <q-btn color="primary" unelevated icon="photo_library" label="Goto Library" @click="runDialog = true" :disable="!shirt.images.length">
+        <q-tooltip v-if="!shirt.images.length">Add photos of the shirt first</q-tooltip>
+      </q-btn>
+    </PageHeader>
+
+    <div class="row q-col-gutter-md">
+      <!-- Details -->
+      <div class="col-12 col-md-4">
+        <q-card>
+          <q-card-section class="text-subtitle1 text-weight-medium">Shirt Details</q-card-section>
+          <q-card-section class="q-pt-none wp-edit-fields">
+            <q-input dense outlined class="wp-field" v-model="form.title" label="Title" />
+            <q-select dense outlined class="wp-field" v-model="form.club" label="Club"
+              use-input input-debounce="0" :options="clubOptions" @filter="filterClubs"
+              new-value-mode="add-unique" fill-input hide-selected clearable>
+              <template #prepend><ClubSwatch v-if="form.club" :club="form.club" :size="14" /></template>
+              <template #option="scope">
+                <q-item v-bind="scope.itemProps">
+                  <q-item-section avatar style="min-width: 0"><ClubSwatch :club="scope.opt" /></q-item-section>
+                  <q-item-section>{{ scope.opt }}</q-item-section>
+                </q-item>
+              </template>
+            </q-select>
+            <div class="row q-col-gutter-sm">
+              <q-select class="col-6 wp-field" dense outlined v-model="form.season" label="Season" :options="seasons" clearable options-dense />
+              <q-select class="col-6 wp-field" dense outlined v-model="form.kitType" label="Kit" :options="lookups.kitTypes" clearable />
+            </div>
+            <q-select dense outlined class="wp-field" v-model="form.manufacturer" label="Manufacturer"
+              use-input input-debounce="0" :options="mfrOptions" @filter="filterMfr"
+              new-value-mode="add-unique" fill-input hide-selected clearable />
+            <div class="row q-col-gutter-sm">
+              <q-input class="col-6 wp-field" dense outlined v-model="form.playerName" label="Player" />
+              <q-input class="col-6 wp-field" dense outlined v-model="form.squadNumber" label="Squad Number" />
+            </div>
+            <q-input dense outlined class="wp-field" v-model="form.nameOnBack" label="Name On Back" />
+            <q-input dense outlined class="wp-field" v-model="form.notes" label="Notes / Provenance" type="textarea" autogrow />
+            <q-select dense outlined class="wp-field" v-model="form.matchOn" :options="matchTargets"
+              multiple emit-value map-options use-chips options-dense label="What To Match On">
+              <template #selected-item="scope">
+                <q-chip dense removable color="primary" text-color="white" class="wp-match-chip"
+                  @remove="scope.removeAtIndex(scope.index)">{{ scope.opt.label }}</q-chip>
+              </template>
+            </q-select>
+            <div class="text-caption text-grey-5">Optional emphasis. Re-analyse after changing this to apply it.</div>
+          </q-card-section>
+          <q-card-actions align="right"><q-btn flat color="primary" icon="save" label="Save Details" @click="save" /></q-card-actions>
+        </q-card>
+      </div>
+
+      <!-- Reference photos -->
+      <div class="col-12 col-md-8">
+        <q-card>
+          <q-card-section class="row items-center">
+            <div class="text-subtitle1 text-weight-medium">Reference Photos</div>
+            <q-space />
+            <q-select dense outlined v-model="uploadView" :options="views" label="View" style="width: 120px" class="q-mr-sm" />
+            <q-btn color="primary" unelevated icon="upload" label="Add Photos" @click="fileInput.click()" :loading="uploading" />
+            <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="queuePhotos" />
+          </q-card-section>
+          <q-card-section class="q-pt-none">
+            <!-- Chosen photos wait here so they can be cropped before they're uploaded -->
+            <div v-if="pending.length" class="wp-pending">
+              <div class="row items-center q-mb-sm">
+                <q-icon name="schedule_send" color="primary" size="20px" class="q-mr-sm" />
+                <div class="text-weight-bold">Ready To Upload ({{ pending.length }})</div>
+                <div class="text-caption text-grey-5 q-ml-sm gt-xs">Crop any of them first if you like: just the shirt, without the background.</div>
+                <q-space />
+                <q-btn flat dense no-caps icon="close" label="Cancel" class="q-mr-xs" :disable="uploading" @click="clearPending" />
+                <q-btn color="primary" unelevated dense no-caps icon="upload" class="q-px-md" :loading="uploading"
+                  :label="`Upload ${pending.length} Photo${pending.length === 1 ? '' : 's'}`" @click="uploadPending" />
+              </div>
+              <div class="wp-pending-grid">
+                <div v-for="(p, i) in pending" :key="p.key" class="wp-pending-item">
+                  <img :src="p.url" alt="" @click="cropIndex = i" />
+                  <q-badge v-if="p.cropped" color="primary" label="Cropped" class="wp-pending-badge" />
+                  <div class="wp-pending-actions">
+                    <q-select v-model="p.view" :options="views" dense borderless options-dense class="wp-pending-view" />
+                    <q-btn flat dense round size="sm" icon="crop" @click="cropIndex = i"><q-tooltip>Crop</q-tooltip></q-btn>
+                    <q-btn flat dense round size="sm" icon="close" color="negative" @click="removePending(i)"><q-tooltip>Don't Upload This One</q-tooltip></q-btn>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- Crop or rotate a photo that's already uploaded: the server applies it and moves the detail boxes too -->
+            <PhotoCropper :file="editing?.file || null" title="Crop Or Rotate This Photo" geometry-only :note="editing?.note"
+              @done="(_, g) => saveEdit(g)" @cancel="editing = null" />
+            <PhotoCropper :file="cropIndex !== null ? pending[cropIndex]?.file : null" title="Crop Shirt Photo"
+              @done="cropped" @cancel="cropIndex = null" />
+
+            <div class="text-caption text-grey-5 q-mb-sm">
+              Best results: sharp, evenly lit photos of the front, back, both sides and close-ups of the name, number, badge,
+              sponsor and any marks. Photograph the shirt flat and, if possible, on a mannequin too (closer to how it looks when worn).
+            </div>
+            <div class="row q-col-gutter-sm">
+              <div v-for="(img, i) in shirt.images" :key="img.id" class="col-6 col-sm-4 col-md-3">
+                <div class="wp-photo-tile cursor-pointer" style="position: relative" @click="viewerIndex = i">
+                  <q-badge v-if="img.id === defaultImageId" color="primary" label="Thumbnail" style="position: absolute; top: 6px; left: 6px; z-index: 1" />
+                  <!-- contain, not cover: the whole photo is shown at its own aspect ratio -->
+                  <q-img :src="`/api/shirt-images/${img.id}/file${ver(img.id)}`" ratio="1" fit="contain" class="wp-photo-tile-img" />
+                  <div class="row items-center q-px-sm q-py-xs">
+                    <span class="text-caption text-weight-medium">{{ img.view }}</span>
+                    <q-space />
+                    <q-btn flat dense round size="sm" :icon="img.id === defaultImageId ? 'star' : 'star_border'"
+                      :color="img.id === defaultImageId ? 'primary' : 'grey-7'" @click.stop="makeDefault(img)">
+                      <q-tooltip>{{ img.id === defaultImageId ? 'This photo is the shirt’s thumbnail' : 'Use as the shirt’s thumbnail' }}</q-tooltip>
+                    </q-btn>
+                    <q-btn flat dense round size="sm" icon="crop" color="grey-7" :loading="editingId === img.id" @click.stop="startEdit(img)">
+                      <q-tooltip>Crop or rotate this photo</q-tooltip>
+                    </q-btn>
+                    <q-btn flat dense round size="sm" icon="close" @click.stop="removeImage(img)"><q-tooltip>Remove photo</q-tooltip></q-btn>
+                  </div>
+                </div>
+              </div>
+              <div v-if="!shirt.images.length" class="col-12 text-grey-6 q-pa-lg text-center">No photos yet.</div>
+            </div>
+          </q-card-section>
+        </q-card>
+      </div>
+
+      <!-- Identifying details -->
+      <div class="col-12">
+        <q-card>
+          <q-card-section class="row items-center">
+            <div>
+              <div class="text-subtitle1 text-weight-medium">What Identifies This Shirt</div>
+              <div class="text-caption text-grey-5">
+                The details that identify this individual shirt. Permanent ones (name/number placement, pattern
+                alignment, heat-press flaws) carry the most weight. Edit, verify or add your own — verified and manual
+                details are kept when the shirt is re-analysed. This happens automatically when you find matches.
+              </div>
+            </div>
+            <q-space />
+            <q-btn flat icon="add" label="Add Detail" @click="editFeature()" class="q-mr-sm" />
+            <q-btn outline color="primary" icon="auto_awesome" :label="shirt.fingerprintStatus === 'Ready' ? 'Re-Analyse' : 'Analyse Shirt'"
+                   :loading="building" :disable="!shirt.images.length" @click="buildFingerprint" />
+          </q-card-section>
+          <q-card-section v-if="shirt.fingerprintError" class="q-pt-none text-negative">{{ shirt.fingerprintError }}</q-card-section>
+          <q-card-section v-if="shirt.observedKit" class="q-pt-none">
+            <div class="wp-panel rounded-borders q-pa-sm text-body2">
+              <q-icon name="visibility" class="q-mr-xs" /><b>Kit seen in the photos:</b> {{ shirt.observedKit }}
+              <div class="text-caption text-grey-5">Searches use this. If it disagrees with the details you typed, the photos win.</div>
+            </div>
+          </q-card-section>
+          <q-card-section v-if="shirt.fingerprintSummary" class="q-pt-none pre-wrap text-body2">{{ shirt.fingerprintSummary }}</q-card-section>
+          <q-table flat class="wp-table" :rows="shirt.features" :columns="featureColumns" row-key="id" :pagination="{ rowsPerPage: 10 }" :rows-per-page-options="[10, 25, 50, 0]"
+                   no-data-label="No details yet — analyse the shirt or add them by hand.">
+            <template #body-cell-permanence="p">
+              <q-td :props="p"><q-badge :color="permColor(p.value)">{{ splitWords(p.value) }}</q-badge></q-td>
+            </template>
+            <template #body-cell-distinctiveness="p">
+              <q-td :props="p"><q-rating :model-value="p.value" readonly size="14px" :max="5" color="primary" /></q-td>
+            </template>
+            <template #body-cell-description="p">
+              <q-td :props="p" style="white-space: normal; min-width: 320px" :class="{ 'text-strike text-grey-6': p.row.disabled }">
+                {{ p.value }}
+                <q-icon v-if="p.row.userVerified" name="verified" color="positive" class="q-ml-xs"><q-tooltip>Verified by examiner</q-tooltip></q-icon>
+                <q-icon v-if="p.row.createdByUser" name="person" color="info" class="q-ml-xs"><q-tooltip>Added by hand</q-tooltip></q-icon>
+              </q-td>
+            </template>
+            <template #body-cell-actions="p">
+              <q-td :props="p" style="white-space: nowrap">
+                <q-btn v-if="p.row.refImageId && p.row.refBox" flat dense round icon="center_focus_strong" size="sm" @click="locate(p.row)">
+                  <q-tooltip>Show on the reference photo</q-tooltip>
+                </q-btn>
+                <q-btn flat dense round icon="edit" size="sm" @click="editFeature(p.row)" />
+              </q-td>
+            </template>
+          </q-table>
+        </q-card>
+      </div>
+    </div>
+
+    <!-- Feature edit dialog -->
+    <q-dialog v-model="featureDialog">
+      <q-card style="min-width: 480px">
+        <q-card-section class="text-h6">{{ featureForm.id ? `Feature #${featureForm.id}` : 'New Feature' }}</q-card-section>
+        <q-card-section class="q-gutter-sm">
+          <div class="row q-col-gutter-sm">
+            <q-select class="col-6" v-model="featureForm.category" :options="categories" label="Category" :option-label="splitWords" />
+            <q-select class="col-6" v-model="featureForm.permanence" :options="permanences" label="Permanence" :option-label="splitWords" />
+          </div>
+          <q-input v-model="featureForm.region" label="Where (Relative To Seams, Collar, Lettering...)" />
+          <q-input v-model="featureForm.description" label="What" type="textarea" autogrow />
+          <div>
+            <div class="text-caption">Distinctiveness (1 = every shirt of this kit has it, 5 = unique to this shirt)</div>
+            <q-rating v-model="featureForm.distinctiveness" :max="5" size="24px" color="primary" />
+          </div>
+          <q-select v-model="featureForm.bestViewsList" :options="views" multiple label="Visible From" />
+          <q-toggle v-model="featureForm.userVerified" label="Verified By Examiner" />
+          <q-toggle v-model="featureForm.disabled" label="Exclude From Matching" />
+        </q-card-section>
+        <q-card-actions>
+          <q-btn v-if="featureForm.id" flat color="negative" icon="delete" label="Delete" @click="deleteFeature" />
+          <q-space />
+          <q-btn flat icon="close" label="Cancel" v-close-popup />
+          <q-btn color="primary" unelevated icon="save" label="Save" @click="saveFeature" :disable="!featureForm.description" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- Find matches dialog -->
+    <q-dialog v-model="runDialog">
+      <q-card class="wp-form-card" style="width: 560px; max-width: 94vw">
+        <div class="wp-form-head">
+          <div>
+            <div class="wp-form-title">Goto Library</div>
+            <div class="wp-form-sub">Give us the match photos to search. We'll read the shirt and check every candidate for you.</div>
+          </div>
+          <q-btn flat round dense icon="close" class="wp-form-close" v-close-popup />
+        </div>
+
+        <q-card-section class="wp-form-body">
+          <q-btn-toggle v-model="source" spread no-caps unelevated toggle-color="primary" color="white" text-color="grey-7"
+            class="wp-view-toggle q-mb-md" :options="[
+              { label: 'Upload Your Own Photos', value: 'upload', icon: 'cloud_upload' },
+              { label: 'Use A Saved Set', value: 'existing', icon: 'photo_library' }]" />
+
+          <div v-if="source === 'upload'">
+            <MatchPhotoPicker v-model="matchFiles" />
+            <div v-if="uploadProgress !== null" class="q-mt-md">
+              <div class="text-caption text-grey-7 q-mb-xs">{{ uploadStage }}</div>
+              <q-linear-progress :value="uploadProgress" color="primary" rounded size="8px" />
+            </div>
+          </div>
+          <div v-else>
+            <q-select class="wp-field" outlined v-model="libraryId" :options="libraries" option-value="id" option-label="name"
+              emit-value map-options label="Saved Photo Set" />
+            <div v-if="!libraries.length" class="text-caption text-grey-5 q-mt-sm">
+              No saved sets yet — switch to “Upload your own photos”.
+            </div>
+          </div>
+
+          <q-expansion-item dense dense-toggle icon="tune" label="Advanced" class="q-mt-md wp-panel rounded-borders">
+            <div class="q-pa-sm">
+              <q-toggle v-model="economy" color="primary" label="Economy Mode (On By Default)" />
+              <div class="text-caption text-grey-5 q-ml-sm">
+                {{ economy ? 'Cheaper batch processing; can take minutes to a few hours, good for overnight runs.' : 'Full analysis of every candidate, results in minutes. Best for most sets.' }}
+              </div>
+            </div>
+          </q-expansion-item>
+        </q-card-section>
+
+        <div class="wp-form-actions">
+          <q-btn flat icon="close" label="Cancel" v-close-popup />
+          <q-btn color="primary" unelevated icon="play_arrow" :label="starting ? 'Starting…' : 'Start Analysis'"
+            :loading="starting" :disable="source === 'upload' ? !matchFiles.length : !libraryId" @click="startRun" />
+        </div>
+      </q-card>
+    </q-dialog>
+
+    <PhotoViewer :photos="viewerPhotos" v-model:index="viewerIndex" />
+  </div>
+  <PageSkeleton v-else />
+</template>
+
+<script setup>
+import { ref, computed, watch, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { useQuasar } from 'quasar'
+import { api, categories, permanences, views, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons } from '../lib.js'
+import { lookups } from '../lookups.js'
+import ClubSwatch from '../components/ClubSwatch.vue'
+import PhotoViewer from '../components/PhotoViewer.vue'
+import MatchPhotoPicker from '../components/MatchPhotoPicker.vue'
+import PhotoCropper from '../components/PhotoCropper.vue'
+
+const props = defineProps({ id: String })
+const router = useRouter()
+const route = useRoute()
+const $q = useQuasar()
+
+const shirt = ref(null)
+const form = ref({})
+const clubOptions = ref([])
+function filterClubs(val, update) {
+  update(() => {
+    const n = (val || '').toLowerCase()
+    clubOptions.value = n ? lookups.clubs.filter((c) => c.toLowerCase().includes(n)) : lookups.clubs
+  })
+}
+const mfrOptions = ref([])
+function filterMfr(val, update) {
+  update(() => {
+    const n = (val || '').toLowerCase()
+    mfrOptions.value = n ? lookups.manufacturers.filter((m) => m.toLowerCase().includes(n)) : lookups.manufacturers
+  })
+}
+const uploadView = ref('Front')
+const fileInput = ref(null)
+const uploading = ref(false)
+const building = ref(false)
+const viewerIndex = ref(null)
+// When set, the viewer highlights this feature: the photo it's on gets its box (spotlit), other features faint.
+const located = ref(null)
+const viewerPhotos = computed(() => (shirt.value?.images ?? []).map((img) => ({
+  src: `/api/shirt-images/${img.id}/file${ver(img.id)}`,
+  title: located.value ? `#${located.value.id} ${splitWords(located.value.category)} · ${img.view} view` : `${img.view} view`,
+  subtitle: located.value ? located.value.description : img.originalFileName,
+  boxes: located.value
+    ? shirt.value.features.filter((f) => f.refImageId === img.id && parseBox(f.refBox)).map((f) => ({
+        key: f.id, label: `#${f.id}`, box: parseBox(f.refBox), tone: 'ref', active: f.id === located.value.id, tooltip: f.description,
+      }))
+    : [],
+})))
+function locate(feature) {
+  located.value = feature
+  viewerIndex.value = shirt.value.images.findIndex((i) => i.id === feature.refImageId)
+}
+watch(viewerIndex, (i) => { if (i === null) located.value = null })
+const featureDialog = ref(false)
+const featureForm = ref({})
+const runDialog = ref(false)
+const libraries = ref([])
+const libraryId = ref(null)
+const economy = ref(true) // economy mode is on by default
+const source = ref('upload')
+const matchFiles = ref([]) // [{ file, path, top, event }] from MatchPhotoPicker
+const starting = ref(false)
+const uploadProgress = ref(null)
+const uploadStage = ref('')
+
+const featureColumns = [
+  { name: 'id', label: '#', field: 'id', align: 'left' },
+  { name: 'category', label: 'Category', field: 'category', align: 'left', format: splitWords },
+  { name: 'permanence', label: 'Permanence', field: 'permanence', align: 'left' },
+  { name: 'distinctiveness', label: 'Distinctive', field: 'distinctiveness', align: 'left' },
+  { name: 'region', label: 'Where', field: 'region', align: 'left', style: 'white-space: normal; max-width: 220px' },
+  { name: 'description', label: 'What', field: 'description', align: 'left' },
+  { name: 'bestViews', label: 'Views', field: 'bestViews', align: 'left' },
+  { name: 'actions', label: '', field: 'id' },
+]
+const permColor = (p) => ({ Permanent: 'primary', SemiPermanent: 'info', MatchSpecific: 'teal-7' }[p])
+
+async function load() {
+  shirt.value = await api.get(`/api/shirts/${props.id}`)
+  const s = shirt.value
+  form.value = { title: s.title, club: s.club, season: s.season, kitType: s.kitType, manufacturer: s.manufacturer,
+    playerName: s.playerName, squadNumber: s.squadNumber, nameOnBack: s.nameOnBack, notes: s.notes, matchOn: s.matchOn || [] }
+}
+
+async function save() {
+  await api.put(`/api/shirts/${props.id}`, form.value)
+  $q.notify({ type: 'positive', message: 'Saved' })
+  await load()
+}
+
+// ---- Adding photos: choose, optionally crop each one, then upload ----
+const pending = ref([]) // [{ key, file, url, view, cropped }]
+const cropIndex = ref(null)
+function queuePhotos(e) {
+  for (const file of e.target.files) {
+    if (!file.type.startsWith('image/')) continue
+    pending.value.push({ key: `${file.name}-${file.size}-${Math.random()}`, file, url: URL.createObjectURL(file), view: uploadView.value, cropped: false })
+  }
+  e.target.value = ''
+  // A single photo goes straight to cropping; several can be cropped one by one from the strip.
+  if (pending.value.length === 1) cropIndex.value = 0
+}
+function cropped(file) {
+  const p = pending.value[cropIndex.value]
+  if (p && file !== p.file) {
+    URL.revokeObjectURL(p.url)
+    Object.assign(p, { file, url: URL.createObjectURL(file), cropped: true })
+  }
+  cropIndex.value = null
+}
+function removePending(i) {
+  URL.revokeObjectURL(pending.value[i].url)
+  pending.value.splice(i, 1)
+}
+function clearPending() {
+  pending.value.forEach((p) => URL.revokeObjectURL(p.url))
+  pending.value = []
+}
+// ---- Crop or rotate a photo that's already uploaded ----
+const versions = ref({}) // image id -> bumped after an edit, so the new photo is fetched
+const ver = (id) => (versions.value[id] ? `?v=${versions.value[id]}` : '')
+const editing = ref(null) // { img, file, note }
+const editingId = ref(null)
+async function startEdit(img) {
+  editingId.value = img.id
+  try {
+    const res = await fetch(`/api/shirt-images/${img.id}/file${ver(img.id)}`)
+    if (!res.ok) throw new Error()
+    const blob = await res.blob()
+    const pinned = shirt.value.features.filter((f) => f.refImageId === img.id && f.refBox).length
+    editing.value = {
+      img,
+      file: new File([blob], img.originalFileName || 'photo.jpg', { type: blob.type }),
+      note: pinned
+        ? `${pinned} detail${pinned === 1 ? ' is' : 's are'} marked on this photo. They’ll be moved to match your crop; any you crop out lose their highlight box (the details themselves are kept).`
+        : 'The original photo is kept as a backup.',
+    }
+  } catch {
+    $q.notify({ type: 'negative', message: 'That photo couldn’t be opened. Please try again.' })
+  } finally { editingId.value = null }
+}
+async function saveEdit(g) {
+  const img = editing.value?.img
+  editing.value = null
+  if (!img) return
+  editingId.value = img.id
+  try {
+    const r = await api.post(`/api/shirt-images/${img.id}/edit`, g)
+    versions.value = { ...versions.value, [img.id]: Date.now() }
+    const parts = ['Photo updated']
+    if (r.moved) parts.push(`${r.moved} detail box${r.moved === 1 ? '' : 'es'} moved to match`)
+    if (r.cutOff) parts.push(`${r.cutOff} cropped out (highlight removed)`)
+    $q.notify({ type: 'positive', icon: 'crop', message: parts.join(' · '), timeout: 5000 })
+    await load()
+  } finally { editingId.value = null }
+}
+
+async function uploadPending() {
+  uploading.value = true
+  try {
+    // One request per view, so each photo keeps the view chosen for it.
+    const byView = {}
+    for (const p of pending.value) (byView[p.view] ??= []).push(p.file)
+    for (const [view, files] of Object.entries(byView)) {
+      const fd = new FormData()
+      fd.append('view', view)
+      files.forEach((f) => fd.append('files', f))
+      await api.upload(`/api/shirts/${props.id}/images`, fd)
+    }
+    const n = pending.value.length
+    clearPending()
+    $q.notify({ type: 'positive', icon: 'check', message: `${n} photo${n === 1 ? '' : 's'} added` })
+  } finally { uploading.value = false }
+  await load()
+}
+
+// The thumbnail shown in the shirts list: the photo picked as default, otherwise the first one.
+const defaultImageId = computed(() => shirt.value?.images.find((i) => i.isDefault)?.id ?? shirt.value?.images[0]?.id)
+async function makeDefault(img) {
+  if (img.id === defaultImageId.value && img.isDefault) return
+  await api.post(`/api/shirt-images/${img.id}/default`)
+  shirt.value.images.forEach((i) => { i.isDefault = i.id === img.id })
+  $q.notify({ type: 'positive', message: `${img.view} photo is now the thumbnail` })
+}
+
+function removeImage(img) {
+  $q.dialog({ title: 'Remove Photo?', ...dialogButtons('Remove', 'delete', 'negative') }).onOk(async () => { await api.del(`/api/shirt-images/${img.id}`); await load() })
+}
+
+async function buildFingerprint() {
+  building.value = true
+  try {
+    await api.post(`/api/shirts/${props.id}/fingerprint`)
+    $q.notify({ type: 'positive', message: 'Shirt analysed' })
+  } finally {
+    building.value = false
+    await load()
+  }
+}
+
+function editFeature(f) {
+  featureForm.value = f
+    ? { ...f, bestViewsList: f.bestViews ? f.bestViews.split(',') : [] }
+    : { category: 'NamePlacement', permanence: 'Permanent', region: '', description: '', distinctiveness: 3, bestViewsList: ['Back'], userVerified: true, disabled: false }
+  featureDialog.value = true
+}
+
+async function saveFeature() {
+  const f = featureForm.value
+  const body = { category: f.category, permanence: f.permanence, region: f.region, description: f.description,
+    distinctiveness: f.distinctiveness, bestViews: f.bestViewsList.join(','), userVerified: f.userVerified, disabled: f.disabled }
+  if (f.id) await api.put(`/api/features/${f.id}`, body)
+  else await api.post(`/api/shirts/${props.id}/features`, body)
+  featureDialog.value = false
+  await load()
+}
+
+async function deleteFeature() {
+  await api.del(`/api/features/${featureForm.value.id}`)
+  featureDialog.value = false
+  await load()
+}
+
+async function uploadMatchPhotos() {
+  try {
+    const { id } = await uploadPhotoSet(`${shirt.value.title} — ${photoSetLabel(matchFiles.value)}`, matchFiles.value,
+      (p, msg) => { uploadProgress.value = p; uploadStage.value = msg })
+    return id
+  } finally { uploadProgress.value = null }
+}
+
+async function startRun() {
+  starting.value = true
+  try {
+    let libId = libraryId.value
+    if (source.value === 'upload') libId = await uploadMatchPhotos()
+    const { id } = await api.post('/api/runs', { shirtId: Number(props.id), libraryId: libId, economy: economy.value })
+    runDialog.value = false
+    router.push(`/runs/${id}`)
+  } finally {
+    starting.value = false
+  }
+}
+
+function remove() {
+  $q.dialog({ title: 'Delete This Shirt?', message: 'Its photos and reports are deleted too.', ...dialogButtons('Delete', 'delete', 'negative') })
+    .onOk(async () => { await api.del(`/api/shirts/${props.id}`); router.push('/') })
+}
+
+onMounted(async () => {
+  await load()
+  libraries.value = (await api.get('/api/libraries')).sort((a, b) => a.name.localeCompare(b.name))
+  if (libraries.value.length === 1) libraryId.value = libraries.value[0].id
+  // Arriving from "New shirt": open the search dialog straight away (and drop the flag so a refresh doesn't reopen it).
+  if (route.query.find) {
+    // Wait for the URL change first: Quasar dialogs close themselves on route changes.
+    await router.replace({ path: route.path })
+    if (shirt.value.images.length) runDialog.value = true
+  }
+})
+</script>

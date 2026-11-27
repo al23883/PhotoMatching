@@ -1,0 +1,77 @@
+namespace Wornprint.Core;
+
+public class ClaudeOptions
+{
+    public const string Section = "Claude";
+
+    /// <summary>Leave empty to use the ANTHROPIC_API_KEY environment variable / `ant auth login` profile.</summary>
+    public string? ApiKey { get; set; }
+    public string Model { get; set; } = "claude-opus-5-5";
+
+    // Effort per stage. Fingerprinting and comparison are the accuracy-critical steps.
+    public string FingerprintEffort { get; set; } = "high";
+    public string ScanEffort { get; set; } = "low";
+    public string CompareEffort { get; set; } = "high";
+    public string ReportEffort { get; set; } = "medium";
+
+    /// <summary>How many comparisons / scans run at once.</summary>
+    public int MaxParallelRequests { get; set; } = 4;
+
+    /// <summary>
+    /// How many full-resolution close-ups the model may request per call. Zooming is what lets it see tonal
+    /// patterns, creases and mud; each zoom costs roughly one extra image.
+    /// </summary>
+    public int FingerprintMaxZooms { get; set; } = 14;
+    public int CompareMaxZooms { get; set; } = 8;
+
+    /// <summary>Images over this many bytes are re-encoded smaller before upload (API limit is 5 MB per image).</summary>
+    public int MaxImageBytes { get; set; } = 4_500_000;
+    /// <summary>Longest edge in pixels sent to the model. Keep high: fine detail is what photo-matching relies on.</summary>
+    public int MaxImageEdge { get; set; } = 2576;
+
+    // ---- Economy mode (large libraries at low cost) ------------------------------------------------------
+    // Scan with a small model and pre-screen candidates on the paired pattern close-ups with a mid-size model,
+    // both through the Message Batches API (half price, results within minutes to hours). Only candidates the
+    // pre-screen can't rule out get the full comparison on the main model.
+    public string EconomyScanModel { get; set; } = "claude-haiku-5-5";
+    public string EconomyScanEffort { get; set; } = "low";
+    public string EconomyPrescreenModel { get; set; } = "claude-sonnet-5-5";
+    public string EconomyPrescreenEffort { get; set; } = "medium";
+    /// <summary>Zooms the pre-screen may use to find and inspect the logo, crest and sponsor areas.</summary>
+    public int EconomyPrescreenMaxZooms { get; set; } = 4;
+    /// <summary>
+    /// Economy jobs with at least this many requests use the Batch API (a further 50% off, but queued for minutes to
+    /// hours). Smaller jobs run immediately on the cheap models, which is where most of the saving is anyway.
+    /// </summary>
+    public int BatchMinItems { get; set; } = 100;
+    /// <summary>How often to check whether a batch has finished.</summary>
+    public int BatchPollSeconds { get; set; } = 30;
+}
+
+/// <summary>
+/// Prices in USD per million tokens, used to report what each run cost. Update if prices change.
+/// Cache writes are 1.25x input; batch requests are half price.
+/// </summary>
+public static class Pricing
+{
+    private static readonly Dictionary<string, (decimal In, decimal Out, decimal CacheRead)> Rates = new()
+    {
+        ["claude-opus-5-5"] = (4.00m, 20.00m, 0.20m),
+        ["claude-sonnet-5-5"] = (2.00m, 10.00m, 0.20m),
+        ["claude-haiku-5-5"] = (0.10m, 0.50m, 0.01m),
+    };
+
+    public static decimal Cost(string model, long input, long cacheRead, long cacheWrite, long output, bool batch)
+    {
+        var r = Rates.TryGetValue(model, out var v) ? v : Rates["claude-opus-5-5"];
+        var cost = (input * r.In + cacheWrite * r.In * 1.25m + cacheRead * r.CacheRead + output * r.Out) / 1_000_000m;
+        return batch ? cost / 2 : cost;
+    }
+}
+
+public class StorageOptions
+{
+    public const string Section = "Storage";
+    /// <summary>Where uploaded reference photos are stored. Relative paths are resolved from the API content root.</summary>
+    public string Root { get; set; } = "App_Data";
+}
