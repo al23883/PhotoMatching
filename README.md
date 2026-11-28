@@ -9,7 +9,8 @@ writes a report explaining, feature by feature, why each photo does or doesn't m
 |---|---|
 | `src/Wornprint.Core` | Domain entities, the Claude vision client, prompts/schemas, `EvidenceScorer`, image sources (folder now, Getty stub) |
 | `src/Wornprint.Data` | EF Core `WornprintDbContext`, migrations, and the pipeline services (fingerprint, library indexer, investigation runner) |
-| `src/Wornprint.Api` | Minimal API (port 5090), background worker that runs investigations, serves the built frontend from `wwwroot` |
+| `src/Wornprint.Services` | Service layer the API calls: `Interfaces/` + `Implementations/` (one service per area), `Models/<Area>/` (every `Api*Request`/`Api*Response`, one per file, plus `ServiceResult`), `Mapping/` (entity → response helpers), `Infrastructure/` (current user, storage paths) |
+| `src/Wornprint.Api` | ASP.NET Core controllers (port 5090) that only translate HTTP to service calls, background worker that runs investigations, serves the built frontend from `wwwroot` |
 | `web` | Vue 3 + Quasar frontend (dev server on 5174, proxies `/api` to 5090) |
 | `tests/Wornprint.Tests` | Unit tests for scoring and candidate selection |
 

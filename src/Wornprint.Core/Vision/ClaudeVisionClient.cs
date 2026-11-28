@@ -10,10 +10,11 @@ namespace Wornprint.Core.Vision;
 /// One piece of a request: text, an image file, or a full-resolution crop of an image file (<c>CropBox</c> in
 /// thousandths). <c>CacheAfter</c> puts a prompt-cache breakpoint after it.
 /// </summary>
-public sealed record VisionPart(string? Text = null, string? ImagePath = null, bool CacheAfter = false, int[]? CropBox = null, bool Enhanced = false, int MinLongEdge = 1400)
+public sealed record VisionPart(string? Text = null, string? ImagePath = null, bool CacheAfter = false, int[]? CropBox = null, bool Enhanced = false, int MinLongEdge = 1400, int? MaxLongEdge = null)
 {
     public static VisionPart FromText(string text, bool cacheAfter = false) => new(Text: text, CacheAfter: cacheAfter);
-    public static VisionPart FromImage(string path, bool cacheAfter = false) => new(ImagePath: path, CacheAfter: cacheAfter);
+    /// <param name="maxLongEdge">Shrink a whole photo to at most this long edge (null = <see cref="ClaudeOptions.MaxImageEdge"/>).</param>
+    public static VisionPart FromImage(string path, bool cacheAfter = false, int? maxLongEdge = null) => new(ImagePath: path, CacheAfter: cacheAfter, MaxLongEdge: maxLongEdge);
     public static VisionPart FromCrop(string path, int[] box, bool cacheAfter = false, bool enhanced = false, int minLongEdge = 1400) =>
         new(ImagePath: path, CacheAfter: cacheAfter, CropBox: box, Enhanced: enhanced, MinLongEdge: minLongEdge);
 }
@@ -44,7 +45,11 @@ public class ClaudeVisionClient
         _options = options.Value;
         _images = images;
         _log = log;
-        _client = string.IsNullOrWhiteSpace(_options.ApiKey) ? new AnthropicClient() : new AnthropicClient { ApiKey = _options.ApiKey };
+        // Runs send many requests at once (scans and comparisons overlap), so a burst can meet the account's rate
+        // limit; the client waits and retries those (and overloaded / server errors) a few more times than its default 2.
+        _client = string.IsNullOrWhiteSpace(_options.ApiKey)
+            ? new AnthropicClient { MaxRetries = 4 }
+            : new AnthropicClient { ApiKey = _options.ApiKey, MaxRetries = 4 };
     }
 
     public Task<VisionResult<T>> RequestAsync<T>(
@@ -201,7 +206,7 @@ public class ClaudeVisionClient
             BetaCacheControlEphemeral? cache = part.CacheAfter ? new BetaCacheControlEphemeral() : null;
             if (part.ImagePath is not null)
             {
-                var img = part.CropBox is { } box ? _images.Crop(part.ImagePath, box, part.Enhanced, part.MinLongEdge) : _images.Load(part.ImagePath);
+                var img = part.CropBox is { } box ? _images.Crop(part.ImagePath, box, part.Enhanced, part.MinLongEdge) : _images.Load(part.ImagePath, part.MaxLongEdge);
                 content.Add(new BetaImageBlockParam
                 {
                     Source = new BetaBase64ImageSource { Data = img.Base64, MediaType = img.MediaType },
@@ -328,6 +333,11 @@ public class ClaudeVisionClient
             {
                 ["image"] = JsonSerializer.SerializeToElement(new { type = "string", @enum = imageNames.ToArray(), description = "Which photo to zoom into." }),
                 ["box"] = JsonSerializer.SerializeToElement(new { type = "array", items = new { type = "integer" }, minItems = 4, maxItems = 4, description = "[x, y, width, height] in thousandths." }),
+                ["view"] = JsonSerializer.SerializeToElement(new
+                {
+                    type = "string", @enum = new[] { "enhanced", "natural", "both" },
+                    description = "enhanced = pattern-enhanced (tonal fabric pattern); natural = true colour (creases, mud, stains, print flaws); both = one of each. Defaults to both.",
+                }),
                 ["reason"] = JsonSerializer.SerializeToElement(new { type = "string", description = "What you want to check, in a few words." }),
             },
             Required = ["image", "box"],
@@ -351,21 +361,28 @@ public class ClaudeVisionClient
             if (!Boxes.InRange(box))
                 return Error("box must be [x, y, width, height] in thousandths of the photo (0-1000), not pixels.");
 
-            // Two views of the same region: natural colour, and pattern-enhanced (fine detail amplified, folds and
-            // shading removed) so a faint tonal fabric pattern becomes visible.
-            var img = _images.Crop(path, box, enhance: false);
-            var enhanced = _images.Crop(path, box, enhance: true);
-            return new BetaToolResultBlockParam
+            // Natural colour and/or pattern-enhanced (fine detail amplified, folds and shading removed so a faint
+            // tonal fabric pattern becomes visible). Each view is a full image's worth of tokens, so the model picks
+            // the one it needs; anything unrecognised gets both, as before.
+            var view = call.Input.TryGetValue("view", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            var (natural, enhancedView) = ZoomViews(view);
+            var content = new List<Block>();
+            var where = $"Close-up of {name}, box [{string.Join(", ", box)}], at full resolution";
+            if (natural)
             {
-                ToolUseID = call.ID,
-                Content = new List<Block>
-                {
-                    new BetaTextBlockParam { Text = $"Close-up of {name}, box [{string.Join(", ", box)}], at full resolution ({img.Width}x{img.Height} px). Natural colour:" },
-                    new BetaImageBlockParam { Source = new BetaBase64ImageSource { Data = img.Base64, MediaType = img.MediaType } },
-                    new BetaTextBlockParam { Text = "Same region, pattern-enhanced (greyscale, fine detail amplified, broad shading removed):" },
-                    new BetaImageBlockParam { Source = new BetaBase64ImageSource { Data = enhanced.Base64, MediaType = enhanced.MediaType } },
-                },
-            };
+                var img = _images.Crop(path, box, enhance: false);
+                content.Add(new BetaTextBlockParam { Text = $"{where} ({img.Width}x{img.Height} px). Natural colour:" });
+                content.Add(new BetaImageBlockParam { Source = new BetaBase64ImageSource { Data = img.Base64, MediaType = img.MediaType } });
+            }
+            if (enhancedView)
+            {
+                var enhanced = _images.Crop(path, box, enhance: true);
+                content.Add(new BetaTextBlockParam { Text = natural
+                    ? "Same region, pattern-enhanced (greyscale, fine detail amplified, broad shading removed):"
+                    : $"{where} ({enhanced.Width}x{enhanced.Height} px), pattern-enhanced (greyscale, fine detail amplified, broad shading removed):" });
+                content.Add(new BetaImageBlockParam { Source = new BetaBase64ImageSource { Data = enhanced.Base64, MediaType = enhanced.MediaType } });
+            }
+            return new BetaToolResultBlockParam { ToolUseID = call.ID, Content = content };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -373,6 +390,14 @@ public class ClaudeVisionClient
             return Error("Could not crop that region: " + ex.Message);
         }
     }
+
+    /// <summary>Which versions of a zoomed region to return for the model's "view" choice (natural, enhanced).</summary>
+    internal static (bool Natural, bool Enhanced) ZoomViews(string? view) => view?.ToLowerInvariant() switch
+    {
+        "natural" => (true, false),
+        "enhanced" => (false, true),
+        _ => (true, true),
+    };
 
     /// <summary>Pulls the human-readable "message" out of an API error body, if there is one.</summary>
     private static string ExtractMessage(string raw)

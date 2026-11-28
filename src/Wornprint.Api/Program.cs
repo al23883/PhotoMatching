@@ -1,13 +1,16 @@
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.EntityFrameworkCore;
-using Wornprint.Api;
+using Wornprint.Api.Infrastructure;
+using Wornprint.Api.Workers;
 using Wornprint.Core;
 using Wornprint.Core.Sources;
 using Wornprint.Core.Vision;
 using Wornprint.Data;
 using Wornprint.Data.Services;
+using Wornprint.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 // Secrets (the Anthropic API key) live in appsettings.Local.json, which is git-ignored.
@@ -51,12 +54,23 @@ builder.Services.AddSingleton<IImageSourceProvider, GettyImagesSourceProvider>()
 builder.Services.AddScoped<FingerprintService>();
 builder.Services.AddScoped<LibraryIndexer>();
 builder.Services.AddScoped<InvestigationRunner>();
-builder.Services.AddSingleton<StoragePaths>();
+builder.Services.AddWornprintServices();
 
 builder.Services.AddSingleton(Channel.CreateUnbounded<int>());
 builder.Services.AddHostedService<InvestigationWorker>();
 
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services
+    .AddControllers(o =>
+    {
+        // Request records use non-nullable strings, but the services validate them (e.g. a blank title becomes
+        // "Untitled shirt"), so don't turn them into automatic [Required] checks.
+        o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+        // Error messages go out as JSON strings, as the web app has always received them.
+        o.OutputFormatters.RemoveType<StringOutputFormatter>();
+    })
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    // A bare 404/401 stays an empty response rather than a problem-details body.
+    .ConfigureApiBehaviorOptions(o => o.SuppressMapClientErrors = true);
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 200_000_000);
 
 var app = builder.Build();
@@ -84,20 +98,7 @@ app.UseStaticFiles(staticFiles);
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapAuthEndpoints();
-app.MapProfileEndpoints();
-app.MapCompanyEndpoints();
-app.MapShirtEndpoints();
-app.MapLibraryEndpoints();
-app.MapRunEndpoints();
-app.MapAdminEndpoints();
-app.MapLookupEndpoints();
-app.MapGet("/api/status", (Microsoft.Extensions.Options.IOptions<ClaudeOptions> o) => new
-{
-    model = o.Value.Model,
-    apiKeyConfigured = !string.IsNullOrWhiteSpace(o.Value.ApiKey)
-        || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")),
-});
+app.MapControllers();
 
 app.MapFallbackToFile("index.html", staticFiles);
 

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -27,6 +28,7 @@ public class InvestigationRunner(
     ILogger<InvestigationRunner> log)
 {
     private readonly SemaphoreSlim _dbLock = new(1, 1);
+    private readonly SemaphoreSlim _apiGate = new(Math.Max(1, options.Value.MaxParallelRequests));
     private ClaudeOptions Opts => options.Value;
 
     public async Task RunAsync(int runId, CancellationToken ct)
@@ -57,41 +59,61 @@ public class InvestigationRunner(
             var comparePrefix = BuildComparePrefix(shirt, features);
             // Economy runs scan with a different model, so their scans are kept apart from full-price ones.
             run.ScanKey = run.Economy
-                ? Key("scan", "economy-no-landmarks", Opts.EconomyScanModel, Opts.EconomyScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix))
-                : Key("scan", Opts.Model, Opts.ScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix));
-            run.CompareKey = Key("compare", Opts.Model, Opts.CompareEffort, Prompts.Compare, Schemas.Compare, Describe(comparePrefix));
+                ? Key("scan", "economy-no-landmarks", Opts.EconomyScanModel, Opts.EconomyScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge))
+                : Key("scan", Opts.Model, Opts.ScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge));
+            run.CompareKey = Key("compare", Opts.Model, Opts.CompareEffort, Prompts.Compare, Schemas.Compare, Describe(comparePrefix), Edge(Opts.CompareMatchImageEdge));
 
             // 2. Index
             await SetStatus(run, RunStatus.Scanning, "Indexing the image library...", ct);
             await indexer.IndexAsync(run.LibraryId, ct);
 
-            // 3. Scan (duplicates of the same photo are only scanned once)
+            // 3 + 4. Scan every photo (duplicates of the same photo only once), and compare each candidate in detail.
             var images = (await db.SourceImages.Where(i => i.LibraryId == run.LibraryId && !i.Missing)
                     .OrderBy(i => i.ExternalKey).ToListAsync(ct))
                 .GroupBy(i => i.ContentHash).Select(g => g.First()).ToList();
             run.TotalImages = images.Count;
-            await SetStatus(run, RunStatus.Scanning, $"Scanning {images.Count} photos for the target kit...", ct);
-            await ScanAsync(run, images, scanPrefix, features.ToDictionary(f => f.Id), ct);
-
-            // Never report "no matches" when the photos weren't actually looked at.
-            var scans = await db.ImageScans.Where(s => s.RunId == run.Id).ToListAsync(ct);
-            var failed = scans.Where(s => !s.Succeeded).ToList();
-            if (scans.Count > 0 && failed.Count == scans.Count)
-                throw new InvalidOperationException($"None of the {scans.Count} photos could be scanned: {failed[0].Error ?? "unknown error"}");
-            run.FailedScans = failed.Count;
-
-            // 4. Compare (candidates whose comparison was reused from an earlier run are skipped)
-            var candidates = await db.Sightings.Include(s => s.SourceImage).Include(s => s.Comparison)
-                .Where(s => s.RunId == run.Id && s.IsCandidate).ToListAsync(ct);
-            run.CandidateCount = candidates.Count;
-            run.ComparedCount = candidates.Count(c => c.Comparison is not null);
-            var toCompare = candidates.Where(c => c.Comparison is null).ToList();
-            if (run.Economy && toCompare.Count > 0)
-                toCompare = await PrescreenAsync(run, shirt, toCompare, ct);
-            await SetStatus(run, RunStatus.Comparing, $"Comparing {toCompare.Count} candidate sightings feature by feature" +
-                (run.ComparedCount > 0 ? $" ({run.ComparedCount} reused from earlier runs)..." : "..."), ct);
             var refImages = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).Select((img, i) => (Name: $"ref{i + 1}", img.FilePath)).ToList();
-            await CompareAsync(run, features, toCompare, comparePrefix, refImages, ct);
+            await SetStatus(run, RunStatus.Scanning, $"Scanning {images.Count} photos for the target kit...", ct);
+
+            if (run.Economy)
+            {
+                // Economy scans in a batch and pre-screens the candidates as a set, so comparing waits for every scan.
+                await ScanAsync(run, images, scanPrefix, features.ToDictionary(f => f.Id), null, ct);
+                await EnsureSomethingScannedAsync(run, ct);
+                var candidates = await db.Sightings.Include(s => s.SourceImage).Include(s => s.Comparison)
+                    .Where(s => s.RunId == run.Id && s.IsCandidate).ToListAsync(ct);
+                run.CandidateCount = candidates.Count;
+                run.ComparedCount = candidates.Count(c => c.Comparison is not null);
+                var toCompare = candidates.Where(c => c.Comparison is null).ToList();
+                if (toCompare.Count > 0)
+                    toCompare = await PrescreenAsync(run, shirt, toCompare, ct);
+                await SetStatus(run, RunStatus.Comparing, $"Comparing {toCompare.Count} candidate sightings feature by feature" +
+                    (run.ComparedCount > 0 ? $" ({run.ComparedCount} reused from earlier runs)..." : "..."), ct);
+                await CompareAsync(run, features, AsAsync(toCompare), comparePrefix, refImages, ct);
+            }
+            else
+            {
+                // Each candidate is compared as soon as its photo's scan finds it, so comparing runs alongside
+                // scanning instead of waiting for the last photo. One gate (MaxParallelRequests) covers both stages.
+                var found = Channel.CreateUnbounded<Sighting>(new UnboundedChannelOptions { SingleReader = false, SingleWriter = false });
+                var comparing = CompareAsync(run, features, found.Reader.ReadAllAsync(ct), comparePrefix, refImages, ct);
+                try
+                {
+                    await ScanAsync(run, images, scanPrefix, features.ToDictionary(f => f.Id), found.Writer, ct);
+                }
+                catch
+                {
+                    // Let the comparisons already under way finish (or cancel) before the run is marked failed:
+                    // they share this run's database context.
+                    found.Writer.TryComplete();
+                    try { await comparing; } catch { /* the scan's error is the one to report */ }
+                    throw;
+                }
+                found.Writer.TryComplete();
+                await SetStatus(run, RunStatus.Comparing, Progress(run, scanning: false), ct);
+                await comparing;
+                await EnsureSomethingScannedAsync(run, ct);
+            }
 
             // 5. Report
             await SetStatus(run, RunStatus.Reporting, "Writing the report...", ct);
@@ -137,13 +159,15 @@ public class InvestigationRunner(
         return prefix;
     }
 
+    /// <param name="found">
+    /// Where to send each new candidate (once saved) for comparing straight away; null to compare after scanning.
+    /// </param>
     private async Task ScanAsync(InvestigationRun run, List<SourceImage> images, List<VisionPart> prefix,
-        IReadOnlyDictionary<int, ShirtFeature> features, CancellationToken ct)
+        IReadOnlyDictionary<int, ShirtFeature> features, ChannelWriter<Sighting>? found, CancellationToken ct)
     {
-        var toScan = await ReuseEarlierScansAsync(run, images, features, ct);
+        var toScan = await ReuseEarlierScansAsync(run, images, features, found, ct);
         if (run.ReusedScans > 0)
             await SetStatus(run, RunStatus.Scanning, $"Reused {run.ReusedScans} earlier scans; scanning {toScan.Count} new photos...", ct);
-        int failures = 0;
 
         if (run.Economy)
         {
@@ -164,30 +188,35 @@ public class InvestigationRunner(
                     var parts = new List<VisionPart>(prefix)
                     {
                         VisionPart.FromText("MATCH PHOTOGRAPH TO SCAN:"),
-                        VisionPart.FromImage(image.FilePath),
+                        VisionPart.FromImage(image.FilePath, maxLongEdge: Opts.ScanImageEdge),
                         VisionPart.FromText(ImageMetaText(image)),
                     };
-                    var result = await vision.RequestAsync<ScanResult>("scan", Prompts.Scan, parts, Schemas.Scan, Opts.ScanEffort, token);
+                    var result = await GatedAsync(() => vision.RequestAsync<ScanResult>("scan", Prompts.Scan, parts, Schemas.Scan, Opts.ScanEffort, token), token);
                     tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd;
                     rows = ToSightings(run.Id, image, result.Value);
+                    foreach (var r in rows) r.SourceImage = image;   // the comparison needs the photo's file and details
                     ok = true;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    Interlocked.Increment(ref failures);
                     error = ex.Message;
                     log.LogWarning(ex, "Scan failed for {Path}", image.FilePath);
                 }
 
+                var candidates = rows.Where(r => r.IsCandidate).ToList();
                 await WithDb(async () =>
                 {
                     db.Sightings.AddRange(rows);
                     db.ImageScans.Add(new ImageScan { RunId = run.Id, SourceImageId = image.Id, ContentHash = image.ContentHash, Succeeded = ok, Error = Cut(error, 500) });
                     run.ScannedImages++;
+                    if (!ok) run.FailedScans++;
+                    if (found is not null) run.CandidateCount += candidates.Count;
                     run.InputTokens += tin; run.OutputTokens += tout; run.CostUsd += tcost;
-                    run.StatusMessage = $"Scanned {run.ScannedImages}/{run.TotalImages} photos" + (failures > 0 ? $" ({failures} could not be read)" : "");
+                    run.StatusMessage = Progress(run, scanning: true);
                     await db.SaveChangesAsync(CancellationToken.None);
                 });
+                // Saved, so each candidate has its id: hand it to the comparisons now.
+                foreach (var c in candidates) found?.TryWrite(c);
             });
     }
 
@@ -196,7 +225,7 @@ public class InvestigationRunner(
     /// this shirt with the same scan key. Returns the photos that still need scanning.
     /// </summary>
     private async Task<List<SourceImage>> ReuseEarlierScansAsync(InvestigationRun run, List<SourceImage> images,
-        IReadOnlyDictionary<int, ShirtFeature> features, CancellationToken ct)
+        IReadOnlyDictionary<int, ShirtFeature> features, ChannelWriter<Sighting>? found, CancellationToken ct)
     {
         var prior = await db.ImageScans.AsNoTracking()
             .Where(s => s.Succeeded && s.RunId != run.Id && s.Run!.ShirtId == run.ShirtId && s.Run.ScanKey == run.ScanKey)
@@ -211,6 +240,7 @@ public class InvestigationRunner(
             .Include(s => s.Comparison!).ThenInclude(c => c.Findings)
             .Where(s => runIds.Contains(s.RunId)).ToListAsync(ct);
 
+        var copiedCandidates = new List<Sighting>();
         foreach (var image in reusable)
         {
             var p = latestByHash[image.ContentHash];
@@ -218,7 +248,9 @@ public class InvestigationRunner(
             foreach (var old in oldSightings.Where(s => s.RunId == p.RunId && s.SourceImageId == p.SourceImageId))
             {
                 var copy = CloneSighting(old, run.Id, image.Id, reuseComparison, features);
+                copy.SourceImage = image;
                 if (copy.Comparison is not null) run.ReusedComparisons++;
+                if (copy.IsCandidate) copiedCandidates.Add(copy);
                 db.Sightings.Add(copy);
             }
             db.ImageScans.Add(new ImageScan
@@ -228,7 +260,14 @@ public class InvestigationRunner(
             run.ScannedImages++;
             run.ReusedScans++;
         }
+        if (found is not null)
+        {
+            run.CandidateCount += copiedCandidates.Count;
+            run.ComparedCount += copiedCandidates.Count(c => c.Comparison is not null);
+        }
         await WithDb(() => db.SaveChangesAsync(ct));
+        // Copied candidates whose comparison couldn't be reused (the fingerprint changed) are compared straight away.
+        foreach (var c in copiedCandidates.Where(c => c.Comparison is null)) found?.TryWrite(c);
         return images.Except(reusable).ToList();
     }
 
@@ -328,7 +367,10 @@ public class InvestigationRunner(
         // a plausible kit with an unreadable number (e.g. front-on shots) go forward.
         var identified = rows.Where(r => r.IdentityMatchesTarget == "Yes" && r.Visibility >= 2).ToList();
         var plausible = rows.Where(r => r.KitMatchesTarget != "No" && r.IdentityMatchesTarget != "No" && r.Visibility >= 2).ToList();
-        var chosen = identified.Count > 0 ? identified : plausible.OrderByDescending(r => r.Visibility).Take(3).ToList();
+        // A player the scan thinks is in the target kit outranks a "possibly", whatever the visibility: the three
+        // slots shouldn't go to a sharp shot of the wrong team ahead of a slightly softer one of the right kit.
+        var chosen = identified.Count > 0 ? identified
+            : plausible.OrderByDescending(r => r.KitMatchesTarget == "Yes").ThenByDescending(r => r.Visibility).Take(3).ToList();
         foreach (var r in chosen) r.IsCandidate = true;
         return rows;
     }
@@ -365,7 +407,8 @@ public class InvestigationRunner(
         return prefix;
     }
 
-    private async Task CompareAsync(InvestigationRun run, List<ShirtFeature> features, List<Sighting> candidates, List<VisionPart> prefix,
+    /// <summary>Compares candidates as they arrive (from a list, or from the scans while they are still running).</summary>
+    private async Task CompareAsync(InvestigationRun run, List<ShirtFeature> features, IAsyncEnumerable<Sighting> candidates, List<VisionPart> prefix,
         List<(string Name, string FilePath)> refImages, CancellationToken ct)
     {
         var byId = features.ToDictionary(f => f.Id);
@@ -377,7 +420,7 @@ public class InvestigationRunner(
                 var parts = new List<VisionPart>(prefix)
                 {
                     VisionPart.FromText("MATCH PHOTOGRAPH TO CHECK (zoom name \"match\"):"),
-                    VisionPart.FromImage(matchPath),
+                    VisionPart.FromImage(matchPath, maxLongEdge: Opts.CompareMatchImageEdge),
                 };
                 // Always include a full-resolution close-up of the player's shirt: in a wide match photo the shirt
                 // may be only a few hundred pixels across, far too small to see the tonal pattern or creases.
@@ -412,8 +455,8 @@ public class InvestigationRunner(
                 decimal tcost = 0;
                 try
                 {
-                    var result = await vision.RequestAsync<CompareResult>("compare", Prompts.Compare, parts, Schemas.Compare, Opts.CompareEffort,
-                        zoomable, Opts.CompareMaxZooms, token);
+                    var result = await GatedAsync(() => vision.RequestAsync<CompareResult>("compare", Prompts.Compare, parts, Schemas.Compare, Opts.CompareEffort,
+                        zoomable, Opts.CompareMaxZooms, token), token);
                     tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd;
                     comparison = BuildComparison(sighting.Id, result.Value, byId);
                 }
@@ -427,7 +470,7 @@ public class InvestigationRunner(
                     if (comparison is not null) db.Comparisons.Add(comparison);
                     run.ComparedCount++;
                     run.InputTokens += tin; run.OutputTokens += tout; run.CostUsd += tcost;
-                    run.StatusMessage = $"Compared {run.ComparedCount}/{run.CandidateCount} candidates";
+                    run.StatusMessage = Progress(run, scanning: run.Status == RunStatus.Scanning);
                     await db.SaveChangesAsync(CancellationToken.None);
                 });
             });
@@ -538,7 +581,7 @@ public class InvestigationRunner(
         var items = toScan.Select(image => (image.Id.ToString(), (IReadOnlyList<VisionPart>)new List<VisionPart>(prefix)
         {
             VisionPart.FromText("MATCH PHOTOGRAPH TO SCAN:"),
-            VisionPart.FromImage(image.FilePath),
+            VisionPart.FromImage(image.FilePath, maxLongEdge: Opts.ScanImageEdge),
             VisionPart.FromText(ImageMetaText(image)),
         })).ToList();
 
@@ -695,6 +738,61 @@ public class InvestigationRunner(
             new ParallelOptions { MaxDegreeOfParallelism = Opts.MaxParallelRequests, CancellationToken = ct }, body);
     }
 
+    /// <summary>The same for items that arrive over time: the first alone (it writes the cache), then the rest in parallel.</summary>
+    private Task WarmThenParallelAsync<T>(IAsyncEnumerable<T> items, CancellationToken ct, Func<T, CancellationToken, ValueTask> body) =>
+        WarmThenParallelAsync(items, Opts.MaxParallelRequests, ct, body);
+
+    internal static async Task WarmThenParallelAsync<T>(IAsyncEnumerable<T> items, int degree, CancellationToken ct,
+        Func<T, CancellationToken, ValueTask> body)
+    {
+        await using var e = items.GetAsyncEnumerator(ct);
+        if (!await e.MoveNextAsync()) return;
+        await body(e.Current, ct);
+        await Parallel.ForEachAsync(Rest(e),
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, degree), CancellationToken = ct }, body);
+
+        static async IAsyncEnumerable<T> Rest(IAsyncEnumerator<T> e)
+        {
+            while (await e.MoveNextAsync()) yield return e.Current;
+        }
+    }
+
+    internal static async IAsyncEnumerable<T> AsAsync<T>(IEnumerable<T> items)
+    {
+        foreach (var item in items) yield return item;
+        await Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// One Claude request, once a slot is free. Scans and comparisons run at the same time, so they share this gate:
+    /// together they never send more than <see cref="ClaudeOptions.MaxParallelRequests"/> requests at once.
+    /// </summary>
+    private async Task<TResult> GatedAsync<TResult>(Func<Task<TResult>> request, CancellationToken ct)
+    {
+        await _apiGate.WaitAsync(ct);
+        try { return await request(); }
+        finally { _apiGate.Release(); }
+    }
+
+    /// <summary>The run's progress line: scans and comparisons while both are going, comparisons after that.</summary>
+    internal static string Progress(InvestigationRun r, bool scanning)
+    {
+        var compared = r.CandidateCount > 0 ? $"compared {r.ComparedCount}/{r.CandidateCount} candidates" : "no candidates yet";
+        if (!scanning) return char.ToUpper(compared[0]) + compared[1..];
+        return $"Scanned {r.ScannedImages}/{r.TotalImages} photos" +
+               (r.FailedScans > 0 ? $" ({r.FailedScans} could not be read)" : "") + " · " + compared;
+    }
+
+    /// <summary>Never report "no matches" when the photos weren't actually looked at.</summary>
+    private async Task EnsureSomethingScannedAsync(InvestigationRun run, CancellationToken ct)
+    {
+        var scans = await db.ImageScans.Where(s => s.RunId == run.Id).ToListAsync(ct);
+        var failed = scans.Where(s => !s.Succeeded).ToList();
+        if (scans.Count > 0 && failed.Count == scans.Count)
+            throw new InvalidOperationException($"None of the {scans.Count} photos could be scanned: {failed[0].Error ?? "unknown error"}");
+        run.FailedScans = failed.Count;
+    }
+
     /// <summary>Grows a box (thousandths) by a margin on every side, staying inside the image.</summary>
     internal static int[] Expand(int[] b, int margin)
     {
@@ -703,8 +801,15 @@ public class InvestigationRunner(
         return [x, y, r - x, bottom - y];
     }
 
-    internal static string Key(params string[] parts) =>
-        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\u001f", parts))));
+    /// <summary>A hash of everything a stage's answer depends on. A trailing empty part (an unset option) is left out.</summary>
+    internal static string Key(params string[] parts)
+    {
+        var used = parts.Length > 0 && parts[^1] == "" ? parts[..^1] : parts;
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\u001f", used))));
+    }
+
+    /// <summary>A non-default photo size changes what the model sees, so it goes into the stage's key.</summary>
+    private static string Edge(int? edge) => edge is > 0 ? $"edge {edge}" : "";
 
     /// <summary>A stable text form of a prompt prefix: its text plus the reference photo files it includes.</summary>
     private static string Describe(List<VisionPart> parts) =>

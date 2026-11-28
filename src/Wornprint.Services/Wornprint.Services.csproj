@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- IFormFile, IHttpContextAccessor and IWebHostEnvironment, used by the upload services and StoragePaths. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Wornprint.Core\Wornprint.Core.csproj" />
+    <ProjectReference Include="..\Wornprint.Data\Wornprint.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Wornprint.Services.Models.Common" />
+  </ItemGroup>
+
+</Project>

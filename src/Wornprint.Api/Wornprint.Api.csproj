@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Wornprint.Core\Wornprint.Core.csproj" />
     <ProjectReference Include="..\Wornprint.Data\Wornprint.Data.csproj" />
+    <ProjectReference Include="..\Wornprint.Services\Wornprint.Services.csproj" />
   </ItemGroup>
 
 </Project>

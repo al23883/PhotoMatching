@@ -14,8 +14,12 @@ public class ClaudeOptions
     public string CompareEffort { get; set; } = "high";
     public string ReportEffort { get; set; } = "medium";
 
-    /// <summary>How many comparisons / scans run at once.</summary>
-    public int MaxParallelRequests { get; set; } = 4;
+    /// <summary>
+    /// How many Claude requests a run sends at once, scans and comparisons together (they overlap). Each request
+    /// mostly waits on Claude, so more at once is faster; the limit is your Anthropic account's rate limits.
+    /// Requests refused for rate limits are retried by the client.
+    /// </summary>
+    public int MaxParallelRequests { get; set; } = 12;
 
     /// <summary>
     /// How many full-resolution close-ups the model may request per call. Zooming is what lets it see tonal
@@ -28,6 +32,14 @@ public class ClaudeOptions
     public int MaxImageBytes { get; set; } = 4_500_000;
     /// <summary>Longest edge in pixels sent to the model. Keep high: fine detail is what photo-matching relies on.</summary>
     public int MaxImageEdge { get; set; } = 2576;
+    /// <summary>
+    /// Optional smaller long edge for each library photo in the scan, and for the whole match photo in the
+    /// comparison (its close-ups and zooms stay at full resolution). Null = <see cref="MaxImageEdge"/>. A photo at
+    /// 2576 px costs up to ~4,800 image tokens; at 1568 px about 2,300. Lower values save tokens on every photo but
+    /// make distant numbers harder to read in the scan.
+    /// </summary>
+    public int? ScanImageEdge { get; set; }
+    public int? CompareMatchImageEdge { get; set; }
 
     // ---- Economy mode (large libraries at low cost) ------------------------------------------------------
     // Scan with a small model and pre-screen candidates on the paired pattern close-ups with a mid-size model,

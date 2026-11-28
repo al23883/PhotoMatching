@@ -1,0 +1,17 @@
+using Wornprint.Core.Domain;
+using Wornprint.Services.Models.Admin;
+using Wornprint.Services.Models.Lookups;
+
+namespace Wornprint.Services.Mapping;
+
+public static class LookupMapper
+{
+    /// <summary>All dropdown values, grouped by kind for the shirt form.</summary>
+    public static ApiLookupsResponse ToResponse(this IReadOnlyCollection<LookupValue> all) => new(
+        all.Where(l => l.Kind == LookupKind.KitType).Select(l => l.Value).ToList(),
+        all.Where(l => l.Kind == LookupKind.Manufacturer).Select(l => l.Value).ToList(),
+        all.Where(l => l.Kind == LookupKind.Club).Select(l => new ApiClubLookupResponse(l.Value, l.Color1, l.Color2)).ToList());
+
+    public static ApiAdminLookupResponse ToAdminResponse(this LookupValue l, int used) =>
+        new(l.Id, l.Kind, l.Value, l.Color1, l.Color2, l.SortOrder, used);
+}

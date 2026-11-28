@@ -20,6 +20,9 @@ public sealed record ScoreOutcome(MatchVerdict Verdict, int Score, IReadOnlyList
 ///                   measurement against a low-resolution reference) that flip between runs. They are listed as
 ///                   "unresolved" for an examiner to check, and they stop a photo being called a confirmed Match.
 ///   NotVisible    : ignored.
+/// "Distinctive permanent agreements" (used by the verdict rules below) are Consistent findings on Permanent features
+/// of distinctiveness >= 3 with Medium or High certainty. A Low-certainty agreement still adds its small weight to
+/// support but is never one of the agreements a verdict rests on, mirroring how Low disagreements are treated.
 /// Score = support / (support + contradiction + 4). The +4 means a couple of weak agreements can't score highly.
 /// Verdict:
 ///   NotMatch      : sighting not confirmed, OR the shirts are plainly different sleeve lengths (short vs long),
@@ -73,7 +76,9 @@ public static class EvidenceScorer
                         _ => 0.8,
                     };
                     support += applied;
-                    if (f.Feature.Permanence == Permanence.Permanent && d >= 3)
+                    // A low-certainty agreement still adds (a little) support, but it is the same kind of borderline
+                    // call as a low-certainty disagreement, so it can't be one of the agreements a verdict rests on.
+                    if (f.Feature.Permanence == Permanence.Permanent && d >= 3 && f.Certainty is "High" or "Medium")
                     {
                         strongPermanentAgreements++;
                         if (f.Certainty == "High") highCertaintyStrongAgreements++;

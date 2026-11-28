@@ -221,19 +221,24 @@ public class ImageLoader(IOptions<ClaudeOptions> options)
         return (resized, scale);
     }
 
-    public PreparedImage Load(string path)
+    /// <param name="maxEdge">
+    /// Longest edge to send, for stages that don't need full detail (capped at <see cref="ClaudeOptions.MaxImageEdge"/>).
+    /// Image tokens grow with pixel area, so halving the edge roughly quarters the cost of the image.
+    /// </param>
+    public PreparedImage Load(string path, int? maxEdge = null)
     {
         var opts = options.Value;
+        var limit = maxEdge is > 0 ? Math.Min(opts.MaxImageEdge, maxEdge.Value) : opts.MaxImageEdge;
         var bytes = File.ReadAllBytes(path);
         using var bitmap = DecodeUpright(bytes, out var rotated);
 
         var longest = Math.Max(bitmap.Width, bitmap.Height);
         // A photo stored sideways is always re-encoded upright, so the model sees it the way people do.
-        if (!rotated && bytes.Length <= opts.MaxImageBytes && longest <= opts.MaxImageEdge)
+        if (!rotated && bytes.Length <= opts.MaxImageBytes && longest <= limit)
             return new PreparedImage(Convert.ToBase64String(bytes), MediaTypeFor(path), bitmap.Width, bitmap.Height);
 
         // Re-encode as JPEG: shrink to the max edge, then step quality down until it fits.
-        var scale = Math.Min(1.0, (double)opts.MaxImageEdge / longest);
+        var scale = Math.Min(1.0, (double)limit / longest);
         var info = new SKImageInfo(Math.Max(1, (int)(bitmap.Width * scale)), Math.Max(1, (int)(bitmap.Height * scale)));
         using var resized = bitmap.Resize(info, new SKSamplingOptions(SKCubicResampler.Mitchell)) ?? bitmap;
         using var image = SKImage.FromBitmap(resized);

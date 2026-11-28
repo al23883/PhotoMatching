@@ -19,7 +19,7 @@
           <div class="wp-compare-label">Match Photo</div>
           <div class="wp-compare-stage">
             <ZoomPane ref="matchPane" :focus-box="matchFocus">
-              <BoxOverlay :src="`/api/source-images/${comparison.image.id}/file`" :boxes="matchBoxes" @select="select"
+              <BoxOverlay :src="`/api/source-images/${comparison.image.id}/file`" :boxes="matchBoxes" :dimmed="selected !== null" @select="toggle"
                           @load="matchPane?.focusOn(matchFocus)" />
             </ZoomPane>
           </div>
@@ -34,7 +34,7 @@
           </div>
           <div class="wp-compare-stage">
             <ZoomPane v-if="refId" ref="refPane" :focus-box="refFocus">
-              <BoxOverlay :key="refId" :src="`/api/shirt-images/${refId}/file`" :boxes="refBoxes" @select="select"
+              <BoxOverlay :key="refId" :src="`/api/shirt-images/${refId}/file`" :boxes="refBoxes" :dimmed="selected !== null" @select="toggle"
                           @load="refPane?.focusOn(refFocus)" />
             </ZoomPane>
             <div v-else class="text-grey-5 q-pa-lg">No reference photos.</div>
@@ -51,7 +51,7 @@
         </div>
         <div v-for="f in ordered" :key="f.shirtFeatureId" class="wp-compare-row"
              :class="{ active: f.shirtFeatureId === selected, 'wp-compare-row--faint': !comparable(f) }"
-             @click="select(f.shirtFeatureId)">
+             @click="toggle(f.shirtFeatureId)">
           <q-badge :color="resultColor(f.result)" class="q-mr-sm">#{{ f.shirtFeatureId }} {{ splitWords(f.result) }}</q-badge>
           <div class="col">
             <div class="text-weight-medium">{{ splitWords(f.category) }} <span class="text-caption text-grey-5">· {{ f.certainty }} certainty</span></div>
@@ -132,6 +132,12 @@ function select(id) {
   const f = visible.value.find((x) => x.shirtFeatureId === id)
   if (f?.refImageId) refId.value = f.refImageId
   setTimeout(() => document.querySelector('.wp-compare-row.active')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30)
+}
+
+// Clicking the selected feature again (its box or its row) clears the selection, so every box returns to normal.
+function toggle(id) {
+  if (id === selected.value) selected.value = null
+  else select(id)
 }
 
 // On open: start on the requested feature, else the strongest located agreement.

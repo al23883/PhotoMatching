@@ -3,6 +3,7 @@
     <Project Path="src/Wornprint.Api/Wornprint.Api.csproj" />
     <Project Path="src/Wornprint.Core/Wornprint.Core.csproj" />
     <Project Path="src/Wornprint.Data/Wornprint.Data.csproj" />
+    <Project Path="src/Wornprint.Services/Wornprint.Services.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Wornprint.Tests/Wornprint.Tests.csproj" />

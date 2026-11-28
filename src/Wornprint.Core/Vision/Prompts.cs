@@ -44,7 +44,10 @@ public static class Prompts
         Zooming: you have a zoom tool that shows any part of a photo at full resolution. The photos you first see
         are reduced in size, so fine detail - the tonal pattern, creases, mud, stitching, flaws in printed
         lettering - is often lost until you zoom. Zoom before deciding that something is not visible, and zoom
-        into the same region of both photos when comparing them.
+        into the same region of both photos when comparing them. Choose the zoom's view to suit what you are
+        checking: "enhanced" for the tonal fabric pattern; "natural" for creases, folds, mud, stains, colour and
+        print flaws (the enhanced view removes folds and shading, so creases and mud vanish in it); "both" only
+        when you need both kinds of detail in the same area.
 
         Every close-up comes in two versions: natural colour, and PATTERN-ENHANCED. The enhanced version is
         greyscale with broad shading (folds, creases, lighting) removed and fine detail strongly amplified, so a
@@ -100,14 +103,19 @@ public static class Prompts
     public static readonly string Scan = Domain + """
 
         TASK: You are given reference photos of the target shirt, a description of it, and one match photograph.
-        List every player in the match photograph whose shirt is clear enough to be worth checking (up to 10),
-        most prominent first, and say for each one whether the kit and the identity match the target.
+        List the players in the match photograph worth checking (up to 6), most prominent first, and say for
+        each one whether the kit and the identity match the target. Worth checking means: the shirt is clear
+        enough to see, AND either the kit is or might be the target design, or the number or name matches the
+        target whatever the kit. Leave out players plainly in another kit (the opposition, referees, other
+        goalkeepers) - nothing is done with them. If nobody qualifies, return an empty list.
         - kitMatchesTarget: compare against the REFERENCE PHOTOS (colours, graphic pattern, manufacturer, sponsor,
           crest), not against the season or kit name typed in the description, which may be wrong.
           Yes = the same design as the reference shirt; Possibly = could be (partly hidden, colours unclear,
           unusual lighting); No = clearly a different design.
-        - identityMatchesTarget: Yes = the number or name visibly matches; No = a different number or name is
-          visible; NotVisible = neither can be read.
+        - identityMatchesTarget: Yes = the number or name visibly matches; No = a clearly different number or
+          name can be read in full; NotVisible = neither can be read. A number or name that is partly hidden,
+          folded or blurred (e.g. only a "1" of what could be "14") is NotVisible, not No: No drops the player
+          for good.
         - squadNumber and nameOnBack: only the characters printed on the shirt (e.g. "1", "PICKFORD"), or an
           empty string when they can't be read. Put explanations in kitDescription instead.
         - visibility: 1 (barely visible) to 5 (shirt fills a large part of the frame, sharp).
@@ -156,7 +164,14 @@ public static class Prompts
         - observation: for Consistent or Inconsistent, one or two sentences saying exactly what you see in the
           match photo and why it agrees or disagrees, referring to landmarks (people verifying the match read
           this). For NotVisible, a few words saying why (e.g. "back not shown", "hidden by arm", "too blurred").
-        - certainty: how sure you are of that finding given the resolution and angle.
+        - Consistent means you actually saw the SPECIFIC detail the feature describes (the exact pattern shape
+          against the named letter, the crease, the flaw) and it agrees. Seeing only that the area looks like the
+          same kit is not enough: if the region is visible but its specific detail can't be resolved, answer
+          NotVisible. Inconsistent likewise needs the specific detail to be seen and to differ.
+        - certainty (the score depends on it, so use the levels consistently):
+          High = the detail is clearly resolved, in a close-up or zoom, and the call is unambiguous.
+          Medium = the detail is visible but partly obscured, foreshortened or soft; the call is probably right.
+          Low = the detail is at the limit of what can be seen; a judgement call that could go either way.
         - box: where you checked the feature in the MATCH PHOTOGRAPH (not the reference photos), as
           [x, y, width, height] in thousandths of the photograph's width and height from its top-left corner.
           These are NOT pixels: x = 500 means halfway across whatever the photo's pixel size, and no value exceeds 1000.

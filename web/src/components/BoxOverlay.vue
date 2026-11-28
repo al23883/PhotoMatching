@@ -3,12 +3,12 @@
     A photo with feature boxes drawn on it. Boxes are [x, y, w, h] in thousandths of the image size, so they line
     up at any display size. An "active" box gets a spotlight; the others fade back.
   -->
-  <div class="wp-boxes" :class="{ 'wp-boxes--block': block, 'wp-boxes--has-active': boxes.some((b) => b.active) }">
+  <div class="wp-boxes" :class="{ 'wp-boxes--block': block, 'wp-boxes--has-active': dimmed ?? boxes.some((b) => b.active) }">
     <img :src="src" :alt="alt" :style="imgStyle" @load="onLoad" @error="$emit('load')" />
     <div v-for="b in boxes" :key="b.key" class="wp-box" :class="[`wp-box--${b.tone || 'neutral'}`, { active: b.active, 'wp-box--circle': b.shape === 'circle' }]"
          :style="geometry(b)"
          @click.stop="$emit('select', b.key)">
-      <span v-if="b.label" class="wp-box-tag" :class="{ inside: b.box[1] < 70 }">{{ b.label }}</span>
+      <span v-if="b.label" class="wp-box-tag" :class="tagPlace(b)">{{ b.label }}</span>
       <q-tooltip v-if="b.tooltip" max-width="320px">{{ b.tooltip }}</q-tooltip>
     </div>
   </div>
@@ -24,6 +24,9 @@ defineProps({
   boxes: { type: Array, default: () => [] },
   imgStyle: { type: [String, Object], default: '' },
   block: { type: Boolean, default: false },
+  // Fade every box that isn't active. Defaults to "when any box here is active"; pass true when a feature is selected
+  // that has no box on this photo, so the others still step back.
+  dimmed: { type: Boolean, default: null },
 })
 const emit = defineEmits(['select', 'load'])
 
@@ -44,12 +47,26 @@ function geometry(b) {
     const a = aspect.value
     // Work in units of thousandths of the photo's WIDTH for both directions, so the circle is round.
     const wW = w, hW = h / a
-    const d = Math.max(Math.max(wW, hW) * 1.3, 40)
-    const cx = x + w / 2, cy = y + h / 2
+    // Never wider or taller than the photo, so the ring always sits wholly on it (a ring hanging off the edge is
+    // clipped on screen, and the PDF capture draws it outside the photo).
+    const d = Math.min(Math.max(Math.max(wW, hW) * 1.3, 40), 1000 * 0.96, (1000 / a) * 0.96)
     const dw = d, dh = d * a // the same diameter, back in thousandths of width and of height
+    // Centred on the feature, but nudged inward where needed to stay inside the photo.
+    const cx = Math.min(Math.max(x + w / 2, dw / 2 + 2), 1000 - dw / 2 - 2)
+    const cy = Math.min(Math.max(y + h / 2, dh / 2 + 2), 1000 - dh / 2 - 2)
     return { left: (cx - dw / 2) / 10 + '%', top: (cy - dh / 2) / 10 + '%', width: dw / 10 + '%', height: dh / 10 + '%' }
   }
   return { left: x / 10 + '%', top: y / 10 + '%', width: w / 10 + '%', height: h / 10 + '%' }
+}
+
+// Where a label goes so it stays on the photo: above the shape normally, below it when the shape is at the top
+// edge, and just inside the ring when the ring fills the photo from top to bottom.
+function tagPlace(b) {
+  if (b.shape !== 'circle') return { inside: b.box[1] < 70 }
+  const g = geometry(b)
+  const top = parseFloat(g.top), bottom = top + parseFloat(g.height)
+  if (top >= 7) return {}
+  return bottom <= 93 ? { inside: true } : { within: true }
 }
 </script>
 
@@ -107,6 +124,9 @@ function geometry(b) {
       top: auto
       bottom: -4px
       transform: translate(-50%, 100%)
+    &.within
+      top: 6%
+      transform: translate(-50%, 0)
 .wp-box--neutral
   border-color: #FFFFFF
   .wp-box-tag
@@ -128,9 +148,19 @@ function geometry(b) {
     transform: none
     border-radius: 0 0 4px 0
 
-// Spotlight: the active box stays bright, the photo around it dims, other boxes fade.
+// Spotlight: the active box stays bright, the photo around it dims, and every other box steps right back - a
+// hairline outline with no fill, ring or label - so nothing competes with the selected area. Hovering one brings
+// it up enough to see what it is and click it.
 .wp-boxes--has-active .wp-box:not(.active)
-  opacity: 0.35
+  opacity: 0.18
+  border-width: calc(1px / var(--wp-zoom, 1))
+  background: transparent
+  box-shadow: none
+  .wp-box-tag
+    display: none
+  &:hover
+    opacity: 0.6
+    border-width: calc(1px / var(--wp-zoom, 1))
 .wp-box.active
   border-width: calc(3px / var(--wp-zoom, 1))
   box-shadow: 0 0 0 4000px rgba(14, 16, 18, 0.45)
