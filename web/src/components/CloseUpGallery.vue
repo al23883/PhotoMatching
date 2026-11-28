@@ -11,12 +11,14 @@
         Your shirt and this photo at full resolution. Matching details are circled with the same number on both.
       </div>
     </div>
-    <div class="row q-col-gutter-md">
-      <div v-for="p in shown" :key="p.key" :class="[compact ? 'col-6' : 'col-12 col-lg-6', 'wp-closeup-pair', { 'pdf-block': compact }]">
-        <div class="wp-closeup-card" :class="{ 'wp-closeup-card--on': selectable && selected.includes(p.key) }">
+    <!-- Compact (the report and its PDF): horizontal gutters only. A vertical gutter is a negative top margin, which
+         makes each close-up seem to start inside the photo above it, so the PDF page break cut the photo. -->
+    <div class="row" :class="compact ? 'q-col-gutter-x-md' : 'q-col-gutter-md'">
+      <div v-for="p in shown" :key="p.key" :class="[compact ? 'col-6 q-mb-md' : 'col-12 col-lg-6', 'wp-closeup-pair', { 'pdf-block': compact }]">
+        <div class="wp-closeup-card" :class="{ 'wp-closeup-card--on': selectable && isOn(p.key) }">
           <!-- Pick this comparison for the final report -->
           <q-checkbox v-if="selectable" dense color="primary" class="wp-closeup-pick no-print" label="In Final Report"
-            :model-value="selected.includes(p.key)" @update:model-value="emit('toggle', p.key)" />
+            :model-value="isOn(p.key)" @update:model-value="toggle(p.key)" />
           <div class="row items-center q-mb-xs no-wrap">
             <q-badge v-if="p.badge" color="positive" class="q-mr-sm">{{ p.badge }}</q-badge>
             <div class="text-weight-medium ellipsis">{{ p.title }}</div>
@@ -25,8 +27,8 @@
           <div class="wp-closeup-grid">
             <div class="wp-closeup-head">Your shirt</div>
             <div class="wp-closeup-head">Match photo</div>
-            <BoxOverlay block :src="crop('shirt', p.refImageId, p.refBox)" :boxes="circlesIn(p.refBox, 'ref', p.refImageId)" />
-            <BoxOverlay block :src="crop('source', imageId, p.matchBox)" :boxes="circlesIn(p.matchBox, 'match')" />
+            <BoxOverlay block :src="crop('shirt', p.refImageId, p.refBox)" :boxes="ringsFor(p, 'ref')" />
+            <BoxOverlay block :src="crop('source', imageId, p.matchBox)" :boxes="ringsFor(p, 'match')" />
           </div>
         </div>
       </div>
@@ -38,6 +40,7 @@
 import { computed } from 'vue'
 import BoxOverlay from './BoxOverlay.vue'
 import { splitWords } from '../lib.js'
+import { mergeCircles } from '../circles.js'
 
 const props = defineProps({
   imageId: { type: Number, required: true },
@@ -48,10 +51,14 @@ const props = defineProps({
   maxFeatures: { type: Number, default: 6 },
   // Picking pairs for the final report: show a tick on each, with the picked keys in "selected".
   selectable: Boolean,
-  selected: { type: Array, default: () => [] },
+  // null = nothing picked yet: the individual matching details count as picked.
+  selected: { type: Array, default: null },
   // In the final report: show only these pairs (by key), without the intro.
   only: { type: Array, default: null },
   compact: Boolean,
+  // The final report: at most one ring per picture (a close-up of one detail rings just that detail; the logo, crest
+  // and sponsor areas get none), and with nothing picked it shows the individual matching details.
+  report: Boolean,
 })
 const emit = defineEmits(['toggle'])
 const crop = (kind, id, box) => `/api/crop?kind=${kind}&id=${id}&box=${box.join(',')}&mode=natural`
@@ -68,16 +75,26 @@ function expand(b, m) {
 }
 
 // Matching features whose centre falls inside this close-up, re-expressed in the close-up's own coordinates.
-function circlesIn(region, side, refImageId) {
+// A close-up made for one feature circles just that feature; neighbouring details would only add more rings on
+// the same small area. Elsewhere, details on the same spot share one ring.
+function circlesIn(region, side, refImageId, onlyFeature = null) {
   const [rx, ry, rw, rh] = region
-  return matches.value
+  return mergeCircles(matches.value
+    .filter((f) => onlyFeature === null || onlyFeature === undefined || f.shirtFeatureId === onlyFeature)
     .map((f) => ({ f, box: side === 'match' ? f.matchBox : (f.refImageId === refImageId ? f.refBox : null) }))
     .filter(({ box }) => box && box[0] + box[2] / 2 > rx && box[0] + box[2] / 2 < rx + rw && box[1] + box[3] / 2 > ry && box[1] + box[3] / 2 < ry + rh)
     .map(({ f, box }) => ({
       key: f.shirtFeatureId, label: `#${f.shirtFeatureId}`, tone: 'match', shape: 'circle',
       box: [(box[0] - rx) / rw * 1000, (box[1] - ry) / rh * 1000, box[2] / rw * 1000, box[3] / rh * 1000],
       tooltip: `${splitWords(f.category)}: ${f.observation}`,
-    }))
+    })))
+}
+
+// The rings on one picture of a pair. In the report there is never more than one: the detail the close-up is for.
+function ringsFor(p, side) {
+  if (props.report && !p.featureId) return []
+  const rings = side === 'ref' ? circlesIn(p.refBox, 'ref', p.refImageId, p.featureId) : circlesIn(p.matchBox, 'match', null, p.featureId)
+  return props.report ? rings.slice(0, 1) : rings
 }
 
 const pairs = computed(() => {
@@ -97,13 +114,21 @@ const pairs = computed(() => {
     .slice(0, props.maxFeatures)
   for (const f of located) {
     out.push({
-      key: `f-${f.shirtFeatureId}`, badge: `#${f.shirtFeatureId} matches`, title: splitWords(f.category), note: f.observation,
+      key: `f-${f.shirtFeatureId}`, featureId: f.shirtFeatureId, badge: `#${f.shirtFeatureId} matches`, title: splitWords(f.category), note: f.observation,
       refImageId: f.refImageId, refBox: expand(f.refBox, 40), matchBox: expand(f.matchBox, 40),
     })
   }
   return out
 })
-const shown = computed(() => (props.only ? pairs.value.filter((p) => props.only.includes(p.key)) : pairs.value))
+const isDetail = (key) => key.startsWith('f-')
+const shown = computed(() => (props.only ? pairs.value.filter((p) => props.only.includes(p.key))
+  : props.report ? pairs.value.filter((p) => isDetail(p.key)) : pairs.value))
+// Picking for the report. The first change turns the default (the individual details) into an explicit list.
+const isOn = (key) => (props.selected ? props.selected.includes(key) : isDetail(key))
+function toggle(key) {
+  const on = pairs.value.map((p) => p.key).filter(isOn)
+  emit('toggle', key, on)
+}
 </script>
 
 <style lang="sass">

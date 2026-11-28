@@ -415,7 +415,7 @@ const borders = [{ value: 'double', label: 'Double Line' }, { value: 'single', l
 const photoShapes = [{ value: 'circle', label: 'Circle' }, { value: 'rounded', label: 'Rounded Square' }, { value: 'square', label: 'Square' }]
 const roles = ['Member', 'Admin', 'Owner']
 const headingFields = [
-  { key: 'shortAnswer', label: 'The Short Answer' }, { key: 'events', label: 'Where It Was Worn' },
+  { key: 'shortAnswer', label: 'The Short Answer' }, { key: 'shirt', label: 'Your Shirt' }, { key: 'events', label: 'Where It Was Worn' },
   { key: 'photos', label: 'Photo Evidence' }, { key: 'caveats', label: 'Worth Knowing' },
   { key: 'nextSteps', label: 'Making The Case Stronger' }, { key: 'provenance', label: 'Provenance' },
   { key: 'signed', label: 'Signed' }, { key: 'method', label: 'How This Works' }, { key: 'contact', label: 'Contact' },

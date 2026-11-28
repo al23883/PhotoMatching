@@ -2,6 +2,7 @@
 // certificate must pass before they can be generated, and the shirt photo used on the certificate.
 // The company's brand and templates (wording, colours, what's shown) come from branding.js.
 import { toPoints, api, imageDataUrl, splitWords } from './lib.js'
+import { mergeCircles } from './circles.js'
 import { auth } from './auth.js'
 import { blankBranding, normalizeBranding, brandFromCompany, loadCompany, fill, reportDefaults, certificateDefaults } from './branding.js'
 
@@ -44,6 +45,8 @@ export function builderFromReport(run) {
     headline: rep.headline || '',
     includeCover: true,
     includeMethod: true,
+    // The shirt itself: its details and reference photos (photoIds null = every photo).
+    shirtSection: { include: true, photoIds: null },
     // Older reports split into many sentence-points: tick the first few, the rest are there to add back.
     summary: summary.map((p, i) => item(p.point, p.detail || '', { include: rep.summary?.length ? true : i < 6 })),
     events: (rep.events || []).filter((e) => e.confidence !== 'Excluded')
@@ -121,6 +124,8 @@ export async function loadBuilder(run, profile = null, company = null) {
   else if (!b.branding) await applyCompanyBranding(b, run, company)
   else b.branding = normalizeBranding(b.branding)
   if (b.signature && b.signature.savedId === undefined) b.signature.savedId = null
+  // Reports saved before the shirt section existed get it too.
+  if (!b.shirtSection) b.shirtSection = { include: true, photoIds: null }
   return { b, isNew: !saved }
 }
 
@@ -146,7 +151,8 @@ export function reportHelpers(run) {
     tooltip: `${splitWords(f.category)}: ${f.observation}`,
   })
   const pickerBoxes = (it) => circlesFor(it.comparisonId).map((f) => circleBox(f, chosen(it).includes(f.shirtFeatureId)))
-  const finalBoxes = (it) => circlesFor(it.comparisonId).filter((f) => chosen(it).includes(f.shirtFeatureId)).map((f) => circleBox(f, true))
+  // In the report itself, details on the same spot share one ring (the picker keeps them apart so each can be toggled).
+  const finalBoxes = (it) => mergeCircles(circlesFor(it.comparisonId).filter((f) => chosen(it).includes(f.shirtFeatureId)).map((f) => circleBox(f, true)))
   // Matching details listed under a photo: a circled detail is listed only if its circle was kept.
   function detailsFor(it) {
     const circled = new Set(circlesFor(it.comparisonId).map((f) => f.shirtFeatureId))
@@ -188,6 +194,22 @@ export function groupByGame(items, game, run) {
       matchCount: list.length,
     }
   }).sort((a, b) => (rank[a.verdict] ?? 2) - (rank[b.verdict] ?? 2) || (b.overall ?? -1) - (a.overall ?? -1) || a.game.localeCompare(b.game))
+}
+
+// The shirt section of the report: the shirt's details, blank ones left out.
+export function shirtFacts(run) {
+  const s = run?.shirt || {}
+  return [
+    ['Club', s.club], ['Season', s.season], ['Kit', s.kitType], ['Manufacturer', s.manufacturer],
+    ['Player', s.playerName], ['Number', s.squadNumber], ['Name On Back', s.nameOnBack],
+  ].filter(([, v]) => String(v ?? '').trim()).map(([label, value]) => ({ label, value }))
+}
+
+// The reference photos shown in the report's shirt section, in the shirt's own order (photoIds null = all of them).
+export function shirtPhotos(run, b) {
+  const refs = run?.referenceImages || []
+  const ids = b?.shirtSection?.photoIds
+  return Array.isArray(ids) ? refs.filter((r) => ids.includes(r.id)) : refs
 }
 
 // The shirt's thumbnail photo (the one starred on the shirt page), otherwise its front photo, otherwise its first.

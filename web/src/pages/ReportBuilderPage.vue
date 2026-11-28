@@ -72,6 +72,26 @@
         </q-card-section>
       </q-card>
 
+      <q-card id="sec-shirt">
+        <q-card-section>
+          <div class="wp-bsec-title"><q-icon name="checkroom" />Your Shirt</div>
+          <q-toggle v-model="b.shirtSection.include" color="primary" label="Include The Shirt’s Details And Photos" />
+          <template v-if="b.shirtSection.include">
+            <div class="text-caption text-grey-5 q-mt-sm q-mb-sm">Tick the photos of your shirt to show in the report.</div>
+            <div v-if="run.referenceImages?.length" class="row q-gutter-sm">
+              <div v-for="r in run.referenceImages" :key="r.id" class="wp-shirt-pick" :class="{ 'wp-shirt-pick--on': shirtPhotoOn(r.id) }"
+                   @click="toggleShirtPhoto(r.id)">
+                <img :src="`/api/shirt-images/${r.id}/file`" :alt="`${r.view} view`" />
+                <q-checkbox dense color="primary" class="wp-shirt-pick-box" :model-value="shirtPhotoOn(r.id)"
+                            @update:model-value="toggleShirtPhoto(r.id)" @click.stop />
+                <div class="wp-shirt-pick-view">{{ r.view }}</div>
+              </div>
+            </div>
+            <div v-else class="text-caption text-grey-5">This shirt has no reference photos.</div>
+          </template>
+        </q-card-section>
+      </q-card>
+
       <q-card id="sec-summary">
         <q-card-section>
           <div class="wp-bsec-title"><q-icon name="format_list_bulleted" />Summary Points <span class="wp-bsec-count">{{ count(b.summary) }}</span></div>
@@ -109,25 +129,15 @@
             @view="viewPhoto(it)">
             <template #badge><q-badge :color="verdictColor(it.verdict)" :label="`${verdictLabel(it.verdict)} · ${it.score}`" class="q-mr-xs" /></template>
             <template #below>
-              <div v-if="h.circlesFor(it.comparisonId).length" class="wp-circle-pick">
-                <BoxOverlay block :src="`/api/source-images/${it.imageId}/file`" :boxes="h.pickerBoxes(it)" @select="(id) => toggleCircle(it, id)" />
-                <div>
-                  <div class="text-caption text-weight-medium q-mb-xs">Circled Matches In The Report</div>
-                  <div class="text-caption text-grey-7 q-mb-sm">Tap a circle on the photo, or tick below. Green circles are in; white ones are left out.</div>
-                  <q-checkbox v-for="c in h.circlesFor(it.comparisonId)" :key="c.shirtFeatureId" dense color="primary" class="full-width q-mb-xs"
-                    :model-value="h.chosen(it).includes(c.shirtFeatureId)" @update:model-value="toggleCircle(it, c.shirtFeatureId)"
-                    :label="`#${c.shirtFeatureId} ${splitWords(c.category)}`" />
-                  <q-toggle v-model="it.includeDetails" dense color="primary" class="q-mt-sm" :disable="!h.detailsFor(it).length"
-                    :label="`Also List The Matching Details (${h.detailsFor(it).length})`" />
-                </div>
-              </div>
-              <div v-else class="text-caption text-grey-6">No circled matches on this photo.</div>
+              <!-- The game photo goes in as it was taken; the matching details follow one at a time as close-ups. -->
+              <q-toggle v-model="it.includeDetails" dense color="primary" :disable="!h.matchingDetails(it.comparisonId).length"
+                :label="`List The Matching Details Under The Photo (${h.matchingDetails(it.comparisonId).length})`" />
               <template v-if="comp(it)">
-                <div class="text-caption text-weight-medium q-mt-md">Comparison Close-Ups In The Report</div>
-                <div class="text-caption text-grey-7">Your shirt next to the match photo, with the matching details circled. Tick the ones to show.</div>
+                <div class="text-caption text-weight-medium q-mt-md">Matching Details In The Report</div>
+                <div class="text-caption text-grey-7">Each one shows your shirt next to the match photo, with the detail ringed. Tick the ones to show.</div>
                 <CloseUpGallery compact selectable :image-id="it.imageId" :landmark-regions="comp(it).landmarkRegions || []"
-                  :shirt-landmarks="run.shirtLandmarks" :findings="comp(it).findings" :selected="it.closeups || []"
-                  @toggle="(key) => toggleCloseup(it, key)" />
+                  :shirt-landmarks="run.shirtLandmarks" :findings="comp(it).findings" :selected="it.closeups ?? null"
+                  @toggle="(key, on) => toggleCloseup(it, key, on)" />
               </template>
             </template>
           </BuilderItem>
@@ -325,7 +335,6 @@ import { on, uid, item, reportHelpers, reportRef, certificateImageId, validateBu
   loadProfile, applyNewReportDefaults, applyCompanyBranding, applySavedSignature, loadRunCompany, templateContext } from '../reportDoc.js'
 import { fill, brandStamp } from '../branding.js'
 import BuilderItem from '../components/BuilderItem.vue'
-import BoxOverlay from '../components/BoxOverlay.vue'
 import SignaturePad from '../components/SignaturePad.vue'
 import FinalReport from '../components/FinalReport.vue'
 import CertificateOfAuthenticity from '../components/CertificateOfAuthenticity.vue'
@@ -342,15 +351,20 @@ const saveState = ref('idle')
 const h = computed(() => reportHelpers(run.value))
 const count = (list) => `${on(list).length} of ${list.length}`
 function addTo(list, { title, text }) { list.push(item(title, text)) }
-function toggleCircle(it, featureId) {
-  const cur = h.value.chosen(it)
-  it.circles = cur.includes(featureId) ? cur.filter((x) => x !== featureId) : [...cur, featureId]
+
+// The shirt section: which reference photos are shown (photoIds null = all of them).
+const shirtPhotoOn = (id) => { const ids = b.value?.shirtSection?.photoIds; return !Array.isArray(ids) || ids.includes(id) }
+function toggleShirtPhoto(id) {
+  const all = (run.value?.referenceImages || []).map((r) => r.id)
+  const cur = Array.isArray(b.value.shirtSection.photoIds) ? b.value.shirtSection.photoIds : all
+  b.value.shirtSection.photoIds = cur.includes(id) ? cur.filter((x) => x !== id) : all.filter((x) => x === id || cur.includes(x))
 }
 
 // The comparison behind a photo item, and picking its close-up pairs (your shirt next to the match photo).
 const comp = (it) => run.value?.comparisons?.find((c) => c.id === it.comparisonId)
-function toggleCloseup(it, key) {
-  const cur = it.closeups || []
+function toggleCloseup(it, key, on) {
+  // "on" is what is ticked right now (the default picks, the first time); flip this one in it.
+  const cur = it.closeups ?? on ?? []
   it.closeups = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]
 }
 
@@ -480,11 +494,14 @@ onMounted(async () => {
 .wp-bsec-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; margin-bottom: 10px; }
 .wp-bsec-title .q-icon { color: var(--q-primary); font-size: 20px; }
 .wp-bsec-count { font-weight: 500; font-size: 12px; color: var(--wp-muted); margin-left: 4px; }
+.wp-shirt-pick { position: relative; width: 110px; border-radius: 10px; overflow: hidden; border: 2px solid var(--wp-line); cursor: pointer; opacity: 0.55; }
+.wp-shirt-pick--on { border-color: var(--q-primary); opacity: 1; }
+.wp-shirt-pick img { display: block; width: 100%; height: 110px; object-fit: cover; }
+.wp-shirt-pick-box { position: absolute; top: 4px; left: 4px; background: rgba(255, 255, 255, 0.9); border-radius: 4px; }
+.wp-shirt-pick-view { font-size: 11px; text-align: center; padding: 2px 0; }
 .wp-cert-card--on { box-shadow: 0 0 0 2px var(--q-primary) !important; }
 .wp-bgame { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; flex-wrap: wrap; }
 .wp-prov { border: 1px solid var(--wp-line); border-radius: 12px; padding: 10px; margin-bottom: 8px; background: var(--wp-surface-2); }
-.wp-circle-pick { display: grid; grid-template-columns: minmax(0, 260px) 1fr; gap: 14px; align-items: start; }
-@media (max-width: 599px) { .wp-circle-pick { grid-template-columns: 1fr; } }
 
 .wp-brand-banner { border-left: 4px solid var(--q-primary); background: rgba(var(--wp-lime-rgb), 0.08); }
 .wp-checks { border-left: 4px solid; }

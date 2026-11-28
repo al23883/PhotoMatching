@@ -48,6 +48,7 @@ export const reportDefaults = () => ({
   introText: '',             // optional paragraph under the title
   headings: {
     shortAnswer: 'The Short Answer',
+    shirt: 'Your Shirt',
     events: 'Where Your Shirt Was Worn',
     photos: 'Photo Evidence, By Game',
     caveats: 'Worth Knowing',

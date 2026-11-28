@@ -53,6 +53,28 @@
         <div v-if="t.introText" class="wp-final-point-text pre-wrap q-mt-sm">{{ fillT(t.introText) }}</div>
       </div>
 
+      <!-- The shirt itself comes first: its reference photos, then its details -->
+      <template v-if="b.shirtSection?.include">
+        <div v-for="(row, i) in shirtPhotoRows" :key="i" class="pdf-block">
+          <div v-if="i === 0" class="wp-final-h">{{ hd.shirt || 'Your Shirt' }}</div>
+          <div class="wp-final-shirt-photos">
+            <figure v-for="p in row" :key="p.id" class="wp-final-shirt-photo">
+              <div class="wp-final-shirt-frame"><img :src="`/api/shirt-images/${p.id}/file`" :alt="`${p.view} view`" /></div>
+              <figcaption>{{ p.view }} view</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div v-if="facts.length" class="pdf-block">
+          <div v-if="!shirtPhotoRows.length" class="wp-final-h">{{ hd.shirt || 'Your Shirt' }}</div>
+          <div class="wp-final-facts">
+            <div v-for="f in facts" :key="f.label" class="wp-final-fact">
+              <div class="wp-final-fact-label">{{ f.label }}</div>
+              <div class="wp-final-fact-value">{{ f.value }}</div>
+            </div>
+          </div>
+        </div>
+      </template>
+
       <div class="pdf-block">
         <div class="wp-final-h">{{ hd.shortAnswer }}</div>
         <div class="wp-verdict-line">{{ b.headline }}</div>
@@ -80,20 +102,23 @@
           </div>
         <template v-for="it in g.items" :key="it.id">
           <div class="wp-final-photo pdf-block">
-            <BoxOverlay block :src="`/api/source-images/${it.imageId}/file`" :boxes="h.finalBoxes(it)" class="wp-final-photo-img" />
+            <!-- The game photo as it was taken, no rings: the matching details are shown one at a time below it -->
+            <img :src="`/api/source-images/${it.imageId}/file`" alt="" class="wp-final-photo-img" />
             <div>
               <div class="row items-center q-mb-xs">
                 <q-badge :color="verdictColor(it.verdict)" :label="`${verdictLabel(it.verdict)} · ${it.score}/100`" class="q-mr-sm" />
                 <b>{{ it.title }}</b>
               </div>
               <div class="wp-final-point-text pre-wrap">{{ it.text }}</div>
-              <ul v-if="it.includeDetails && h.detailsFor(it).length" class="wp-final-details">
-                <li v-for="f in h.detailsFor(it)" :key="f.shirtFeatureId"><b>{{ splitWords(f.category) }}:</b> {{ f.observation }}</li>
+              <ul v-if="it.includeDetails && h.matchingDetails(it.comparisonId).length" class="wp-final-details">
+                <li v-for="f in h.matchingDetails(it.comparisonId)" :key="f.shirtFeatureId"><b>{{ splitWords(f.category) }}:</b> {{ f.observation }}</li>
               </ul>
             </div>
           </div>
-          <!-- The comparison close-ups picked for this photo: your shirt next to the match photo, circled -->
-          <CloseUpGallery v-if="it.closeups?.length && comp(it)" compact :only="it.closeups" :image-id="it.imageId"
+          <!-- Then each matching detail on its own: your shirt next to the match photo, one ring on each picture.
+               Photos whose close-ups were never picked show every matching detail. -->
+          <CloseUpGallery v-if="comp(it) && (it.closeups === undefined || it.closeups.length)" compact report
+            :only="it.closeups ?? null" :image-id="it.imageId"
             :landmark-regions="comp(it).landmarkRegions || []" :shirt-landmarks="run.shirtLandmarks" :findings="comp(it).findings"
             class="wp-final-closeups" />
         </template>
@@ -158,10 +183,9 @@
 import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed } from 'vue'
 import { fmtDate, verdictColor, verdictLabel, confidenceColor, splitWords } from '../lib.js'
-import { on, reportHelpers, reportRef, groupByGame, templateContext } from '../reportDoc.js'
+import { on, reportHelpers, reportRef, groupByGame, templateContext, shirtFacts, shirtPhotos } from '../reportDoc.js'
 import { normalizeBranding, reportStyle, contactLines, fill, isLight } from '../branding.js'
 import WornprintMark from './WornprintMark.vue'
-import BoxOverlay from './BoxOverlay.vue'
 import CloseUpGallery from './CloseUpGallery.vue'
 
 const props = defineProps({ run: { type: Object, required: true }, b: { type: Object, required: true }, paper: Boolean })
@@ -181,6 +205,15 @@ const comp = (it) => props.run?.comparisons?.find((c) => c.id === it.comparisonI
 // The ticked photos grouped by game, each game rated from all of its photos in the report.
 const photoGroups = computed(() => groupByGame(on(props.b.photos), (it) => comp(it)?.image.event, props.run))
 const provenance = computed(() => (props.b.provenance || []).filter((p) => p.title?.trim() || p.text?.trim()))
+// The shirt section: what's known about the shirt, and its reference photos three to a row (each row is kept
+// whole on a PDF page).
+const facts = computed(() => shirtFacts(props.run))
+const shirtPhotoRows = computed(() => {
+  const photos = shirtPhotos(props.run, props.b)
+  const rows = []
+  for (let i = 0; i < photos.length; i += 3) rows.push(photos.slice(i, i + 3))
+  return rows
+})
 
 // The PDF generator needs the cover and the report body as separate elements.
 const cover = ref(null)
@@ -198,7 +231,16 @@ defineExpose({ cover, sheet })
 .wp-final-block { margin: 10px 0 14px; }
 /* align-items: start keeps the photo (and its circles) its own height instead of stretching to the text beside it. */
 .wp-final-photo { display: grid; grid-template-columns: 220px 1fr; gap: 16px; margin: 14px 0; break-inside: avoid; align-items: start; }
-.wp-final-photo-img { border-radius: 10px; }
+.wp-final-photo-img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.wp-final-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 16px; margin: 4px 0 6px; }
+.wp-final-fact-label { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #6B7068; }
+.wp-final-fact-value { font-size: 14px; color: #1F231D; }
+.wp-final-shirt-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 10px 0; }
+.wp-final-shirt-photo { margin: 0; }
+/* No object-fit: the PDF capture (html2canvas) ignores it and would stretch the photo. The frame centres it instead. */
+.wp-final-shirt-frame { height: 220px; display: flex; align-items: center; justify-content: center; background: #F3F4F1; border-radius: 10px; overflow: hidden; }
+.wp-final-shirt-frame img { display: block; max-width: 100%; max-height: 220px; width: auto; height: auto; }
+.wp-final-shirt-photo figcaption { font-size: 12px; color: #6B7068; text-align: center; margin-top: 4px; }
 .wp-final-closeups { margin: -4px 0 18px; }
 .wp-final-game { margin: 18px 0 6px; padding: 8px 12px; border-radius: 10px; background: #F2F6F1; border-left: 4px solid var(--q-primary); }
 .wp-final-game-name { font-weight: 700; font-size: 16px; }

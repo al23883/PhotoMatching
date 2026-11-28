@@ -192,20 +192,9 @@
             <q-space />
             <q-btn size="sm" unelevated color="primary" icon="compare" label="Side By Side" @click="openCompare(c)" />
           </div>
-          <!-- Pick this photo, and its circled matches, for the final report (the report builder) -->
+          <!-- Pick this photo for the final report (the report builder); its matching details are picked as close-ups below -->
           <div v-if="inReport(c)" class="wp-in-report no-print" :class="{ 'wp-in-report--on': inReport(c).include }">
             <q-checkbox v-model="inReport(c).include" dense color="primary" class="text-weight-medium" label="In Final Report" @update:model-value="queueSave" />
-            <template v-if="inReport(c).include && bh.circlesFor(c.id).length">
-              <div class="text-caption text-grey-7 q-mt-xs q-mb-xs">Circles in the report (tap to keep or drop):</div>
-              <div class="row q-gutter-xs">
-                <q-chip v-for="f in bh.circlesFor(c.id)" :key="f.shirtFeatureId" dense clickable size="sm"
-                  :color="bh.chosen(inReport(c)).includes(f.shirtFeatureId) ? 'positive' : 'grey-3'"
-                  :text-color="bh.chosen(inReport(c)).includes(f.shirtFeatureId) ? 'white' : 'grey-8'"
-                  :icon="bh.chosen(inReport(c)).includes(f.shirtFeatureId) ? 'check' : 'add'" @click="toggleReportCircle(c, f.shirtFeatureId)">
-                  #{{ f.shirtFeatureId }} {{ splitWords(f.category) }}
-                </q-chip>
-              </div>
-            </template>
           </div>
           <div class="text-caption text-grey-5 q-mt-xs">
             Image {{ c.image.id }} · {{ c.image.externalKey }}<br />
@@ -264,8 +253,8 @@
         <span v-if="designLevelCount(c)">{{ designLevelCount(c) }} detail(s) that every shirt of this kit has are left out, as they prove nothing on their own.</span>
       </div>
       <CloseUpGallery :image-id="c.image.id" :landmark-regions="c.landmarkRegions || []" :shirt-landmarks="run.shirtLandmarks"
-                      :findings="c.findings" :selectable="!!inReport(c)" :selected="inReport(c)?.closeups || []"
-                      @toggle="(key) => toggleCloseup(c, key)" />
+                      :findings="c.findings" :selectable="!!inReport(c)" :selected="inReport(c)?.closeups ?? null"
+                      @toggle="(key, on) => toggleCloseup(c, key, on)" />
     </q-card>
     </template>
 
@@ -301,7 +290,7 @@ import MatchCompare from '../components/MatchCompare.vue'
 import CloseUpGallery from '../components/CloseUpGallery.vue'
 import { api, verdictColor, verdictLabel, resultColor, confidenceColor, splitWords, fmtDate, dialogButtons, toPoints } from '../lib.js'
 import PointList from '../components/PointList.vue'
-import { loadBuilder, saveBuilder, reportHelpers, groupByGame } from '../reportDoc.js'
+import { loadBuilder, saveBuilder, groupByGame } from '../reportDoc.js'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -407,20 +396,13 @@ async function load() {
   if (run.value.status === 'Completed' && !builder.value) builder.value = (await loadBuilder(run.value)).b
 }
 
-// ---- Choosing photos and circles for the final report (saved to the report builder) ----
+// ---- Choosing photos and close-ups for the final report (saved to the report builder) ----
 const builder = ref(null)
-const bh = computed(() => reportHelpers(run.value))
 const inReport = (c) => builder.value?.photos?.find((p) => p.comparisonId === c.id)
-function toggleReportCircle(c, featureId) {
-  const it = inReport(c)
-  const cur = bh.value.chosen(it)
-  it.circles = cur.includes(featureId) ? cur.filter((x) => x !== featureId) : [...cur, featureId]
-  queueSave()
-}
 // A close-up comparison (your shirt next to the match photo) picked for the report. Picking one puts its photo in too.
-function toggleCloseup(c, key) {
+function toggleCloseup(c, key, on) {
   const it = inReport(c)
-  const cur = it.closeups || []
+  const cur = it.closeups ?? on ?? []
   it.closeups = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]
   if (it.closeups.length) it.include = true
   queueSave()
