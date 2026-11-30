@@ -8,7 +8,7 @@
     <div v-if="b.includeCover" ref="cover" class="wp-print-cover wp-final-cover">
       <div class="wp-print-cover-brand">
         <template v-if="t.showProductBrand">
-          <WornprintMark :size="60" :tone="coverDark ? 'onDark' : 'onLight'" />
+          <WornsightMark :size="60" :tone="coverDark ? 'onDark' : 'onLight'" />
           <div class="wp-print-cover-word">{{ PRODUCT_WORD }}</div>
         </template>
         <!-- Who issued it: the user's own logo, on a white tile so any logo reads on the dark cover -->
@@ -34,7 +34,7 @@
       <div class="pdf-block">
         <div class="row items-center no-wrap q-mb-md">
           <template v-if="t.showProductBrand">
-            <WornprintMark :size="30" tone="onLight" />
+            <WornsightMark :size="30" tone="onLight" />
             <div class="q-ml-sm">
               <div class="font-display text-weight-bold" style="letter-spacing: 0.18em">{{ PRODUCT_WORD }}</div>
               <div class="wp-eyebrow" style="font-size: 10px">{{ fillT(t.kicker) }}</div>
@@ -59,8 +59,8 @@
           <div v-if="i === 0" class="wp-final-h">{{ hd.shirt || 'Your Shirt' }}</div>
           <div class="wp-final-shirt-photos">
             <figure v-for="p in row" :key="p.id" class="wp-final-shirt-photo">
-              <div class="wp-final-shirt-frame"><img :src="`/api/shirt-images/${p.id}/file`" :alt="`${p.view} view`" /></div>
-              <figcaption>{{ p.view }} view</figcaption>
+              <div class="wp-final-shirt-frame"><img :src="`/api/shirt-images/${p.id}/file`" :alt="viewLabel(p.view)" /></div>
+              <figcaption>{{ viewLabel(p.view) }}</figcaption>
             </figure>
           </div>
         </div>
@@ -87,7 +87,7 @@
       <template v-if="on(b.events).length">
         <div class="wp-final-h pdf-block">{{ hd.events }}</div>
         <div v-for="it in on(b.events)" :key="it.id" class="wp-final-block pdf-block">
-          <div class="row items-center"><q-badge :color="confidenceColor(it.confidence)" :label="it.confidence" class="q-mr-sm" /><b>{{ it.title }}</b></div>
+          <div class="row items-center"><q-badge :color="eventResult(run, it).color" :label="eventResult(run, it).label" class="q-mr-sm" /><b>{{ it.title }}</b></div>
           <div class="wp-final-point-text pre-wrap">{{ it.text }}</div>
         </div>
       </template>
@@ -117,7 +117,7 @@
           </div>
           <!-- Then each matching detail on its own: your shirt next to the match photo, one ring on each picture.
                Photos whose close-ups were never picked show every matching detail. -->
-          <CloseUpGallery v-if="comp(it) && (it.closeups === undefined || it.closeups.length)" compact report
+          <CloseUpGallery v-if="comp(it) && (it.closeups === undefined || it.closeups.length)" compact report :zoomable="!paper"
             :only="it.closeups ?? null" :image-id="it.imageId"
             :landmark-regions="comp(it).landmarkRegions || []" :shirt-landmarks="run.shirtLandmarks" :findings="comp(it).findings"
             class="wp-final-closeups" />
@@ -182,10 +182,10 @@
 <script setup>
 import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed } from 'vue'
-import { fmtDate, verdictColor, verdictLabel, confidenceColor, splitWords } from '../lib.js'
+import { viewLabel, fmtDate, verdictColor, verdictLabel, confidenceColor, eventResult, splitWords } from '../lib.js'
 import { on, reportHelpers, reportRef, groupByGame, templateContext, shirtFacts, shirtPhotos } from '../reportDoc.js'
 import { normalizeBranding, reportStyle, contactLines, fill, isLight } from '../branding.js'
-import WornprintMark from './WornprintMark.vue'
+import WornsightMark from './WornsightMark.vue'
 import CloseUpGallery from './CloseUpGallery.vue'
 
 const props = defineProps({ run: { type: Object, required: true }, b: { type: Object, required: true }, paper: Boolean })
@@ -196,7 +196,7 @@ const br = computed(() => normalizeBranding(props.b.branding))
 const t = computed(() => br.value.report)
 const hd = computed(() => t.value.headings)
 const docStyle = computed(() => reportStyle(br.value))
-const coverDark = computed(() => !isLight(docStyle.value['--doc-cover-bg'] || '#0A0F0C'))
+const coverDark = computed(() => !isLight(docStyle.value['--doc-cover-bg'] || '#0A1410'))
 const showLogo = computed(() => !!(t.value.showLogo && br.value.logo))
 const companyName = computed(() => (t.value.showCompanyName ? br.value.name : ''))
 const contact = computed(() => contactLines(br.value))
@@ -275,7 +275,7 @@ defineExpose({ cover, sheet })
 .wp-final-issuer-tile img { height: 56px; max-width: 200px; object-fit: contain; display: block; }
 .wp-print-cover-brand { width: 100%; }
 .wp-final-issuer--cover .wp-final-issuer-name { color: var(--doc-cover-text, #FFFFFF); }
-.wp-final-issuer--cover .wp-final-issuer-by { color: var(--doc-cover-accent, #B8F04A); }
+.wp-final-issuer--cover .wp-final-issuer-by { color: var(--doc-cover-accent, #E9B949); }
 /* Badges in the brand colour carry whichever text colour reads on it. */
 .wp-final :deep(.q-badge.bg-primary) { color: var(--doc-on-primary, #FFFFFF) !important; }
 .wp-final-issuer-tag { display: block; font-weight: 400; font-size: 0.85em; opacity: 0.8; }

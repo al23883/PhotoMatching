@@ -25,7 +25,7 @@ public static class RunMapper
         i.Id, i.View, i.IsDefault, i.OriginalFileName);
 
     public static ApiRunShirtResponse ToRunShirt(this Shirt s) => new(
-        s.Id, s.Title, s.Club, s.Season, s.KitType, s.PlayerName, s.SquadNumber, s.NameOnBack, s.FingerprintSummary, s.Manufacturer);
+        s.Id, s.Title, s.Club, s.Season, s.KitType, s.PlayerName, s.SquadNumber, s.NameOnBack, s.FingerprintSummary, s.Manufacturer, s.SleeveLength);
 
     public static ApiRunLibraryResponse ToRunLibrary(this ImageLibrary l) => new(l.Id, l.Name, l.Location);
 
@@ -58,7 +58,7 @@ public static class RunMapper
         return new ApiFindingResponse(
             f.ShirtFeatureId, f.Result, f.Certainty, f.Observation, f.Weight,
             feat?.Category, feat?.Permanence, feat?.Distinctiveness, feat?.Description, feat?.Region,
-            Boxes.Parse(f.MatchBox), feat?.RefImageId, Boxes.Parse(feat?.RefBox));
+            Boxes.Parse(f.MatchBox), feat?.RefImageId, Boxes.Parse(feat?.RefBox), f.Rejected);
     }
 
     /// <summary>A candidate sighting with its comparison, if it has been compared yet.</summary>

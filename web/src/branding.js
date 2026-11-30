@@ -33,7 +33,7 @@ export const reportDefaults = () => ({
   // What's shown
   showLogo: true,            // the company logo on the cover and at the top
   showCompanyName: true,     // the company name next to the logo
-  showProductBrand: true,    // the Testimonial mark and name
+  showProductBrand: true,    // the Wornsight mark and name
   showContact: true,         // contact details at the end of the report
   includeCover: true,        // new reports start with a cover page
   includeMethod: true,       // new reports end with "How this works"
@@ -250,20 +250,20 @@ export const readableOn = (bg) => (contrast('#FFFFFF', bg) >= contrast('#121614'
 export const isLight = (bg) => readableOn(bg) !== '#FFFFFF'
 export const isColour = (s) => !!hex(s)
 
-// Testimonial's own colours ("navy professional"), used when a company hasn't picked any.
+// Wornsight's own colours (black pitch, emerald and floodlight gold), used when a company hasn't picked any.
 export const APP_BG = '#FFFFFF'         // cards and fields: what the accent has to read against
-export const APP_ACCENT = '#1F6FB2'     // buttons, links, focus
-export const APP_HEADER = '#16233F'     // the navy header bar
-export const APP_HEADER_ACCENT = '#3FA7D6'
-const DOC_DEFAULT = '#16233F'           // navy: headings, borders and the seal on paper
-const COVER_DEFAULT = '#16233F'
-const COVER_ACCENT = '#3FA7D6'
+export const APP_ACCENT = '#0F7A52'     // emerald: buttons, links, focus
+export const APP_HEADER = '#0A1410'     // the near-black header bar
+export const APP_HEADER_ACCENT = '#E9B949'
+const DOC_DEFAULT = '#0F3324'           // pitch green: headings, borders and the seal on paper
+const COVER_DEFAULT = '#0A1410'
+const COVER_ACCENT = '#E9B949'
 const PAPER = '#FFFFFF'
 
 /**
  * The app in a company's colours: the primary colour becomes the accent (darkened if it wouldn't read on the
  * white pages), and a dark enough secondary colour becomes the header bar. Returns the CSS variables to put on
- * :root, or null for Testimonial's own navy and blue.
+ * :root, or null for Wornsight's own pitch black and emerald.
  */
 export function appTheme(primary, secondary = null) {
   if (!isColour(primary) && !isColour(secondary)) return null
@@ -279,7 +279,7 @@ export function appTheme(primary, secondary = null) {
       '--wp-ink': readableOn(accent),
     })
   }
-  // The header: the secondary colour when white text reads on it, otherwise navy.
+  // The header: the secondary colour when white text reads on it, otherwise the near-black.
   const header = isColour(secondary) && readableOn(secondary) === '#FFFFFF' ? toHex(hex(secondary)) : APP_HEADER
   const headerAccent = ensureContrast([primary, APP_HEADER_ACCENT].find((c) => isColour(c) && contrast(c, header) >= 3) || primary || APP_HEADER_ACCENT, header, 3)
   Object.assign(vars, { '--wp-header': header, '--wp-header-accent': headerAccent })
@@ -359,7 +359,7 @@ export function certificateStyle(br) {
 /**
  * Colours the app in a company's brand: its primary colour becomes the accent (buttons, tabs, highlights) and a
  * dark secondary colour the header bar.
- * Screen only, so printing keeps its own colours. No colours puts back Testimonial's navy and blue.
+ * Screen only, so printing keeps its own colours. No colours puts back Wornsight's own colours.
  */
 export function applyAppTheme(primary, secondary = null) {
   let el = document.getElementById('wp-company-theme')
@@ -382,7 +382,7 @@ export async function loadAppTheme(companyId) {
     try {
       const c = await loadCompany(companyId)
       savedTheme = { primary: c.primaryColor, secondary: c.secondaryColor }
-    } catch { /* keep Testimonial's colours */ }
+    } catch { /* keep Wornsight's colours */ }
   }
   applyAppTheme(savedTheme.primary, savedTheme.secondary)
 }

@@ -1,11 +1,10 @@
 <template>
   <q-layout view="hHh lpR fFf">
     <q-header v-if="auth.user" class="wp-header no-print">
-      <q-toolbar style="min-height: 64px" class="q-px-lg">
+      <q-toolbar style="min-height: 96px" class="q-px-lg">
         <router-link to="/" class="row items-center no-wrap" style="text-decoration: none">
-          <WornprintMark :size="34" tone="onDark" />
-          <div class="q-ml-md">
-            <div class="wp-wordmark">{{ PRODUCT_WORD }}</div>
+          <div>
+            <BrandWord class="wp-wordmark" :size="34" />
             <div class="wp-tagline gt-sm">{{ PRODUCT.tagline }}</div>
           </div>
         </router-link>
@@ -17,13 +16,19 @@
           <q-route-tab to="/accuracy" icon="fact_check" label="Accuracy" />
         </q-tabs>
         <!-- The company you're working in: shirts, libraries and reports are the company's -->
-        <q-btn flat no-caps dense class="q-ml-sm wp-company-btn" color="white">
-          <span v-if="company?.hasLogo" class="wp-company-logo"><img :src="`/api/companies/${company.id}/logo?v=${company.logoVersion || ''}`" alt="" /></span>
-          <q-icon v-else name="business" size="20px" />
-          <span class="q-ml-sm ellipsis gt-xs" style="max-width: 180px">{{ company?.name || 'No Company' }}</span>
-          <q-icon name="arrow_drop_down" size="18px" />
-          <q-menu anchor="bottom right" self="top right">
-            <q-list style="min-width: 260px">
+        <q-btn flat dense no-caps class="q-ml-md wp-account-btn" color="white" :aria-label="`Account menu for ${auth.user.displayName || auth.user.email}`">
+          <span class="wp-account-avatar">{{ initials }}</span>
+          <q-icon name="expand_more" size="20px" class="q-ml-xs" />
+          <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+            <div class="row items-center no-wrap q-pa-md" style="min-width: 280px">
+              <span class="wp-account-avatar wp-account-avatar--lg">{{ initials }}</span>
+              <div class="q-ml-md" style="min-width: 0">
+                <div class="text-weight-bold ellipsis">{{ auth.user.displayName || auth.user.email }}</div>
+                <div v-if="auth.user.displayName" class="text-caption text-grey-6 ellipsis">{{ auth.user.email }}</div>
+              </div>
+            </div>
+            <q-separator />
+            <q-list style="min-width: 280px">
               <q-item-label header>Your Companies</q-item-label>
               <q-item v-for="c in auth.user.companies || []" :key="c.id" clickable v-close-popup :active="c.id === auth.user.currentCompanyId"
                 active-class="wp-company-active" @click="pickCompany(c)">
@@ -44,17 +49,7 @@
                 <q-item-section avatar><q-icon name="add_business" /></q-item-section>
                 <q-item-section>New Company</q-item-section>
               </q-item>
-            </q-list>
-          </q-menu>
-        </q-btn>
-        <q-btn flat round dense icon="account_circle" color="white" class="q-ml-sm">
-          <q-menu anchor="bottom right" self="top right">
-            <div class="q-pa-md" style="min-width: 200px">
-              <div class="text-weight-medium ellipsis">{{ auth.user.displayName || auth.user.email }}</div>
-              <div class="text-caption text-grey-5 ellipsis">{{ auth.user.email }}</div>
-            </div>
-            <q-separator />
-            <q-list>
+              <q-separator spaced />
               <q-item clickable to="/profile" v-close-popup>
                 <q-item-section avatar><q-icon name="badge" /></q-item-section>
                 <q-item-section>My Profile</q-item-section>
@@ -87,13 +82,13 @@
 </template>
 
 <script setup>
-import { PRODUCT, PRODUCT_WORD } from './product.js'
+import { PRODUCT } from './product.js'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api, dialogButtons } from './lib.js'
 import { auth, logout, currentCompany, canManageCompany, switchCompany } from './auth.js'
-import WornprintMark from './components/WornprintMark.vue'
+import BrandWord from './components/BrandWord.vue'
 import { loadAppTheme } from './branding.js'
 
 const router = useRouter()
@@ -101,6 +96,11 @@ const route = useRoute()
 const $q = useQuasar()
 const status = ref(null)
 const company = computed(() => currentCompany())
+const initials = computed(() => {
+  const n = (auth.user?.displayName || auth.user?.email || '?').trim()
+  const parts = n.includes('@') ? [n] : n.split(/\s+/)
+  return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase()
+})
 // The app takes on the current company's primary colour.
 watch(() => [auth.user?.currentCompanyId, company.value?.primaryColor], ([id]) => loadAppTheme(id), { immediate: true })
 
@@ -144,4 +144,8 @@ async function signOut() {
 .wp-company-logo { display: inline-flex; align-items: center; justify-content: center; height: 26px; max-width: 64px; padding: 2px 4px; background: #fff; border-radius: 6px; }
 .wp-company-logo img { max-height: 22px; max-width: 56px; object-fit: contain; display: block; }
 .wp-company-active { color: inherit; background: rgba(var(--wp-lime-rgb), 0.08); }
+.wp-account-btn { padding: 4px 6px 4px 4px !important; border-radius: 999px; }
+.wp-account-avatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+  background: var(--wp-header-accent); color: var(--wp-header); font: 700 14px/1 var(--wp-display); letter-spacing: 0.02em; }
+.wp-account-avatar--lg { width: 44px; height: 44px; font-size: 16px; }
 </style>

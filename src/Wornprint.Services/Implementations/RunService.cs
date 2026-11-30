@@ -70,13 +70,7 @@ public sealed class RunService(
             .ToList();
 
         // Each game's combined verdict: its photos' evidence pooled detail by detail (see GameScorer).
-        var games = comparisons
-            .GroupBy(c => InvestigationRunner.EventLabel(c.Sighting!.SourceImage!))
-            .Select(g => GameScorer.Score(g.Key, g.Select(c => new GamePhoto(c.Id, c.Verdict, c.Review,
-                c.Findings.Where(f => f.ShirtFeatureId is int fid && features.ContainsKey(fid))
-                    .Select(f => new ScoredFinding(features[f.ShirtFeatureId!.Value], f.Result, f.Certainty, f.Observation)).ToList(),
-                c.Sighting!.SourceImage!.PictureHash)).ToList()))
-            .ToList();
+        var games = InvestigationRunner.ScoreGames(comparisons, features);
 
         // A light candidate list so the run page can show sightings being processed live (compared ones with
         // their verdict, the rest still pending) while a run is comparing.
@@ -99,12 +93,14 @@ public sealed class RunService(
             run.Library!.ToRunLibrary(),
             features.Values.Count(f => !f.Archived && !f.Disabled),
             referenceImages,
-            run.ReportJson is null ? null : JsonSerializer.Deserialize<ReportResult>(run.ReportJson),
+            run.ReportJson is null || JsonSerializer.Deserialize<ReportResult>(run.ReportJson) is not { } report ? null
+                : InvestigationRunner.WithCodeVerdicts(report, comparisons, games),
             items,
             games,
             candidates,
             run.CostCapUsd,
-            run.CostCapReached);
+            run.CostCapReached,
+            run.SleeveExcluded);
     }
 
     public async Task<ServiceResult<string>> GetBuilderAsync(int id)

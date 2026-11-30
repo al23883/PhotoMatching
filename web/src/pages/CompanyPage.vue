@@ -403,13 +403,13 @@ const canManage = computed(() => !!company.value?.canManage)
 
 const detailKeys = ['name', 'legalName', 'tagline', 'registrationNumber', 'email', 'phone', 'website', 'address', 'primaryColor', 'secondaryColor']
 const colourFields = [
-  { key: 'primaryColor', label: 'Primary Colour', fallback: '#1F6FB2' },
-  { key: 'secondaryColor', label: 'Secondary Colour', fallback: '#16233F' },
+  { key: 'primaryColor', label: 'Primary Colour', fallback: '#0F7A52' },
+  { key: 'secondaryColor', label: 'Secondary Colour', fallback: '#0A1410' },
 ]
 const certColourFields = [{ key: 'paperColor', label: 'Paper' }, { key: 'inkColor', label: 'Text' }]
 const coverStyles = [
   { value: 'secondary', label: 'Secondary Brand Colour' }, { value: 'primary', label: 'Primary Brand Colour' },
-  { value: 'dark', label: `${PRODUCT.name} Navy` }, { value: 'light', label: 'White' },
+  { value: 'dark', label: `${PRODUCT.name} Black` }, { value: 'light', label: 'White' },
 ]
 const borders = [{ value: 'double', label: 'Double Line' }, { value: 'single', label: 'Single Line' }, { value: 'none', label: 'No Border' }]
 const photoShapes = [{ value: 'circle', label: 'Circle' }, { value: 'rounded', label: 'Rounded Square' }, { value: 'square', label: 'Square' }]
@@ -590,11 +590,11 @@ const colourChanged = computed(() => !!company.value && ((form.value.primaryColo
 // What happens to each colour, so nobody wonders why the app's button isn't exactly their colour.
 function colourNote(key) {
   const v = form.value[key]
-  if (!isColour(v)) return key === 'primaryColor' ? `Not set: ${PRODUCT.name} blue in the app, navy on documents.` : `Not set: the header and cover use ${PRODUCT.name} navy (or your primary colour on the cover).`
+  if (!isColour(v)) return key === 'primaryColor' ? `Not set: ${PRODUCT.name} emerald in the app, pitch green on documents.` : `Not set: the header and cover use ${PRODUCT.name} black (or your primary colour on the cover).`
   if (key === 'secondaryColor') {
     return appTheme(null, v)['--wp-header'].toUpperCase() === v.toUpperCase()
       ? 'Used for the header bar and the report cover.'
-      : 'Used for the report cover. Too light for the header bar (white text wouldn’t read on it), so that stays navy.'
+      : 'Used for the report cover. Too light for the header bar (white text wouldn’t read on it), so that stays black.'
   }
   // Buttons and text on paper both sit on white, so one adjustment covers both.
   const adjusted = docPrimary({ primary: v })
@@ -665,7 +665,7 @@ watch(() => [company.value?.id, company.value?.logoVersion, company.value?.hasLo
 // The app sample uses the colours being edited; when it's the company you're working in, the whole app previews
 // them too, and goes back to the saved colour if you leave without saving.
 const appSampleStyle = computed(() => {
-  const t = { '--wp-lime': APP_ACCENT, '--wp-ink': '#FFFFFF', '--wp-lime-rgb': '31, 111, 178', '--wp-header': APP_HEADER, '--wp-header-accent': APP_HEADER_ACCENT,
+  const t = { '--wp-lime': APP_ACCENT, '--wp-ink': '#FFFFFF', '--wp-lime-rgb': '15, 122, 82', '--wp-header': APP_HEADER, '--wp-header-accent': APP_HEADER_ACCENT,
     ...(appTheme(form.value.primaryColor, form.value.secondaryColor) || {}) }
   return { '--s-accent': t['--wp-lime'], '--s-ink': t['--wp-ink'], '--s-rgb': t['--wp-lime-rgb'], '--s-bg': APP_BG,
     '--s-header': t['--wp-header'], '--s-header-accent': t['--wp-header-accent'] }

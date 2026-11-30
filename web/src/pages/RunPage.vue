@@ -3,7 +3,7 @@
     <!-- Branded cover, print only -->
     <div class="wp-print-cover print-only" v-if="run.report">
       <div class="wp-print-cover-brand">
-        <WornprintMark :size="60" tone="onDark" />
+        <WornsightMark :size="60" tone="onDark" />
         <div class="wp-print-cover-word">{{ PRODUCT_WORD }}</div>
       </div>
       <div>
@@ -41,7 +41,7 @@
     <q-card class="q-mb-md wp-report-head">
       <q-card-section>
         <div class="row items-center no-wrap q-mb-md">
-          <WornprintMark :size="30" tone="onLight" />
+          <WornsightMark :size="30" tone="onLight" />
           <div class="q-ml-sm">
             <div class="font-display text-weight-bold" style="letter-spacing: 0.18em; color: var(--wp-text)">{{ PRODUCT_WORD }}</div>
             <div class="wp-eyebrow" style="font-size: 10px">Photo-Match Evidence Report</div>
@@ -64,6 +64,9 @@
         </div>
         <div v-if="run.failedScans" class="text-caption text-negative q-mt-xs">
           <q-icon name="warning" class="q-mr-xs" />{{ run.failedScans }} photo(s) could not be scanned, so they were not checked. Run it again to retry them.
+        </div>
+        <div v-if="run.sleeveExcluded" class="text-caption text-grey-5 no-print">
+          <q-icon name="block" class="q-mr-xs" />{{ run.sleeveExcluded }} player(s) in the kit were ruled out because their shirt's sleeve length differs from this shirt's ({{ run.shirt.sleeveLength === 'Long' ? 'long-sleeved' : 'short-sleeved' }}).
         </div>
         <div v-if="run.costUsd || run.economy" class="text-caption text-grey-5 no-print">
           <q-icon name="payments" class="q-mr-xs" />API cost for this run: ${{ Number(run.costUsd || 0).toFixed(2) }}
@@ -131,7 +134,7 @@
         <div class="text-subtitle1 text-weight-medium q-mb-sm">Where Your Shirt Was Worn</div>
         <div v-for="(e, i) in matchEvents" :key="i" class="q-mb-lg">
           <div class="row items-center">
-            <q-badge :color="confidenceColor(e.confidence)" class="q-mr-sm text-body2">{{ e.confidence }}</q-badge>
+            <q-badge :color="eventResult(run, e).color" class="q-mr-sm text-body2">{{ eventResult(run, e).label }}</q-badge>
             <div class="text-subtitle1">{{ e.eventLabel }}</div>
           </div>
           <PointList class="q-mt-sm no-print" :items="e.keyPoints?.length ? e.keyPoints : toPoints(e.reasoning).slice(0, 4)" />
@@ -210,7 +213,6 @@
           <div class="row items-center q-gutter-sm">
             <q-badge :color="verdictColor(c.verdict)" class="text-subtitle2 q-pa-sm">{{ verdictLabel(c.verdict) }}</q-badge>
             <div class="wp-score">{{ c.score }}<small>/100</small></div>
-            <div class="text-caption text-grey-5">How sure the AI is: {{ splitWords(c.modelConfidence) }}</div>
             <q-space />
             <q-badge v-if="c.review !== 'Unreviewed'" :color="c.review === 'Confirmed' ? 'positive' : 'negative'" outline>
               {{ c.review === 'Confirmed' ? 'Confirmed by examiner' : 'Rejected by examiner' }}
@@ -230,10 +232,10 @@
 
       <div class="q-mx-md q-mb-md">
         <div class="text-caption text-grey-6 q-mb-xs no-print" v-if="visibleFindings(c).length">Tap a detail to see what we spotted in this photo.</div>
-        <div v-for="f in visibleFindings(c)" :key="f.shirtFeatureId" class="wp-finding" :class="{ 'wp-finding--open': openFindings.has(`${c.id}-${f.shirtFeatureId}`), 'cursor-pointer': f.observation }"
+        <div v-for="f in visibleFindings(c)" :key="f.shirtFeatureId" class="wp-finding" :class="{ 'wp-finding--rejected': f.rejected, 'wp-finding--open': openFindings.has(`${c.id}-${f.shirtFeatureId}`), 'cursor-pointer': f.observation }"
           @click="f.observation && toggleFinding(`${c.id}-${f.shirtFeatureId}`)">
           <div class="wp-finding-top">
-            <span class="wp-finding-num font-mono">#{{ f.shirtFeatureId }}</span>
+            <span class="wp-finding-num font-mono">{{ featureNo(f.shirtFeatureId) }}</span>
             <span class="text-weight-medium">{{ splitWords(f.category) }}</span>
             <span class="text-caption text-grey-5">· {{ splitWords(f.permanence) }} · distinctiveness {{ f.distinctiveness }}/5</span>
             <q-space />
@@ -241,7 +243,12 @@
             <q-btn v-if="f.matchBox || f.refBox" class="no-print" flat round dense size="sm" icon="center_focus_strong" @click.stop="openCompare(c, f.shirtFeatureId)">
               <q-tooltip>Show this feature on both photos</q-tooltip>
             </q-btn>
+            <q-btn v-if="f.result !== 'NotVisible'" class="no-print" flat round dense size="sm" :color="f.rejected ? 'primary' : 'negative'"
+              :icon="f.rejected ? 'undo' : 'thumb_down_off_alt'" @click.stop="rejectDetail(c, f.shirtFeatureId, !f.rejected)">
+              <q-tooltip>{{ f.rejected ? 'Put this detail back in the evidence' : 'This detail is wrong: remove it from the evidence' }}</q-tooltip>
+            </q-btn>
           </div>
+          <div v-if="f.rejected" class="wp-finding-removed"><q-icon name="block" size="14px" /> Removed by you: not counted in the score or the report</div>
           <div class="wp-finding-desc">{{ f.featureDescription }}</div>
           <div class="wp-finding-meta">
             <q-badge :color="resultColor(f.result)">{{ splitWords(f.result) }}</q-badge>
@@ -256,8 +263,9 @@
         <span v-if="notVisibleCount(c)">{{ notVisibleCount(c) }} detail(s) couldn't be seen in this photo. </span>
         <span v-if="designLevelCount(c)">{{ designLevelCount(c) }} detail(s) that every shirt of this kit has are left out, as they prove nothing on their own.</span>
       </div>
-      <CloseUpGallery :image-id="c.image.id" :landmark-regions="c.landmarkRegions || []" :shirt-landmarks="run.shirtLandmarks"
+      <CloseUpGallery zoomable :image-id="c.image.id" :landmark-regions="c.landmarkRegions || []" :shirt-landmarks="run.shirtLandmarks"
                       :findings="c.findings" :selectable="!!inReport(c)" :selected="inReport(c)?.closeups ?? null"
+                      reviewable @reject="(id) => rejectDetail(c, id, true)"
                       @toggle="(key, on) => toggleCloseup(c, key, on)" />
     </q-card>
     </template>
@@ -287,12 +295,12 @@ import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
-import WornprintMark from '../components/WornprintMark.vue'
+import WornsightMark from '../components/WornsightMark.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
 import BoxOverlay from '../components/BoxOverlay.vue'
 import MatchCompare from '../components/MatchCompare.vue'
 import CloseUpGallery from '../components/CloseUpGallery.vue'
-import { api, verdictColor, verdictLabel, resultColor, confidenceColor, splitWords, fmtDate, dialogButtons, toPoints } from '../lib.js'
+import { api, verdictColor, verdictLabel, resultColor, confidenceColor, eventResult, splitWords, fmtDate, dialogButtons, toPoints, featureNo, numberFeatures, runFeatureIds } from '../lib.js'
 import PointList from '../components/PointList.vue'
 import { loadBuilder, saveBuilder, groupByGame } from '../reportDoc.js'
 
@@ -305,8 +313,8 @@ const showAll = ref(false)
 const compare = ref({ c: null, featureId: null })
 function openCompare(c, featureId = null) { compare.value = { c, featureId } }
 // Matching features are circled on the evidence photo.
-const matchBoxes = (c) => c.findings.filter((f) => f.matchBox && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3).map((f) => ({
-  key: f.shirtFeatureId, label: `#${f.shirtFeatureId}`, box: f.matchBox,
+const matchBoxes = (c) => c.findings.filter((f) => f.matchBox && !f.rejected && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3).map((f) => ({
+  key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), box: f.matchBox,
   tone: 'match', shape: 'circle', tooltip: `${splitWords(f.category)}: ${f.observation}`,
 }))
 
@@ -395,7 +403,9 @@ const designLevelCount = (c) => c.findings.filter(isDesignLevel).length
 
 let timer
 async function load() {
-  run.value = await api.get(`/api/runs/${props.id}`)
+  const loaded = await api.get(`/api/runs/${props.id}`)
+  numberFeatures(runFeatureIds(loaded))
+  run.value = loaded
   if (finished.value) clearInterval(timer)
   if (run.value.status === 'Completed' && !builder.value) builder.value = (await loadBuilder(run.value)).b
 }
@@ -433,6 +443,25 @@ async function save(c, status, note) {
   c.reviewNote = note
   c.reviewedBy = status === 'Unreviewed' ? null : 'you'
   c.reviewedUtc = status === 'Unreviewed' ? null : new Date().toISOString()
+  await rescored(c)
+}
+async function rejectDetail(c, featureId, rejected) {
+  const r = await api.put(`/api/comparisons/${c.id}/findings/${featureId}/review`, { rejected })
+  c.verdict = r.verdict
+  c.score = r.score
+  c.scoringExplanation = r.scoringExplanation
+  const fresh = await api.get(`/api/runs/${props.id}`)
+  const fc = fresh.comparisons.find((x) => x.id === c.id)
+  if (fc) c.findings = fc.findings
+  else { const f = c.findings.find((x) => x.shirtFeatureId === featureId); if (f) f.rejected = rejected }
+  await rescored(c, fresh, `${featureNo(featureId)} ${rejected ? 'removed' : 'restored'}. This photo: ${verdictLabel(r.verdict)} · ${r.score}/100.`)
+}
+async function rescored(c, fresh = null, lead = '') {
+  fresh ??= await api.get(`/api/runs/${props.id}`)
+  run.value.games = fresh.games
+  run.value.report = fresh.report
+  const g = (fresh.games || []).find((x) => x.game === c.image.event)
+  if (g) $q.notify({ type: 'info', icon: 'calculate', message: `${lead ? lead + ' ' : ''}${c.image.event} rescored: ${verdictLabel(g.verdict)} · ${g.score}/100 (${g.photosCombined} photo${g.photosCombined === 1 ? '' : 's'} counted, ${g.photosSetAside} set aside)` })
 }
 
 function print() {

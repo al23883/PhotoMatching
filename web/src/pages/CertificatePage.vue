@@ -45,7 +45,7 @@
 <script setup>
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
-import { api } from '../lib.js'
+import { api, numberFeatures, runFeatureIds } from '../lib.js'
 import { loadBuilder, validateBuilder, certificateImageId, reportRef, loadRunCompany } from '../reportDoc.js'
 import CertificateOfAuthenticity from '../components/CertificateOfAuthenticity.vue'
 
@@ -76,7 +76,9 @@ async function download() {
 }
 
 onMounted(async () => {
-  run.value = await api.get(`/api/runs/${props.id}`)
+  const loaded = await api.get(`/api/runs/${props.id}`)
+  numberFeatures(runFeatureIds(loaded))
+  run.value = loaded
   b.value = (await loadBuilder(run.value, null, await loadRunCompany(run.value))).b
 })
 </script>

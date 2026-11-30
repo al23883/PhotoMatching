@@ -92,7 +92,7 @@ public sealed class ShirtService(
     {
         if (!await IsMineAsync(id)) return ServiceError.NotFound();
         if (!Enum.TryParse<ShirtView>(request.View, out var view))
-            return ServiceError.BadRequest("view is required (Front, Back, Left, Right, Sleeve, Collar).");
+            return ServiceError.BadRequest("view is required (Front, Back, Left, Right, Collar, ClubBadge, ManufacturerLogo, Sponsor, LeftSleeve, RightSleeve).");
         var folder = paths.ShirtFolder(id);
         var added = new List<int>();
         foreach (var file in request.Files)

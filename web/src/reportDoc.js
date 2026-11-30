@@ -1,7 +1,7 @@
 // Shared logic for the report builder's final documents: what goes on each photo, the checks a report and
 // certificate must pass before they can be generated, and the shirt photo used on the certificate.
 // The company's brand and templates (wording, colours, what's shown) come from branding.js.
-import { toPoints, api, imageDataUrl, splitWords } from './lib.js'
+import { toPoints, api, imageDataUrl, splitWords, featureNo } from './lib.js'
 import { mergeCircles } from './circles.js'
 import { auth } from './auth.js'
 import { blankBranding, normalizeBranding, brandFromCompany, loadCompany, fill, reportDefaults, certificateDefaults } from './branding.js'
@@ -50,7 +50,7 @@ export function builderFromReport(run) {
     // Older reports split into many sentence-points: tick the first few, the rest are there to add back.
     summary: summary.map((p, i) => item(p.point, p.detail || '', { include: rep.summary?.length ? true : i < 6 })),
     events: (rep.events || []).filter((e) => e.confidence !== 'Excluded')
-      .map((e) => item(e.eventLabel, e.reasoning, { confidence: e.confidence })),
+      .map((e) => item(e.eventLabel, e.reasoning, { confidence: e.confidence, game: e.game ?? null })),
     photos: (run.comparisons || []).map((c) => item(
       [c.image.event, `Image ${c.image.id}`].filter(Boolean).join(' · '), c.assessment,
       { id: `c${c.id}`, comparisonId: c.id, imageId: c.image.id, verdict: c.verdict, score: c.score,
@@ -140,14 +140,14 @@ export function reportHelpers(run) {
 
   // Findings on a photo that agree with the shirt and are distinctive enough to be worth listing.
   const matchingDetails = (cid) => (comparisonsById[cid]?.findings || [])
-    .filter((f) => f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3 && f.observation)
+    .filter((f) => !f.rejected && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3 && f.observation)
   // The circles: those same details, where they were located on the match photo.
   const circlesFor = (cid) => (comparisonsById[cid]?.findings || [])
-    .filter((f) => f.matchBox && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3)
+    .filter((f) => f.matchBox && !f.rejected && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3)
   // The circles kept for a photo (feature ids). Photos saved before this existed keep all of them.
   const chosen = (it) => it.circles ?? circlesFor(it.comparisonId).map((f) => f.shirtFeatureId)
   const circleBox = (f, kept) => ({
-    key: f.shirtFeatureId, label: `#${f.shirtFeatureId}`, box: f.matchBox, shape: 'circle', tone: kept ? 'match' : 'neutral',
+    key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), box: f.matchBox, shape: 'circle', tone: kept ? 'match' : 'neutral',
     tooltip: `${splitWords(f.category)}: ${f.observation}`,
   })
   const pickerBoxes = (it) => circlesFor(it.comparisonId).map((f) => circleBox(f, chosen(it).includes(f.shirtFeatureId)))

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Wornprint.Core.Domain;
 using Wornprint.Data;
+using Wornprint.Data.Services;
 using Wornprint.Services.Infrastructure;
 using Wornprint.Services.Interfaces;
 using Wornprint.Services.Models.Comparisons;
@@ -21,5 +22,18 @@ public sealed class ComparisonService(WornprintDbContext db, ICurrentUser curren
         c.ReviewedUtc = c.Review == ReviewStatus.Unreviewed ? null : DateTime.UtcNow;
         await db.SaveChangesAsync();
         return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult<ApiFindingReviewResponse>> ReviewFindingAsync(int id, int featureId, ApiFindingReviewRequest request)
+    {
+        var c = await db.Comparisons.Include(x => x.Findings).Include(x => x.Sighting!).ThenInclude(s => s.Run).FirstOrDefaultAsync(x => x.Id == id);
+        if (c is null || !await db.IsMemberAsync(currentUser.Id, c.Sighting!.Run!.CompanyId)) return ServiceError.NotFound();
+        var finding = c.Findings.FirstOrDefault(f => f.ShirtFeatureId == featureId);
+        if (finding is null) return ServiceError.NotFound();
+        finding.Rejected = request.Rejected;
+        var features = await db.ShirtFeatures.AsNoTracking().Where(f => f.ShirtId == c.Sighting.Run.ShirtId).ToDictionaryAsync(f => f.Id);
+        InvestigationRunner.Rescore(c, features);
+        await db.SaveChangesAsync();
+        return new ApiFindingReviewResponse(c.Verdict, c.Score, c.ScoringExplanation);
     }
 }

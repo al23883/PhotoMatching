@@ -110,17 +110,17 @@
           <div class="q-mt-md">
             <div class="text-caption text-weight-medium text-grey-8 q-mb-xs">Photos Of The Shirt</div>
             <div class="row items-center q-gutter-sm q-mb-sm">
-              <q-select dense outlined v-model="photoView" :options="views" label="View" style="width: 128px" options-dense />
+              <q-select dense outlined v-model="photoView" :options="views" :option-label="viewLabel" label="View" style="width: 190px" options-dense />
               <q-btn outline color="primary" icon="add_photo_alternate" label="Add Photos" @click="shirtPhotoInput.click()" />
               <input ref="shirtPhotoInput" type="file" accept="image/*" multiple hidden @change="addPhotos" />
             </div>
-            <div class="text-caption text-grey-5 q-mb-sm">Front, back, both sides and close-ups work best. Click a photo to crop it. You can add more or change views later.</div>
+            <div class="text-caption text-grey-5 q-mb-sm">Front, back, both sides and close-ups (collar, club badge, manufacturer logo, sponsor, each sleeve) work best. Click a photo to crop it. You can add more or change views later.</div>
             <PhotoCropper :file="cropIndex !== null ? photos[cropIndex]?.file : null" title="Crop Shirt Photo" @done="cropped" @cancel="cropIndex = null" />
             <div v-if="photos.length" class="row q-gutter-xs">
               <div v-for="(p, i) in photos" :key="i" class="wp-newphoto">
                 <img :src="p.url" style="cursor: pointer" @click="cropIndex = i" />
                 <q-btn round dense flat size="xs" icon="crop" class="wp-newphoto-crop" @click="cropIndex = i"><q-tooltip>Crop</q-tooltip></q-btn>
-                <span class="wp-newphoto-view">{{ p.view }}</span>
+                <span class="wp-newphoto-view">{{ viewLabel(p.view) }}</span>
                 <q-btn round dense flat size="xs" icon="close" class="wp-newphoto-x" @click="removePhoto(i)" />
               </div>
             </div>
@@ -150,7 +150,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, matchTargets, seasons, views } from '../lib.js'
+import { api, matchTargets, seasons, views, viewLabel } from '../lib.js'
 import { lookups } from '../lookups.js'
 import ClubSwatch from '../components/ClubSwatch.vue'
 import PhotoCropper from '../components/PhotoCropper.vue'

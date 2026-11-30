@@ -4,8 +4,7 @@
     <div class="wp-auth-side">
     <q-card class="wp-auth-card">
       <div class="wp-auth-brand">
-        <WornprintMark :size="42" tone="onLight" />
-        <div class="wp-auth-word">{{ PRODUCT_WORD }}</div>
+        <BrandWord class="wp-auth-word" tone="onLight" :size="26" />
       </div>
       <div class="wp-auth-title"><q-icon name="login" class="wp-title-icon" />{{ remembered ? 'Welcome Back' : 'Sign In' }}</div>
       <div class="wp-auth-sub">{{ remembered ? 'Good to see you again. Enter your password to pick up where you left off.' : 'Sign in to see your shirts and reports.' }}</div>
@@ -55,11 +54,11 @@
 </template>
 
 <script setup>
-import { PRODUCT, PRODUCT_WORD } from '../product.js'
+import { PRODUCT } from '../product.js'
 import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { login, isEmail } from '../auth.js'
-import WornprintMark from '../components/WornprintMark.vue'
+import BrandWord from '../components/BrandWord.vue'
 import AuthShowcase from '../components/AuthShowcase.vue'
 
 const router = useRouter()

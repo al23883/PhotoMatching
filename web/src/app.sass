@@ -1,30 +1,30 @@
-// ---- Brand: "navy professional" — light pages, a navy header, one blue accent ----
+// ---- Brand: Wornsight — black pitch, emerald and floodlight gold: light pages, a near-black header, gold highlights ----
 // A company's own colours replace the accent and the header at runtime (applyAppTheme in branding.js); every
 // accent-coloured thing below reads these variables, so it follows.
 :root
-  --wp-bg: #F3F5F9
+  --wp-bg: #F3F4F0
   --wp-surface: #FFFFFF
-  --wp-surface-2: #F7F9FC
-  --wp-text: #16233F
-  --wp-muted: #66718A
-  --wp-line: rgba(22, 35, 63, 0.10)
-  --wp-line-strong: rgba(22, 35, 63, 0.20)
+  --wp-surface-2: #F8F9F6
+  --wp-text: #0F1C16
+  --wp-muted: #5E6B64
+  --wp-line: rgba(10, 20, 16, 0.10)
+  --wp-line-strong: rgba(10, 20, 16, 0.20)
   // The accent (buttons, links, focus, active tab). Named "lime" for history: it was the old floodlight green.
-  --wp-lime: #1F6FB2
+  --wp-lime: #0F7A52
   // The same colour as "r, g, b", so tints and washes follow a company's brand colour.
-  --wp-lime-rgb: 31, 111, 178
-  --wp-tint: rgba(31, 111, 178, 0.10)
-  --wp-lime-soft: rgba(31, 111, 178, 0.18)
+  --wp-lime-rgb: 15, 122, 82
+  --wp-tint: rgba(15, 122, 82, 0.10)
+  --wp-lime-soft: rgba(15, 122, 82, 0.18)
   // Text on the accent.
   --wp-ink: #FFFFFF
-  // The header bar: navy, with a sky-blue highlight.
-  --wp-header: #16233F
-  --wp-header-accent: #3FA7D6
+  // The header bar: near-black pitch, with a floodlight-gold highlight.
+  --wp-header: #0A1410
+  --wp-header-accent: #E9B949
   --wp-header-text: #FFFFFF
-  --wp-header-muted: rgba(255, 255, 255, 0.68)
-  --wp-display: 'Plus Jakarta Sans Variable', 'Inter Variable', system-ui, sans-serif
+  --wp-header-muted: rgba(255, 255, 255, 0.64)
+  --wp-display: 'Space Grotesk', 'Inter Variable', system-ui, sans-serif
   // Second accent: gold — kept for the occasional medal-like signal.
-  --wp-teal: #C8A24A
+  --wp-teal: #D9A93A
   --wp-teal-deep: #A9842F
   --wp-teal-tint: #EFE3C4
   --wp-teal-soft: rgba(200, 162, 74, 0.22)
@@ -886,7 +886,7 @@ body
   background: var(--wp-surface) !important
   color: var(--wp-muted) !important
 .q-skeleton
-  background: rgba(22, 35, 63, 0.07)
+  background: rgba(10, 20, 16, 0.07)
 
 // Titles: a clean, confident sans.
 .font-display, .text-h4, .text-h5, .text-h6, .wp-title, .wp-form-title, .wp-auth-title, .wp-empty-title,
@@ -909,24 +909,34 @@ body
   font-weight: 700
   font-size: 18px
 
-// Header: the navy bar (or the company's own dark colour).
+// Header: the near-black bar (or the company's own dark colour).
 .wp-header
   background: var(--wp-header)
   color: var(--wp-header-text)
   border-bottom: none
-  box-shadow: 0 1px 0 rgba(22, 35, 63, 0.08), 0 4px 16px rgba(22, 35, 63, 0.12)
+  box-shadow: 0 4px 18px rgba(10, 20, 16, 0.18)
+.wp-header::after
+  content: ''
+  position: absolute
+  left: 0
+  right: 0
+  bottom: 0
+  height: 2px
+  background: linear-gradient(90deg, transparent 0%, var(--wp-header-accent) 18%, var(--wp-header-accent) 82%, transparent 100%)
+  opacity: 0.85
 .wp-wordmark
   font-family: var(--wp-display)
-  font-weight: 800
-  font-size: 18px
-  letter-spacing: 0.08em
-  color: var(--wp-header-text)
+  font-weight: 700
+  font-size: 19px
+  line-height: 1.05
+  letter-spacing: 0.16em
 .wp-tagline
   font-size: 10px
   font-weight: 600
-  letter-spacing: 0.18em
+  letter-spacing: 0.24em
   text-transform: uppercase
-  color: var(--wp-header-accent)
+  color: var(--wp-header-muted)
+  margin-top: 3px
 .wp-tabs .q-tab
   font-weight: 600
   color: var(--wp-header-muted)
@@ -978,13 +988,13 @@ body
   background: var(--wp-surface)
   border: 1px solid var(--wp-line)
   border-radius: 12px
-  box-shadow: 0 1px 2px rgba(22, 35, 63, 0.05)
+  box-shadow: 0 1px 2px rgba(10, 20, 16, 0.05)
 .q-dialog .q-card
   border: none
-  box-shadow: 0 24px 64px rgba(22, 35, 63, 0.25)
+  box-shadow: 0 24px 64px rgba(10, 20, 16, 0.25)
 .q-card.cursor-pointer:hover
   border-color: rgba(var(--wp-lime-rgb), 0.5)
-  box-shadow: 0 0 0 3px var(--wp-lime-soft), 0 14px 32px rgba(22, 35, 63, 0.12)
+  box-shadow: 0 0 0 3px var(--wp-lime-soft), 0 14px 32px rgba(10, 20, 16, 0.12)
 .q-table thead tr
   background: var(--wp-surface-2)
 .q-table tbody tr:hover
@@ -1033,11 +1043,11 @@ body
   background: var(--wp-tint)
   color: var(--wp-lime)
 
-// Hero: a navy panel with the pitch lines marked out faintly.
+// Hero: a pitch-black panel with the pitch lines marked out faintly.
 .wp-hero
   border-radius: 14px
   border: none
-  background: linear-gradient(135deg, var(--wp-header) 0%, #1F3360 100%)
+  background: linear-gradient(135deg, var(--wp-header) 0%, #16301F 100%)
   color: #FFFFFF
 .wp-hero::before
   background-image: linear-gradient(90deg, transparent calc(70% - 1px), rgba(255, 255, 255, 0.08) calc(70% - 1px), rgba(255, 255, 255, 0.08) 70%, transparent 70%), radial-gradient(circle at 70% 50%, transparent 119px, rgba(255, 255, 255, 0.08) 120px, rgba(255, 255, 255, 0.08) 121px, transparent 122px)
@@ -1072,7 +1082,7 @@ body
   background: var(--wp-surface)
   border: 1px solid var(--wp-line)
   border-radius: 14px
-  box-shadow: 0 24px 64px rgba(22, 35, 63, 0.14) !important
+  box-shadow: 0 24px 64px rgba(10, 20, 16, 0.14) !important
 .wp-auth-word
   font-family: var(--wp-display)
   font-weight: 800
@@ -1110,10 +1120,10 @@ body
   .wp-score
     text-shadow: none
 
-// Printed / PDF cover: navy, with a sky-blue accent.
+// Printed / PDF cover: near-black pitch, with a floodlight-gold accent.
 // A company's brand can override these through --doc-* variables set on the document (see branding.js).
 .wp-print-cover
-  background: radial-gradient(70% 60% at 80% 0%, var(--doc-cover-glow, rgba(63, 167, 214, 0.22)) 0%, rgba(0, 0, 0, 0) 60%), var(--doc-cover-bg, #16233F) !important
+  background: radial-gradient(70% 60% at 80% 0%, var(--doc-cover-glow, rgba(233, 185, 73, 0.20)) 0%, rgba(0, 0, 0, 0) 60%), var(--doc-cover-bg, #0A1410) !important
   color: var(--doc-cover-text, #EEF3EE)
 .wp-print-cover-word
   font-family: var(--wp-display)
@@ -1121,7 +1131,7 @@ body
   font-size: 30px
   letter-spacing: 0.06em
 .wp-print-cover-kicker
-  color: var(--doc-cover-accent, #3FA7D6)
+  color: var(--doc-cover-accent, #E9B949)
   font-weight: 700
 .wp-print-cover-title
   font-weight: 800
@@ -1129,7 +1139,7 @@ body
   line-height: 0.98
   color: var(--doc-cover-title, #FFFFFF)
 .wp-print-cover-verdict
-  border-left-color: var(--doc-cover-accent, #3FA7D6)
+  border-left-color: var(--doc-cover-accent, #E9B949)
 
 @media print
   :root
@@ -1458,7 +1468,7 @@ body
     width: 100%
     aspect-ratio: 1
     object-fit: contain
-    background: #E9EDF3
+    background: #E8ECE6
     cursor: pointer
 .wp-pending-badge
   position: absolute
@@ -1502,3 +1512,16 @@ body
   border-radius: 10px
   border: 1px solid var(--wp-line)
   background: var(--wp-surface-2)
+
+.wp-finding--rejected
+  opacity: .62
+  .wp-finding-desc, .wp-finding-seen, .wp-finding-weight
+    text-decoration: line-through
+.wp-finding-removed
+  display: flex
+  align-items: center
+  gap: 4px
+  margin-top: 4px
+  font-size: 12px
+  font-weight: 600
+  color: var(--q-negative)

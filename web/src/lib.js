@@ -1,4 +1,5 @@
 import { PRODUCT } from './product.js'
+import { shallowRef } from 'vue'
 import { Notify } from 'quasar'
 
 // Called when the API returns 401 mid-session (e.g. the cookie expired), set from main.js.
@@ -107,7 +108,10 @@ export const categories = ['NamePlacement', 'NumberPlacement', 'LetteringDefect'
   'PatternAlignment', 'SeamOrStitching', 'Crease', 'MudOrStain', 'DamageOrRepair', 'FabricWear', 'CollarOrCuff', 'Other']
   .sort((a, b) => a.localeCompare(b))
 export const permanences = ['Permanent', 'SemiPermanent', 'MatchSpecific'].sort((a, b) => a.localeCompare(b))
-export const views = ['Front', 'Back', 'Left', 'Right', 'Sleeve', 'Collar'].sort((a, b) => a.localeCompare(b))
+export const views = ['Front', 'Back', 'Left', 'Right', 'Collar', 'ClubBadge', 'ManufacturerLogo', 'Sponsor', 'LeftSleeve', 'RightSleeve']
+export const angles = ['Front', 'Back', 'Left', 'Right', 'Sleeve', 'Collar'].sort((a, b) => a.localeCompare(b))
+const VIEW_LABELS = { Left: 'Left Side', Right: 'Right Side', ClubBadge: 'Club Badge', ManufacturerLogo: 'Manufacturer Logo', LeftSleeve: 'Left Sleeve', RightSleeve: 'Right Sleeve', Detail: 'Close-Up' }
+export const viewLabel = (v) => VIEW_LABELS[v] ?? v
 
 // Kit types offered in the shirt form (the field still accepts free text for anything unusual).
 export const kitTypes = ['Home', 'Away', 'Third', 'Goalkeeper'].sort((a, b) => a.localeCompare(b))
@@ -150,6 +154,12 @@ export const verdictColor = (v) => ({ Match: 'primary', ProbableMatch: 'positive
 export const verdictLabel = (v) => ({ Match: 'Match', ProbableMatch: 'Probable match', Inconclusive: 'Inconclusive', NotMatch: 'Not a match' }[v] || v)
 export const resultColor = (r) => ({ Consistent: 'positive', Inconsistent: 'negative', NotVisible: 'grey-6' }[r] || 'grey')
 export const confidenceColor = (c) => ({ Confirmed: 'primary', Strong: 'positive', Moderate: 'teal-7', Weak: 'grey-7', Excluded: 'negative' }[c] || 'grey')
+export function eventResult(run, e) {
+  const name = e.game ?? (run?.report?.events || []).find((x) => x.eventLabel === (e.original?.title ?? e.title ?? e.eventLabel))?.game
+  const g = name && (run?.games || []).find((x) => x.game === name)
+  return g ? { label: `${verdictLabel(g.verdict)} · ${g.score}`, color: verdictColor(g.verdict), verdict: g.verdict }
+    : { label: e.confidence, color: confidenceColor(e.confidence), verdict: null }
+}
 export const splitWords = (s) => (s || '').replace(/([a-z])([A-Z])/g, '$1 $2')
 export const fmtDate = (d) => d ? new Date(d).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : ''
 
@@ -160,7 +170,7 @@ export const parseBox = (s) => {
   return v.length === 4 && v.every(Number.isFinite) ? v : null
 }
 
-// Names the browser tab: "Shirts · Testimonial".
+// Names the browser tab: "Shirts · Wornsight".
 export const setTabTitle = (t) => { document.title = t ? `${t} · ${PRODUCT.name}` : `${PRODUCT.name} — ${PRODUCT.tagline}` }
 
 /** Fetches an image as a data URL, so it can be stored inside a report and the PDFs never depend on the original later. */
@@ -199,3 +209,10 @@ export function estimateRunCost(photos, economy) {
   return { low, high }
 }
 export const dollars = (n) => (n < 10 ? `$${n.toFixed(2)}` : `$${Math.round(n)}`)
+
+const featureNumbers = shallowRef(new Map())
+export function numberFeatures(ids) {
+  featureNumbers.value = new Map([...new Set((ids || []).filter((id) => id != null))].sort((a, b) => a - b).map((id, i) => [id, i + 1]))
+}
+export const runFeatureIds = (run) => (run?.comparisons || []).flatMap((c) => (c.findings || []).map((f) => f.shirtFeatureId))
+export const featureNo = (id) => `#${featureNumbers.value.get(id) ?? id}`

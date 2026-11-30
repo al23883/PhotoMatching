@@ -22,13 +22,24 @@
           <div class="row items-center q-mb-xs no-wrap">
             <q-badge v-if="p.badge" color="positive" class="q-mr-sm">{{ p.badge }}</q-badge>
             <div class="text-weight-medium ellipsis">{{ p.title }}</div>
+            <q-space />
+            <q-btn v-if="reviewable && p.featureId" class="no-print" flat dense no-caps size="sm" color="negative" icon="thumb_down_off_alt" label="Not right"
+              @click="emit('reject', p.featureId)">
+              <q-tooltip>This detail doesn’t really match: remove it from the evidence and rescore</q-tooltip>
+            </q-btn>
           </div>
           <div v-if="p.note" class="text-caption text-grey-5 q-mb-xs">{{ p.note }}</div>
           <div class="wp-closeup-grid">
             <div class="wp-closeup-head">Your shirt</div>
             <div class="wp-closeup-head">Match photo</div>
-            <BoxOverlay block :src="crop('shirt', p.refImageId, p.refBox)" :boxes="ringsFor(p, 'ref')" />
-            <BoxOverlay block :src="crop('source', imageId, p.matchBox)" :boxes="ringsFor(p, 'match')" />
+            <template v-if="zoomable">
+              <ZoomPane fluid class="wp-closeup-zoom"><BoxOverlay block :src="crop('shirt', p.refImageId, p.refBox)" :boxes="ringsFor(p, 'ref')" /></ZoomPane>
+              <ZoomPane fluid class="wp-closeup-zoom"><BoxOverlay block :src="crop('source', imageId, p.matchBox)" :boxes="ringsFor(p, 'match')" /></ZoomPane>
+            </template>
+            <template v-else>
+              <BoxOverlay block :src="crop('shirt', p.refImageId, p.refBox)" :boxes="ringsFor(p, 'ref')" />
+              <BoxOverlay block :src="crop('source', imageId, p.matchBox)" :boxes="ringsFor(p, 'match')" />
+            </template>
           </div>
         </div>
       </div>
@@ -39,7 +50,8 @@
 <script setup>
 import { computed } from 'vue'
 import BoxOverlay from './BoxOverlay.vue'
-import { splitWords } from '../lib.js'
+import ZoomPane from './ZoomPane.vue'
+import { splitWords, featureNo } from '../lib.js'
 import { mergeCircles } from '../circles.js'
 
 const props = defineProps({
@@ -59,13 +71,15 @@ const props = defineProps({
   // The final report: at most one ring per picture (a close-up of one detail rings just that detail; the logo, crest
   // and sponsor areas get none), and with nothing picked it shows the individual matching details.
   report: Boolean,
+  zoomable: Boolean,
+  reviewable: Boolean,
 })
-const emit = defineEmits(['toggle'])
+const emit = defineEmits(['toggle', 'reject'])
 const crop = (kind, id, box) => `/api/crop?kind=${kind}&id=${id}&box=${box.join(',')}&mode=natural`
 const parse = (s) => (Array.isArray(s) ? s : String(s).split(',').map(Number))
 
 // Matching, fine-detail features: the ones worth circling.
-const matches = computed(() => props.findings.filter((f) => f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3))
+const matches = computed(() => props.findings.filter((f) => !f.rejected && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3))
 
 // A little context around a feature box so its landmarks are in view.
 function expand(b, m) {
@@ -84,7 +98,7 @@ function circlesIn(region, side, refImageId, onlyFeature = null) {
     .map((f) => ({ f, box: side === 'match' ? f.matchBox : (f.refImageId === refImageId ? f.refBox : null) }))
     .filter(({ box }) => box && box[0] + box[2] / 2 > rx && box[0] + box[2] / 2 < rx + rw && box[1] + box[3] / 2 > ry && box[1] + box[3] / 2 < ry + rh)
     .map(({ f, box }) => ({
-      key: f.shirtFeatureId, label: `#${f.shirtFeatureId}`, tone: 'match', shape: 'circle',
+      key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), tone: 'match', shape: 'circle',
       box: [(box[0] - rx) / rw * 1000, (box[1] - ry) / rh * 1000, box[2] / rw * 1000, box[3] / rh * 1000],
       tooltip: `${splitWords(f.category)}: ${f.observation}`,
     })))
@@ -114,7 +128,7 @@ const pairs = computed(() => {
     .slice(0, props.maxFeatures)
   for (const f of located) {
     out.push({
-      key: `f-${f.shirtFeatureId}`, featureId: f.shirtFeatureId, badge: `#${f.shirtFeatureId} matches`, title: splitWords(f.category), note: f.observation,
+      key: `f-${f.shirtFeatureId}`, featureId: f.shirtFeatureId, badge: `${featureNo(f.shirtFeatureId)} matches`, title: splitWords(f.category), note: f.observation,
       refImageId: f.refImageId, refBox: expand(f.refBox, 40), matchBox: expand(f.matchBox, 40),
     })
   }
@@ -147,6 +161,11 @@ function toggle(key) {
   .wp-boxes
     border-radius: 6px
     background: var(--wp-surface-2)
+  .wp-closeup-zoom
+    border-radius: 6px
+    background: var(--wp-surface-2)
+    .wp-boxes
+      border-radius: 0
 .wp-closeup-card--on
   border-color: var(--q-positive) !important
   box-shadow: 0 0 0 1px var(--q-positive)

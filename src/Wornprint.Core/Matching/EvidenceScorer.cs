@@ -28,7 +28,7 @@ public sealed record ScoreOutcome(MatchVerdict Verdict, int Score, IReadOnlyList
 ///   full and the rest count half, and the verdict rules below count AREAS that agree, not features.
 /// Score = support / (support + contradiction + 4). The +4 means a couple of weak agreements can't score highly.
 /// Verdict:
-///   NotMatch      : sighting not confirmed, OR the shirts are plainly different sleeve lengths (short vs long),
+///   NotMatch      : sighting not confirmed, OR the shirts are plainly different sleeve lengths (short, or short over a base layer, vs long),
 ///                   OR a Permanent feature with distinctiveness >= 4 is Inconsistent with Medium/High certainty
 ///                   (an exclusion), OR contradiction exceeds support.
 ///   Match         : score >= 75 and at least 3 Permanent features of distinctiveness >= 3 agree, with High certainty
@@ -46,8 +46,7 @@ public static class EvidenceScorer
     };
 
     /// <summary>True when the reference and photographed shirts are plainly different sleeve lengths.</summary>
-    public static bool SleeveLengthMismatch(string? reference, string? observed) =>
-        (reference == "Short" && observed == "Long") || (reference == "Long" && observed == "Short");
+    public static bool SleeveLengthMismatch(string? reference, string? observed) => Sleeves.Mismatch(reference, observed);
 
     /// <summary>What a second, third... agreement in the same area of the shirt counts for.</summary>
     public const double NeighbourFactor = 0.5;
@@ -181,7 +180,7 @@ public static class EvidenceScorer
         else if (sleeveLengthMismatch)
         {
             verdict = MatchVerdict.NotMatch;
-            reasons.Add("Excluded: the shirt's sleeve length differs from the shirt in this photo (one is short-sleeved, the other long-sleeved), so it cannot be the same physical shirt.");
+            reasons.Add("Excluded: the shirt's sleeve length differs from the shirt in this photo (one is short-sleeved, the other long-sleeved; a short sleeve over a base layer still counts as short-sleeved), so it cannot be the same physical shirt.");
         }
         else if (exclusions.Count > 0)
         {

@@ -87,7 +87,7 @@ public class InvestigationRunner(
             if (run.Economy)
             {
                 // Economy scans in a batch and pre-screens the candidates as a set, so comparing waits for every scan.
-                await ScanAsync(run, toScan, scanPrefix, features.ToDictionary(f => f.Id), null, ct);
+                await ScanAsync(run, toScan, scanPrefix, features.ToDictionary(f => f.Id), shirt.SleeveLength, null, ct);
                 await EnsureSomethingScannedAsync(run, ct);
                 var candidates = await db.Sightings.Include(s => s.SourceImage).Include(s => s.Comparison)
                     .Where(s => s.RunId == run.Id && s.IsCandidate).ToListAsync(ct);
@@ -102,7 +102,7 @@ public class InvestigationRunner(
                     toCompare.AddRange(await PrescreenAsync(run, shirt, toPrescreen, ct));
                 await SetStatus(run, RunStatus.Comparing, $"Comparing {toCompare.Count} candidate sightings feature by feature" +
                     (run.ComparedCount > 0 ? $" ({run.ComparedCount} reused from earlier runs)..." : "..."), ct);
-                await CompareAsync(run, features, AsAsync(toCompare), comparePrefix, refImages, alignPlan, ct);
+                await CompareAsync(run, features, AsAsync(toCompare), comparePrefix, refImages, alignPlan, shirt.SleeveLength, ct);
             }
             else
             {
@@ -110,10 +110,10 @@ public class InvestigationRunner(
                 // scanning instead of waiting for the last photo. One gate (MaxParallelRequests) covers both stages.
                 var found = Channel.CreateUnbounded<Sighting>(new UnboundedChannelOptions { SingleReader = false, SingleWriter = false });
                 foreach (var p in pending) found.Writer.TryWrite(p);
-                var comparing = CompareAsync(run, features, found.Reader.ReadAllAsync(ct), comparePrefix, refImages, alignPlan, ct);
+                var comparing = CompareAsync(run, features, found.Reader.ReadAllAsync(ct), comparePrefix, refImages, alignPlan, shirt.SleeveLength, ct);
                 try
                 {
-                    await ScanAsync(run, toScan, scanPrefix, features.ToDictionary(f => f.Id), found.Writer, ct);
+                    await ScanAsync(run, toScan, scanPrefix, features.ToDictionary(f => f.Id), shirt.SleeveLength, found.Writer, ct);
                 }
                 catch
                 {
@@ -169,10 +169,10 @@ public class InvestigationRunner(
         {
             VisionPart.FromText(FingerprintService.DescribeShirt(shirt) + "\nFingerprint summary: " + FirstParagraph(shirt.FingerprintSummary)),
         };
-        var refs = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).Take(4).ToList();
+        var refs = shirt.Images.OrderBy(i => ShirtViews.CloseUps.Contains(i.View)).ThenBy(i => i.View).ThenBy(i => i.Id).Take(4).ToList();
         for (var i = 0; i < refs.Count; i++)
         {
-            prefix.Add(VisionPart.FromText($"Reference photo {i + 1} of the target shirt ({refs[i].View} view):"));
+            prefix.Add(VisionPart.FromText($"Reference photo {i + 1} of the target shirt ({ShirtViews.Describe(refs[i].View)}):"));
             prefix.Add(VisionPart.FromImage(refs[i].FilePath, cacheAfter: i == refs.Count - 1));
         }
         if (refs.Count == 0) prefix[0] = prefix[0] with { CacheAfter = true };
@@ -183,7 +183,7 @@ public class InvestigationRunner(
     /// Where to send each new candidate (once saved) for comparing straight away; null to compare after scanning.
     /// </param>
     private async Task ScanAsync(InvestigationRun run, List<SourceImage> images, List<VisionPart> prefix,
-        IReadOnlyDictionary<int, ShirtFeature> features, ChannelWriter<Sighting>? found, CancellationToken ct)
+        IReadOnlyDictionary<int, ShirtFeature> features, string? shirtSleeve, ChannelWriter<Sighting>? found, CancellationToken ct)
     {
         var toScan = await ReuseEarlierScansAsync(run, images, features, found, ct);
         if (run.ReusedScans > 0)
@@ -191,7 +191,7 @@ public class InvestigationRunner(
 
         if (run.Economy)
         {
-            await ScanBatchAsync(run, toScan, prefix, ct);
+            await ScanBatchAsync(run, toScan, prefix, shirtSleeve, ct);
             return;
         }
 
@@ -215,7 +215,7 @@ public class InvestigationRunner(
                     };
                     var result = await GatedAsync(() => vision.RequestAsync<ScanResult>("scan", Prompts.Scan, parts, Schemas.Scan, Opts.ScanEffort, token), token);
                     tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd;
-                    rows = ToSightings(run.Id, image, result.Value);
+                    rows = ToSightings(run.Id, image, result.Value, shirtSleeve);
                     foreach (var r in rows) r.SourceImage = image;   // the comparison needs the photo's file and details
                     ok = true;
                 }
@@ -231,6 +231,7 @@ public class InvestigationRunner(
                     db.Sightings.AddRange(rows);
                     db.ImageScans.Add(new ImageScan { RunId = run.Id, SourceImageId = image.Id, ContentHash = image.ContentHash, Succeeded = ok, Error = Cut(error, 500) });
                     run.ScannedImages++;
+                    run.SleeveExcluded += SleeveRuledOut(rows, shirtSleeve);
                     if (!ok && !skipped) run.FailedScans++;
                     if (skipped) run.CostCapReached = true;
                     if (found is not null) run.CandidateCount += candidates.Count;
@@ -308,10 +309,10 @@ public class InvestigationRunner(
     }
 
     /// <summary>Recomputes a comparison's verdict, score, weights and explanation from its stored findings.</summary>
-    internal static void Rescore(Comparison c, IReadOnlyDictionary<int, ShirtFeature> features)
+    public static void Rescore(Comparison c, IReadOnlyDictionary<int, ShirtFeature> features)
     {
         var findings = c.Findings.Where(f => f.ShirtFeatureId is { } id && features.ContainsKey(id)).ToList();
-        var scored = findings.Select(f => new ScoredFinding(features[f.ShirtFeatureId!.Value], f.Result, f.Certainty, f.Observation)).ToList();
+        var scored = findings.Select(f => ToScored(f, features[f.ShirtFeatureId!.Value])).ToList();
         var sleeveMismatch = EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength);
         var outcome = EvidenceScorer.Score(scored, c.SightingConfirmed, sleeveMismatch);
         c.Verdict = outcome.Verdict;
@@ -319,6 +320,10 @@ public class InvestigationRunner(
         c.ScoringExplanation = outcome.Explanation;
         for (var i = 0; i < findings.Count; i++) findings[i].Weight = outcome.Weights[i];
     }
+
+    public static ScoredFinding ToScored(FeatureFinding f, ShirtFeature feature) => f.Rejected
+        ? new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Removed by the examiner.")
+        : new ScoredFinding(feature, f.Result, f.Certainty, f.Observation);
 
     private static Sighting CopySighting(Sighting old, int runId, int sourceImageId, bool withComparison) => new()
     {
@@ -336,6 +341,7 @@ public class InvestigationRunner(
         ShirtBox = old.ShirtBox,
         LandmarksJson = old.LandmarksJson,
         ContextClues = old.ContextClues,
+        SleeveLength = old.SleeveLength,
         Comparison = !withComparison || old.Comparison is not { } c ? null : new Comparison
         {
             Verdict = c.Verdict,
@@ -354,12 +360,12 @@ public class InvestigationRunner(
             Findings = c.Findings.Select(f => new FeatureFinding
             {
                 ShirtFeatureId = f.ShirtFeatureId, Result = f.Result, Certainty = f.Certainty, Observation = f.Observation, Weight = f.Weight,
-                MatchBox = f.MatchBox,
+                MatchBox = f.MatchBox, Rejected = f.Rejected,
             }).ToList(),
         },
     };
 
-    internal static List<Sighting> ToSightings(int runId, SourceImage image, ScanResult scan)
+    internal static List<Sighting> ToSightings(int runId, SourceImage image, ScanResult scan, string? shirtSleeve = null)
     {
         var ctx = scan.Context;
         var clues = string.Join("; ", new[]
@@ -383,13 +389,15 @@ public class InvestigationRunner(
             ContextClues = clues,
             ShirtBox = Boxes.Format(s.ShirtBox),
             LandmarksJson = LandmarkSet.From(null, s.LogoBox, s.CrestBox, s.SponsorBox, s.ShirtBox)?.ToJson(),
+            SleeveLength = Sleeves.Observed(s.SleeveLength),
         }).ToList();
 
         // Candidates: anyone whose number/name visibly matches always goes forward, whatever the scan thought of the
         // kit - the detailed comparison is the place to rule them out, with reasons. Otherwise up to three players in
         // a plausible kit with an unreadable number (e.g. front-on shots) go forward.
-        var identified = rows.Where(r => r.IdentityMatchesTarget == "Yes" && r.Visibility >= 2).ToList();
-        var plausible = rows.Where(r => r.KitMatchesTarget != "No" && r.IdentityMatchesTarget != "No" && r.Visibility >= 2).ToList();
+        var eligible = rows.Where(r => !Sleeves.Mismatch(shirtSleeve, r.SleeveLength)).ToList();
+        var identified = eligible.Where(r => r.IdentityMatchesTarget == "Yes" && r.Visibility >= 2).ToList();
+        var plausible = eligible.Where(r => r.KitMatchesTarget != "No" && r.IdentityMatchesTarget != "No" && r.Visibility >= 2).ToList();
         // A player the scan thinks is in the target kit outranks a "possibly", whatever the visibility: the three
         // slots shouldn't go to a sharp shot of the wrong team ahead of a slightly softer one of the right kit.
         var chosen = identified.Count > 0 ? identified
@@ -397,6 +405,10 @@ public class InvestigationRunner(
         foreach (var r in chosen) r.IsCandidate = true;
         return rows;
     }
+
+    internal static int SleeveRuledOut(IEnumerable<Sighting> rows, string? shirtSleeve) =>
+        rows.Count(r => Sleeves.Mismatch(shirtSleeve, r.SleeveLength) && r.Visibility >= 2 && r.IdentityMatchesTarget != "No"
+            && (r.IdentityMatchesTarget == "Yes" || r.KitMatchesTarget != "No"));
 
     // ---- Stage 4 ------------------------------------------------------------------------------
 
@@ -410,7 +422,7 @@ public class InvestigationRunner(
         var refs = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).ToList();
         for (var i = 0; i < refs.Count; i++)
         {
-            prefix.Add(VisionPart.FromText($"Reference photo ref{i + 1}: {refs[i].View} view of the target shirt (zoom name \"ref{i + 1}\")."));
+            prefix.Add(VisionPart.FromText($"Reference photo ref{i + 1} of the target shirt: {ShirtViews.Describe(refs[i].View)} (zoom name \"ref{i + 1}\")."));
             prefix.Add(VisionPart.FromImage(refs[i].FilePath, cacheAfter: false));
         }
         // Full-resolution close-ups of the reference shirt around its fixed landmarks, natural and pattern-enhanced.
@@ -493,7 +505,7 @@ public class InvestigationRunner(
 
     /// <summary>Compares candidates as they arrive (from a list, or from the scans while they are still running).</summary>
     private async Task CompareAsync(InvestigationRun run, List<ShirtFeature> features, IAsyncEnumerable<Sighting> candidates, List<VisionPart> prefix,
-        List<(string Name, string FilePath)> refImages, AlignmentPlan? plan, CancellationToken ct)
+        List<(string Name, string FilePath)> refImages, AlignmentPlan? plan, string? shirtSleeve, CancellationToken ct)
     {
         var byId = features.ToDictionary(f => f.Id);
 
@@ -561,7 +573,7 @@ public class InvestigationRunner(
                     var result = await GatedAsync(() => vision.RequestAsync<CompareResult>("compare", Prompts.Compare, parts, Schemas.Compare, Opts.CompareEffort,
                         zoomable, aligned.Count > 0 ? Math.Min(Opts.CompareMaxZooms, Opts.CompareMaxZoomsAligned) : Opts.CompareMaxZooms, token), token);
                     tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd;
-                    comparison = BuildComparison(sighting.Id, result.Value, byId);
+                    comparison = BuildComparison(sighting.Id, result.Value, byId, shirtSleeve);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -579,7 +591,7 @@ public class InvestigationRunner(
             });
     }
 
-    internal static Comparison BuildComparison(int sightingId, CompareResult r, IReadOnlyDictionary<int, ShirtFeature> features)
+    internal static Comparison BuildComparison(int sightingId, CompareResult r, IReadOnlyDictionary<int, ShirtFeature> features, string? shirtSleeve = null)
     {
         var reported = r.Findings.Where(f => features.ContainsKey(f.FeatureNumber))
             .GroupBy(f => f.FeatureNumber).ToDictionary(g => g.Key, g => g.First());
@@ -593,13 +605,14 @@ public class InvestigationRunner(
         // Boxes for the match photo. If any is out of range the model answered in pixels: drop them all.
         var boxes = reported.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<int>?)kv.Value.Box);
         if (Boxes.LooksLikePixels(boxes.Values)) boxes.Clear();
-        var sleeveMismatch = EvidenceScorer.SleeveLengthMismatch(r.ReferenceSleeveLength, r.ObservedSleeveLength);
+        var referenceSleeve = Sleeves.ShirtSleeve(shirtSleeve) ?? r.ReferenceSleeveLength;
+        var sleeveMismatch = EvidenceScorer.SleeveLengthMismatch(referenceSleeve, r.ObservedSleeveLength);
         var outcome = EvidenceScorer.Score(scored, r.SightingConfirmed != "No", sleeveMismatch);
         return new Comparison
         {
             SightingId = sightingId,
             SightingConfirmed = r.SightingConfirmed != "No",
-            ReferenceSleeveLength = r.ReferenceSleeveLength,
+            ReferenceSleeveLength = referenceSleeve,
             ObservedSleeveLength = r.ObservedSleeveLength,
             Verdict = outcome.Verdict,
             Score = outcome.Score,
@@ -646,19 +659,26 @@ public class InvestigationRunner(
         var sb = new StringBuilder();
         sb.AppendLine(FingerprintService.DescribeShirt(shirt));
         sb.AppendLine($"Photos scanned: {run.TotalImages}. Candidate sightings compared: {comparisons.Count}.");
+        if (run.SleeveExcluded > 0)
+            sb.AppendLine($"Players in the target kit ruled out before comparing because their shirt's sleeve length differs from the target shirt's: {run.SleeveExcluded}.");
         sb.AppendLine();
 
+        var games = ScoreGames(comparisons, shirt.Features.ToDictionary(f => f.Id)).ToDictionary(g => g.Game);
         foreach (var evt in comparisons.GroupBy(c => EventLabel(c.Sighting!.SourceImage!)).OrderBy(g => g.Key))
         {
             sb.AppendLine($"=== EVENT: {evt.Key} ===");
+            if (games.TryGetValue(evt.Key, out var game))
+                sb.AppendLine($"COMBINED RESULT (calculated by fixed rules, final): {VerdictText(game.Verdict)}, score {game.Score}/100, " +
+                              $"{game.PhotosCombined} photo(s) combined, {game.PhotosSetAside} set aside, {game.DistinctiveAgreements} distinctive detail(s) agreeing.");
             foreach (var c in evt.OrderByDescending(c => c.Score))
             {
                 var img = c.Sighting!.SourceImage!;
-                sb.AppendLine($"- Image id {img.Id} ({img.ExternalKey}): verdict {c.Verdict}, score {c.Score}, model confidence {c.ModelConfidence}.");
+                sb.AppendLine($"- Image id {img.Id} ({img.ExternalKey}): verdict {VerdictText(c.Verdict)}, score {c.Score}/100" +
+                              (c.Review == ReviewStatus.Unreviewed ? "." : $", {(c.Review == ReviewStatus.Confirmed ? "confirmed" : "rejected")} by the examiner."));
                 if (!string.IsNullOrWhiteSpace(img.Caption)) sb.AppendLine($"  Caption: {img.Caption}");
                 if (!string.IsNullOrWhiteSpace(c.Sighting.ContextClues)) sb.AppendLine($"  Photo context: {c.Sighting.ContextClues}");
                 sb.AppendLine($"  Assessment: {c.Assessment}");
-                foreach (var f in c.Findings.Where(f => f.Result != FindingResult.NotVisible).OrderByDescending(f => Math.Abs(f.Weight)).Take(8))
+                foreach (var f in c.Findings.Where(f => f.Result != FindingResult.NotVisible && !f.Rejected).OrderByDescending(f => Math.Abs(f.Weight)).Take(8))
                     sb.AppendLine($"  Feature #{f.ShirtFeatureId} [{f.ShirtFeature?.Permanence}, distinctiveness {f.ShirtFeature?.Distinctiveness}] {f.Result} ({f.Certainty}): {Cut(f.Observation, 300)}");
                 if (c.AdditionalObservationsJson != "[]")
                     sb.AppendLine($"  Other marks seen: {Cut(c.AdditionalObservationsJson, 600)}");
@@ -678,7 +698,7 @@ public class InvestigationRunner(
     // ---- Economy mode ---------------------------------------------------------------------------------
 
     /// <summary>Scans through the Batch API on the small economy model (half price, slower).</summary>
-    private async Task ScanBatchAsync(InvestigationRun run, List<SourceImage> toScan, List<VisionPart> prefix, CancellationToken ct)
+    private async Task ScanBatchAsync(InvestigationRun run, List<SourceImage> toScan, List<VisionPart> prefix, string? shirtSleeve, CancellationToken ct)
     {
         if (toScan.Count == 0) return;
         var items = toScan.Select(image => (image.Id.ToString(), (IReadOnlyList<VisionPart>)new List<VisionPart>(prefix)
@@ -703,8 +723,9 @@ public class InvestigationRunner(
                 {
                     // The cheap scan model finds the player reliably but places logo/crest/sponsor boxes badly; misplaced
                     // close-ups mislead the comparison (run 17 matched the wrong photo that way), so they are dropped.
-                    var rows = ToSightings(run.Id, image, r.Value);
+                    var rows = ToSightings(run.Id, image, r.Value, shirtSleeve);
                     foreach (var row in rows) row.LandmarksJson = null;
+                    run.SleeveExcluded += SleeveRuledOut(rows, shirtSleeve);
                     db.Sightings.AddRange(rows);
                     run.InputTokens += r.InputTokens; run.OutputTokens += r.OutputTokens; run.CostUsd += r.CostUsd;
                 }
@@ -789,6 +810,48 @@ public class InvestigationRunner(
         return [.. passed];
     }
     // ---- helpers ------------------------------------------------------------------------------
+
+    public static List<GameScore> ScoreGames(IEnumerable<Comparison> comparisons, IReadOnlyDictionary<int, ShirtFeature> features) =>
+        comparisons
+            .GroupBy(c => EventLabel(c.Sighting!.SourceImage!))
+            .Select(g => GameScorer.Score(g.Key, g.Select(c => new GamePhoto(c.Id, c.Verdict, c.Review,
+                c.Findings.Where(f => f.ShirtFeatureId is int fid && features.ContainsKey(fid))
+                    .Select(f => ToScored(f, features[f.ShirtFeatureId!.Value])).ToList(),
+                c.Sighting!.SourceImage!.PictureHash)).ToList()))
+            .ToList();
+
+    public static ReportResult WithCodeVerdicts(ReportResult report, IEnumerable<Comparison> comparisons, IReadOnlyList<GameScore> games)
+    {
+        var gameOfImage = comparisons.GroupBy(c => c.Sighting!.SourceImage!.Id)
+            .ToDictionary(g => g.Key, g => EventLabel(g.First().Sighting!.SourceImage!));
+        var byName = games.ToDictionary(g => g.Game);
+        var events = report.Events.Select(e =>
+        {
+            var name = e.SupportingImageIds.Concat(e.ConflictingImageIds)
+                .Where(gameOfImage.ContainsKey).Select(id => gameOfImage[id])
+                .GroupBy(n => n).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault()
+                ?? (byName.ContainsKey(e.EventLabel) ? e.EventLabel : null);
+            if (name is null || !byName.TryGetValue(name, out var game)) return e;
+            return e with { Game = game.Game, Verdict = game.Verdict, Score = game.Score, Confidence = ConfidenceFor(game.Verdict) };
+        }).ToList();
+        return report with { Events = events };
+    }
+
+    private static string VerdictText(MatchVerdict v) => v switch
+    {
+        MatchVerdict.Match => "Match",
+        MatchVerdict.ProbableMatch => "Probable match",
+        MatchVerdict.Inconclusive => "Inconclusive",
+        _ => "Not a match",
+    };
+
+    internal static string ConfidenceFor(MatchVerdict v) => v switch
+    {
+        MatchVerdict.Match => "Confirmed",
+        MatchVerdict.ProbableMatch => "Strong",
+        MatchVerdict.Inconclusive => "Weak",
+        _ => "Excluded",
+    };
 
     public static string EventLabel(SourceImage i) =>
         (i.EventName, i.EventDate) switch
@@ -881,7 +944,8 @@ public class InvestigationRunner(
     /// <summary>The run's progress line: scans and comparisons while both are going, comparisons after that.</summary>
     internal static string Progress(InvestigationRun r, bool scanning)
     {
-        var compared = r.CandidateCount > 0 ? $"compared {r.ComparedCount}/{r.CandidateCount} candidates" : "no candidates yet";
+        var compared = (r.CandidateCount > 0 ? $"compared {r.ComparedCount}/{r.CandidateCount} candidates" : "no candidates yet") +
+            (r.SleeveExcluded > 0 ? $" ({r.SleeveExcluded} ruled out on sleeve length)" : "");
         if (!scanning) return char.ToUpper(compared[0]) + compared[1..];
         return $"Scanned {r.ScannedImages}/{r.TotalImages} photos" +
                (r.FailedScans > 0 ? $" ({r.FailedScans} could not be read)" : "") + " · " + compared;

@@ -1,6 +1,6 @@
-# Wornprint
+# Wornsight
 
-**Proof it was worn.** Photo-matches a physical football shirt against match photography to work out which match(es) it was worn in, and
+**Seen. Matched. Proven.** Photo-matches a physical football shirt against match photography to work out which match(es) it was worn in, and
 writes a report explaining, feature by feature, why each photo does or doesn't match.
 
 ## Projects
@@ -31,7 +31,10 @@ New migration: `dotnet ef migrations add <Name> --project src/Wornprint.Data --s
    features, each with a category, a permanence (`Permanent` heat-press/manufacturing details, `SemiPermanent` creases and
    wear, `MatchSpecific` mud and stains) and a distinctiveness of 1-5. You can edit, verify or add features by hand.
 2. **Scan** - every photo in the library is checked (low effort) for players in the target kit, and whether the number or
-   name matches. Only plausible sightings go forward.
+   name matches. Each player's sleeve is read as short, short over a long base layer, long or unknown; when the shirt's own
+   sleeve length is known (set on the shirt page, or read from the reference photos when it is analysed), anyone in the
+   other sleeve length is ruled out before comparing (a short sleeve over a base layer counts as short). Only plausible
+   sightings go forward, and the comparison checks the sleeves again.
 3. **Compare** - each candidate sighting is compared against every numbered feature (high effort), with the reasoning on
    angle, movement and image quality recorded per feature. The reference photos are prompt-cached across a run.
 4. **Score** - `EvidenceScorer` turns findings into a verdict and a 0-100 score using fixed rules (documented in the
@@ -73,13 +76,18 @@ compare the verdicts. Treat its output as a strong shortlist for an examiner, no
 
 ## Brand
 
-Navy professional. Page `#F3F5F9`, cards white, text navy `#16233F`, muted `#66718A`. A navy header bar `#16233F` with a
-sky-blue highlight `#3FA7D6`; buttons, links and focus in blue `#1F6FB2` with white text. Type: Plus Jakarta Sans
-(titles), Inter (UI), JetBrains Mono (references and numbers); documents keep Barlow Condensed for headlines. The
-tokens are the `:root` variables at the top of `web/src/app.sass` and `web/src/quasar-variables.sass`.
+Black pitch, emerald and floodlight gold. Page `#F3F4F0`, cards white, text `#0F1C16`, muted `#5E6B64`. A near-black
+header `#0A1410` with a floodlight-gold highlight `#E9B949` and a gold hairline; buttons, links and focus in emerald
+`#0F7A52` with white text. Type: Space Grotesk (titles), Barlow Condensed 800 (the wordmark), Inter (UI), JetBrains Mono (references and
+numbers); documents keep Barlow Condensed for headlines. The tokens are the `:root` variables at the top of
+`web/src/app.sass` and `web/src/quasar-variables.sass`.
 
 A company's colours re-theme the app at runtime (`applyAppTheme` in `web/src/branding.js`): its primary colour becomes
 the accent (darkened if it wouldn't read on white) and a dark secondary colour becomes the header.
 
-The product name and tagline live in `web/src/product.js`; change them there to rename the app. The mark (a shirt
-whose fabric becomes a fingerprint whorl) is `web/src/components/WornprintMark.vue`; the favicon is `web/public/favicon.svg`.
+The product name and tagline live in `web/src/product.js`; change them there to rename the app. The wordmark
+(`web/src/components/BrandWord.vue`) sets the name in Barlow Condensed: its O is drawn as a magnifying glass (white lens, gold handle), SIGHT is gold and its final T is a gold t-shirt;
+WORN is white on dark and black on light. The mark (a shirt whose fabric
+becomes a fingerprint whorl, with a focal point at its centre) is `web/src/components/WornsightMark.vue`; its `framed`
+version sets it in a black tile inside gold viewfinder corners and matches the favicon, `web/public/favicon.svg`. The
+code, projects and database keep the original `Wornprint` names.

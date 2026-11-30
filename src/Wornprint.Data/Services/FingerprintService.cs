@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Wornprint.Core;
 using Wornprint.Core.Domain;
+using Wornprint.Core.Matching;
 using Wornprint.Core.Vision;
 
 namespace Wornprint.Data.Services;
@@ -29,7 +30,7 @@ public class FingerprintService(
             for (var i = 0; i < ordered.Count; i++)
             {
                 var img = ordered[i];
-                parts.Add(VisionPart.FromText($"Reference photo {i + 1} (zoom name \"ref{i + 1}\"): {img.View} view{(string.IsNullOrWhiteSpace(img.Notes) ? "" : $" ({img.Notes})")}"));
+                parts.Add(VisionPart.FromText($"Reference photo {i + 1} (zoom name \"ref{i + 1}\"): {ShirtViews.Describe(img.View)}{(string.IsNullOrWhiteSpace(img.Notes) ? "" : $" ({img.Notes})")}"));
                 parts.Add(VisionPart.FromImage(img.FilePath));
             }
             var userFeatures = shirt.Features.Where(f => f.CreatedByUser && !f.Archived).ToList();
@@ -82,6 +83,7 @@ public class FingerprintService(
             shirt.Manufacturer ??= Blank(fp.Kit.Manufacturer);
             shirt.SquadNumber ??= Blank(fp.Kit.SquadNumber);
             shirt.NameOnBack ??= Blank(fp.Kit.NameOnBack);
+            shirt.SleeveLength ??= Sleeves.ShirtSleeve(fp.Kit.SleeveLength);
 
             // What the photos actually show. Searching uses this, so a wrongly typed season or kit can't hide matches.
             var k = fp.Kit;
@@ -122,6 +124,8 @@ public class FingerprintService(
         Add("Club", s.Club); Add("Season", s.Season); Add("Kit", s.KitType); Add("Manufacturer", s.Manufacturer);
         Add("Player", s.PlayerName); Add("Squad number", s.SquadNumber); Add("Name on back", s.NameOnBack); Add("Notes", s.Notes);
         var typed = bits.Count == 0 ? "Target shirt: no details supplied." : "Target shirt (details typed by the user). " + string.Join("; ", bits);
+        if (Sleeves.ShirtSleeve(s.SleeveLength) is { } sleeve)
+            typed += $"\nSleeves: the target shirt is {Sleeves.Describe(sleeve)}. Any player whose shirt is plainly {(sleeve == Sleeves.Short ? "long-sleeved" : "short-sleeved (with or without a base layer)")} is wearing a different shirt.";
         if (!string.IsNullOrWhiteSpace(s.ObservedKit))
             typed += $"\nKit as identified from the reference photos: {s.ObservedKit}. " +
                      "If the typed details disagree with the reference photos, trust the photos.";

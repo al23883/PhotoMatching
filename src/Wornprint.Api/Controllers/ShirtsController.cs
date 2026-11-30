@@ -27,7 +27,7 @@ public sealed class ShirtsController(IShirtService shirts) : ApiControllerBase
     [HttpDelete("{id:int}")]
     public async Task<ActionResult> Delete(int id) => FromResult(await shirts.DeleteAsync(id));
 
-    /// <summary>Multipart form: the photos, "view" (Front, Back, Left, Right, Sleeve, Collar) and optional "notes".</summary>
+    /// <summary>Multipart form: the photos, "view" (Front, Back, Left, Right, Collar, ClubBadge, ManufacturerLogo, Sponsor, LeftSleeve, RightSleeve) and optional "notes".</summary>
     [HttpPost("{id:int}/images")]
     public async Task<ActionResult<List<int>>> UploadImages(int id)
     {

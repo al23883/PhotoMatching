@@ -4,13 +4,13 @@
     Wheel = zoom at the cursor, drag = pan, double-click = toggle 3x / fit, buttons for touch and keyboard users.
     Give it focusBox ([x, y, w, h] in thousandths of the content) to zoom straight to a feature.
   -->
-  <div ref="container" class="wp-zoom" :class="{ 'wp-zoom--zoomed': scale > 1.01, 'wp-zoom--dragging': dragging }"
-       @wheel.prevent="onWheel" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp"
+  <div ref="container" class="wp-zoom" :class="{ 'wp-zoom--zoomed': scale > 1.01, 'wp-zoom--dragging': dragging, 'wp-zoom--fluid': fluid }"
+       @wheel="onWheel" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp"
        @dblclick="onDouble" @click.capture="onClickCapture">
     <div ref="inner" class="wp-zoom-inner" :style="{ transform: `translate(${tx}px, ${ty}px) scale(${scale})`, '--wp-zoom': scale }">
       <slot />
     </div>
-    <div class="wp-zoom-controls" @pointerdown.stop @dblclick.stop>
+    <div class="wp-zoom-controls no-print" @pointerdown.stop @dblclick.stop>
       <q-btn dense flat round size="sm" icon="remove" @click.stop="zoomBy(1 / 1.5)" :disable="scale <= 1"><q-tooltip>Zoom out</q-tooltip></q-btn>
       <span class="wp-zoom-level">{{ Math.round(scale * 100) }}%</span>
       <q-btn dense flat round size="sm" icon="add" @click.stop="zoomBy(1.5)" :disable="scale >= maxScale"><q-tooltip>Zoom in</q-tooltip></q-btn>
@@ -25,6 +25,7 @@ import { ref, watch, nextTick } from 'vue'
 const props = defineProps({
   focusBox: { type: Array, default: null },   // [x, y, w, h] in thousandths of the content
   maxScale: { type: Number, default: 8 },
+  fluid: Boolean,
 })
 
 const container = ref(null)
@@ -78,6 +79,8 @@ function reset() {
 }
 
 function onWheel(e) {
+  if (props.fluid && !e.ctrlKey && !e.metaKey && scale.value <= 1.01) return
+  e.preventDefault()
   const r = container.value.getBoundingClientRect()
   zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top)
 }
@@ -188,4 +191,24 @@ defineExpose({ reset, focusOn })
   min-width: 38px
   text-align: center
   color: var(--wp-text)
+.wp-zoom--fluid
+  height: auto
+  .wp-zoom-inner
+    position: relative
+    height: auto
+    display: block
+  .wp-zoom-controls
+    right: 6px
+    bottom: 6px
+    opacity: 0
+    transition: opacity 0.18s
+.wp-zoom--fluid:hover, .wp-zoom--fluid:focus-within, .wp-zoom--fluid.wp-zoom--zoomed
+  .wp-zoom-controls
+    opacity: 1
+@media (hover: none)
+  .wp-zoom--fluid .wp-zoom-controls
+    opacity: 1
+@media print
+  .wp-zoom-inner
+    transform: none !important
 </style>

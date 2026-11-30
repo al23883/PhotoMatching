@@ -16,4 +16,5 @@ public sealed record ApiFindingResponse(
     string? FeatureRegion,
     int[]? MatchBox,
     int? RefImageId,
-    int[]? RefBox);
+    int[]? RefBox,
+    bool Rejected = false);

@@ -92,7 +92,7 @@ public static class PhotoQuality
         if (!have.Contains(ShirtView.Front)) missing.Add("A front photo: most match photos show the front, so it matters most.");
         if (!have.Contains(ShirtView.Back)) missing.Add("A back photo: the name and number are checked against it.");
         if (!have.Contains(ShirtView.Left) && !have.Contains(ShirtView.Right)) missing.Add("A side photo: players are often photographed side-on.");
-        if (!have.Contains(ShirtView.Detail)) missing.Add("Close-ups of the sponsor, crest and maker's logo: the fabric pattern around them is the strongest evidence.");
+        if (!have.Overlaps([ShirtView.Detail, ShirtView.ClubBadge, ShirtView.ManufacturerLogo, ShirtView.Sponsor])) missing.Add("Close-ups of the sponsor, crest and maker's logo: the fabric pattern around them is the strongest evidence.");
         return missing;
     }
 }

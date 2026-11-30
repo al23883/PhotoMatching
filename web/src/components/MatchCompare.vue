@@ -52,7 +52,7 @@
         <div v-for="f in ordered" :key="f.shirtFeatureId" class="wp-compare-row"
              :class="{ active: f.shirtFeatureId === selected, 'wp-compare-row--faint': !comparable(f) }"
              @click="toggle(f.shirtFeatureId)">
-          <q-badge :color="resultColor(f.result)" class="q-mr-sm">#{{ f.shirtFeatureId }} {{ splitWords(f.result) }}</q-badge>
+          <q-badge :color="resultColor(f.result)" class="q-mr-sm">{{ featureNo(f.shirtFeatureId) }} {{ splitWords(f.result) }}</q-badge>
           <div class="col">
             <div class="text-weight-medium">{{ splitWords(f.category) }} <span class="text-caption text-grey-5">· {{ f.certainty }} certainty</span></div>
             <div class="text-caption text-grey-5">{{ f.featureDescription }}</div>
@@ -72,7 +72,7 @@
 import { ref, computed, watch } from 'vue'
 import BoxOverlay from './BoxOverlay.vue'
 import ZoomPane from './ZoomPane.vue'
-import { verdictColor, verdictLabel, resultColor, splitWords } from '../lib.js'
+import { viewLabel, verdictColor, verdictLabel, resultColor, splitWords, featureNo } from '../lib.js'
 
 const props = defineProps({
   comparison: { type: Object, default: null },
@@ -106,7 +106,7 @@ const refOptions = computed(() => {
     const total = props.referenceImages.filter((x) => x.view === r.view).length
     const useful = visible.value.some((f) => comparable(f) && f.refImageId === r.id)
     return {
-      label: total > 1 ? `${r.view} ${n}` : r.view, value: r.id, icon: 'photo_camera',
+      label: total > 1 ? `${viewLabel(r.view)} ${n}` : viewLabel(r.view), value: r.id, icon: 'photo_camera',
       class: useful ? '' : 'wp-ref-faint',
       title: useful ? 'Has features to compare' : 'Nothing to compare on this photo',
     }
@@ -116,12 +116,12 @@ const ordered = computed(() => [...visible.value.filter(comparable), ...visible.
 const tone = (r) => (r === 'Consistent' ? 'match' : 'mismatch')
 
 const matchBoxes = computed(() => visible.value.filter((f) => f.matchBox).map((f) => ({
-  key: f.shirtFeatureId, label: `#${f.shirtFeatureId}`, box: f.matchBox, tone: tone(f.result),
+  key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), box: f.matchBox, tone: tone(f.result),
   shape: f.result === 'Consistent' ? 'circle' : 'box',
   active: f.shirtFeatureId === selected.value, tooltip: `${splitWords(f.category)}: ${f.observation}`,
 })))
 const refBoxes = computed(() => visible.value.filter((f) => f.refBox && f.refImageId === refId.value).map((f) => ({
-  key: f.shirtFeatureId, label: `#${f.shirtFeatureId}`, box: f.refBox,
+  key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), box: f.refBox,
   // A matching feature is circled in green on both photos, so the pair reads at a glance.
   tone: f.result === 'Consistent' ? 'match' : 'ref', shape: f.result === 'Consistent' ? 'circle' : 'box',
   active: f.shirtFeatureId === selected.value, tooltip: f.featureDescription,

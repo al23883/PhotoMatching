@@ -36,4 +36,5 @@ public sealed record ApiRunDetailResponse(
     List<GameScore> Games,
     List<ApiCandidateResponse> Candidates,
     decimal? CostCapUsd = null,
-    bool CostCapReached = false);
+    bool CostCapReached = false,
+    int SleeveExcluded = 0);

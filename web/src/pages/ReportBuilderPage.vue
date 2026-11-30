@@ -81,10 +81,10 @@
             <div v-if="run.referenceImages?.length" class="row q-gutter-sm">
               <div v-for="r in run.referenceImages" :key="r.id" class="wp-shirt-pick" :class="{ 'wp-shirt-pick--on': shirtPhotoOn(r.id) }"
                    @click="toggleShirtPhoto(r.id)">
-                <img :src="`/api/shirt-images/${r.id}/file`" :alt="`${r.view} view`" />
+                <img :src="`/api/shirt-images/${r.id}/file`" :alt="viewLabel(r.view)" />
                 <q-checkbox dense color="primary" class="wp-shirt-pick-box" :model-value="shirtPhotoOn(r.id)"
                             @update:model-value="toggleShirtPhoto(r.id)" @click.stop />
-                <div class="wp-shirt-pick-view">{{ r.view }}</div>
+                <div class="wp-shirt-pick-view">{{ viewLabel(r.view) }}</div>
               </div>
             </div>
             <div v-else class="text-caption text-grey-5">This shirt has no reference photos.</div>
@@ -106,7 +106,7 @@
           <div class="wp-bsec-title"><q-icon name="stadium" />Where Your Shirt Was Worn <span class="wp-bsec-count">{{ count(b.events) }}</span></div>
           <div v-if="err('events')" class="wp-sec-error"><q-icon name="error_outline" class="q-mr-xs" />{{ err('events') }}</div>
           <BuilderItem v-for="it in b.events" :key="it.id" :item="it" title-label="Match" text-label="Why we think so">
-            <template #badge><q-badge :color="confidenceColor(it.confidence)" :label="it.confidence" class="q-mr-xs" /></template>
+            <template #badge><q-badge :color="eventResult(run, it).color" :label="eventResult(run, it).label" class="q-mr-xs" /></template>
           </BuilderItem>
         </q-card-section>
       </q-card>
@@ -330,7 +330,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
-import { api, verdictColor, verdictLabel, confidenceColor, splitWords, dialogButtons } from '../lib.js'
+import { api, viewLabel, verdictColor, verdictLabel, confidenceColor, eventResult, splitWords, dialogButtons, numberFeatures, runFeatureIds } from '../lib.js'
 import { on, uid, item, reportHelpers, reportRef, certificateImageId, validateBuilder, builderFromReport, loadBuilder, saveBuilder, groupByGame,
   loadProfile, applyNewReportDefaults, applyCompanyBranding, applySavedSignature, loadRunCompany, templateContext } from '../reportDoc.js'
 import { fill, brandStamp } from '../branding.js'
@@ -481,7 +481,9 @@ async function generate() {
 }
 
 onMounted(async () => {
-  run.value = await api.get(`/api/runs/${props.id}`)
+  const loaded = await api.get(`/api/runs/${props.id}`)
+  numberFeatures(runFeatureIds(loaded))
+  run.value = loaded
   try { profile.value = await loadProfile() } catch { /* the builder works without it */ }
   runCompany.value = await loadRunCompany(run.value)
   const { b: doc, isNew } = await loadBuilder(run.value, profile.value, runCompany.value)

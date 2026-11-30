@@ -34,7 +34,7 @@ public sealed class AccuracyService(WornprintDbContext db, ICurrentUser currentU
         MatchVerdict Today(Comparison c)
         {
             var scored = c.Findings.Where(f => f.ShirtFeatureId is { } id && features.ContainsKey(id))
-                .Select(f => new ScoredFinding(features[f.ShirtFeatureId!.Value], f.Result, f.Certainty, f.Observation)).ToList();
+                .Select(f => InvestigationRunner.ToScored(f, features[f.ShirtFeatureId!.Value])).ToList();
             return EvidenceScorer.Score(scored, c.SightingConfirmed,
                 EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength)).Verdict;
         }

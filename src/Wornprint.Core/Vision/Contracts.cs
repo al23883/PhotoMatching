@@ -1,3 +1,5 @@
+using Wornprint.Core.Domain;
+
 namespace Wornprint.Core.Vision;
 
 // Response shapes for each pipeline stage. The JSON schemas below are sent as structured-output formats,
@@ -16,7 +18,7 @@ public sealed record FingerprintResult(
 public sealed record FrontLandmarks(int ReferencePhoto, List<int> ManufacturerLogo, List<int> Crest, List<int> Sponsor);
 
 public sealed record KitIdentification(
-    string Club, string Season, string KitType, string Manufacturer, string SquadNumber, string NameOnBack);
+    string Club, string Season, string KitType, string Manufacturer, string SquadNumber, string NameOnBack, string? SleeveLength = null);
 
 public sealed record FingerprintFeature(
     string Category, string Permanence, string Region, string Description,
@@ -33,7 +35,7 @@ public sealed record MatchContext(
 public sealed record ScanSighting(
     string PositionInFrame, string KitDescription, string SquadNumber, string NameOnBack,
     string ViewAngle, int Visibility, string KitMatchesTarget, string IdentityMatchesTarget, List<int>? ShirtBox = null,
-    List<int>? LogoBox = null, List<int>? CrestBox = null, List<int>? SponsorBox = null);
+    List<int>? LogoBox = null, List<int>? CrestBox = null, List<int>? SponsorBox = null, string? SleeveLength = null);
 
 // ---- Stage 3: detailed comparison of one sighting against the fingerprint --------------------------
 
@@ -68,7 +70,7 @@ public sealed record ReportResult(
 
 public sealed record ReportEvent(
     string EventLabel, string Confidence, string Reasoning, List<int> SupportingImageIds, List<int> ConflictingImageIds,
-    List<ReportPoint>? KeyPoints = null);
+    List<ReportPoint>? KeyPoints = null, string? Game = null, MatchVerdict? Verdict = null, int? Score = null);
 
 /// <summary>A one-line bullet point and the paragraph shown when it is clicked.</summary>
 public sealed record ReportPoint(string Point, string Detail);
@@ -89,10 +91,11 @@ public static class Schemas
         "kit": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["club","season","kitType","manufacturer","squadNumber","nameOnBack"],
+          "required": ["club","season","kitType","manufacturer","squadNumber","nameOnBack","sleeveLength"],
           "properties": {
             "club": { "type": "string" }, "season": { "type": "string" }, "kitType": { "type": "string" },
-            "manufacturer": { "type": "string" }, "squadNumber": { "type": "string" }, "nameOnBack": { "type": "string" }
+            "manufacturer": { "type": "string" }, "squadNumber": { "type": "string" }, "nameOnBack": { "type": "string" },
+            "sleeveLength": { "type": "string", "enum": ["Short","Long","Unknown"] }
           }
         },
         "features": {
@@ -151,7 +154,7 @@ public static class Schemas
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["positionInFrame","kitDescription","squadNumber","nameOnBack","viewAngle","visibility","kitMatchesTarget","identityMatchesTarget","shirtBox","logoBox","crestBox","sponsorBox"],
+            "required": ["positionInFrame","kitDescription","squadNumber","nameOnBack","viewAngle","visibility","sleeveLength","kitMatchesTarget","identityMatchesTarget","shirtBox","logoBox","crestBox","sponsorBox"],
             "properties": {
               "positionInFrame": { "type": "string" },
               "kitDescription": { "type": "string" },
@@ -159,6 +162,7 @@ public static class Schemas
               "nameOnBack": { "type": "string" },
               "viewAngle": { "type": "string", "enum": ["Front","Back","Left","Right","FrontThreeQuarter","BackThreeQuarter","Partial"] },
               "visibility": { "type": "integer" },
+              "sleeveLength": { "type": "string", "enum": ["Short","ShortWithBaseLayer","Long","Unknown"] },
               "kitMatchesTarget": { "type": "string", "enum": ["Yes","Possibly","No"] },
               "identityMatchesTarget": { "type": "string", "enum": ["Yes","No","NotVisible"] },
               "shirtBox": { "type": "array", "items": { "type": "integer" } },
@@ -180,7 +184,7 @@ public static class Schemas
       "properties": {
         "sightingConfirmed": { "type": "string", "enum": ["Yes","No","Unsure"] },
         "referenceSleeveLength": { "type": "string", "enum": ["Short","Long","Unknown"] },
-        "observedSleeveLength": { "type": "string", "enum": ["Short","Long","Unknown"] },
+        "observedSleeveLength": { "type": "string", "enum": ["Short","ShortWithBaseLayer","Long","Unknown"] },
         "angleAndConditions": { "type": "string" },
         "findings": {
           "type": "array",

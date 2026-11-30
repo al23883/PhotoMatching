@@ -39,6 +39,7 @@ public class Shirt
     public string? ObservedKit { get; set; }
     /// <summary>JSON <see cref="Vision.LandmarkSet"/>: logo, crest and sponsor boxes on the best front reference photo.</summary>
     public string? LandmarksJson { get; set; }
+    public string? SleeveLength { get; set; }
 
     public List<ShirtImage> Images { get; set; } = [];
     public List<ShirtFeature> Features { get; set; } = [];
@@ -60,8 +61,8 @@ public class ShirtImage
     public DateTime UploadedUtc { get; set; } = DateTime.UtcNow;
 }
 
-// Detail is no longer offered for new photos but is kept so photos already tagged Detail still load.
-public enum ShirtView { Front, Back, Left, Right, Detail, Sleeve, Collar }
+// Detail and Sleeve are no longer offered for new photos but are kept so photos already tagged with them still load.
+public enum ShirtView { Front, Back, Left, Right, Detail, Sleeve, Collar, ClubBadge, ManufacturerLogo, Sponsor, LeftSleeve, RightSleeve }
 
 /// <summary>
 /// One identifying characteristic of the physical shirt. Built by the vision model from the
@@ -202,6 +203,7 @@ public class InvestigationRun
     /// <summary>Economy mode: small-model batch scan and pre-screen, full comparison only for what survives.</summary>
     public bool Economy { get; set; }
     public int PrescreenedOut { get; set; }
+    public int SleeveExcluded { get; set; }
     /// <summary>Photos that could not be scanned (so were not checked at all).</summary>
     public int FailedScans { get; set; }
     /// <summary>What this run cost in API usage (see <see cref="Pricing"/>).</summary>
@@ -255,6 +257,7 @@ public class Sighting
     public string? LandmarksJson { get; set; }
     /// <summary>Match context read from the photo (teams, venue, scoreboard, weather...).</summary>
     public string? ContextClues { get; set; }
+    public string? SleeveLength { get; set; }
 
     /// <summary>Economy pre-screen verdict (Likely / Possible / Unlikely) and its reason.</summary>
     public string? Prescreen { get; set; }
@@ -277,7 +280,7 @@ public class Comparison
     public bool SightingConfirmed { get; set; } = true;
     /// <summary>Sleeve length of the reference shirt as the comparison read it: "Short", "Long" or "Unknown".</summary>
     public string? ReferenceSleeveLength { get; set; }
-    /// <summary>Sleeve length of the shirt on the player in the match photo: "Short", "Long" or "Unknown".</summary>
+    /// <summary>Sleeve length of the shirt on the player in the match photo: "Short", "ShortWithBaseLayer", "Long" or "Unknown".</summary>
     public string? ObservedSleeveLength { get; set; }
     public string AngleAndConditions { get; set; } = "";
     public string Assessment { get; set; } = "";
@@ -315,6 +318,7 @@ public class FeatureFinding
     public double Weight { get; set; }
     /// <summary>Where the feature was checked in the match photo ("x,y,w,h" in 0-1000), if the model located it.</summary>
     public string? MatchBox { get; set; }
+    public bool Rejected { get; set; }
 }
 
 public enum FindingResult { Consistent, Inconsistent, NotVisible }

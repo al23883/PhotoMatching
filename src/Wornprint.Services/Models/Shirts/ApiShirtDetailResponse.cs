@@ -23,4 +23,5 @@ public sealed record ApiShirtDetailResponse(
     string? FingerprintError,
     string? ObservedKit,
     List<ApiShirtImageResponse> Images,
-    List<ApiFeatureResponse> Features);
+    List<ApiFeatureResponse> Features,
+    string? SleeveLength = null);

@@ -168,8 +168,76 @@ public class ScoringTests
     [InlineData("Short", "Unknown", false)]
     [InlineData("Unknown", "Long", false)]
     [InlineData(null, "Short", false)]
+    [InlineData("Long", "ShortWithBaseLayer", true)]
+    [InlineData("Short", "ShortWithBaseLayer", false)]
+    [InlineData("ShortWithBaseLayer", "Long", true)]
+    [InlineData("Long", "Unknown", false)]
+    [InlineData("Long", "rubbish", false)]
     public void Sleeve_mismatch_only_when_both_known_and_opposite(string? reference, string? observed, bool mismatch) =>
         Assert.Equal(mismatch, EvidenceScorer.SleeveLengthMismatch(reference, observed));
+
+    [Fact]
+    public void BuildComparison_uses_the_shirts_recorded_sleeve_over_the_models_reading()
+    {
+        var a = F(Permanence.Permanent, 5);
+        var features = new Dictionary<int, ShirtFeature> { [a.Id] = a };
+        var result = new CompareResult("Yes", "Short", "ShortWithBaseLayer", "", [new(a.Id, "Consistent", "High", "seen")], [], "", "High");
+        var c = InvestigationRunner.BuildComparison(1, result, features, shirtSleeve: "Long");
+        Assert.Equal(MatchVerdict.NotMatch, c.Verdict);
+        Assert.Equal("Long", c.ReferenceSleeveLength);
+        Assert.Equal("ShortWithBaseLayer", c.ObservedSleeveLength);
+    }
+
+    [Fact]
+    public void Short_sleeve_over_a_base_layer_is_not_excluded_for_a_short_sleeved_shirt()
+    {
+        var a = F(Permanence.Permanent, 5);
+        var features = new Dictionary<int, ShirtFeature> { [a.Id] = a };
+        var result = new CompareResult("Yes", "Short", "ShortWithBaseLayer", "", [new(a.Id, "Consistent", "High", "seen")], [], "", "High");
+        var c = InvestigationRunner.BuildComparison(1, result, features, shirtSleeve: "Short");
+        Assert.NotEqual(MatchVerdict.NotMatch, c.Verdict);
+    }
+
+    [Fact]
+    public void Scan_drops_players_whose_sleeve_differs_from_the_shirt()
+    {
+        var ctx = new MatchContext("", "", "", "", "", "");
+        var scan = new ScanResult("Good", ctx,
+        [
+            new("left", "red home", "14", "HENRY", "Front", 5, "Yes", "Yes", SleeveLength: "Long"),
+            new("centre", "red home", "", "", "Front", 4, "Yes", "NotVisible", SleeveLength: "ShortWithBaseLayer"),
+            new("right", "red home", "", "", "Front", 4, "Possibly", "NotVisible", SleeveLength: "Unknown"),
+        ]);
+        var rows = InvestigationRunner.ToSightings(1, new SourceImage { Id = 7 }, scan, shirtSleeve: "Short");
+        Assert.False(rows.Single(r => r.PositionInFrame == "left").IsCandidate);
+        Assert.True(rows.Single(r => r.PositionInFrame == "centre").IsCandidate);
+        Assert.True(rows.Single(r => r.PositionInFrame == "right").IsCandidate);
+        Assert.Equal("ShortWithBaseLayer", rows.Single(r => r.PositionInFrame == "centre").SleeveLength);
+        Assert.Equal(1, InvestigationRunner.SleeveRuledOut(rows, "Short"));
+    }
+
+    [Fact]
+    public void Scan_drops_short_sleeves_with_a_base_layer_for_a_long_sleeved_shirt()
+    {
+        var ctx = new MatchContext("", "", "", "", "", "");
+        var scan = new ScanResult("Good", ctx,
+        [
+            new("left", "red home", "14", "HENRY", "Front", 5, "Yes", "Yes", SleeveLength: "ShortWithBaseLayer"),
+            new("right", "red home", "", "", "Front", 4, "Yes", "NotVisible", SleeveLength: "Long"),
+        ]);
+        var rows = InvestigationRunner.ToSightings(1, new SourceImage { Id = 7 }, scan, shirtSleeve: "Long");
+        Assert.Equal("right", rows.Single(r => r.IsCandidate).PositionInFrame);
+    }
+
+    [Fact]
+    public void Scan_keeps_everyone_when_the_shirts_sleeve_is_not_known()
+    {
+        var ctx = new MatchContext("", "", "", "", "", "");
+        var scan = new ScanResult("Good", ctx, [new("left", "red home", "14", "HENRY", "Front", 5, "Yes", "Yes", SleeveLength: "Long")]);
+        var rows = InvestigationRunner.ToSightings(1, new SourceImage { Id = 7 }, scan);
+        Assert.True(rows.Single().IsCandidate);
+        Assert.Equal(0, InvestigationRunner.SleeveRuledOut(rows, null));
+    }
 
     [Fact]
     public void BuildComparison_excludes_on_sleeve_mismatch_and_records_both_lengths()

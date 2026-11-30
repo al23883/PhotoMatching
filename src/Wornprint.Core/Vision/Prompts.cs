@@ -56,6 +56,33 @@ public static class Prompts
         noise can remain in match photos: follow lines that are straight or regularly angled and form the
         pattern's shapes, and ignore soft wavy bands. Compare enhanced against enhanced: zoom into the same area
         of the reference photo so you see its enhanced version too.
+
+        Sleeve length: a specific physical shirt is made either short-sleeved or long-sleeved, so a short-sleeved
+        shirt can never be the same shirt as a long-sleeved one. Judge the SHIRT's own sleeve, never the player's
+        arm or what is worn under it. There are four answers:
+        - Short: the shirt's sleeve ends at or above the elbow and the forearm below it is bare skin.
+        - ShortWithBaseLayer: the shirt's sleeve ends at or above the elbow, and a separate long-sleeved base layer
+          (an undershirt or compression top) covers the arm below it. This IS a short-sleeved shirt. Signs: a hem,
+          cuff band or trim on the shirt's sleeve at or above the elbow; below it the fabric changes - plain where
+          the shirt has a pattern, tighter to the arm, a different sheen, weave or shade, or no sleeve trim, badge or
+          stripe that the shirt's sleeves carry; the base layer's own plain, tight cuff at the wrist. A base layer in
+          the club colour, or in the same colour as the shirt, is the hard case: zoom in on the upper arm and look
+          for the shirt's sleeve hem, a seam or a step in the fabric there.
+        - Long: the shirt's own fabric (same colour, pattern, trims and sheen, no hem above the elbow) carries on
+          past the elbow to a cuff at the wrist that belongs to the shirt (the same ribbing or trim as its collar
+          or hem). A long-sleeved shirt pushed up to the elbow is still Long: look for gathered, rucked fabric and
+          no clean hem.
+        - Unknown: the arms are hidden, out of frame, behind another player, too small or too blurred to tell, or
+          you cannot decide between the answers above. Never guess: a wrong Short or Long throws away a real
+          match, while Unknown only means the sleeves are not used.
+
+        Reference photo areas: each reference photo is labelled with what it shows. Front, back, left side and
+        right side photos show the whole shirt. The others are close-ups of one area: the collar, the club badge,
+        the manufacturer's logo, the front sponsor, the left sleeve or the right sleeve. Left and right always mean
+        the wearer's own left and right, so in a front-on photo the left sleeve is on the right of the picture.
+        Use a close-up for the finest detail of its area (exact pattern placement, stitching, print flaws, creases,
+        marks), and use the whole-shirt photos to see where that area sits on the shirt and how it lines up with
+        the rest. The same detail may appear in a close-up and in a whole-shirt photo: it is one detail, not two.
         """;
 
     public static readonly string Fingerprint = Domain + """
@@ -66,6 +93,10 @@ public static class Prompts
         - First, zoom systematically over each reference photo (the chest around the sponsor, the manufacturer
           logo, the crest, the collar, the sleeves, the lower body and the back) so you have actually seen the
           fine detail before writing anything.
+        - Where there is a close-up of an area (collar, club badge, manufacturer's logo, sponsor, left or right
+          sleeve), record that area's details from the close-up, and give the close-up as the feature's
+          referencePhoto with its box drawn on the close-up, because that is where the detail is clearest. Record
+          at least 2 features from every close-up supplied.
         - Aim for 12 to 30 features, favouring Permanent ones. Each feature should be specific enough to check in
           a photo, e.g. "The bottom edge of the 'S' in the name sits 4 mm above the third white pinstripe from the
           left armpit seam".
@@ -98,6 +129,9 @@ public static class Prompts
           These are used to make close-ups of the same areas on match photos.
         - photographyGaps: say which extra reference photos (angles, close-ups, lighting) would make matching more
           reliable.
+        - kit.sleeveLength: whether this reference shirt is Short-sleeved or Long-sleeved, from its own sleeves in
+          the reference photos (a shirt photographed flat or on a hanger has no base layer, so never answer
+          ShortWithBaseLayer here). Unknown only if no photo shows a sleeve's full length.
         """;
 
     public static readonly string Scan = Domain + """
@@ -119,6 +153,11 @@ public static class Prompts
         - squadNumber and nameOnBack: only the characters printed on the shirt (e.g. "1", "PICKFORD"), or an
           empty string when they can't be read. Put explanations in kitDescription instead.
         - visibility: 1 (barely visible) to 5 (shirt fills a large part of the frame, sharp).
+        - sleeveLength: the sleeve of the shirt this player is wearing: Short, ShortWithBaseLayer, Long or Unknown,
+          following the sleeve rules above. Look at both arms. Players whose shirt sleeve plainly differs from the
+          target shirt's (given with the target description) are ruled out automatically, so answer Short,
+          ShortWithBaseLayer or Long only when you have actually seen the shirt's own sleeve end (or carry on to the
+          wrist); otherwise answer Unknown. Still list the player.
         - context: read anything that helps identify the match: opposition kit, scoreboard, advertising boards,
           stadium, competition patches or badges, captain's armband, weather and pitch conditions, whether it
           looks like a warm-up, first half (clean kit) or late in the game (muddy kit). Use empty strings when
@@ -138,15 +177,16 @@ public static class Prompts
         TASK: You are given the fingerprint of a target shirt (a numbered feature list), the reference photos of
         that shirt, and one match photograph with the player to check. Decide, feature by feature, whether the
         shirt in the match photo is consistent with the target shirt.
-        - FIRST, before the feature list, check sleeve length. Decide whether the REFERENCE shirt is short-sleeved
-          or long-sleeved (referenceSleeveLength), and whether the shirt on the player in the match photo is
-          short-sleeved or long-sleeved (observedSleeveLength). A specific physical shirt is made in one or the
-          other, so a shirt that is plainly short-sleeved cannot be the same shirt as one that is plainly
-          long-sleeved: this is the quickest way to rule a photo out. Judge by where the sleeve hem sits relative
-          to the elbow, and do not confuse a short sleeve worn over a separate base-layer undershirt with a long
-          sleeve - look at the shirt's own sleeve hem and fabric. Answer Unknown only when the sleeve genuinely
-          cannot be seen (arm hidden, cropped, too blurred) rather than guessing; an Unknown is never held against
-          the shirt. Still complete the full feature comparison below even when the sleeve lengths differ.
+        - FIRST, before the feature list, check sleeve length using the sleeve rules above.
+          referenceSleeveLength: the target shirt's sleeve (Short or Long). When the target description states it,
+          use that unless the reference photos plainly show otherwise.
+          observedSleeveLength: the sleeve of the shirt on the player in the match photo: Short, ShortWithBaseLayer,
+          Long or Unknown. Zoom on the upper arms and the wrists of the match shirt before answering: a short
+          sleeve over a long base layer must not be called Long, and a long sleeve must not be called Short because
+          the arm is bent or the sleeve is pushed up. A short-sleeved target against a Long observed shirt, or a
+          long-sleeved target against a Short or ShortWithBaseLayer observed shirt, rules the photo out
+          automatically. Unknown is never held against the shirt. Still complete the full feature comparison below
+          even when the sleeve lengths differ.
         - You also get a full-resolution CLOSE-UP of the player's shirt. Use it, and zoom further (on the match
           photo and on the matching area of the reference photos) to compare the fabric pattern's placement
           against the sponsor letters, the manufacturer logo and the crest. Do this for every pattern-placement
@@ -213,15 +253,18 @@ public static class Prompts
         TASK: You are writing the conclusion of a photo-matching report. You are given the target shirt, and for
         every match photograph checked: the event it came from (where known), the scored verdict, the key
         feature findings and any match-specific marks. Decide which match or matches the shirt was worn in.
-        - Group evidence by match/event. Treat matching mud or damage patterns across several photos of the same
-          event as strong mutual support.
-        - A single photo showing a high-distinctiveness permanent feature clearly inconsistent excludes that
-          photo; say so rather than averaging it away.
-        - Confidence: Confirmed = several unique permanent features match with high certainty, no
-          contradictions; Strong; Moderate; Weak = consistent but little unique detail visible; Excluded =
-          contradicted.
-        - The report is about where the shirt WAS worn. Only list events with supporting photos (confidence Weak or
-          better). Do not list excluded photos or events in events, and in conclusion mention them only as a count
+        - Group evidence by match/event. Matching mud or damage across several photos of the same event is worth
+          explaining, but it is already counted in the combined result.
+        - The verdicts and scores are NOT yours to decide. Every photo's verdict and score, and each game's
+          COMBINED RESULT, were calculated by fixed rules from the feature findings and the examiner's checks, and
+          they are final. Never upgrade, downgrade or re-judge them, and never give a different score. Your job is
+          only to explain them in words: the headline, summary and conclusion must state each game's combined
+          verdict as given (Match, Probable match, Inconclusive or Not a match).
+        - events[].confidence must follow the game's combined verdict: Match = Confirmed, Probable match = Strong,
+          Inconclusive = Weak, Not a match = Excluded. (It is replaced by the calculated verdict when shown.)
+        - The report is about where the shirt WAS worn. Only list events whose combined verdict is Match, Probable
+          match or Inconclusive and that have supporting photos. Do not list excluded photos or events in events,
+          and in conclusion mention them only as a count
           (e.g. "8 other photos were ruled out on pattern placement").
         - Cite image ids for every claim. Do not invent events: if the event is unknown, describe what the
           photo context suggests and say it needs confirming.

@@ -11,7 +11,7 @@
         <div class="wp-cert-head" :class="{ 'wp-cert-head--issuer': showIssuer && t.showProductBrand }">
           <span v-if="showIssuer && t.showProductBrand" />
           <span v-if="t.showProductBrand" class="wp-cert-head-brand">
-            <WornprintMark :size="28" tone="onLight" class="wp-cert-mark" />
+            <WornsightMark :size="28" tone="onLight" class="wp-cert-mark" />
             <span class="wp-cert-brand">{{ PRODUCT_WORD }}</span>
           </span>
           <!-- Who issued it: the company's logo and name -->
@@ -44,7 +44,7 @@
           </div>
           <div v-if="t.showSeal" class="wp-cert-seal">
             <img v-if="!t.showProductBrand && br.logo" :src="br.logo" alt="" class="wp-cert-seal-logo" />
-            <WornprintMark v-else :size="26" tone="onDark" class="wp-cert-seal-mark" />
+            <WornsightMark v-else :size="26" tone="onDark" class="wp-cert-seal-mark" />
             <div class="wp-cert-seal-text pre-wrap">{{ t.sealText }}</div>
           </div>
           <div v-else />
@@ -70,7 +70,7 @@
 <script setup>
 import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed } from 'vue'
-import WornprintMark from './WornprintMark.vue'
+import WornsightMark from './WornsightMark.vue'
 import { normalizeBranding, certificateStyle, contactLines, fill } from '../branding.js'
 
 const props = defineProps({
@@ -159,7 +159,7 @@ const issued = computed(() => props.cert.issuedOn
 .wp-cert-issuer-logo { height: 4.2cqw; max-width: 14cqw; object-fit: contain; }
 .wp-cert-issuer-name { font-size: 1cqw; font-weight: 600; line-height: 1.25; max-width: 12cqw; text-align: left; }
 .wp-cert-issuer-tag { display: block; font-weight: 400; font-size: 0.85em; color: var(--cert-muted, #6B6F63); }
-/* No Testimonial brand: the issuer takes the middle of the header. */
+/* No Wornsight brand: the issuer takes the middle of the header. */
 .wp-cert-issuer--centre { justify-content: center; }
 /* Border styles */
 .wp-cert-frame--single { outline: none; }

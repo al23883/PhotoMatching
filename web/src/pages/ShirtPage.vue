@@ -38,7 +38,12 @@
               <q-input class="col-6 wp-field" dense outlined v-model="form.playerName" label="Player" />
               <q-input class="col-6 wp-field" dense outlined v-model="form.squadNumber" label="Squad Number" />
             </div>
-            <q-input dense outlined class="wp-field" v-model="form.nameOnBack" label="Name On Back" />
+            <div class="row q-col-gutter-sm">
+              <q-input class="col-6 wp-field" dense outlined v-model="form.nameOnBack" label="Name On Back" />
+              <q-select class="col-6 wp-field" dense outlined v-model="form.sleeveLength" label="Sleeves" :options="sleeveOptions"
+                emit-value map-options clearable />
+            </div>
+            <div class="text-caption text-grey-5">Players in match photos whose shirt has the other sleeve length are ruled out automatically. A short sleeve over a long base layer counts as short. Left blank, it's read from the photos when the shirt is analysed.</div>
             <q-input dense outlined class="wp-field" v-model="form.notes" label="Notes / Provenance" type="textarea" autogrow />
             <q-select dense outlined class="wp-field" v-model="form.matchOn" :options="matchTargets"
               multiple emit-value map-options use-chips options-dense label="What To Match On">
@@ -59,7 +64,7 @@
           <q-card-section class="row items-center">
             <div class="text-subtitle1 text-weight-medium">Reference Photos</div>
             <q-space />
-            <q-select dense outlined v-model="uploadView" :options="views" label="View" style="width: 120px" class="q-mr-sm" />
+            <q-select dense outlined v-model="uploadView" :options="views" :option-label="viewLabel" label="View" style="width: 190px" class="q-mr-sm" />
             <q-btn color="primary" unelevated icon="upload" label="Add Photos" @click="fileInput.click()" :loading="uploading" />
             <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="queuePhotos" />
           </q-card-section>
@@ -80,7 +85,7 @@
                   <img :src="p.url" alt="" @click="cropIndex = i" />
                   <q-badge v-if="p.cropped" color="primary" label="Cropped" class="wp-pending-badge" />
                   <div class="wp-pending-actions">
-                    <q-select v-model="p.view" :options="views" dense borderless options-dense class="wp-pending-view" />
+                    <q-select v-model="p.view" :options="views" :option-label="viewLabel" dense borderless options-dense class="wp-pending-view" />
                     <q-btn flat dense round size="sm" icon="crop" @click="cropIndex = i"><q-tooltip>Crop</q-tooltip></q-btn>
                     <q-btn flat dense round size="sm" icon="close" color="negative" @click="removePending(i)"><q-tooltip>Don't Upload This One</q-tooltip></q-btn>
                   </div>
@@ -118,7 +123,7 @@
                   <!-- contain, not cover: the whole photo is shown at its own aspect ratio -->
                   <q-img :src="`/api/shirt-images/${img.id}/file${ver(img.id)}`" ratio="1" fit="contain" class="wp-photo-tile-img" />
                   <div class="row items-center q-px-sm q-py-xs">
-                    <span class="text-caption text-weight-medium">{{ img.view }}</span>
+                    <span class="text-caption text-weight-medium">{{ viewLabel(img.view) }}</span>
                     <q-space />
                     <q-btn flat dense round size="sm" :icon="img.id === defaultImageId ? 'star' : 'star_border'"
                       :color="img.id === defaultImageId ? 'primary' : 'grey-7'" @click.stop="makeDefault(img)">
@@ -205,7 +210,7 @@
             <div class="text-caption">Distinctiveness (1 = every shirt of this kit has it, 5 = unique to this shirt)</div>
             <q-rating v-model="featureForm.distinctiveness" :max="5" size="24px" color="primary" />
           </div>
-          <q-select v-model="featureForm.bestViewsList" :options="views" multiple label="Visible From" />
+          <q-select v-model="featureForm.bestViewsList" :options="angles" multiple label="Visible From" />
           <q-toggle v-model="featureForm.userVerified" label="Verified By Examiner" />
           <q-toggle v-model="featureForm.disabled" label="Exclude From Matching" />
         </q-card-section>
@@ -292,7 +297,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
-import { api, categories, permanences, views, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars } from '../lib.js'
+import { api, categories, permanences, views, angles, viewLabel, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars, featureNo, numberFeatures } from '../lib.js'
 import { lookups } from '../lookups.js'
 import ClubSwatch from '../components/ClubSwatch.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
@@ -329,11 +334,11 @@ const viewerIndex = ref(null)
 const located = ref(null)
 const viewerPhotos = computed(() => (shirt.value?.images ?? []).map((img) => ({
   src: `/api/shirt-images/${img.id}/file${ver(img.id)}`,
-  title: located.value ? `#${located.value.id} ${splitWords(located.value.category)} · ${img.view} view` : `${img.view} view`,
+  title: located.value ? `${featureNo(located.value.id)} ${splitWords(located.value.category)} · ${viewLabel(img.view)}` : viewLabel(img.view),
   subtitle: located.value ? located.value.description : img.originalFileName,
   boxes: located.value
     ? shirt.value.features.filter((f) => f.refImageId === img.id && parseBox(f.refBox)).map((f) => ({
-        key: f.id, label: `#${f.id}`, box: parseBox(f.refBox), tone: 'ref', active: f.id === located.value.id, tooltip: f.description,
+        key: f.id, label: featureNo(f.id), box: parseBox(f.refBox), tone: 'ref', active: f.id === located.value.id, tooltip: f.description,
       }))
     : [],
 })))
@@ -360,7 +365,7 @@ const uploadProgress = ref(null)
 const uploadStage = ref('')
 
 const featureColumns = [
-  { name: 'id', label: '#', field: 'id', align: 'left' },
+  { name: 'id', label: '#', field: 'id', align: 'left', format: featureNo, sort: (a, b) => a - b },
   { name: 'category', label: 'Category', field: 'category', align: 'left', format: splitWords },
   { name: 'permanence', label: 'Permanence', field: 'permanence', align: 'left' },
   { name: 'distinctiveness', label: 'Distinctive', field: 'distinctiveness', align: 'left' },
@@ -388,12 +393,16 @@ async function checkPhotos() {
 }
 
 async function load() {
-  shirt.value = await api.get(`/api/shirts/${props.id}`)
+  const loaded = await api.get(`/api/shirts/${props.id}`)
+  numberFeatures((loaded.features || []).map((f) => f.id))
+  shirt.value = loaded
   checkPhotos()
   const s = shirt.value
   form.value = { title: s.title, club: s.club, season: s.season, kitType: s.kitType, manufacturer: s.manufacturer,
-    playerName: s.playerName, squadNumber: s.squadNumber, nameOnBack: s.nameOnBack, notes: s.notes, matchOn: s.matchOn || [] }
+    playerName: s.playerName, squadNumber: s.squadNumber, nameOnBack: s.nameOnBack, notes: s.notes, matchOn: s.matchOn || [],
+    sleeveLength: s.sleeveLength || null }
 }
+const sleeveOptions = [{ value: 'Short', label: 'Short-Sleeved' }, { value: 'Long', label: 'Long-Sleeved' }]
 
 async function save() {
   await api.put(`/api/shirts/${props.id}`, form.value)
@@ -493,7 +502,7 @@ async function makeDefault(img) {
   if (img.id === defaultImageId.value && img.isDefault) return
   await api.post(`/api/shirt-images/${img.id}/default`)
   shirt.value.images.forEach((i) => { i.isDefault = i.id === img.id })
-  $q.notify({ type: 'positive', message: `${img.view} photo is now the thumbnail` })
+  $q.notify({ type: 'positive', message: `${viewLabel(img.view)} photo is now the thumbnail` })
 }
 
 function removeImage(img) {

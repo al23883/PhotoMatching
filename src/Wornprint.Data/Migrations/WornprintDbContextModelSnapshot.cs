@@ -261,6 +261,9 @@ namespace Wornprint.Data.Migrations
                     b.Property<string>("PrescreenReason")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("Rejected")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Result")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -449,6 +452,9 @@ namespace Wornprint.Data.Migrations
                     b.Property<int>("ShirtId")
                         .HasColumnType("int");
 
+                    b.Property<int>("SleeveExcluded")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("StartedUtc")
                         .HasColumnType("datetime2");
 
@@ -580,6 +586,10 @@ namespace Wornprint.Data.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Season")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("SleeveLength")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -762,6 +772,10 @@ namespace Wornprint.Data.Migrations
                     b.Property<string>("ShirtBox")
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("SleeveLength")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("SourceImageId")
                         .HasColumnType("int");

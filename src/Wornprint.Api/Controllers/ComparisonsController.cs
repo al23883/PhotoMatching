@@ -12,4 +12,8 @@ public sealed class ComparisonsController(IComparisonService comparisons) : ApiC
 {
     [HttpPut("{id:int}/review")]
     public async Task<ActionResult> Review(int id, ApiReviewRequest request) => FromResult(await comparisons.ReviewAsync(id, request));
+
+    [HttpPut("{id:int}/findings/{featureId:int}/review")]
+    public async Task<ActionResult<ApiFindingReviewResponse>> ReviewFinding(int id, int featureId, ApiFindingReviewRequest request) =>
+        FromResult(await comparisons.ReviewFindingAsync(id, featureId, request));
 }

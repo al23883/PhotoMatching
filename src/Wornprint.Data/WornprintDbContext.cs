@@ -99,6 +99,7 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.Property(x => x.NameOnBack).HasMaxLength(60);
             e.Property(x => x.ObservedKit).HasMaxLength(300);
             e.Property(x => x.LandmarksJson).HasMaxLength(300);
+            e.Property(x => x.SleeveLength).HasMaxLength(20);
             e.Property(x => x.MatchOn).HasMaxLength(200);
         });
 
@@ -179,6 +180,7 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.Property(x => x.Prescreen).HasMaxLength(20);
             e.Property(x => x.PrescreenReason).HasMaxLength(300);
             e.Property(x => x.LandmarksJson).HasMaxLength(300);
+            e.Property(x => x.SleeveLength).HasMaxLength(20);
             e.HasOne(x => x.Run).WithMany(x => x.Sightings).HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.Cascade);
             // NoAction avoids a second cascade path (library -> images -> sightings); runs are deleted first.
             e.HasOne(x => x.SourceImage).WithMany().HasForeignKey(x => x.SourceImageId).OnDelete(DeleteBehavior.NoAction);
