@@ -1,0 +1,35 @@
+# Builds the API, runs the tests and builds the web app on every push and pull request.
+# Nothing here needs secrets: the tests don't call Claude or a database.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build the web app
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build the solution
+        run: dotnet build Wornprint.slnx -c Release
+
+      - name: Run the tests
+        run: dotnet test tests/Wornprint.Tests -c Release --no-build

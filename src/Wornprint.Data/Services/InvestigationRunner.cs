@@ -35,7 +35,7 @@ public class InvestigationRunner(
     {
         var run = await db.Runs.Include(r => r.Shirt).Include(r => r.Library)
             .FirstOrDefaultAsync(r => r.Id == runId, ct) ?? throw new KeyNotFoundException($"Run {runId} not found.");
-        run.StartedUtc = DateTime.UtcNow;
+        run.StartedUtc ??= DateTime.UtcNow;   // kept when a run interrupted by a restart is resumed
         run.Error = null;
 
         try
@@ -56,12 +56,15 @@ public class InvestigationRunner(
 
             // The keys capture everything each stage's answer depends on; matching keys let us reuse earlier results.
             var scanPrefix = BuildScanPrefix(shirt);
-            var comparePrefix = BuildComparePrefix(shirt, features);
+            // Feature alignment needs the scan's landmark boxes, which economy scans don't keep, so economy runs skip it.
+            var alignPlan = Opts.AlignedCloseUps && !run.Economy ? PlanAlignment(shirt, features, Opts.AlignedMaxFeatures) : null;
+            var comparePrefix = BuildComparePrefix(shirt, features, alignPlan, Opts.AlignedCropEdge);
             // Economy runs scan with a different model, so their scans are kept apart from full-price ones.
             run.ScanKey = run.Economy
                 ? Key("scan", "economy-no-landmarks", Opts.EconomyScanModel, Opts.EconomyScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge))
                 : Key("scan", Opts.Model, Opts.ScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge));
-            run.CompareKey = Key("compare", Opts.Model, Opts.CompareEffort, Prompts.Compare, Schemas.Compare, Describe(comparePrefix), Edge(Opts.CompareMatchImageEdge));
+            run.CompareKey = Key("compare", Opts.Model, Opts.CompareEffort, Prompts.Compare, Schemas.Compare, Describe(comparePrefix), Edge(Opts.CompareMatchImageEdge),
+                alignPlan is null ? "" : $"aligned edge {Opts.AlignedCropEdge} zooms {Opts.CompareMaxZoomsAligned}");
 
             // 2. Index
             await SetStatus(run, RunStatus.Scanning, "Indexing the image library...", ct);
@@ -73,33 +76,44 @@ public class InvestigationRunner(
                 .GroupBy(i => i.ContentHash).Select(g => g.First()).ToList();
             run.TotalImages = images.Count;
             var refImages = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).Select((img, i) => (Name: $"ref{i + 1}", img.FilePath)).ToList();
-            await SetStatus(run, RunStatus.Scanning, $"Scanning {images.Count} photos for the target kit...", ct);
+            // A run resumed after a restart keeps what it had already done: those photos aren't scanned again, and
+            // candidates found but not yet compared are compared now.
+            var (alreadyScanned, pending) = await PrepareResumeAsync(run, ct);
+            var toScan = images.Where(i => !alreadyScanned.Contains(i.Id)).ToList();
+            await SetStatus(run, RunStatus.Scanning, alreadyScanned.Count > 0
+                ? $"Resuming: {alreadyScanned.Count} of {images.Count} photos were already scanned..."
+                : $"Scanning {images.Count} photos for the target kit...", ct);
 
             if (run.Economy)
             {
                 // Economy scans in a batch and pre-screens the candidates as a set, so comparing waits for every scan.
-                await ScanAsync(run, images, scanPrefix, features.ToDictionary(f => f.Id), null, ct);
+                await ScanAsync(run, toScan, scanPrefix, features.ToDictionary(f => f.Id), null, ct);
                 await EnsureSomethingScannedAsync(run, ct);
                 var candidates = await db.Sightings.Include(s => s.SourceImage).Include(s => s.Comparison)
                     .Where(s => s.RunId == run.Id && s.IsCandidate).ToListAsync(ct);
                 run.CandidateCount = candidates.Count;
                 run.ComparedCount = candidates.Count(c => c.Comparison is not null);
-                var toCompare = candidates.Where(c => c.Comparison is null).ToList();
-                if (toCompare.Count > 0)
-                    toCompare = await PrescreenAsync(run, shirt, toCompare, ct);
+                // Candidates a resumed run already pre-screened keep that answer: ruled-out ones stay out, passed ones
+                // go straight to the comparison.
+                var stillToCompare = candidates.Where(c => c.Comparison is null && c.Prescreen != "Unlikely").ToList();
+                var toPrescreen = stillToCompare.Where(c => c.Prescreen is null).ToList();
+                var toCompare = stillToCompare.Where(c => c.Prescreen is not null).ToList();
+                if (toPrescreen.Count > 0)
+                    toCompare.AddRange(await PrescreenAsync(run, shirt, toPrescreen, ct));
                 await SetStatus(run, RunStatus.Comparing, $"Comparing {toCompare.Count} candidate sightings feature by feature" +
                     (run.ComparedCount > 0 ? $" ({run.ComparedCount} reused from earlier runs)..." : "..."), ct);
-                await CompareAsync(run, features, AsAsync(toCompare), comparePrefix, refImages, ct);
+                await CompareAsync(run, features, AsAsync(toCompare), comparePrefix, refImages, alignPlan, ct);
             }
             else
             {
                 // Each candidate is compared as soon as its photo's scan finds it, so comparing runs alongside
                 // scanning instead of waiting for the last photo. One gate (MaxParallelRequests) covers both stages.
                 var found = Channel.CreateUnbounded<Sighting>(new UnboundedChannelOptions { SingleReader = false, SingleWriter = false });
-                var comparing = CompareAsync(run, features, found.Reader.ReadAllAsync(ct), comparePrefix, refImages, ct);
+                foreach (var p in pending) found.Writer.TryWrite(p);
+                var comparing = CompareAsync(run, features, found.Reader.ReadAllAsync(ct), comparePrefix, refImages, alignPlan, ct);
                 try
                 {
-                    await ScanAsync(run, images, scanPrefix, features.ToDictionary(f => f.Id), found.Writer, ct);
+                    await ScanAsync(run, toScan, scanPrefix, features.ToDictionary(f => f.Id), found.Writer, ct);
                 }
                 catch
                 {
@@ -120,7 +134,13 @@ public class InvestigationRunner(
             await ReportAsync(run, shirt, ct);
 
             run.FinishedUtc = DateTime.UtcNow;
-            await SetStatus(run, RunStatus.Completed, "Finished.", ct);
+            int notScanned = 0, notCompared = 0;
+            if (run.CostCapReached)
+            {
+                notScanned = await db.ImageScans.CountAsync(s => s.RunId == run.Id && s.Error == CapSkipMessage, ct);
+                notCompared = await db.Sightings.CountAsync(s => s.RunId == run.Id && s.IsCandidate && s.Comparison == null && s.Prescreen != "Unlikely", ct);
+            }
+            await SetStatus(run, RunStatus.Completed, FinishedMessage(run, notScanned, notCompared), ct);
         }
         catch (OperationCanceledException)
         {
@@ -183,7 +203,9 @@ public class InvestigationRunner(
                 decimal tcost = 0;
                 var ok = false;
                 string? error = null;
-                try
+                var skipped = OverCap(run);
+                if (skipped) error = CapSkipMessage;
+                if (!skipped) try
                 {
                     var parts = new List<VisionPart>(prefix)
                     {
@@ -209,7 +231,8 @@ public class InvestigationRunner(
                     db.Sightings.AddRange(rows);
                     db.ImageScans.Add(new ImageScan { RunId = run.Id, SourceImageId = image.Id, ContentHash = image.ContentHash, Succeeded = ok, Error = Cut(error, 500) });
                     run.ScannedImages++;
-                    if (!ok) run.FailedScans++;
+                    if (!ok && !skipped) run.FailedScans++;
+                    if (skipped) run.CostCapReached = true;
                     if (found is not null) run.CandidateCount += candidates.Count;
                     run.InputTokens += tin; run.OutputTokens += tout; run.CostUsd += tcost;
                     run.StatusMessage = Progress(run, scanning: true);
@@ -381,7 +404,7 @@ public class InvestigationRunner(
     /// Everything up to and including the last reference photo is identical for every comparison in the run,
     /// so it is cached after the first call and later calls only pay for the match photo.
     /// </summary>
-    private static List<VisionPart> BuildComparePrefix(Shirt shirt, List<ShirtFeature> features)
+    private static List<VisionPart> BuildComparePrefix(Shirt shirt, List<ShirtFeature> features, AlignmentPlan? plan, int cropEdge)
     {
         var prefix = new List<VisionPart> { VisionPart.FromText(FingerprintText(shirt, features)) };
         var refs = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).ToList();
@@ -403,20 +426,84 @@ public class InvestigationRunner(
                 prefix.Add(VisionPart.FromCrop(lmImage.FilePath, region, enhanced: true));
             }
         }
+        // Close-ups of individual features on the reference shirt. Comparisons whose match shirt can be lined up
+        // with the reference get the predicted spot of the same features on the match shirt. Being in the cached
+        // prefix, these are paid for once per run, not once per comparison.
+        if (plan is { Features.Count: > 0 })
+        {
+            prefix.Add(VisionPart.FromText("REFERENCE CLOSE-UPS OF INDIVIDUAL FEATURES (when the match shirt can be lined up with the " +
+                "reference, the predicted spot of each feature on the match shirt follows the match photograph):"));
+            foreach (var a in plan.Features)
+            {
+                prefix.Add(VisionPart.FromText($"Reference, feature #{a.Feature.Id} ({a.Feature.Category}) - {(a.Enhanced ? "pattern-enhanced" : "natural colour")}:"));
+                prefix.Add(VisionPart.FromCrop(plan.RefImagePath, a.RefCrop, enhanced: a.Enhanced, minLongEdge: cropEdge));
+            }
+        }
         prefix[^1] = prefix[^1] with { CacheAfter = true };
         return prefix;
     }
 
+    /// <summary>The reference side of feature alignment: the landmarks, and the features that can be mapped from them.</summary>
+    internal sealed record AlignmentPlan(LandmarkSet Reference, string RefImagePath, double RefAspect, IReadOnlyList<AlignedFeature> Features);
+
+    /// <param name="RefBox">The feature's box on the reference photo.</param>
+    /// <param name="RefCrop">The reference close-up: the box with some surrounding landmarks.</param>
+    /// <param name="Enhanced">Pattern features are shown pattern-enhanced; creases, marks and print natural.</param>
+    internal sealed record AlignedFeature(ShirtFeature Feature, int[] RefBox, int[] RefCrop, bool Enhanced);
+
+    /// <summary>
+    /// Which features can be lined up: those located on the same reference photo as the landmarks (others, e.g. on
+    /// the back, can't be mapped from front landmarks). Permanent, distinctive ones first.
+    /// </summary>
+    internal static AlignmentPlan? PlanAlignment(Shirt shirt, IEnumerable<ShirtFeature> features, int max, Func<string, double?>? aspectOf = null)
+    {
+        if (max <= 0 || LandmarkSet.Parse(shirt.LandmarksJson) is not { ImageId: { } lmId } lm) return null;
+        if (shirt.Images.FirstOrDefault(i => i.Id == lmId) is not { } lmImage) return null;
+        if ((aspectOf ?? ImageLoader.AspectOf)(lmImage.FilePath) is not { } aspect) return null;
+        var chosen = features
+            .Where(f => f.RefImageId == lmId && Boxes.Parse(f.RefBox) is not null)
+            .OrderBy(f => f.Permanence == Permanence.Permanent ? 0 : 1).ThenByDescending(f => f.Distinctiveness).ThenBy(f => f.Id)
+            .Take(max)
+            .Select(f =>
+            {
+                var box = Boxes.Parse(f.RefBox)!;
+                return new AlignedFeature(f, box, ShirtAlignment.Grow(box), f.Category == FeatureCategory.PatternAlignment);
+            })
+            .ToList();
+        return chosen.Count == 0 ? null : new AlignmentPlan(lm, lmImage.FilePath, aspect, chosen);
+    }
+
+    /// <summary>
+    /// The match side: for each planned feature, where it should be on this sighting's shirt. Empty when the shirt
+    /// can't be lined up (landmarks missing, e.g. a back view or an economy scan, or the fit was refused).
+    /// </summary>
+    internal static List<(AlignedFeature Feature, int[] MatchCrop)> AlignSighting(AlignmentPlan? plan, Sighting sighting, double? matchAspect)
+    {
+        if (plan is null || matchAspect is not { } aspect) return [];
+        var fit = ShirtAlignment.Fit(plan.Reference, LandmarkSet.Parse(sighting.LandmarksJson), plan.RefAspect, aspect);
+        if (fit is null) return [];
+        var shirtBox = Boxes.Parse(sighting.ShirtBox);
+        // Wider than the reference close-up: the prediction is approximate, and the model is told to look around it.
+        return plan.Features
+            .Select(a => (Feature: a, MatchCrop: fit.Predict(a.RefBox, shirtBox, margin: 0.6, minMargin: 25)))
+            .Where(x => x.MatchCrop is not null)
+            .Select(x => (x.Feature, x.MatchCrop!))
+            .ToList();
+    }
+
     /// <summary>Compares candidates as they arrive (from a list, or from the scans while they are still running).</summary>
     private async Task CompareAsync(InvestigationRun run, List<ShirtFeature> features, IAsyncEnumerable<Sighting> candidates, List<VisionPart> prefix,
-        List<(string Name, string FilePath)> refImages, CancellationToken ct)
+        List<(string Name, string FilePath)> refImages, AlignmentPlan? plan, CancellationToken ct)
     {
         var byId = features.ToDictionary(f => f.Id);
 
         await WarmThenParallelAsync(candidates, ct,
             async (sighting, token) =>
             {
+                // Over the run's cost cap: leave this candidate unchecked (the report says how many were left).
+                if (OverCap(run)) { run.CostCapReached = true; return; }
                 var matchPath = sighting.SourceImage!.FilePath;
+                var aligned = AlignSighting(plan, sighting, plan is null ? null : ImageLoader.AspectOf(matchPath));
                 var parts = new List<VisionPart>(prefix)
                 {
                     VisionPart.FromText("MATCH PHOTOGRAPH TO CHECK (zoom name \"match\"):"),
@@ -424,12 +511,28 @@ public class InvestigationRunner(
                 };
                 // Always include a full-resolution close-up of the player's shirt: in a wide match photo the shirt
                 // may be only a few hundred pixels across, far too small to see the tonal pattern or creases.
+                // When the features are lined up below, their own close-ups show the pattern where it matters, so the
+                // pattern-enhanced copy of the whole shirt is left out (it's the most expensive picture here).
                 if (Boxes.Parse(sighting.ShirtBox) is { } shirtBox)
                 {
                     parts.Add(VisionPart.FromText($"CLOSE-UP of the player's shirt from the match photograph at full resolution (match box [{string.Join(", ", Expand(shirtBox, 60))}]):"));
                     parts.Add(VisionPart.FromCrop(matchPath, Expand(shirtBox, 60)));
-                    parts.Add(VisionPart.FromText("The same close-up, PATTERN-ENHANCED (greyscale, fine detail amplified, folds and shading removed) so the tonal fabric pattern shows as light lines:"));
-                    parts.Add(VisionPart.FromCrop(matchPath, Expand(shirtBox, 60), enhanced: true));
+                    if (aligned.Count == 0)
+                    {
+                        parts.Add(VisionPart.FromText("The same close-up, PATTERN-ENHANCED (greyscale, fine detail amplified, folds and shading removed) so the tonal fabric pattern shows as light lines:"));
+                        parts.Add(VisionPart.FromCrop(matchPath, Expand(shirtBox, 60), enhanced: true));
+                    }
+                }
+                if (aligned.Count > 0)
+                {
+                    parts.Add(VisionPart.FromText("ALIGNED FEATURE CLOSE-UPS from the match photograph: for each feature below, the spot where it " +
+                        "should be on this shirt, predicted from where the logo, crest and sponsor sit. Set each beside the reference " +
+                        "close-up of the same feature. The prediction is approximate, so look around the spot; the box is given so you can zoom nearby."));
+                    foreach (var (a, crop) in aligned)
+                    {
+                        parts.Add(VisionPart.FromText($"Match, predicted spot of feature #{a.Feature.Id} (match box [{string.Join(", ", crop)}]) - {(a.Enhanced ? "pattern-enhanced" : "natural colour")}:"));
+                        parts.Add(VisionPart.FromCrop(matchPath, crop, enhanced: a.Enhanced, minLongEdge: Opts.AlignedCropEdge));
+                    }
                 }
                 // The same landmark areas on the match shirt, to set beside the reference close-ups.
                 if (LandmarkSet.Parse(sighting.LandmarksJson) is { } matchLm)
@@ -456,7 +559,7 @@ public class InvestigationRunner(
                 try
                 {
                     var result = await GatedAsync(() => vision.RequestAsync<CompareResult>("compare", Prompts.Compare, parts, Schemas.Compare, Opts.CompareEffort,
-                        zoomable, Opts.CompareMaxZooms, token), token);
+                        zoomable, aligned.Count > 0 ? Math.Min(Opts.CompareMaxZooms, Opts.CompareMaxZoomsAligned) : Opts.CompareMaxZooms, token), token);
                     tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd;
                     comparison = BuildComparison(sighting.Id, result.Value, byId);
                 }
@@ -660,7 +763,7 @@ public class InvestigationRunner(
             }
 
             VisionResult<PrescreenResult>? r = null;
-            try
+            if (!OverCap(run)) try
             {
                 r = await vision.RequestAsync<PrescreenResult>("prescreen", Prompts.Prescreen, parts, Schemas.Prescreen,
                     Opts.EconomyPrescreenEffort, new Dictionary<string, string> { ["match"] = path }, Opts.EconomyPrescreenMaxZooms, token,
@@ -674,7 +777,8 @@ public class InvestigationRunner(
             await WithDb(async () =>
             {
                 c.Prescreen = r?.Value.SameShirt ?? "Failed";
-                c.PrescreenReason = r is null ? "The pre-screen failed; checked in full instead." : Cut(r.Value.Reason, 300);
+                c.PrescreenReason = r is not null ? Cut(r.Value.Reason, 300)
+                    : OverCap(run) ? "Not checked: the run reached its cost cap." : "The pre-screen failed; checked in full instead.";
                 if (r is not null) { run.InputTokens += r.InputTokens; run.OutputTokens += r.OutputTokens; run.CostUsd += r.CostUsd; }
                 if (c.Prescreen == "Unlikely") run.PrescreenedOut++;
                 else passed.Add(c);
@@ -787,8 +891,8 @@ public class InvestigationRunner(
     private async Task EnsureSomethingScannedAsync(InvestigationRun run, CancellationToken ct)
     {
         var scans = await db.ImageScans.Where(s => s.RunId == run.Id).ToListAsync(ct);
-        var failed = scans.Where(s => !s.Succeeded).ToList();
-        if (scans.Count > 0 && failed.Count == scans.Count)
+        var failed = scans.Where(s => !s.Succeeded && s.Error != CapSkipMessage).ToList();
+        if (failed.Count > 0 && failed.Count == scans.Count)
             throw new InvalidOperationException($"None of the {scans.Count} photos could be scanned: {failed[0].Error ?? "unknown error"}");
         run.FailedScans = failed.Count;
     }
@@ -801,15 +905,62 @@ public class InvestigationRunner(
         return [x, y, r - x, bottom - y];
     }
 
-    /// <summary>A hash of everything a stage's answer depends on. A trailing empty part (an unset option) is left out.</summary>
+    /// <summary>A hash of everything a stage's answer depends on. Trailing empty parts (unset options) are left out.</summary>
     internal static string Key(params string[] parts)
     {
-        var used = parts.Length > 0 && parts[^1] == "" ? parts[..^1] : parts;
+        var end = parts.Length;
+        while (end > 0 && parts[end - 1] == "") end--;
+        var used = parts[..end];
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\u001f", used))));
     }
 
     /// <summary>A non-default photo size changes what the model sees, so it goes into the stage's key.</summary>
     private static string Edge(int? edge) => edge is > 0 ? $"edge {edge}" : "";
+
+    /// <summary>
+    /// For a run resumed after a restart: the photos it already scanned (skipped this time), and its candidates that
+    /// still need comparing. Scans that failed are cleared so those photos are tried again, and the counters are put
+    /// back in line with what is saved. A fresh run has nothing saved, so both come back empty.
+    /// </summary>
+    private async Task<(HashSet<int> Scanned, List<Sighting> Pending)> PrepareResumeAsync(InvestigationRun run, CancellationToken ct)
+    {
+        var scans = await db.ImageScans.Where(s => s.RunId == run.Id).ToListAsync(ct);
+        if (scans.Count == 0) return ([], []);
+
+        db.ImageScans.RemoveRange(scans.Where(s => !s.Succeeded));
+        var scanned = scans.Where(s => s.Succeeded).Select(s => s.SourceImageId).ToHashSet();
+        var candidates = await db.Sightings.Include(s => s.SourceImage).Include(s => s.Comparison)
+            .Where(s => s.RunId == run.Id && s.IsCandidate).ToListAsync(ct);
+        run.ScannedImages = scanned.Count;
+        run.FailedScans = 0;
+        run.CostCapReached = false;
+        run.CandidateCount = candidates.Count;
+        run.ComparedCount = candidates.Count(c => c.Comparison is not null);
+        await WithDb(() => db.SaveChangesAsync(ct));
+        log.LogInformation("Run {RunId} resumed: {Scanned} photos already scanned, {Compared} of {Candidates} candidates compared",
+            run.Id, scanned.Count, run.ComparedCount, candidates.Count);
+
+        // Economy runs load their candidates from the database after scanning, so only full-price runs need these.
+        var pending = run.Economy ? [] : candidates.Where(c => c.Comparison is null).ToList();
+        return (scanned, pending);
+    }
+
+    /// <summary>The error stored on a photo that wasn't scanned because the run reached its cost cap.</summary>
+    internal const string CapSkipMessage = "Skipped: the run reached its cost cap.";
+
+    /// <summary>True once the run has spent its cost cap (if it has one): nothing more is sent to Claude.</summary>
+    internal static bool OverCap(InvestigationRun run) => run.CostCapUsd is { } cap && run.CostUsd >= cap;
+
+    /// <summary>The run's closing status line, saying what was left undone if it stopped at its cost cap.</summary>
+    internal static string FinishedMessage(InvestigationRun run, int notScanned = 0, int notCompared = 0)
+    {
+        if (!run.CostCapReached) return "Finished.";
+        var left = new List<string>();
+        if (notScanned > 0) left.Add($"{notScanned} photo(s) not scanned");
+        if (notCompared > 0) left.Add($"{notCompared} candidate(s) not compared");
+        return $"Finished early: reached the cost cap of ${run.CostCapUsd:0.00}" + (left.Count > 0 ? $" ({string.Join(", ", left)})." : ".") +
+               " Run it again with a higher cap to check the rest; finished work is reused.";
+    }
 
     /// <summary>A stable text form of a prompt prefix: its text plus the reference photo files it includes.</summary>
     private static string Describe(List<VisionPart> parts) =>

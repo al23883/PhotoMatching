@@ -35,6 +35,10 @@ public sealed class ShirtsController(IShirtService shirts) : ApiControllerBase
         return FromResult(await shirts.UploadImagesAsync(id, form.ToUploadShirtImagesRequest()));
     }
 
+    /// <summary>Size, sharpness and lighting of each reference photo, and which useful views are missing.</summary>
+    [HttpGet("{id:int}/photo-check")]
+    public async Task<ActionResult<ApiShirtPhotoCheckResponse>> CheckPhotos(int id) => FromResult(await shirts.CheckPhotosAsync(id));
+
     [HttpPost("{id:int}/fingerprint")]
     public async Task<ActionResult> BuildFingerprint(int id, CancellationToken ct) => FromResult(await shirts.BuildFingerprintAsync(id, ct));
 

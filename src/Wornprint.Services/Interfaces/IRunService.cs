@@ -1,3 +1,4 @@
+using Wornprint.Services.Models.Common;
 using Wornprint.Services.Models.Runs;
 
 namespace Wornprint.Services.Interfaces;
@@ -27,6 +28,12 @@ public interface IRunService
     /// points and wording without scanning or comparing anything again.
     /// </summary>
     Task<ServiceResult<ApiRewriteReportResponse>> RewriteReportAsync(int id, CancellationToken ct);
+
+    /// <summary>
+    /// A zip of the evidence behind a finished run: the report, every compared photo with its verdict and findings
+    /// (CSV), the shirt's fingerprint and its reference photos. For buyers, auction houses or an independent expert.
+    /// </summary>
+    Task<ServiceResult<ApiFileResponse>> GetEvidencePackAsync(int id);
 
     /// <summary>Deletes a finished (or failed) run.</summary>
     Task<ServiceResult> DeleteAsync(int id);

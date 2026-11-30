@@ -34,4 +34,6 @@ public sealed record ApiRunDetailResponse(
     ReportResult? Report,
     List<ApiComparisonResponse> Comparisons,
     List<GameScore> Games,
-    List<ApiCandidateResponse> Candidates);
+    List<ApiCandidateResponse> Candidates,
+    decimal? CostCapUsd = null,
+    bool CostCapReached = false);

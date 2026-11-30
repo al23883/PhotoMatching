@@ -28,6 +28,20 @@ public class ClaudeOptions
     public int FingerprintMaxZooms { get; set; } = 14;
     public int CompareMaxZooms { get; set; } = 8;
 
+    // ---- Feature alignment --------------------------------------------------------------------------------
+    // The reference shirt is lined up with the match shirt from the logo, crest and sponsor positions (done in code,
+    // no AI cost), so each feature's spot on the match photo can be predicted and shown beside the reference
+    // close-up of the same feature. Reference close-ups are prompt-cached (paid once per run); each comparison adds
+    // one small crop per feature it can line up, and in return drops the pattern-enhanced whole-shirt close-up and
+    // needs fewer zooms.
+    public bool AlignedCloseUps { get; set; } = true;
+    /// <summary>How many features (permanent, most distinctive first) get aligned close-ups.</summary>
+    public int AlignedMaxFeatures { get; set; } = 10;
+    /// <summary>Long edge of each aligned close-up in pixels; ~700 px is about 600 image tokens.</summary>
+    public int AlignedCropEdge { get; set; } = 700;
+    /// <summary>Zoom cap for a comparison whose features were lined up (they need far fewer zooms to find).</summary>
+    public int CompareMaxZoomsAligned { get; set; } = 5;
+
     /// <summary>Images over this many bytes are re-encoded smaller before upload (API limit is 5 MB per image).</summary>
     public int MaxImageBytes { get; set; } = 4_500_000;
     /// <summary>Longest edge in pixels sent to the model. Keep high: fine detail is what photo-matching relies on.</summary>

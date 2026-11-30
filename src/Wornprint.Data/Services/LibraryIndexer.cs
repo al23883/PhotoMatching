@@ -36,6 +36,8 @@ public class LibraryIndexer(WornprintDbContext db, IEnumerable<IImageSourceProvi
                 updated++;
             }
             img.FilePath = d.LocalPath;
+            // The picture fingerprint (for spotting burst shots) only needs working out for new or changed photos.
+            if (img.PictureHash is null || img.ContentHash != hash) img.PictureHash = ImageLoader.PictureHash(d.LocalPath);
             img.ContentHash = hash;
             img.Caption = d.Caption;
             img.EventName = d.EventName;

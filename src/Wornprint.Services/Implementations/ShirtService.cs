@@ -44,6 +44,29 @@ public sealed class ShirtService(
         return s.ToDetail();
     }
 
+    public async Task<ServiceResult<ApiShirtPhotoCheckResponse>> CheckPhotosAsync(int id)
+    {
+        var uid = currentUser.Id;
+        var s = await db.Shirts.Include(x => x.Images).AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id && db.MyCompanyIds(uid).Contains(x.CompanyId));
+        if (s is null) return ServiceError.NotFound();
+
+        // Each photo is decoded and measured on a small copy: well under a second each, done off the request thread.
+        var photos = await Task.Run(() => s.Images.OrderBy(i => i.View).ThenBy(i => i.Id).Select(i =>
+        {
+            try
+            {
+                var c = PhotoQuality.Check(i.FilePath);
+                return new ApiShirtPhotoCheckItemResponse(i.Id, i.View, c.LongEdge, c.Sharpness, c.Brightness, [.. c.Problems]);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+            {
+                return new ApiShirtPhotoCheckItemResponse(i.Id, i.View, 0, 0, 0, ["This photo couldn't be read. Try uploading it again."]);
+            }
+        }).ToList());
+        return new ApiShirtPhotoCheckResponse(photos, [.. PhotoQuality.MissingViews(s.Images.Select(i => i.View))]);
+    }
+
     public async Task<ServiceResult> UpdateAsync(int id, ApiShirtRequest request)
     {
         var s = await FindAsync(id);

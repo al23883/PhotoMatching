@@ -97,10 +97,24 @@
               Best results: sharp, evenly lit photos of the front, back, both sides and close-ups of the name, number, badge,
               sponsor and any marks. Photograph the shirt flat and, if possible, on a mannequin too (closer to how it looks when worn).
             </div>
+            <!-- Photo check: size, sharpness, lighting and missing views, measured in code (no AI cost) -->
+            <div v-if="photoAdvice.length" class="wp-photo-advice q-mb-md">
+              <div class="row items-center q-mb-xs">
+                <q-icon name="tips_and_updates" color="warning" size="20px" class="q-mr-sm" />
+                <div class="text-weight-bold">Better Photos Mean Better Matching</div>
+              </div>
+              <ul class="q-my-none q-pl-lg">
+                <li v-for="(a, i) in photoAdvice" :key="i" class="text-body2">{{ a }}</li>
+              </ul>
+            </div>
             <div class="row q-col-gutter-sm">
               <div v-for="(img, i) in shirt.images" :key="img.id" class="col-6 col-sm-4 col-md-3">
                 <div class="wp-photo-tile cursor-pointer" style="position: relative" @click="viewerIndex = i">
                   <q-badge v-if="img.id === defaultImageId" color="primary" label="Thumbnail" style="position: absolute; top: 6px; left: 6px; z-index: 1" />
+                  <q-badge v-if="problemsFor(img.id).length" color="warning" text-color="black" style="position: absolute; top: 6px; right: 6px; z-index: 1">
+                    <q-icon name="warning" size="14px" class="q-mr-xs" />Check
+                    <q-tooltip max-width="280px"><div v-for="(p, k) in problemsFor(img.id)" :key="k">{{ p }}</div></q-tooltip>
+                  </q-badge>
                   <!-- contain, not cover: the whole photo is shown at its own aspect ratio -->
                   <q-img :src="`/api/shirt-images/${img.id}/file${ver(img.id)}`" ratio="1" fit="contain" class="wp-photo-tile-img" />
                   <div class="row items-center q-px-sm q-py-xs">
@@ -242,8 +256,23 @@
               <div class="text-caption text-grey-5 q-ml-sm">
                 {{ economy ? 'Cheaper batch processing; can take minutes to a few hours, good for overnight runs.' : 'Full analysis of every candidate, results in minutes. Best for most sets.' }}
               </div>
+              <q-input v-model.number="costCap" type="number" min="0" step="1" dense outlined clearable class="wp-field q-mt-md"
+                       label="Stop At This Cost (US $, Optional)" prefix="$"
+                       hint="When the run has spent this much, it stops scanning and comparing and writes the report from what it has." />
             </div>
           </q-expansion-item>
+
+          <!-- What it's likely to cost: from the number of photos and the mode chosen -->
+          <div v-if="estimate" class="wp-estimate q-mt-md">
+            <q-icon name="payments" class="q-mr-sm" />
+            <div>
+              <div>Estimated cost: <b>{{ dollars(estimate.low) }} to {{ dollars(estimate.high) }}</b> for {{ estimatePhotos }} photo{{ estimatePhotos === 1 ? '' : 's' }}</div>
+              <div class="text-caption text-grey-6">
+                A rough guide: it depends on how many players in your kit the photos show. Photos checked in earlier runs of this shirt are reused for free.
+                <span v-if="costCap"> Capped at {{ dollars(Number(costCap)) }}.</span>
+              </div>
+            </div>
+          </div>
         </q-card-section>
 
         <div class="wp-form-actions">
@@ -263,7 +292,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
-import { api, categories, permanences, views, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons } from '../lib.js'
+import { api, categories, permanences, views, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars } from '../lib.js'
 import { lookups } from '../lookups.js'
 import ClubSwatch from '../components/ClubSwatch.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
@@ -319,6 +348,11 @@ const runDialog = ref(false)
 const libraries = ref([])
 const libraryId = ref(null)
 const economy = ref(true) // economy mode is on by default
+const costCap = ref(null) // optional: stop the run once it has spent this much (US $)
+// The cost estimate in the run dialog: photos chosen to upload, or the saved set's photo count.
+const estimatePhotos = computed(() => (source.value === 'upload' ? matchFiles.value.length
+  : libraries.value.find((l) => l.id === libraryId.value)?.imageCount ?? 0))
+const estimate = computed(() => estimateRunCost(estimatePhotos.value, economy.value))
 const source = ref('upload')
 const matchFiles = ref([]) // [{ file, path, top, event }] from MatchPhotoPicker
 const starting = ref(false)
@@ -337,8 +371,25 @@ const featureColumns = [
 ]
 const permColor = (p) => ({ Permanent: 'primary', SemiPermanent: 'info', MatchSpecific: 'teal-7' }[p])
 
+// The reference photos' quality check, refreshed whenever the shirt reloads (after uploads, crops and removals).
+const photoCheck = ref(null)
+const problemsFor = (id) => photoCheck.value?.photos.find((p) => p.imageId === id)?.problems ?? []
+const photoAdvice = computed(() => {
+  const c = photoCheck.value
+  if (!c || !shirt.value?.images.length) return []
+  const flagged = c.photos.filter((p) => p.problems.length).length
+  return [
+    ...(flagged ? [`${flagged} photo${flagged === 1 ? ' has' : 's have'} something to fix: look for the Check badge.`] : []),
+    ...c.missingViews.map((v) => `Add ${v.charAt(0).toLowerCase()}${v.slice(1)}`),
+  ]
+})
+async function checkPhotos() {
+  try { photoCheck.value = await api.get(`/api/shirts/${props.id}/photo-check`) } catch { photoCheck.value = null }
+}
+
 async function load() {
   shirt.value = await api.get(`/api/shirts/${props.id}`)
+  checkPhotos()
   const s = shirt.value
   form.value = { title: s.title, club: s.club, season: s.season, kitType: s.kitType, manufacturer: s.manufacturer,
     playerName: s.playerName, squadNumber: s.squadNumber, nameOnBack: s.nameOnBack, notes: s.notes, matchOn: s.matchOn || [] }
@@ -496,7 +547,8 @@ async function startRun() {
   try {
     let libId = libraryId.value
     if (source.value === 'upload') libId = await uploadMatchPhotos()
-    const { id } = await api.post('/api/runs', { shirtId: Number(props.id), libraryId: libId, economy: economy.value })
+    const { id } = await api.post('/api/runs', { shirtId: Number(props.id), libraryId: libId, economy: economy.value,
+      costCapUsd: Number(costCap.value) > 0 ? Number(costCap.value) : null })
     runDialog.value = false
     router.push(`/runs/${id}`)
   } finally {

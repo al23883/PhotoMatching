@@ -175,3 +175,27 @@ export async function imageDataUrl(url) {
     r.readAsDataURL(blob)
   })
 }
+
+// ---- What an analysis is likely to cost ----
+// Rough per-step prices at current Claude rates. How many players are worth a detailed check isn't known before
+// scanning, so the estimate is a range: 10% to 25% of the photos.
+const COST = {
+  scan: { standard: 0.035, economy: 0.001 },
+  compare: [0.35, 0.5],
+  prescreen: [0.03, 0.06],
+  economyKeeps: [0.3, 0.4], // share of candidates the economy pre-check passes on to the detailed check
+  fixed: 1.1, // studying the shirt (when it hasn't been yet) and writing the report
+}
+/** { low, high } in US dollars for analysing `photos` photos, or null when there's nothing to estimate. */
+export function estimateRunCost(photos, economy) {
+  if (!photos) return null
+  const cands = [photos * 0.1, photos * 0.25]
+  const scan = photos * (economy ? COST.scan.economy : COST.scan.standard)
+  const [low, high] = [0, 1].map((i) => {
+    const compared = economy ? cands[i] * COST.economyKeeps[i] : cands[i]
+    const pre = economy ? cands[i] * COST.prescreen[i] : 0
+    return COST.fixed + scan + pre + compared * COST.compare[i]
+  })
+  return { low, high }
+}
+export const dollars = (n) => (n < 10 ? `$${n.toFixed(2)}` : `$${Math.round(n)}`)

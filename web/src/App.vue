@@ -14,6 +14,7 @@
           <q-route-tab to="/" icon="checkroom" label="Shirts" exact />
           <q-route-tab to="/libraries" icon="photo_library" label="Photo Libraries" />
           <q-route-tab to="/runs" icon="description" label="Reports" />
+          <q-route-tab to="/accuracy" icon="fact_check" label="Accuracy" />
         </q-tabs>
         <!-- The company you're working in: shirts, libraries and reports are the company's -->
         <q-btn flat no-caps dense class="q-ml-sm wp-company-btn" color="white">
@@ -105,7 +106,7 @@ watch(() => [auth.user?.currentCompanyId, company.value?.primaryColor], ([id]) =
 
 // Pages that list the company's things just reload; anything else (one shirt or report) belongs to the old
 // company, so go to the shirts list.
-const listPages = ['/', '/libraries', '/runs']
+const listPages = ['/', '/libraries', '/runs', '/accuracy']
 async function pickCompany(c) {
   if (c.id === auth.user.currentCompanyId) return
   await switchCompany(c.id)

@@ -26,4 +26,7 @@ public interface IShirtService
     Task<ServiceResult> BuildFingerprintAsync(int id, CancellationToken ct);
 
     Task<ServiceResult<ApiFeatureResponse>> AddFeatureAsync(int id, ApiFeatureRequest request);
+
+    /// <summary>Checks the reference photos' size, sharpness and lighting, and which views are missing (no AI cost).</summary>
+    Task<ServiceResult<ApiShirtPhotoCheckResponse>> CheckPhotosAsync(int id);
 }

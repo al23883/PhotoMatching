@@ -23,6 +23,9 @@ public sealed record ScoreOutcome(MatchVerdict Verdict, int Score, IReadOnlyList
 /// "Distinctive permanent agreements" (used by the verdict rules below) are Consistent findings on Permanent features
 /// of distinctiveness >= 3 with Medium or High certainty. A Low-certainty agreement still adds its small weight to
 /// support but is never one of the agreements a verdict rests on, mirroring how Low disagreements are treated.
+/// Neighbouring features (boxed close together on the same reference photo) form one area of the shirt: one close
+///   look can agree with all of them, so they aren't independent. In each area the strongest agreement counts in
+///   full and the rest count half, and the verdict rules below count AREAS that agree, not features.
 /// Score = support / (support + contradiction + 4). The +4 means a couple of weak agreements can't score highly.
 /// Verdict:
 ///   NotMatch      : sighting not confirmed, OR the shirts are plainly different sleeve lengths (short vs long),
@@ -46,17 +49,49 @@ public static class EvidenceScorer
     public static bool SleeveLengthMismatch(string? reference, string? observed) =>
         (reference == "Short" && observed == "Long") || (reference == "Long" && observed == "Short");
 
+    /// <summary>What a second, third... agreement in the same area of the shirt counts for.</summary>
+    public const double NeighbourFactor = 0.5;
+
+    /// <summary>
+    /// Features whose boxes on the same reference photo have centres this close (thousandths of the photo) are in
+    /// the same area: roughly a sponsor letter or two apart on a typical front shot.
+    /// </summary>
+    public const double NeighbourDistance = 60;
+
+    /// <summary>
+    /// Groups the findings into areas of the shirt: features located on the same reference photo close together
+    /// share an area (and so do their neighbours' neighbours). A feature with no location is an area of its own.
+    /// </summary>
+    internal static int[] AreasOf(IReadOnlyList<ScoredFinding> findings)
+    {
+        var parent = Enumerable.Range(0, findings.Count).ToArray();
+        int Root(int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; }
+
+        var centres = findings.Select(f => f.Feature.RefImageId is { } img && Vision.Boxes.Parse(f.Feature.RefBox) is { } b
+            ? (Image: img, X: b[0] + b[2] / 2.0, Y: b[1] + b[3] / 2.0) : ((int Image, double X, double Y)?)null).ToArray();
+        for (var i = 0; i < findings.Count; i++)
+            for (var j = i + 1; j < findings.Count; j++)
+                if (centres[i] is { } a && centres[j] is { } c && a.Image == c.Image
+                    && Math.Sqrt((a.X - c.X) * (a.X - c.X) + (a.Y - c.Y) * (a.Y - c.Y)) < NeighbourDistance)
+                    parent[Root(i)] = Root(j);
+        return Enumerable.Range(0, findings.Count).Select(Root).ToArray();
+    }
+
     public static ScoreOutcome Score(IReadOnlyList<ScoredFinding> findings, bool sightingConfirmed, bool sleeveLengthMismatch = false)
     {
         double support = 0, contradiction = 0;
-        var weights = new List<double>(findings.Count);
+        var weights = new double[findings.Count];
         var reasons = new List<string>();
         var exclusions = new List<ScoredFinding>();
         var unresolved = new List<ScoredFinding>();
-        int strongPermanentAgreements = 0, highCertaintyStrongAgreements = 0;
+        var area = AreasOf(findings);
+        var agreements = new List<(int Index, double Weight)>();
+        var strongAreas = new HashSet<int>();
+        var highCertaintyAreas = new HashSet<int>();
 
-        foreach (var f in findings)
+        for (var i = 0; i < findings.Count; i++)
         {
+            var f = findings[i];
             var d = Math.Clamp(f.Feature.Distinctiveness, 1, 5);
             var w = d * CertaintyFactor(f.Certainty);
             double applied = 0;
@@ -69,19 +104,19 @@ public static class EvidenceScorer
                     break;
 
                 case FindingResult.Consistent:
-                    applied = w * f.Feature.Permanence switch
+                    // Added to support below, once agreements in the same area have been weighed together.
+                    agreements.Add((i, w * f.Feature.Permanence switch
                     {
                         Permanence.Permanent => 1.0,
                         Permanence.SemiPermanent => 0.6,
                         _ => 0.8,
-                    };
-                    support += applied;
+                    }));
                     // A low-certainty agreement still adds (a little) support, but it is the same kind of borderline
                     // call as a low-certainty disagreement, so it can't be one of the agreements a verdict rests on.
                     if (f.Feature.Permanence == Permanence.Permanent && d >= 3 && f.Certainty is "High" or "Medium")
                     {
-                        strongPermanentAgreements++;
-                        if (f.Certainty == "High") highCertaintyStrongAgreements++;
+                        strongAreas.Add(area[i]);
+                        if (f.Certainty == "High") highCertaintyAreas.Add(area[i]);
                     }
                     break;
 
@@ -102,8 +137,26 @@ public static class EvidenceScorer
                         exclusions.Add(f);
                     break;
             }
-            weights.Add(Math.Round(f.Result == FindingResult.Inconsistent ? -applied : applied, 2));
+            weights[i] = Math.Round(-applied, 2);
         }
+
+        // Neighbouring details are often checked in one close look (three pattern details beside the same sponsor
+        // letters), so their agreements aren't independent. In each area the strongest agreement counts in full and
+        // the others count half; and the verdict rules count areas, not details. Disagreements are never reduced.
+        var halved = 0;
+        foreach (var inArea in agreements.GroupBy(a => area[a.Index]))
+        {
+            var first = true;
+            foreach (var (index, weight) in inArea.OrderByDescending(a => a.Weight))
+            {
+                var counted = first ? weight : weight * NeighbourFactor;
+                if (!first) halved++;
+                first = false;
+                support += counted;
+                weights[index] = Math.Round(counted, 2);
+            }
+        }
+        int strongPermanentAgreements = strongAreas.Count, highCertaintyStrongAgreements = highCertaintyAreas.Count;
 
         var score = (int)Math.Round(100 * support / (support + contradiction + 4));
         var visible = findings.Count(f => f.Result != FindingResult.NotVisible);
@@ -111,7 +164,10 @@ public static class EvidenceScorer
 
         reasons.Add($"{visible} of {findings.Count} features could be checked in this photo.");
         reasons.Add($"Support {support:0.0} vs contradiction {contradiction:0.0} gives a score of {score}/100.");
-        reasons.Add($"{strongPermanentAgreements} distinctive permanent feature(s) agree ({highCertaintyStrongAgreements} with high certainty).");
+        reasons.Add($"{strongPermanentAgreements} distinctive permanent feature(s) agree ({highCertaintyStrongAgreements} with high certainty), " +
+                    "counting features in the same small area of the shirt once.");
+        if (halved > 0)
+            reasons.Add($"{halved} agreeing feature(s) sit right beside a stronger one, so they count half: one close look can agree with several neighbouring details.");
         if (unresolved.Count > 0)
             reasons.Add($"Unresolved (low-certainty disagreement, not counted - check by eye): " +
                         string.Join(", ", unresolved.Select(u => $"#{u.Feature.Id} {u.Feature.Category}")) + ".");

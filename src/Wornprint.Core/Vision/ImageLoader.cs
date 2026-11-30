@@ -156,6 +156,59 @@ public class ImageLoader(IOptions<ClaudeOptions> options)
         using (bitmap) return ApplyOrigin(bitmap, origin);
     }
 
+    /// <summary>
+    /// A 64-bit picture fingerprint (difference hash): the photo shrunk to 9 x 8 grey pixels, one bit per pair of
+    /// neighbours (is the left one brighter?). Photos that look nearly the same, such as a burst taken a second apart
+    /// or the same photo saved at another size, differ in only a few bits; different scenes differ in about half.
+    /// Decoded at a reduced size, so it is quick even for large photos. Null if the file can't be read.
+    /// </summary>
+    public static long? PictureHash(string path)
+    {
+        try
+        {
+            using var codec = SKCodec.Create(path);
+            if (codec is null) return null;
+            var size = codec.GetScaledDimensions(1f / 8);
+            using var bmp = new SKBitmap(new SKImageInfo(Math.Max(1, size.Width), Math.Max(1, size.Height)));
+            if (codec.GetPixels(bmp.Info, bmp.GetPixels()) is not (SKCodecResult.Success or SKCodecResult.IncompleteInput)) return null;
+            using var upright = codec.EncodedOrigin == SKEncodedOrigin.TopLeft ? bmp.Copy() : ApplyOrigin(bmp, codec.EncodedOrigin);
+            return PictureHash(upright);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    public static long PictureHash(SKBitmap bitmap)
+    {
+        using var tiny = bitmap.Resize(new SKImageInfo(9, 8), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        long hash = 0;
+        for (var y = 0; y < 8; y++)
+            for (var x = 0; x < 8; x++)
+            {
+                static double Grey(SKColor c) => 0.299 * c.Red + 0.587 * c.Green + 0.114 * c.Blue;
+                if (Grey(tiny.GetPixel(x, y)) > Grey(tiny.GetPixel(x + 1, y))) hash |= 1L << (y * 8 + x);
+            }
+        return hash;
+    }
+
+    /// <summary>How many of the 64 bits two picture hashes differ in (0 = look the same).</summary>
+    public static int HashDistance(long a, long b) => System.Numerics.BitOperations.PopCount((ulong)(a ^ b));
+
+    /// <summary>
+    /// Width / height of an image as people see it (upright), read from its header without decoding the pixels.
+    /// Null if the file can't be read.
+    /// </summary>
+    public static double? AspectOf(string path)
+    {
+        try
+        {
+            using var codec = SKCodec.Create(path);
+            if (codec is null || codec.Info.Height == 0) return null;
+            var sideways = codec.EncodedOrigin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+            return sideways ? (double)codec.Info.Height / codec.Info.Width : (double)codec.Info.Width / codec.Info.Height;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     /// <summary>The EXIF orientation of an image file (1 = upright, 6 = stored rotated a quarter turn, ...).</summary>
     public static SKEncodedOrigin OriginOf(string path)
     {

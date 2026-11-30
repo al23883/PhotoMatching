@@ -157,6 +157,13 @@ public static class Prompts
           above the sponsor) on the reference shirt and on the match shirt, each natural and pattern-enhanced, and
           labelled [logo], [crest] and [sponsor]. Compare each pair directly: which pattern shapes touch, point at
           or sit beside which letters and edges. This is where an individual shirt is proved or ruled out.
+        - You may also get ALIGNED FEATURE CLOSE-UPS: for some numbered features, a close-up of the reference shirt
+          around the feature, and a close-up of the match photo where that feature should be, predicted from where
+          the logo, crest and sponsor sit. Compare each pair first; it is the quickest like-for-like view. The
+          prediction is approximate (the shirt stretches and turns with the body), so look around the spot and zoom
+          nearby if the detail isn't in it. A feature that isn't exactly at the predicted spot is NOT evidence
+          against the shirt: judge only what you actually find, and answer NotVisible if you can't find the area.
+          For your finding's box, give where you actually saw the feature, not the predicted spot.
         - Look for creases, fold lines, mud and marks on the shirt too, and compare them with the reference.
         - Design-level features (the kit simply has a sponsor, crest, patch) prove nothing about the individual
           shirt; spend your effort on the fine details.

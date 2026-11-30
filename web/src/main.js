@@ -12,17 +12,7 @@ import 'quasar/src/css/index.sass'
 import './app.sass'
 import App from './App.vue'
 import ShirtsPage from './pages/ShirtsPage.vue'
-import ShirtPage from './pages/ShirtPage.vue'
-import LibrariesPage from './pages/LibrariesPage.vue'
-import RunsPage from './pages/RunsPage.vue'
-import RunPage from './pages/RunPage.vue'
 import LoginPage from './pages/LoginPage.vue'
-import SignupPage from './pages/SignupPage.vue'
-import AdminPage from './pages/AdminPage.vue'
-import ReportBuilderPage from './pages/ReportBuilderPage.vue'
-import CertificatePage from './pages/CertificatePage.vue'
-import ProfilePage from './pages/ProfilePage.vue'
-import CompanyPage from './pages/CompanyPage.vue'
 import Breadcrumbs from './components/Breadcrumbs.vue'
 import { auth, loadMe } from './auth.js'
 import { loadLookups } from './lookups.js'
@@ -31,21 +21,23 @@ import PageHeader from './components/PageHeader.vue'
 import EmptyState from './components/EmptyState.vue'
 import PageSkeleton from './components/PageSkeleton.vue'
 
+// Pages are loaded when first opened, so the first visit downloads only the shell, sign-in and the shirt list.
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/login', component: LoginPage, meta: { public: true, title: 'Sign In' } },
-    { path: '/signup', component: SignupPage, meta: { public: true, title: 'Create Your Account' } },
-    { path: '/admin', component: AdminPage, meta: { admin: true, title: 'Admin' } },
+    { path: '/signup', component: () => import('./pages/SignupPage.vue'), meta: { public: true, title: 'Create Your Account' } },
+    { path: '/admin', component: () => import('./pages/AdminPage.vue'), meta: { admin: true, title: 'Admin' } },
     { path: '/', component: ShirtsPage, meta: { title: 'Shirts' } },
-    { path: '/shirts/:id', component: ShirtPage, props: true, meta: { title: 'Shirt' } },
-    { path: '/libraries', component: LibrariesPage, meta: { title: 'Photo Libraries' } },
-    { path: '/runs', component: RunsPage, meta: { title: 'Reports' } },
-    { path: '/runs/:id', component: RunPage, props: true, meta: { title: 'Report' } },
-    { path: '/runs/:id/builder', component: ReportBuilderPage, props: true, meta: { title: 'Report Builder' } },
-    { path: '/runs/:id/certificate', component: CertificatePage, props: true, meta: { title: 'Certificate' } },
-    { path: '/profile', component: ProfilePage, meta: { title: 'My Profile' } },
-    { path: '/company/:id', component: CompanyPage, props: true, meta: { title: 'Company Settings' } },
+    { path: '/shirts/:id', component: () => import('./pages/ShirtPage.vue'), props: true, meta: { title: 'Shirt' } },
+    { path: '/libraries', component: () => import('./pages/LibrariesPage.vue'), meta: { title: 'Photo Libraries' } },
+    { path: '/runs', component: () => import('./pages/RunsPage.vue'), meta: { title: 'Reports' } },
+    { path: '/accuracy', component: () => import('./pages/AccuracyPage.vue'), meta: { title: 'Accuracy' } },
+    { path: '/runs/:id', component: () => import('./pages/RunPage.vue'), props: true, meta: { title: 'Report' } },
+    { path: '/runs/:id/builder', component: () => import('./pages/ReportBuilderPage.vue'), props: true, meta: { title: 'Report Builder' } },
+    { path: '/runs/:id/certificate', component: () => import('./pages/CertificatePage.vue'), props: true, meta: { title: 'Certificate' } },
+    { path: '/profile', component: () => import('./pages/ProfilePage.vue'), meta: { title: 'My Profile' } },
+    { path: '/company/:id', component: () => import('./pages/CompanyPage.vue'), props: true, meta: { title: 'Company Settings' } },
   ],
   scrollBehavior: () => ({ top: 0 }),
 })

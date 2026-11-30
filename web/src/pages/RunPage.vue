@@ -30,6 +30,9 @@
         <q-tooltip max-width="260px">Writes the summary again in the latest style (short bullet points, friendlier wording) from the checks already done. Nothing is scanned or compared again.</q-tooltip>
         <template #loading><q-spinner size="16px" class="q-mr-sm" />Rewriting…</template>
       </q-btn>
+      <q-btn v-if="run.status === 'Completed'" outline color="primary" icon="folder_zip" label="Evidence Pack" :href="`/api/runs/${run.id}/evidence-pack`">
+        <q-tooltip max-width="280px">Download everything behind this report as a zip: the checked photos, every finding and the shirt's fingerprint (as spreadsheets), and your shirt photos. For buyers, auction houses or an independent expert.</q-tooltip>
+      </q-btn>
       <q-btn v-if="run.status === 'Completed'" outline color="primary" icon="edit_note" label="Report Builder" class="q-mr-sm" :to="`/runs/${run.id}/builder`" />
       <q-btn v-if="run.status === 'Completed'" color="primary" unelevated icon="print" label="Print / Save As PDF" @click="print" />
     </PageHeader>
@@ -216,6 +219,7 @@
           <PointList class="q-mt-sm text-body2" :items="toPoints(c.assessment)" />
           <PointList dense class="q-mt-xs text-caption" :items="photoMore(c)" />
           <div v-if="c.reviewNote" class="text-caption q-mt-xs"><b>Examiner note:</b> {{ c.reviewNote }}</div>
+          <div v-if="c.review !== 'Unreviewed' && c.reviewedBy" class="text-caption text-grey-6">{{ c.review === 'Confirmed' ? 'Confirmed' : 'Rejected' }} by {{ c.reviewedBy }}<span v-if="c.reviewedUtc"> on {{ fmtDate(c.reviewedUtc) }}</span></div>
           <div class="no-print q-mt-sm">
             <q-btn size="sm" flat color="positive" icon="check" label="Confirm" @click="review(c, 'Confirmed')" />
             <q-btn size="sm" flat color="negative" icon="close" label="Reject" @click="review(c, 'Rejected')" />
@@ -427,6 +431,8 @@ async function save(c, status, note) {
   await api.put(`/api/comparisons/${c.id}/review`, { review: status, note })
   c.review = status
   c.reviewNote = note
+  c.reviewedBy = status === 'Unreviewed' ? null : 'you'
+  c.reviewedUtc = status === 'Unreviewed' ? null : new Date().toISOString()
 }
 
 function print() {

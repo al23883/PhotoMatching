@@ -3,7 +3,8 @@ using Wornprint.Core.Domain;
 namespace Wornprint.Core.Matching;
 
 /// <summary>One checked photo from a game, as input to <see cref="GameScorer"/>.</summary>
-public sealed record GamePhoto(int ComparisonId, MatchVerdict Verdict, ReviewStatus Review, IReadOnlyList<ScoredFinding> Findings);
+/// <param name="PictureHash">The photo's picture fingerprint (see ImageLoader.PictureHash), to spot burst shots.</param>
+public sealed record GamePhoto(int ComparisonId, MatchVerdict Verdict, ReviewStatus Review, IReadOnlyList<ScoredFinding> Findings, long? PictureHash = null);
 
 /// <summary>The combined verdict for one game.</summary>
 public sealed record GameScore(
@@ -47,9 +48,15 @@ public static class GameScorer
             return new GameScore(game, photos.Count == 0 ? MatchVerdict.Inconclusive : MatchVerdict.NotMatch, 0, 0, setAside, 0, [], why);
         }
 
+        // Burst shots (near-identical photos of the same moment) are one look at the shirt, not several: within a
+        // burst each detail keeps only its best reading, so a burst can't make a detail look more certain than it is.
+        var bursts = Bursts(pooledPhotos);
+        var looks = bursts.Select(Merge).ToList();
+        var burstPhotos = bursts.Where(b => b.Count > 1).Sum(b => b.Count);
+
         // Pool the findings detail by detail.
         var pooled = new List<ScoredFinding>();
-        foreach (var byFeature in pooledPhotos.SelectMany(p => p.Findings).GroupBy(f => f.Feature.Id))
+        foreach (var byFeature in looks.SelectMany(f => f).GroupBy(f => f.Feature.Id))
         {
             var feature = byFeature.First().Feature;
             var agree = byFeature.Where(f => f.Result == FindingResult.Consistent).ToList();
@@ -78,6 +85,8 @@ public static class GameScorer
                 (agreeing.Count > 0 ? string.Join(", ", agreeing.Select(f => $"#{f.Feature.Id}")) : "none") + ".",
             $"Combined score {outcome.Score}/100.",
         };
+        if (burstPhotos > 0)
+            lines.Add($"{burstPhotos} of the photos are near-identical burst shots, so each burst counts as one look at the shirt.");
         // The single-photo scorer's verdict line, without its per-photo wording.
         var verdictLine = outcome.Explanation.Split('\n').LastOrDefault(l => l.StartsWith("Match") || l.StartsWith("Probable") || l.StartsWith("Inconclusive") || l.StartsWith("Not a match") || l.StartsWith("Excluded"));
         if (verdictLine is not null) lines.Add(verdictLine);
@@ -87,6 +96,37 @@ public static class GameScorer
 
         return new GameScore(game, outcome.Verdict, outcome.Score, pooledPhotos.Count, setAside,
             agreeing.Count, agreeing.Select(f => f.Feature.Id).ToList(), string.Join("\n", lines));
+    }
+
+    /// <summary>Picture hashes this close (bits out of 64) are the same moment: a burst, or the same photo re-saved.</summary>
+    public const int BurstDistance = 6;
+
+    /// <summary>Groups the photos into bursts of near-identical shots (photos without a hash stand alone).</summary>
+    internal static List<List<GamePhoto>> Bursts(IReadOnlyList<GamePhoto> photos)
+    {
+        var parent = Enumerable.Range(0, photos.Count).ToArray();
+        int Root(int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; }
+        for (var i = 0; i < photos.Count; i++)
+            for (var j = i + 1; j < photos.Count; j++)
+                if (photos[i].PictureHash is { } a && photos[j].PictureHash is { } b && Vision.ImageLoader.HashDistance(a, b) <= BurstDistance)
+                    parent[Root(i)] = Root(j);
+        return Enumerable.Range(0, photos.Count).GroupBy(Root).Select(g => g.Select(i => photos[i]).ToList()).ToList();
+    }
+
+    /// <summary>One burst's findings as a single look: per detail, the surest agreement and the surest disagreement.</summary>
+    private static List<ScoredFinding> Merge(List<GamePhoto> burst)
+    {
+        if (burst.Count == 1) return [.. burst[0].Findings];
+        var merged = new List<ScoredFinding>();
+        foreach (var byFeature in burst.SelectMany(p => p.Findings).GroupBy(f => f.Feature.Id))
+        {
+            var agree = byFeature.Where(f => f.Result == FindingResult.Consistent).ToList();
+            var disagree = byFeature.Where(f => f.Result == FindingResult.Inconsistent).ToList();
+            if (agree.Count > 0) merged.Add(Best(agree));
+            if (disagree.Count > 0) merged.Add(Best(disagree));
+            if (agree.Count == 0 && disagree.Count == 0) merged.Add(byFeature.First());
+        }
+        return merged;
     }
 
     /// <summary>Combines repeated sightings of one detail as independent observations.</summary>

@@ -150,6 +150,7 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.HasOne(x => x.Library).WithMany().HasForeignKey(x => x.LibraryId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.ScanKey).HasMaxLength(64);
             e.Property(x => x.CostUsd).HasPrecision(12, 4);
+            e.Property(x => x.CostCapUsd).HasPrecision(12, 4);
             e.Property(x => x.CompareKey).HasMaxLength(64);
             e.HasIndex(x => new { x.ShirtId, x.ScanKey });
         });

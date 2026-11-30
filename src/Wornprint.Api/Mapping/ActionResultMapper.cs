@@ -25,6 +25,7 @@ public static class ActionResultMapper
             ? c.PhysicalFile(file.PhysicalPath, file.ContentType)
             : c.File(file.Content!, file.ContentType);
         if (file.ETag is not null) response.EntityTag = new EntityTagHeaderValue($"\"{file.ETag}\"");
+        if (file.DownloadName is not null) response.FileDownloadName = file.DownloadName;
         return response;
     }
 

@@ -148,6 +148,11 @@ public class SourceImage
     public string? Credit { get; set; }
     public DateTime IndexedUtc { get; set; } = DateTime.UtcNow;
     public bool Missing { get; set; }
+    /// <summary>
+    /// A 64-bit picture fingerprint (difference hash): near-identical photos, such as a burst taken a second apart,
+    /// have hashes only a few bits apart. Filled when the library is indexed.
+    /// </summary>
+    public long? PictureHash { get; set; }
 }
 
 // ---------------------------------------------------------------------------
@@ -201,6 +206,10 @@ public class InvestigationRun
     public int FailedScans { get; set; }
     /// <summary>What this run cost in API usage (see <see cref="Pricing"/>).</summary>
     public decimal CostUsd { get; set; }
+    /// <summary>Optional limit on what this run may spend; when reached, no more photos are scanned or compared.</summary>
+    public decimal? CostCapUsd { get; set; }
+    /// <summary>True when the run stopped early because it reached <see cref="CostCapUsd"/>.</summary>
+    public bool CostCapReached { get; set; }
 
     public List<Sighting> Sightings { get; set; } = [];
 }
@@ -278,6 +287,9 @@ public class Comparison
     public string AdditionalObservationsJson { get; set; } = "[]";
     public ReviewStatus Review { get; set; } = ReviewStatus.Unreviewed;
     public string? ReviewNote { get; set; }
+    /// <summary>Who last confirmed or rejected this photo (display name and email), and when.</summary>
+    public string? ReviewedBy { get; set; }
+    public DateTime? ReviewedUtc { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 
     public List<FeatureFinding> Findings { get; set; } = [];

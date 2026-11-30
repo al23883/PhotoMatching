@@ -199,6 +199,12 @@ namespace Wornprint.Data.Migrations
                     b.Property<string>("ReviewNote")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ReviewedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ReviewedUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("Score")
                         .HasColumnType("int");
 
@@ -378,6 +384,13 @@ namespace Wornprint.Data.Migrations
 
                     b.Property<int>("ComparedCount")
                         .HasColumnType("int");
+
+                    b.Property<bool>("CostCapReached")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("CostCapUsd")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("decimal(12,4)");
 
                     b.Property<decimal>("CostUsd")
                         .HasPrecision(12, 4)
@@ -819,6 +832,9 @@ namespace Wornprint.Data.Migrations
 
                     b.Property<bool>("Missing")
                         .HasColumnType("bit");
+
+                    b.Property<long?>("PictureHash")
+                        .HasColumnType("bigint");
 
                     b.HasKey("Id");
 

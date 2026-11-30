@@ -18,4 +18,6 @@ public sealed record ApiComparisonResponse(
     ApiComparisonImageResponse Image,
     ApiComparisonSightingResponse Sighting,
     List<ApiLandmarkRegionResponse>? LandmarkRegions,
-    List<ApiFindingResponse> Findings);
+    List<ApiFindingResponse> Findings,
+    string? ReviewedBy = null,
+    DateTime? ReviewedUtc = null);

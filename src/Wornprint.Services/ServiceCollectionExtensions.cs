@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILibraryService, LibraryService>();
         services.AddScoped<ISourceImageService, SourceImageService>();
         services.AddScoped<IRunService, RunService>();
+        services.AddScoped<IAccuracyService, AccuracyService>();
         services.AddScoped<IComparisonService, ComparisonService>();
         services.AddScoped<ILookupService, LookupService>();
         services.AddScoped<IStatusService, StatusService>();

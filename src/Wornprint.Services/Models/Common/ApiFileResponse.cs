@@ -10,4 +10,7 @@ public sealed record ApiFileResponse(string ContentType, string? PhysicalPath = 
 
     /// <summary>An ETag (without quotes); an unchanged file then comes back as 304.</summary>
     public string? ETag { get; init; }
+
+    /// <summary>Send as a download with this file name (Content-Disposition: attachment).</summary>
+    public string? DownloadName { get; init; }
 }

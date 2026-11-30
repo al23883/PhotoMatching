@@ -48,7 +48,8 @@ public static class RunMapper
             new ApiComparisonSightingResponse(c.Sighting.PositionInFrame, c.Sighting.ViewAngle, c.Sighting.SquadNumber, c.Sighting.NameOnBack, c.Sighting.ContextClues),
             // Landmark areas on the match shirt, paired with the same areas on the reference shirt.
             LandmarkSet.Parse(c.Sighting.LandmarksJson)?.ToRegions(),
-            c.Findings.OrderByDescending(f => Math.Abs(f.Weight)).Select(f => f.ToResponse(features)).ToList());
+            c.Findings.OrderByDescending(f => Math.Abs(f.Weight)).Select(f => f.ToResponse(features)).ToList(),
+            c.ReviewedBy, c.ReviewedUtc);
     }
 
     public static ApiFindingResponse ToResponse(this FeatureFinding f, IReadOnlyDictionary<int, ShirtFeature> features)

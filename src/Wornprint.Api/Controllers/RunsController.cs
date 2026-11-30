@@ -22,6 +22,10 @@ public sealed class RunsController(IRunService runs) : ApiControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ApiRunDetailResponse>> Get(int id) => FromResult(await runs.GetAsync(id));
 
+    /// <summary>A zip of the evidence: the report, the checked photos, findings and fingerprint (CSV) and the shirt photos.</summary>
+    [HttpGet("{id:int}/evidence-pack")]
+    public async Task<ActionResult> GetEvidencePack(int id) => FromFile(await runs.GetEvidencePackAsync(id));
+
     [HttpDelete("{id:int}")]
     public async Task<ActionResult> Delete(int id) => FromResult(await runs.DeleteAsync(id));
 
