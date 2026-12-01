@@ -23,8 +23,11 @@ public sealed class RunService(
     private const int MaxBuilderChars = 5_000_000;
     private static readonly MatchVerdict[] VerdictOrder = [MatchVerdict.Match, MatchVerdict.ProbableMatch, MatchVerdict.Inconclusive, MatchVerdict.NotMatch];
 
-    public async Task<List<ApiRunSummaryResponse>> ListAsync()
+    public async Task<List<ApiRunSummaryResponse>> ListAsync(int? shirtId = null)
     {
+        if (shirtId is int sid)
+            return await db.Runs.Where(r => r.ShirtId == sid && db.MyCompanyIds(currentUser.Id).Contains(r.CompanyId))
+                .OrderByDescending(r => r.Id).Select(RunMapper.ToSummary).ToListAsync();
         var cid = await db.CurrentCompanyIdAsync(currentUser.Id);
         return await db.Runs.Where(r => r.CompanyId == cid).OrderByDescending(r => r.Id).Take(100).Select(RunMapper.ToSummary).ToListAsync();
     }

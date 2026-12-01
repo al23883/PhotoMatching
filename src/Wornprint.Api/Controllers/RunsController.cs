@@ -13,7 +13,7 @@ namespace Wornprint.Api.Controllers;
 public sealed class RunsController(IRunService runs) : ApiControllerBase
 {
     [HttpGet]
-    public Task<List<ApiRunSummaryResponse>> List() => runs.ListAsync();
+    public Task<List<ApiRunSummaryResponse>> List([FromQuery] int? shirtId) => runs.ListAsync(shirtId);
 
     [HttpPost]
     public async Task<ActionResult<ApiIdResponse>> Create(ApiCreateRunRequest request) => FromResult(await runs.CreateAsync(request));

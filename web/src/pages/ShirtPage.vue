@@ -193,6 +193,43 @@
           </q-table>
         </q-card>
       </div>
+
+      <div class="col-12">
+        <q-card>
+          <q-card-section class="row items-center">
+            <div>
+              <div class="text-subtitle1 text-weight-medium">Reports For This Shirt</div>
+              <div class="text-caption text-grey-6">Every analysis run for this shirt, newest first.</div>
+            </div>
+            <q-space />
+            <q-btn flat color="primary" icon="photo_library" label="New Report" @click="runDialog = true" :disable="!shirt.images.length" />
+          </q-card-section>
+          <q-table flat class="wp-table cursor-pointer" :rows="reports" :columns="reportColumns" row-key="id" :pagination="{ rowsPerPage: 10 }"
+                   :rows-per-page-options="[10, 25, 0]" no-data-label="No reports yet. Use Goto Library to search for the games this shirt was worn in."
+                   @row-click="(_, r) => router.push(`/runs/${r.id}`)">
+            <template #body-cell-id="p">
+              <q-td :props="p"><router-link :to="`/runs/${p.row.id}`" class="text-weight-medium" @click.stop>Report #{{ p.row.id }}</router-link></q-td>
+            </template>
+            <template #body-cell-status="p">
+              <q-td :props="p">
+                <q-badge :color="reportStatusColor(p.value)">{{ p.value }}</q-badge>
+                <q-spinner-dots v-if="!reportFinished(p.row)" color="primary" size="16px" class="q-ml-xs" />
+              </q-td>
+            </template>
+            <template #body-cell-matches="p">
+              <q-td :props="p">
+                <span v-if="reportFinished(p.row)" :class="p.value ? 'text-weight-bold text-primary' : 'text-grey-6'">{{ p.value }}</span>
+                <span v-else class="text-grey-5">—</span>
+              </q-td>
+            </template>
+            <template #body-cell-actions="p">
+              <q-td :props="p" class="text-right">
+                <q-btn flat round dense size="sm" icon="chevron_right" color="primary" :to="`/runs/${p.row.id}`" @click.stop><q-tooltip>Open the report</q-tooltip></q-btn>
+              </q-td>
+            </template>
+          </q-table>
+        </q-card>
+      </div>
     </div>
 
     <!-- Feature edit dialog -->
@@ -294,7 +331,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api, categories, permanences, views, angles, viewLabel, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars, featureNo, numberFeatures } from '../lib.js'
@@ -392,7 +429,30 @@ async function checkPhotos() {
   try { photoCheck.value = await api.get(`/api/shirts/${props.id}/photo-check`) } catch { photoCheck.value = null }
 }
 
+const reports = ref([])
+const reportStatusColor = (s) => ({ Completed: 'positive', Failed: 'negative', Queued: 'grey-6' }[s] || 'info')
+const reportFinished = (r) => r.status === 'Completed' || r.status === 'Failed'
+const reportColumns = [
+  { name: 'id', label: 'Report', field: 'id', align: 'left', sortable: true },
+  { name: 'createdUtc', label: 'Started', field: 'createdUtc', align: 'left', sortable: true,
+    format: (d) => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) },
+  { name: 'libraryName', label: 'Photo Set', field: 'libraryName', align: 'left' },
+  { name: 'status', label: 'Status', field: 'status', align: 'left' },
+  { name: 'totalImages', label: 'Photos', field: 'totalImages', align: 'right' },
+  { name: 'matches', label: 'Matching Photos', field: 'matches', align: 'right' },
+  { name: 'costUsd', label: 'Cost', field: 'costUsd', align: 'right', format: (v) => dollars(v) },
+  { name: 'actions', label: '', field: 'id', align: 'right' },
+]
+let reportTimer = null
+async function loadReports() {
+  try { reports.value = await api.get(`/api/runs?shirtId=${props.id}`) } catch { reports.value = [] }
+  clearTimeout(reportTimer)
+  if (reports.value.some((r) => !reportFinished(r))) reportTimer = setTimeout(loadReports, 10000)
+}
+onBeforeUnmount(() => clearTimeout(reportTimer))
+
 async function load() {
+  loadReports()
   const loaded = await api.get(`/api/shirts/${props.id}`)
   numberFeatures((loaded.features || []).map((f) => f.id))
   shirt.value = loaded

@@ -7,7 +7,7 @@ namespace Wornprint.Services.Interfaces;
 public interface IRunService
 {
     /// <summary>The latest 100 runs of the user's current company.</summary>
-    Task<List<ApiRunSummaryResponse>> ListAsync();
+    Task<List<ApiRunSummaryResponse>> ListAsync(int? shirtId = null);
 
     /// <summary>Queues a run. The shirt and the library must belong to the same one of the user's companies.</summary>
     Task<ServiceResult<ApiIdResponse>> CreateAsync(ApiCreateRunRequest request);
