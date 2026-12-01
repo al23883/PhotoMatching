@@ -22,7 +22,7 @@
   --wp-header-accent: #E9B949
   --wp-header-text: #FFFFFF
   --wp-header-muted: rgba(255, 255, 255, 0.64)
-  --wp-display: 'Space Grotesk', 'Inter Variable', system-ui, sans-serif
+  --wp-display: 'Figtree Variable', system-ui, sans-serif
   // Second accent: gold — kept for the occasional medal-like signal.
   --wp-teal: #D9A93A
   --wp-teal-deep: #A9842F
@@ -1525,3 +1525,441 @@ body
   font-size: 12px
   font-weight: 600
   color: var(--q-negative)
+
+// =================================================================================
+// ---- Report redesign: verdict hero, stat tiles, chips, event rows, method strip ----
+// A visual, low-text layout for the report view (RunPage). The branded cover and a
+// print-only header carry the printed/quick-PDF version; the hero and strips are screen only.
+// =================================================================================
+
+// Verdict pill, keyed by verdict tone. Used in the hero, game headers, event rows and photos.
+.wp-pill
+  display: inline-flex
+  align-items: center
+  gap: 7px
+  padding: 5px 12px
+  border-radius: 999px
+  font-weight: 700
+  font-size: 12.5px
+  letter-spacing: 0.02em
+  white-space: nowrap
+.wp-pill::before
+  content: ''
+  width: 8px
+  height: 8px
+  border-radius: 50%
+  background: currentColor
+  opacity: 0.85
+.wp-pill--match
+  background: var(--wp-tint)
+  color: var(--wp-lime)
+.wp-pill--probable
+  background: #E8F3EC
+  color: #15803D
+.wp-pill--inconc
+  background: var(--wp-surface-2)
+  color: var(--wp-muted)
+.wp-pill--notmatch
+  background: #FBEAE8
+  color: #C0392B
+
+// Section header with an accent icon tile (Where worn, Evidence, Method).
+.wp-sec-head
+  display: flex
+  align-items: center
+  gap: 12px
+.wp-sec-icon
+  display: inline-flex
+  align-items: center
+  justify-content: center
+  width: 42px
+  height: 42px
+  border-radius: 11px
+  background: var(--wp-tint)
+  color: var(--wp-lime)
+  flex: none
+  .q-icon
+    font-size: 22px
+
+// ---- Verdict hero -----------------------------------------------------------------
+.wp-hero-report
+  display: grid
+  grid-template-columns: 1.5fr auto
+  overflow: hidden
+.wp-hero-main
+  padding: 26px 28px
+  min-width: 0
+.wp-hero-top
+  display: flex
+  align-items: center
+  flex-wrap: wrap
+  gap: 10px
+  font-size: 12px
+  color: var(--wp-muted)
+.wp-hero-headline
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 28px
+  line-height: 1.12
+  letter-spacing: -0.03em
+  color: var(--wp-text)
+  margin: 14px 0 6px
+.wp-hero-shirt
+  font-size: 14px
+  color: var(--wp-muted)
+  line-height: 1.5
+.wp-hero-notes
+  margin-top: 16px
+  display: flex
+  flex-direction: column
+  gap: 4px
+  font-size: 12.5px
+  color: var(--wp-muted)
+  .q-icon
+    margin-right: 5px
+
+.wp-stats
+  display: grid
+  grid-template-columns: repeat(4, 1fr)
+  gap: 10px
+  margin-top: 22px
+.wp-stat
+  background: var(--wp-surface-2)
+  border: 1px solid var(--wp-line)
+  border-radius: 12px
+  padding: 12px 14px
+.wp-stat-n
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 26px
+  line-height: 1
+  color: var(--wp-text)
+  small
+    font-size: 13px
+    color: var(--wp-muted)
+    font-weight: 600
+.wp-stat-l
+  font-size: 11px
+  font-weight: 600
+  letter-spacing: 0.08em
+  text-transform: uppercase
+  color: var(--wp-muted)
+  margin-top: 7px
+
+// Score dial on a dark pitch panel at the right of the hero.
+.wp-dial-panel
+  position: relative
+  overflow: hidden
+  background: var(--wp-header)
+  color: #fff
+  padding: 24px 34px
+  display: flex
+  flex-direction: column
+  align-items: center
+  justify-content: center
+  min-width: 230px
+.wp-dial-panel::before
+  content: ''
+  position: absolute
+  inset: 0
+  background: radial-gradient(70% 60% at 80% 0%, rgba(233, 185, 73, 0.18), transparent 60%)
+.wp-dial
+  position: relative
+  width: 150px
+  height: 150px
+.wp-dial svg
+  transform: rotate(-90deg)
+.wp-dial-val
+  position: absolute
+  inset: 0
+  display: flex
+  flex-direction: column
+  align-items: center
+  justify-content: center
+  b
+    font-family: var(--wp-display)
+    font-weight: 700
+    font-size: 42px
+    line-height: 1
+  span
+    font-size: 12px
+    color: rgba(255, 255, 255, 0.6)
+.wp-dial-cap
+  position: relative
+  margin-top: 14px
+  font-size: 11px
+  font-weight: 700
+  letter-spacing: 0.14em
+  text-transform: uppercase
+  color: var(--wp-header-accent)
+
+// ---- The short answer: tick cards -------------------------------------------------
+.wp-pt-cards
+  display: grid
+  grid-template-columns: 1fr 1fr
+  gap: 10px
+  margin-top: 16px
+.wp-pt-card
+  display: flex
+  gap: 10px
+  align-items: flex-start
+  padding: 12px 14px
+  border: 1px solid var(--wp-line)
+  border-radius: 12px
+  background: var(--wp-surface-2)
+  font-size: 14px
+  line-height: 1.45
+.wp-pt-tick
+  flex: none
+  width: 22px
+  height: 22px
+  border-radius: 7px
+  background: var(--wp-tint)
+  color: var(--wp-lime)
+  display: flex
+  align-items: center
+  justify-content: center
+  margin-top: 1px
+
+// ---- Where worn: event rows -------------------------------------------------------
+.wp-event
+  display: flex
+  align-items: center
+  gap: 14px
+  padding: 14px 18px
+.wp-event-title
+  font-weight: 600
+  font-size: 15px
+.wp-event-meta
+  color: var(--wp-muted)
+  font-size: 13px
+  margin-top: 2px
+.wp-event-toggle
+  color: var(--wp-lime)
+  font-weight: 600
+  cursor: pointer
+.wp-event-thumbs
+  margin-left: auto
+  display: flex
+  gap: 6px
+  flex-wrap: wrap
+  justify-content: flex-end
+  img
+    height: 46px
+    width: 46px
+    object-fit: cover
+    border-radius: 8px
+    border: 2px solid var(--wp-lime)
+    cursor: pointer
+
+// ---- Evidence: game ring + photo cards + chips ------------------------------------
+.wp-game-ring
+  margin-left: auto
+  display: inline-flex
+  align-items: center
+  gap: 12px
+.wp-game-scoreN
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 22px
+  color: var(--wp-lime)
+  small
+    font-size: 12px
+    color: var(--wp-muted)
+    font-weight: 500
+.wp-photo-grid
+  display: grid
+  grid-template-columns: 1.6fr 1fr
+  gap: 20px
+  align-items: start
+.wp-photo-head
+  display: flex
+  align-items: center
+  gap: 10px
+  flex-wrap: wrap
+.wp-photo-score
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 30px
+  color: var(--wp-text)
+  margin-left: auto
+  small
+    font-size: 13px
+    color: var(--wp-muted)
+    font-weight: 500
+.wp-photo-sum
+  font-size: 14px
+  line-height: 1.5
+  color: #2C332E
+  margin: 12px 0 0
+  display: -webkit-box
+  -webkit-line-clamp: 3
+  -webkit-box-orient: vertical
+  overflow: hidden
+.wp-photo-cap
+  font-size: 11.5px
+  color: var(--wp-muted)
+  line-height: 1.5
+  margin-top: 8px
+.wp-chips
+  display: flex
+  flex-wrap: wrap
+  gap: 7px
+  margin-top: 14px
+.wp-chip
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  padding: 6px 11px
+  border-radius: 999px
+  font-size: 12.5px
+  font-weight: 600
+  background: var(--wp-tint)
+  color: var(--wp-lime)
+  .q-icon
+    font-size: 14px
+.wp-chip--neutral
+  background: var(--wp-surface-2)
+  color: var(--wp-muted)
+  border: 1px solid var(--wp-line)
+.wp-chip--neg
+  background: #FBEAE8
+  color: #C0392B
+.wp-detail-toggle
+  margin-top: 14px
+  padding-top: 12px
+  border-top: 1px solid var(--wp-line)
+  font-size: 13px
+  font-weight: 600
+  color: var(--wp-lime)
+  cursor: pointer
+  display: inline-flex
+  align-items: center
+  gap: 6px
+
+// Evidence card: slim verdict/score/action bar, then the main photo beside its close-up thumbnail panel.
+.wp-ev-head
+  display: flex
+  align-items: center
+  gap: 10px
+  flex-wrap: wrap
+  margin-bottom: 14px
+.wp-ev-score
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 26px
+  color: var(--wp-text)
+  small
+    font-size: 12px
+    color: var(--wp-muted)
+    font-weight: 500
+.wp-ev-actions
+  display: inline-flex
+  gap: 2px
+.wp-ev-images
+  display: grid
+  // Player photo a third of the width, the evidence thumbnails the other two thirds.
+  grid-template-columns: 1fr 2fr
+  gap: 18px
+  // Both boxes the same height: the photo sets the row height, the panel stretches to match.
+  align-items: stretch
+.wp-ev-images--solo
+  grid-template-columns: 1fr
+.wp-ev-main
+  min-width: 0
+// The thumbnail panel matches the photo's height; its content is absolutely placed so it never grows the row,
+// and scrolls inside when there are more close-ups than fit.
+.wp-ev-panel
+  position: relative
+  min-width: 0
+  min-height: 220px
+  border: 1px solid var(--wp-line)
+  border-radius: 12px
+  background: var(--wp-surface-2)
+.wp-ev-panel-scroll
+  position: absolute
+  inset: 0
+  overflow: auto
+  padding: 10px
+// Uniform close-up tiles: every thumbnail is the same height, width following its own aspect, so the image scales
+// evenly and the match rings stay round and correctly placed (no cropping / distortion). Scoped to this panel.
+.wp-ev-panel .wp-closeup-grid
+  grid-template-columns: auto auto
+  justify-content: start
+  align-items: start
+.wp-ev-panel .wp-boxes
+  display: inline-block
+  width: auto
+.wp-ev-panel .wp-boxes img
+  height: 150px
+  width: auto
+  max-width: none
+.wp-ev-head .wp-chips
+  margin-top: 0
+@media (max-width: 860px)
+  .wp-ev-images
+    grid-template-columns: 1fr
+  .wp-ev-panel
+    min-height: 0
+  .wp-ev-panel-scroll
+    position: static
+    inset: auto
+    padding: 8px
+
+// A block collapsed on screen (toggle adds .wp-open) but always shown when printing.
+.wp-collapse
+  display: none
+.wp-collapse.wp-open
+  display: block
+
+// ---- How this works: step strip ---------------------------------------------------
+.wp-method
+  display: grid
+  grid-template-columns: repeat(3, 1fr)
+.wp-mstep
+  padding: 18px 20px
+  border-right: 1px solid var(--wp-line)
+  &:last-child
+    border-right: none
+  p
+    font-size: 13px
+    line-height: 1.5
+    color: #2C332E
+    margin: 10px 0 0
+.wp-mnum
+  font-family: 'JetBrains Mono', monospace
+  font-size: 12px
+  color: var(--wp-lime)
+  background: var(--wp-tint)
+  padding: 2px 8px
+  border-radius: 6px
+.wp-method-foot
+  padding: 12px 20px
+  border-top: 1px solid var(--wp-line)
+  font-size: 12.5px
+  color: var(--wp-muted)
+  display: flex
+  align-items: center
+  gap: 8px
+
+@media (max-width: 860px)
+  .wp-hero-report
+    grid-template-columns: 1fr
+  .wp-stats
+    grid-template-columns: repeat(2, 1fr)
+  .wp-pt-cards
+    grid-template-columns: 1fr
+  .wp-photo-grid
+    grid-template-columns: 1fr
+  .wp-method
+    grid-template-columns: 1fr
+  .wp-mstep
+    border-right: none
+    border-bottom: 1px solid var(--wp-line)
+
+@media print
+  .wp-collapse
+    display: block !important
+  .wp-photo-sum
+    -webkit-line-clamp: unset
+    display: block

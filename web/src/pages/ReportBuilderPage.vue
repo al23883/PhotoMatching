@@ -1,21 +1,9 @@
 <template>
-  <div class="page" v-if="run && b">
+  <div class="page wp-builder-page" v-if="run && b">
     <Breadcrumbs :items="[{ label: 'Reports', to: '/runs' }, { label: `Report #${run.id}`, to: `/runs/${run.id}` }, { label: 'Report Builder' }]" />
     <PageHeader :back="`/runs/${run.id}`" :eyebrow="`Report #${run.id}`" icon="edit_note" title="Report Builder"
       :tab-title="`Report Builder · Report #${run.id}`"
-      subtitle="Choose what goes in your final report, rename or rewrite anything, add the shirt's provenance and sign it, then generate the documents. Changes save automatically and don't affect the original report.">
-      <div class="text-caption text-grey-7 q-mr-sm row items-center">
-        <q-spinner v-if="saveState === 'saving'" size="14px" class="q-mr-xs" />
-        <q-icon v-else-if="saveState === 'saved'" name="cloud_done" size="16px" class="q-mr-xs" color="positive" />
-        <q-icon v-else-if="saveState === 'error'" name="error" size="16px" class="q-mr-xs" color="negative" />
-        {{ { saving: 'Saving…', saved: 'All changes saved', error: 'Not saved, retrying…', idle: '' }[saveState] }}
-      </div>
-      <q-btn flat icon="restart_alt" label="Start Over" color="grey-8" class="q-mr-sm" @click="startOver" />
-      <q-btn color="primary" unelevated icon="picture_as_pdf" label="Generate Documents" :disable="issues.length > 0" :loading="generating" @click="generate">
-        <template #loading><q-spinner size="16px" class="q-mr-sm" />{{ generatingWhat }}</template>
-        <q-tooltip v-if="issues.length">Fix the {{ issues.length }} item{{ issues.length === 1 ? '' : 's' }} listed below first</q-tooltip>
-      </q-btn>
-    </PageHeader>
+      subtitle="Choose what goes in your final report, rename or rewrite anything, add the shirt's provenance and sign it, then generate the documents. Changes save automatically and don't affect the original report." />
 
     <!-- The company's branding has changed since this report was built -->
     <q-banner v-if="brandOutdated" rounded dense class="q-mb-md wp-brand-banner">
@@ -323,6 +311,24 @@
     </div>
 
     <PhotoViewer :photos="viewerPhotos" v-model:index="viewerIndex" />
+
+    <!-- Fixed action bar: save status, start over, generate -->
+    <div class="wp-builder-foot no-print">
+      <div class="wp-builder-foot-inner">
+        <div class="wp-builder-foot-save text-caption text-grey-7 row items-center">
+          <q-spinner v-if="saveState === 'saving'" size="14px" class="q-mr-xs" />
+          <q-icon v-else-if="saveState === 'saved'" name="cloud_done" size="16px" class="q-mr-xs" color="positive" />
+          <q-icon v-else-if="saveState === 'error'" name="error" size="16px" class="q-mr-xs" color="negative" />
+          {{ { saving: 'Saving…', saved: 'All changes saved', error: 'Not saved, retrying…', idle: '' }[saveState] }}
+        </div>
+        <q-space />
+        <q-btn flat icon="restart_alt" label="Start Over" color="grey-8" @click="startOver" />
+        <q-btn color="primary" unelevated icon="picture_as_pdf" label="Generate Documents" :disable="issues.length > 0" :loading="generating" @click="generate">
+          <template #loading><q-spinner size="16px" class="q-mr-sm" />{{ generatingWhat }}</template>
+          <q-tooltip v-if="issues.length">Fix the {{ issues.length }} item{{ issues.length === 1 ? '' : 's' }} listed above first</q-tooltip>
+        </q-btn>
+      </div>
+    </div>
   </div>
   <PageSkeleton v-else />
 </template>
@@ -493,6 +499,14 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* Fixed action bar at the bottom of the builder */
+.wp-builder-page { padding-bottom: 92px; }
+.wp-builder-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2000; background: var(--wp-surface);
+  border-top: 1px solid var(--wp-line); box-shadow: 0 -4px 18px rgba(10, 20, 16, 0.07); }
+.wp-builder-foot-inner { display: flex; align-items: center; gap: 10px; padding: 10px clamp(16px, 3vw, 48px); }
+.wp-builder-foot-save { min-width: 0; }
+@media (max-width: 599px) { .wp-builder-foot-inner .q-btn { padding: 6px 12px; } }
+
 .wp-bsec-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; margin-bottom: 10px; }
 .wp-bsec-title .q-icon { color: var(--q-primary); font-size: 20px; }
 .wp-bsec-count { font-weight: 500; font-size: 12px; color: var(--wp-muted); margin-left: 4px; }

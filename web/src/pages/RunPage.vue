@@ -9,9 +9,7 @@
       <div>
         <div class="wp-print-cover-kicker">Photo-Match Evidence Report</div>
         <div class="wp-print-cover-title">{{ run.shirt.title }}</div>
-        <div class="wp-print-cover-sub">
-          {{ [run.shirt.club, run.shirt.season, run.shirt.kitType, run.shirt.playerName, run.shirt.squadNumber && `#${run.shirt.squadNumber}`, run.shirt.nameOnBack].filter(Boolean).join(' · ') }}
-        </div>
+        <div class="wp-print-cover-sub">{{ shirtLine }}</div>
         <div class="wp-print-cover-verdict">{{ run.report.headline }}</div>
       </div>
       <div class="wp-print-cover-foot">
@@ -37,51 +35,105 @@
       <q-btn v-if="run.status === 'Completed'" color="primary" unelevated icon="print" label="Print / Save As PDF" @click="print" />
     </PageHeader>
 
-    <!-- Report header -->
-    <q-card class="q-mb-md wp-report-head">
-      <q-card-section>
-        <div class="row items-center no-wrap q-mb-md">
-          <WornsightMark :size="30" tone="onLight" />
-          <div class="q-ml-sm">
-            <div class="font-display text-weight-bold" style="letter-spacing: 0.18em; color: var(--wp-text)">{{ PRODUCT_WORD }}</div>
-            <div class="wp-eyebrow" style="font-size: 10px">Photo-Match Evidence Report</div>
-          </div>
-          <q-space />
-          <div class="wp-ref text-right">Ref TM-{{ String(run.id).padStart(6, '0') }}<br />{{ fmtDate(run.finishedUtc || run.createdUtc) }}</div>
+    <!-- Print-only header: brand, ref, title, shirt facts (the hero below is screen-only) -->
+    <div v-if="run.report" class="wp-report-head print-only-block q-mb-md" style="padding: 16px 18px">
+      <div class="row items-center no-wrap q-mb-md">
+        <WornsightMark :size="30" tone="onLight" />
+        <div class="q-ml-sm">
+          <div class="font-display text-weight-bold" style="letter-spacing: 0.18em; color: var(--wp-text)">{{ PRODUCT_WORD }}</div>
+          <div class="wp-eyebrow" style="font-size: 10px">Photo-Match Evidence Report</div>
         </div>
-        <div class="wp-title">{{ run.shirt.title }}</div>
-        <div class="text-body2 text-grey-4">
-          {{ [run.shirt.club, run.shirt.season, run.shirt.kitType, run.shirt.playerName, run.shirt.squadNumber && `#${run.shirt.squadNumber}`, run.shirt.nameOnBack].filter(Boolean).join(' · ') }}
-        </div>
-        <div class="text-caption text-grey-5 q-mt-xs">
-          Searched {{ run.totalImages }} photos in “{{ run.library.name }}” · found {{ run.candidateCount }} possible
-          sighting{{ run.candidateCount === 1 ? '' : 's' }} of your shirt · checked each against {{ run.featureCount }}
-          identifying details · {{ fmtDate(run.finishedUtc || run.createdUtc) }}
-        </div>
-        <div v-if="run.reusedScans || run.reusedComparisons" class="text-caption text-grey-5 no-print">
-          <q-icon name="savings" class="q-mr-xs" />Reused {{ run.reusedScans }} photo scans and {{ run.reusedComparisons }}
-          comparisons from earlier reports on this shirt (same analysis and photos), so they cost nothing this time.
-        </div>
-        <div v-if="run.failedScans" class="text-caption text-negative q-mt-xs">
-          <q-icon name="warning" class="q-mr-xs" />{{ run.failedScans }} photo(s) could not be scanned, so they were not checked. Run it again to retry them.
-        </div>
-        <div v-if="run.sleeveExcluded" class="text-caption text-grey-5 no-print">
-          <q-icon name="block" class="q-mr-xs" />{{ run.sleeveExcluded }} player(s) in the kit were ruled out because their shirt's sleeve length differs from this shirt's ({{ run.shirt.sleeveLength === 'Long' ? 'long-sleeved' : 'short-sleeved' }}).
-        </div>
-        <div v-if="run.costUsd || run.economy" class="text-caption text-grey-5 no-print">
-          <q-icon name="payments" class="q-mr-xs" />API cost for this run: ${{ Number(run.costUsd || 0).toFixed(2) }}
-          <span v-if="run.economy"> · economy mode<span v-if="run.prescreenedOut">, {{ run.prescreenedOut }} candidate(s) ruled out by the pre-screen</span></span>
-        </div>
-      </q-card-section>
+        <q-space />
+        <div class="wp-ref text-right">Ref TM-{{ String(run.id).padStart(6, '0') }}<br />{{ fmtDate(run.finishedUtc || run.createdUtc) }}</div>
+      </div>
+      <div class="wp-title">{{ run.shirt.title }}</div>
+      <div class="text-body2 text-grey-4">{{ shirtLine }}</div>
+      <div class="text-caption text-grey-5 q-mt-xs">
+        Searched {{ run.totalImages }} photos in “{{ run.library.name }}” · found {{ run.candidateCount }} possible
+        sighting{{ run.candidateCount === 1 ? '' : 's' }} · checked each against {{ run.featureCount }} identifying
+        details · {{ fmtDate(run.finishedUtc || run.createdUtc) }}
+      </div>
+      <div v-if="run.failedScans" class="text-caption text-negative q-mt-xs">
+        <q-icon name="warning" class="q-mr-xs" />{{ run.failedScans }} photo(s) could not be scanned, so they were not checked.
+      </div>
+    </div>
 
-      <q-card-section v-if="!finished" class="no-print">
-        <div class="row items-center q-mb-xs">
-          <q-spinner-dots color="primary" size="24px" class="q-mr-sm" />
-          <b>{{ run.status }}</b><span class="q-ml-sm text-grey-4">{{ run.statusMessage }}</span>
+    <!-- Verdict hero (screen) -->
+    <q-card v-if="run.report" class="wp-hero-report no-print q-mb-md">
+      <div class="wp-hero-main">
+        <div class="wp-hero-top">
+          <span v-if="overallVerdict" class="wp-pill" :class="toneClass(overallVerdict)">{{ verdictLabel(overallVerdict) }}</span>
+          <span class="wp-ref">Ref TM-{{ String(run.id).padStart(6, '0') }}</span>
+          <span>·</span>
+          <span>{{ fmtDate(run.finishedUtc || run.createdUtc) }}</span>
         </div>
-        <q-linear-progress :value="progress" color="primary" track-color="grey-3" rounded size="8px" />
+        <div class="wp-hero-headline">{{ run.report.headline }}</div>
+        <div class="wp-hero-shirt">{{ shirtLine }}</div>
+        <div class="wp-stats">
+          <div class="wp-stat">
+            <div class="wp-stat-n">{{ (run.totalImages || 0).toLocaleString() }}</div>
+            <div class="wp-stat-l">Photos searched</div>
+          </div>
+          <div class="wp-stat">
+            <div class="wp-stat-n">{{ run.candidateCount }}</div>
+            <div class="wp-stat-l">Sighting{{ run.candidateCount === 1 ? '' : 's' }} found</div>
+          </div>
+          <div class="wp-stat" v-if="games.length">
+            <div class="wp-stat-n">{{ matchedGames }}<small> / {{ games.length }}</small></div>
+            <div class="wp-stat-l">Game{{ games.length === 1 ? '' : 's' }} matched</div>
+          </div>
+          <div class="wp-stat">
+            <div class="wp-stat-n">{{ run.featureCount }}</div>
+            <div class="wp-stat-l">Details checked</div>
+          </div>
+        </div>
+        <div class="wp-hero-notes">
+          <div v-if="run.reusedScans || run.reusedComparisons">
+            <q-icon name="savings" />Reused {{ run.reusedScans }} photo scans and {{ run.reusedComparisons }} comparisons from earlier reports, at no cost this time.
+          </div>
+          <div v-if="run.failedScans" class="text-negative">
+            <q-icon name="warning" />{{ run.failedScans }} photo(s) could not be scanned. Run it again to retry them.
+          </div>
+          <div v-if="run.sleeveExcluded">
+            <q-icon name="block" />{{ run.sleeveExcluded }} player(s) ruled out because their sleeve length differs from this shirt's ({{ run.shirt.sleeveLength === 'Long' ? 'long-sleeved' : 'short-sleeved' }}).
+          </div>
+          <div v-if="run.costUsd || run.economy">
+            <q-icon name="payments" />API cost for this run: ${{ Number(run.costUsd || 0).toFixed(2) }}<span v-if="run.economy"> · economy mode<span v-if="run.prescreenedOut">, {{ run.prescreenedOut }} candidate(s) ruled out by the pre-screen</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="wp-dial-panel" v-if="overallScore != null">
+        <div class="wp-dial">
+          <svg width="150" height="150" viewBox="0 0 150 150">
+            <circle cx="75" cy="75" r="62" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="12" />
+            <circle cx="75" cy="75" r="62" fill="none" :stroke="dialColor" stroke-width="12" stroke-linecap="round"
+              :stroke-dasharray="DIAL_C" :stroke-dashoffset="dialOffset" />
+          </svg>
+          <div class="wp-dial-val"><b>{{ overallScore }}</b><span>/ 100</span></div>
+        </div>
+        <div class="wp-dial-cap">Best match score</div>
+      </div>
+    </q-card>
+
+    <!-- While running, or failed (screen only) -->
+    <q-card v-if="!finished || run.status === 'Failed'" class="q-mb-md no-print">
+      <q-card-section>
+        <div class="row items-center no-wrap q-mb-sm">
+          <WornsightMark :size="26" tone="onLight" />
+          <div class="q-ml-sm wp-title" style="font-size: 24px">{{ run.shirt.title }}</div>
+          <q-space />
+          <div class="wp-ref text-right">Ref TM-{{ String(run.id).padStart(6, '0') }}</div>
+        </div>
+        <div class="text-body2 text-grey-5 q-mb-md">{{ shirtLine }}</div>
+        <template v-if="!finished">
+          <div class="row items-center q-mb-xs">
+            <q-spinner-dots color="primary" size="24px" class="q-mr-sm" />
+            <b>{{ run.status }}</b><span class="q-ml-sm text-grey-4">{{ run.statusMessage }}</span>
+          </div>
+          <q-linear-progress :value="progress" color="primary" track-color="grey-3" rounded size="8px" />
+        </template>
+        <div v-if="run.status === 'Failed'" class="text-negative q-mt-sm">{{ run.error || run.statusMessage }}</div>
       </q-card-section>
-      <q-card-section v-if="run.status === 'Failed'" class="text-negative">{{ run.error || run.statusMessage }}</q-card-section>
     </q-card>
 
     <!-- Live candidate processing: each sighting as it is compared -->
@@ -114,49 +166,59 @@
       </q-card-section>
     </q-card>
 
-    <!-- Conclusion -->
+    <!-- The short answer -->
     <q-card v-if="run.report" class="q-mb-md">
       <q-card-section>
         <div class="wp-eyebrow">The Short Answer</div>
-        <div class="wp-verdict-line q-mt-xs">{{ run.report.headline }}</div>
-        <!-- Web: bullet points, tap one for the detail. Print: the full write-up. -->
-        <div class="no-print q-mt-md">
-          <PointList :items="summaryPoints" />
-          <div class="text-caption text-grey-6 q-mt-sm">Tap a point to see more.</div>
-          <q-expansion-item dense dense-toggle icon="article" label="Read The Full Write-Up" class="q-mt-sm wp-panel rounded-borders">
-            <div class="q-pa-md text-body2 pre-wrap text-grey-4">{{ run.report.conclusion }}</div>
-          </q-expansion-item>
+        <div class="wp-pt-cards no-print">
+          <div v-for="(p, i) in summaryPoints" :key="i" class="wp-pt-card">
+            <span class="wp-pt-tick"><q-icon name="check" size="14px" /></span>
+            <div>{{ p.point }}</div>
+          </div>
         </div>
+        <q-expansion-item dense dense-toggle icon="article" label="Read The Full Write-Up" class="q-mt-sm wp-panel rounded-borders no-print">
+          <div class="q-pa-md text-body2 pre-wrap text-grey-4">{{ run.report.conclusion }}</div>
+        </q-expansion-item>
         <div class="print-only-block text-body1 q-mt-sm pre-wrap text-grey-4">{{ run.report.conclusion }}</div>
       </q-card-section>
-      <q-separator />
-      <q-card-section>
-        <div class="text-subtitle1 text-weight-medium q-mb-sm">Where Your Shirt Was Worn</div>
-        <div v-for="(e, i) in matchEvents" :key="i" class="q-mb-lg">
-          <div class="row items-center">
-            <q-badge :color="eventResult(run, e).color" class="q-mr-sm text-body2">{{ eventResult(run, e).label }}</q-badge>
-            <div class="text-subtitle1">{{ e.eventLabel }}</div>
+    </q-card>
+
+    <!-- Where the shirt was worn -->
+    <template v-if="matchEvents.length">
+      <div class="wp-sec-head q-mb-sm q-mt-lg">
+        <span class="wp-sec-icon"><q-icon name="place" /></span>
+        <div><div class="wp-eyebrow">Summary</div><div class="text-h6">Where Your Shirt Was Worn</div></div>
+      </div>
+      <q-card v-for="(e, i) in matchEvents" :key="i" class="q-mb-sm">
+        <div class="wp-event">
+          <span class="wp-pill" :class="toneClass(eventResult(run, e).verdict)">{{ eventResult(run, e).label }}</span>
+          <div style="min-width: 0">
+            <div class="wp-event-title">{{ e.eventLabel }}</div>
+            <div class="wp-event-meta">
+              {{ e.supportingImageIds.length }} photo{{ e.supportingImageIds.length === 1 ? '' : 's' }}<span v-if="firstKey(e)"> · {{ firstKey(e) }}</span>
+              <span v-if="e.reasoning"> · <span class="wp-event-toggle no-print" @click="toggleEvent(i)">{{ expEvents.has(i) ? 'less' : 'why' }} ▾</span></span>
+            </div>
           </div>
-          <PointList class="q-mt-sm no-print" :items="e.keyPoints?.length ? e.keyPoints : toPoints(e.reasoning).slice(0, 4)" />
-          <q-expansion-item dense dense-toggle icon="article" label="Full Reasoning" class="q-mt-xs no-print wp-panel rounded-borders">
-            <div class="q-pa-md text-body2 pre-wrap text-grey-4">{{ e.reasoning }}</div>
-          </q-expansion-item>
-          <div class="print-only-block text-body2 q-mt-xs pre-wrap text-grey-4">{{ e.reasoning }}</div>
-          <div class="row q-gutter-xs q-mt-sm">
-            <img v-for="id in e.supportingImageIds" :key="'s' + id" :src="`/api/source-images/${id}/file`"
-                 style="height: 72px; border: 2px solid var(--wp-lime); border-radius: 8px" class="cursor-pointer" @click="scrollTo(id)">
+          <div class="wp-event-thumbs">
+            <img v-for="id in e.supportingImageIds" :key="'s' + id" :src="`/api/source-images/${id}/file`" @click="scrollTo(id)">
             <q-tooltip>Jump to this photo's evidence</q-tooltip>
           </div>
         </div>
-        <div v-if="!matchEvents.length" class="text-grey-5">We couldn't link your shirt to a match from these photos.</div>
-      </q-card-section>
-      <q-separator />
+        <div v-if="e.reasoning" class="wp-collapse" :class="{ 'wp-open': expEvents.has(i) }">
+          <q-separator />
+          <div class="q-pa-md text-body2 pre-wrap text-grey-4">{{ e.reasoning }}</div>
+        </div>
+      </q-card>
+    </template>
+
+    <!-- Worth knowing / how to make the case stronger -->
+    <q-card v-if="run.report && (run.report.caveats.length || run.report.recommendedNextSteps.length)" class="q-mb-md">
       <q-card-section class="row q-col-gutter-md">
-        <div class="col-12 col-md-6">
+        <div class="col-12 col-md-6" v-if="run.report.caveats.length">
           <div class="text-subtitle2 q-mb-xs"><q-icon name="info" class="q-mr-xs" color="grey-7" />Worth Knowing</div>
           <PointList dense class="text-grey-4" :items="run.report.caveats.map((c) => ({ point: c, detail: '' }))" />
         </div>
-        <div class="col-12 col-md-6">
+        <div class="col-12 col-md-6" v-if="run.report.recommendedNextSteps.length">
           <div class="text-subtitle2 q-mb-xs"><q-icon name="trending_up" class="q-mr-xs" color="grey-7" />How To Make The Case Stronger</div>
           <PointList dense class="text-grey-4" :items="run.report.recommendedNextSteps.map((c) => ({ point: c, detail: '' }))" />
         </div>
@@ -164,122 +226,155 @@
     </q-card>
 
     <!-- Evidence -->
+    <div class="wp-evidence">
     <div class="row items-center q-mb-sm q-mt-lg" v-if="reportable.length">
-      <div><div class="wp-eyebrow">Evidence</div><div class="text-h6">By Game</div></div>
+      <div class="wp-sec-head">
+        <span class="wp-sec-icon"><q-icon name="photo_library" /></span>
+        <div><div class="wp-eyebrow">Evidence</div><div class="text-h6">By Game</div></div>
+      </div>
       <q-space />
-      <q-toggle v-model="showAll" class="no-print" color="primary"  v-if="hiddenCount" :label="`Also Show Inconclusive Photos (${hiddenCount})`" />
+      <q-toggle v-model="showAll" class="no-print" color="primary" v-if="hiddenCount" :label="`Also Show Inconclusive Photos (${hiddenCount})`" />
     </div>
 
     <template v-for="g in shownGroups" :key="g.game">
-    <!-- One game: its overall rating (all its photos combined), then its photos -->
-    <div class="wp-game-head">
-      <q-icon name="stadium" size="22px" color="primary" />
-      <div class="wp-game-name">{{ g.game }}</div>
-      <q-space />
-      <div class="wp-game-rating" :class="`bg-${g.color}`">
-        <span class="wp-game-score">{{ g.overall ?? '—' }}</span><span class="wp-game-of">/100</span>
-        <span class="wp-game-label">{{ g.label }}</span>
-      </div>
-      <div class="wp-game-meta">{{ g.combined }} photo{{ g.combined === 1 ? '' : 's' }} combined · {{ g.agreements }} distinctive detail{{ g.agreements === 1 ? '' : 's' }} agree<span v-if="g.setAside" class="text-orange-9"> · {{ g.setAside }} set aside</span></div>
-      <q-icon name="help_outline" size="18px" color="grey-6" class="no-print">
-        <q-tooltip max-width="340px" class="pre-wrap">{{ g.explanation }}</q-tooltip>
-      </q-icon>
-    </div>
-
-    <q-card v-for="c in g.items" :key="c.id" class="q-mb-md" :id="`img-${c.image.id}`">
-      <q-card-section class="row q-col-gutter-md">
-        <div class="col-12 col-md-4">
-          <BoxOverlay block :src="`/api/source-images/${c.image.id}/file`" :boxes="matchBoxes(c)" class="cursor-pointer rounded-borders"
-                      @click="zoom = shown.indexOf(c)" @select="(id) => openCompare(c, id)" />
-          <div class="row items-center q-mt-xs no-print">
-            <span v-if="matchBoxes(c).length" class="text-caption text-grey-5">
-              <span class="text-positive text-weight-bold">Circled</span> = details that match your shirt. Click one to compare.
-            </span>
-            <q-space />
-            <q-btn size="sm" unelevated color="primary" icon="compare" label="Side By Side" @click="openCompare(c)" />
-          </div>
-          <!-- Pick this photo for the final report (the report builder); its matching details are picked as close-ups below -->
-          <div v-if="inReport(c)" class="wp-in-report no-print" :class="{ 'wp-in-report--on': inReport(c).include }">
-            <q-checkbox v-model="inReport(c).include" dense color="primary" class="text-weight-medium" label="In Final Report" @update:model-value="queueSave" />
-          </div>
-          <div class="text-caption text-grey-5 q-mt-xs">
-            Image {{ c.image.id }} · {{ c.image.externalKey }}<br />
-            {{ c.image.event }}<span v-if="c.image.credit"> · {{ c.image.credit }}</span><br />
-            <span v-if="c.image.caption">{{ c.image.caption }}<br /></span>
-            Checked: {{ c.sighting.positionInFrame }} ({{ splitWords(c.sighting.viewAngle) }})
-          </div>
+      <!-- One game: its combined rating, then its photos -->
+      <div class="wp-game-head">
+        <q-icon name="stadium" size="22px" color="primary" />
+        <div style="min-width: 0">
+          <div class="wp-game-name">{{ g.game }}</div>
+          <div class="wp-game-meta">{{ g.combined }} photo{{ g.combined === 1 ? '' : 's' }} · {{ g.agreements }} detail{{ g.agreements === 1 ? '' : 's' }} agree<span v-if="g.setAside" class="text-orange-9"> · {{ g.setAside }} set aside</span></div>
         </div>
-        <div class="col-12 col-md-8">
-          <div class="row items-center q-gutter-sm">
-            <q-badge :color="verdictColor(c.verdict)" class="text-subtitle2 q-pa-sm">{{ verdictLabel(c.verdict) }}</q-badge>
-            <div class="wp-score">{{ c.score }}<small>/100</small></div>
-            <q-space />
+        <div class="wp-game-ring">
+          <span class="wp-pill" :class="toneClass(g.verdict)">{{ g.label }}</span>
+          <span class="wp-game-scoreN">{{ g.overall ?? '—' }}<small>/100</small></span>
+          <q-icon name="help_outline" size="18px" color="grey-6" class="no-print">
+            <q-tooltip max-width="340px" class="pre-wrap">{{ g.explanation }}</q-tooltip>
+          </q-icon>
+        </div>
+      </div>
+
+      <q-card v-for="c in g.items" :key="c.id" class="q-mb-md" :id="`img-${c.image.id}`">
+        <q-card-section>
+          <!-- Verdict, score and review actions -->
+          <div class="wp-ev-head">
+            <span class="wp-pill" :class="toneClass(c.verdict)">{{ verdictLabel(c.verdict) }}</span>
             <q-badge v-if="c.review !== 'Unreviewed'" :color="c.review === 'Confirmed' ? 'positive' : 'negative'" outline>
               {{ c.review === 'Confirmed' ? 'Confirmed by examiner' : 'Rejected by examiner' }}
             </q-badge>
+            <span class="wp-ev-score">{{ c.score }}<small>/100</small></span>
+            <div class="wp-chips" v-if="detailChips(c).length">
+              <span v-for="(ch, i) in detailChips(c)" :key="i" class="wp-chip" :class="chipClass(ch)"><q-icon :name="chipIcon(ch)" />{{ ch.label }}</span>
+            </div>
+            <q-space />
+            <div class="wp-ev-actions no-print">
+              <q-btn round flat size="sm" color="primary" icon="compare" @click="openCompare(c)"><q-tooltip>Compare side by side</q-tooltip></q-btn>
+              <q-btn round flat size="sm" color="positive" icon="check" @click="review(c, 'Confirmed')"><q-tooltip>Confirm this match</q-tooltip></q-btn>
+              <q-btn round flat size="sm" color="negative" icon="close" @click="review(c, 'Rejected')"><q-tooltip>Reject this match</q-tooltip></q-btn>
+              <q-btn round flat size="sm" icon="undo" v-if="c.review !== 'Unreviewed'" @click="review(c, 'Unreviewed')"><q-tooltip>Clear review</q-tooltip></q-btn>
+            </div>
           </div>
-          <PointList class="q-mt-sm text-body2" :items="toPoints(c.assessment)" />
-          <PointList dense class="q-mt-xs text-caption" :items="photoMore(c)" />
-          <div v-if="c.reviewNote" class="text-caption q-mt-xs"><b>Examiner note:</b> {{ c.reviewNote }}</div>
-          <div v-if="c.review !== 'Unreviewed' && c.reviewedBy" class="text-caption text-grey-6">{{ c.review === 'Confirmed' ? 'Confirmed' : 'Rejected' }} by {{ c.reviewedBy }}<span v-if="c.reviewedUtc"> on {{ fmtDate(c.reviewedUtc) }}</span></div>
-          <div class="no-print q-mt-sm">
-            <q-btn size="sm" flat color="positive" icon="check" label="Confirm" @click="review(c, 'Confirmed')" />
-            <q-btn size="sm" flat color="negative" icon="close" label="Reject" @click="review(c, 'Rejected')" />
-            <q-btn size="sm" flat icon="undo" label="Clear" v-if="c.review !== 'Unreviewed'" @click="review(c, 'Unreviewed')" />
-          </div>
-        </div>
-      </q-card-section>
 
-      <div class="q-mx-md q-mb-md">
-        <div class="text-caption text-grey-6 q-mb-xs no-print" v-if="visibleFindings(c).length">Tap a detail to see what we spotted in this photo.</div>
-        <div v-for="f in visibleFindings(c)" :key="f.shirtFeatureId" class="wp-finding" :class="{ 'wp-finding--rejected': f.rejected, 'wp-finding--open': openFindings.has(`${c.id}-${f.shirtFeatureId}`), 'cursor-pointer': f.observation }"
-          @click="f.observation && toggleFinding(`${c.id}-${f.shirtFeatureId}`)">
-          <div class="wp-finding-top">
-            <span class="wp-finding-num font-mono">{{ featureNo(f.shirtFeatureId) }}</span>
-            <span class="text-weight-medium">{{ splitWords(f.category) }}</span>
-            <span class="text-caption text-grey-5">· {{ splitWords(f.permanence) }} · distinctiveness {{ f.distinctiveness }}/5</span>
-            <q-space />
-            <q-icon v-if="f.observation" name="expand_more" size="18px" class="wp-finding-chev no-print" />
-            <q-btn v-if="f.matchBox || f.refBox" class="no-print" flat round dense size="sm" icon="center_focus_strong" @click.stop="openCompare(c, f.shirtFeatureId)">
-              <q-tooltip>Show this feature on both photos</q-tooltip>
-            </q-btn>
-            <q-btn v-if="f.result !== 'NotVisible'" class="no-print" flat round dense size="sm" :color="f.rejected ? 'primary' : 'negative'"
-              :icon="f.rejected ? 'undo' : 'thumb_down_off_alt'" @click.stop="rejectDetail(c, f.shirtFeatureId, !f.rejected)">
-              <q-tooltip>{{ f.rejected ? 'Put this detail back in the evidence' : 'This detail is wrong: remove it from the evidence' }}</q-tooltip>
-            </q-btn>
+          <!-- Main photo beside its always-shown close-up thumbnails -->
+          <div class="wp-ev-images" :class="{ 'wp-ev-images--solo': !hasCloseups(c) }">
+            <div class="wp-ev-main">
+              <BoxOverlay block :src="`/api/source-images/${c.image.id}/file`" :boxes="matchBoxes(c)" class="cursor-pointer rounded-borders"
+                          @click="zoom = shown.indexOf(c)" @select="(id) => openCompare(c, id)" />
+              <!-- Pick this photo for the final report (the report builder) -->
+              <div v-if="inReport(c)" class="wp-in-report no-print" :class="{ 'wp-in-report--on': inReport(c).include }">
+                <q-checkbox v-model="inReport(c).include" dense color="primary" class="text-weight-medium" label="In Final Report" @update:model-value="queueSave" />
+              </div>
+              <div class="wp-photo-cap">{{ c.image.event }}<span v-if="c.image.credit"> · {{ c.image.credit }}</span></div>
+            </div>
+            <div class="wp-ev-panel" v-if="hasCloseups(c)">
+              <div class="wp-ev-panel-scroll">
+                <CloseUpGallery compact zoomable :image-id="c.image.id" :landmark-regions="c.landmarkRegions || []" :shirt-landmarks="run.shirtLandmarks"
+                                :findings="c.findings" :selectable="!!inReport(c)" :selected="inReport(c)?.closeups ?? null"
+                                reviewable @reject="(id) => rejectDetail(c, id, true)"
+                                @toggle="(key, on) => toggleCloseup(c, key, on)" />
+              </div>
+            </div>
           </div>
-          <div v-if="f.rejected" class="wp-finding-removed"><q-icon name="block" size="14px" /> Removed by you: not counted in the score or the report</div>
-          <div class="wp-finding-desc">{{ f.featureDescription }}</div>
-          <div class="wp-finding-meta">
-            <q-badge :color="resultColor(f.result)">{{ splitWords(f.result) }}</q-badge>
-            <span class="text-caption text-grey-5">{{ f.certainty }} certainty</span>
-            <q-space />
-            <span class="font-mono wp-finding-weight" :class="f.weight > 0 ? 'text-positive' : f.weight < 0 ? 'text-negative' : 'text-grey-6'">{{ f.weight > 0 ? '+' : '' }}{{ f.weight }}</span>
+
+          <div v-if="c.reviewNote" class="text-caption q-mt-sm"><b>Examiner note:</b> {{ c.reviewNote }}</div>
+          <div v-if="c.review !== 'Unreviewed' && c.reviewedBy" class="text-caption text-grey-6 q-mt-xs">{{ c.review === 'Confirmed' ? 'Confirmed' : 'Rejected' }} by {{ c.reviewedBy }}<span v-if="c.reviewedUtc"> on {{ fmtDate(c.reviewedUtc) }}</span></div>
+          <div class="wp-detail-toggle no-print" @click="toggleDetail(c.id)">
+            <q-icon :name="expanded.has(c.id) ? 'expand_less' : 'expand_more'" size="18px" />
+            {{ expanded.has(c.id) ? 'Hide written findings' : 'Show written findings' }}
           </div>
-          <div v-if="f.observation" class="wp-finding-seen"><b>What we spotted:</b> {{ f.observation }}</div>
+        </q-card-section>
+
+        <!-- Written findings: collapsed on screen, always shown when printing -->
+        <div class="wp-collapse" :class="{ 'wp-open': expanded.has(c.id) }">
+          <q-separator />
+          <div class="q-pa-md">
+            <div class="text-caption text-grey-5 q-mb-sm">Image {{ c.image.id }} · {{ c.image.externalKey }}<span v-if="c.image.caption"> · {{ c.image.caption }}</span> · Checked {{ c.sighting.positionInFrame }} ({{ splitWords(c.sighting.viewAngle) }})</div>
+            <PointList class="text-body2" :items="toPoints(c.assessment)" />
+            <PointList dense class="q-mt-xs text-caption" :items="photoMore(c)" />
+          </div>
+          <div class="q-mx-md q-mb-md">
+            <div class="text-caption text-grey-6 q-mb-xs no-print" v-if="visibleFindings(c).length">Tap a detail to see what we spotted in this photo.</div>
+            <div v-for="f in visibleFindings(c)" :key="f.shirtFeatureId" class="wp-finding" :class="{ 'wp-finding--rejected': f.rejected, 'wp-finding--open': openFindings.has(`${c.id}-${f.shirtFeatureId}`), 'cursor-pointer': f.observation }"
+              @click="f.observation && toggleFinding(`${c.id}-${f.shirtFeatureId}`)">
+              <div class="wp-finding-top">
+                <span class="wp-finding-num font-mono">{{ featureNo(f.shirtFeatureId) }}</span>
+                <span class="text-weight-medium">{{ splitWords(f.category) }}</span>
+                <span class="text-caption text-grey-5">· {{ splitWords(f.permanence) }} · distinctiveness {{ f.distinctiveness }}/5</span>
+                <q-space />
+                <q-icon v-if="f.observation" name="expand_more" size="18px" class="wp-finding-chev no-print" />
+                <q-btn v-if="f.matchBox || f.refBox" class="no-print" flat round dense size="sm" icon="center_focus_strong" @click.stop="openCompare(c, f.shirtFeatureId)">
+                  <q-tooltip>Show this feature on both photos</q-tooltip>
+                </q-btn>
+                <q-btn v-if="f.result !== 'NotVisible'" class="no-print" flat round dense size="sm" :color="f.rejected ? 'primary' : 'negative'"
+                  :icon="f.rejected ? 'undo' : 'thumb_down_off_alt'" @click.stop="rejectDetail(c, f.shirtFeatureId, !f.rejected)">
+                  <q-tooltip>{{ f.rejected ? 'Put this detail back in the evidence' : 'This detail is wrong: remove it from the evidence' }}</q-tooltip>
+                </q-btn>
+              </div>
+              <div v-if="f.rejected" class="wp-finding-removed"><q-icon name="block" size="14px" /> Removed by you: not counted in the score or the report</div>
+              <div class="wp-finding-desc">{{ f.featureDescription }}</div>
+              <div class="wp-finding-meta">
+                <q-badge :color="resultColor(f.result)">{{ splitWords(f.result) }}</q-badge>
+                <span class="text-caption text-grey-5">{{ f.certainty }} certainty</span>
+                <q-space />
+                <span class="font-mono wp-finding-weight" :class="f.weight > 0 ? 'text-positive' : f.weight < 0 ? 'text-negative' : 'text-grey-6'">{{ f.weight > 0 ? '+' : '' }}{{ f.weight }}</span>
+              </div>
+              <div v-if="f.observation" class="wp-finding-seen"><b>What we spotted:</b> {{ f.observation }}</div>
+            </div>
+          </div>
+          <div class="q-px-md q-pb-md text-caption text-grey-5" v-if="notVisibleCount(c) || designLevelCount(c)">
+            <span v-if="notVisibleCount(c)">{{ notVisibleCount(c) }} detail(s) couldn't be seen in this photo. </span>
+            <span v-if="designLevelCount(c)">{{ designLevelCount(c) }} detail(s) that every shirt of this kit has are left out, as they prove nothing on their own.</span>
+          </div>
         </div>
-      </div>
-      <div class="q-px-md q-pb-md text-caption text-grey-5" v-if="notVisibleCount(c) || designLevelCount(c)">
-        <span v-if="notVisibleCount(c)">{{ notVisibleCount(c) }} detail(s) couldn't be seen in this photo. </span>
-        <span v-if="designLevelCount(c)">{{ designLevelCount(c) }} detail(s) that every shirt of this kit has are left out, as they prove nothing on their own.</span>
-      </div>
-      <CloseUpGallery zoomable :image-id="c.image.id" :landmark-regions="c.landmarkRegions || []" :shirt-landmarks="run.shirtLandmarks"
-                      :findings="c.findings" :selectable="!!inReport(c)" :selected="inReport(c)?.closeups ?? null"
-                      reviewable @reject="(id) => rejectDetail(c, id, true)"
-                      @toggle="(key, on) => toggleCloseup(c, key, on)" />
-    </q-card>
+      </q-card>
     </template>
 
     <div v-if="finished && !run.comparisons.length && run.status === 'Completed'" class="text-grey-5 q-pa-lg text-center">
       No photo in the library showed a candidate wearing this kit and number.
     </div>
+    </div><!-- /.wp-evidence -->
 
-    <!-- Method -->
+    <!-- How this works -->
+    <div class="wp-sec-head q-mb-sm q-mt-lg no-print" v-if="run.status === 'Completed'">
+      <span class="wp-sec-icon"><q-icon name="help_outline" /></span>
+      <div><div class="wp-eyebrow">Method</div><div class="text-h6">How This Works</div></div>
+    </div>
     <q-card v-if="run.status === 'Completed'" class="q-mb-md">
-      <q-card-section class="text-caption text-grey-4">
-        <div class="text-subtitle2 q-mb-xs"><q-icon name="help_outline" class="q-mr-xs" />How This Works</div>
+      <div class="no-print">
+        <div class="wp-method">
+          <div class="wp-mstep" v-for="(m, i) in methodStrip" :key="i">
+            <span class="wp-mnum">0{{ i + 1 }}</span>
+            <p>{{ m }}</p>
+          </div>
+        </div>
+        <div class="wp-method-foot"><q-icon name="verified_user" size="16px" />{{ methodFoot }}</div>
+        <q-expansion-item dense dense-toggle icon="help_outline" label="Full Method" class="wp-panel" style="border-top: 1px solid var(--wp-line)">
+          <div class="q-pa-md"><PointList dense :items="methodPoints" /></div>
+        </q-expansion-item>
+      </div>
+      <div class="print-only-block q-pa-md">
+        <div class="text-subtitle2 q-mb-xs">How This Works</div>
         <PointList dense :items="methodPoints" />
-      </q-card-section>
+      </div>
     </q-card>
 
     <PhotoViewer :photos="viewerPhotos" v-model:index="zoom" />
@@ -318,6 +413,25 @@ const matchBoxes = (c) => c.findings.filter((f) => f.matchBox && !f.rejected && 
   tone: 'match', shape: 'circle', tooltip: `${splitWords(f.category)}: ${f.observation}`,
 }))
 
+// The shirt descriptor line (club · season · kit · player · #number · name).
+const shirtLine = computed(() => {
+  const s = run.value?.shirt || {}
+  return [s.club, s.season, s.kitType, s.playerName, s.squadNumber && `#${s.squadNumber}`, s.nameOnBack].filter(Boolean).join(' · ')
+})
+
+// ---- Verdict hero: overall verdict, best game score, counts ----
+const RANK = { Match: 0, ProbableMatch: 1, Inconclusive: 2, NotMatch: 3 }
+const games = computed(() => run.value?.games || [])
+const toneClass = (v) => ({ Match: 'wp-pill--match', ProbableMatch: 'wp-pill--probable', Inconclusive: 'wp-pill--inconc', NotMatch: 'wp-pill--notmatch' }[v] || 'wp-pill--inconc')
+// The strongest game (best verdict, then highest score) gives the headline verdict and the dial score.
+const overallGame = computed(() => [...games.value].sort((a, b) => (RANK[a.verdict] ?? 2) - (RANK[b.verdict] ?? 2) || (b.score ?? -1) - (a.score ?? -1))[0] || null)
+const overallVerdict = computed(() => overallGame.value?.verdict || null)
+const overallScore = computed(() => overallGame.value?.score ?? null)
+const matchedGames = computed(() => games.value.filter((g) => ['Match', 'ProbableMatch'].includes(g.verdict)).length)
+const DIAL_C = 2 * Math.PI * 62
+const dialColor = '#E9B949'
+const dialOffset = computed(() => DIAL_C * (1 - (overallScore.value ?? 0) / 100))
+
 // Index into the evidence photos currently shown (null = viewer closed); previous/next steps through them in order.
 const zoom = ref(null)
 const viewerPhotos = computed(() => (run.value ? shown.value : []).map((c) => ({
@@ -329,6 +443,27 @@ const viewerPhotos = computed(() => (run.value ? shown.value : []).map((c) => ({
 // ---- Bullet points (PointList) ----
 // Newer reports come with bullet points; older ones are split into points from their paragraphs.
 const summaryPoints = computed(() => run.value?.report?.summary?.length ? run.value.report.summary : toPoints(run.value?.report?.conclusion).slice(0, 6))
+// Every checked detail on a photo (except generic kit-level ones), as one chip per category: green = agrees,
+// red = doesn't, grey = couldn't be seen. A category with several features takes its strongest signal
+// (a clear mismatch outranks an agreement), so the same detail never shows as both a tick and a cross.
+const detailChips = (c) => {
+  const rank = { Inconsistent: 0, Consistent: 1, NotVisible: 2 }
+  const byLabel = new Map()
+  for (const f of c.findings) {
+    if (f.rejected || (f.distinctiveness ?? 0) < 3) continue
+    const label = splitWords(f.category)
+    const cur = byLabel.get(label)
+    if (!cur || (rank[f.result] ?? 3) < (rank[cur.result] ?? 3)) byLabel.set(label, { label, result: f.result })
+  }
+  return [...byLabel.values()]
+}
+const chipClass = (ch) => (ch.result === 'Consistent' ? '' : ch.result === 'Inconsistent' ? 'wp-chip--neg' : 'wp-chip--neutral')
+const chipIcon = (ch) => (ch.result === 'Consistent' ? 'check' : ch.result === 'Inconsistent' ? 'close' : 'visibility_off')
+// Whether a photo has any close-up pairs to show beside it (located matching details, or matched pattern landmarks).
+const hasCloseups = (c) => c.findings.some((f) => !f.rejected && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3 && f.matchBox && f.refBox && f.refImageId)
+  || !!((c.landmarkRegions?.length) && run.value?.shirtLandmarks)
+// First key point of a report event, for the event row's one-liner.
+const firstKey = (e) => e.keyPoints?.[0]?.point || ''
 // The extra per-photo explanations, each behind a click.
 function photoMore(c) {
   return [
@@ -347,6 +482,27 @@ function toggleFinding(key) {
   s.has(key) ? s.delete(key) : s.add(key)
   openFindings.value = s
 }
+// Per-photo findings & close-ups, collapsed on screen (always printed).
+const expanded = ref(new Set())
+function toggleDetail(id) {
+  const s = new Set(expanded.value)
+  s.has(id) ? s.delete(id) : s.add(id)
+  expanded.value = s
+}
+// Per-event reasoning, collapsed on screen (always printed).
+const expEvents = ref(new Set())
+function toggleEvent(i) {
+  const s = new Set(expEvents.value)
+  s.has(i) ? s.delete(i) : s.add(i)
+  expEvents.value = s
+}
+// The three-step "how this works" strip; the full method stays available below it.
+const methodStrip = [
+  'We study your photos to list what makes your shirt one of a kind.',
+  'Every library photo is searched for a player in your kit and number.',
+  'Each sighting is scored by fixed rules — not an AI opinion — detail by detail.',
+]
+const methodFoot = 'Have a person check the findings before you rely on them. You can confirm or reject each photo above.'
 const methodPoints = [
   { point: 'We studied your photos to find what makes your shirt one of a kind.',
     detail: 'Your reference photos were used to list the details that set your shirt apart from every other copy of the same kit, such as exactly where the name and number sit, how the fabric pattern lines up with the badge and sponsor, and any printing flaws. Each detail is rated on how permanent and how unusual it is.' },
@@ -443,7 +599,13 @@ async function save(c, status, note) {
   c.reviewNote = note
   c.reviewedBy = status === 'Unreviewed' ? null : 'you'
   c.reviewedUtc = status === 'Unreviewed' ? null : new Date().toISOString()
-  await rescored(c)
+  const changed = await rescored(c)
+  // A photo shown here is already counted towards its game, so confirming it never changes the score. Only tell the
+  // user the game rescored when it actually did (rejecting sets a photo aside); otherwise just confirm the action.
+  if (!changed) {
+    const msg = { Confirmed: 'Match confirmed.', Rejected: 'Match set aside.', Unreviewed: 'Review cleared.' }[status]
+    if (msg) $q.notify({ color: 'primary', textColor: 'white', icon: status === 'Confirmed' ? 'check_circle' : status === 'Rejected' ? 'block' : 'undo', message: msg })
+  }
 }
 async function rejectDetail(c, featureId, rejected) {
   const r = await api.put(`/api/comparisons/${c.id}/findings/${featureId}/review`, { rejected })
@@ -456,12 +618,18 @@ async function rejectDetail(c, featureId, rejected) {
   else { const f = c.findings.find((x) => x.shirtFeatureId === featureId); if (f) f.rejected = rejected }
   await rescored(c, fresh, `${featureNo(featureId)} ${rejected ? 'removed' : 'restored'}. This photo: ${verdictLabel(r.verdict)} · ${r.score}/100.`)
 }
+// Refreshes the games/report after a review and returns whether this photo's game actually changed. Only notifies when
+// it did (or when given a lead line, e.g. a finding was removed), so confirming a match no longer claims a rescore.
 async function rescored(c, fresh = null, lead = '') {
+  const prev = (run.value.games || []).find((x) => x.game === c.image.event)
   fresh ??= await api.get(`/api/runs/${props.id}`)
   run.value.games = fresh.games
   run.value.report = fresh.report
   const g = (fresh.games || []).find((x) => x.game === c.image.event)
-  if (g) $q.notify({ type: 'info', icon: 'calculate', message: `${lead ? lead + ' ' : ''}${c.image.event} rescored: ${verdictLabel(g.verdict)} · ${g.score}/100 (${g.photosCombined} photo${g.photosCombined === 1 ? '' : 's'} counted, ${g.photosSetAside} set aside)` })
+  const changed = !!g && (!prev || prev.score !== g.score || prev.verdict !== g.verdict)
+  if (g && (changed || lead))
+    $q.notify({ color: 'primary', textColor: 'white', icon: 'calculate', message: `${lead ? lead + ' ' : ''}${c.image.event} ${changed ? 'rescored' : 'unchanged'}: ${verdictLabel(g.verdict)} · ${g.score}/100 (${g.photosCombined} photo${g.photosCombined === 1 ? '' : 's'} counted, ${g.photosSetAside} set aside)` })
+  return changed
 }
 
 function print() {

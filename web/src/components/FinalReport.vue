@@ -110,9 +110,12 @@
                 <b>{{ it.title }}</b>
               </div>
               <div class="wp-final-point-text pre-wrap">{{ it.text }}</div>
-              <ul v-if="it.includeDetails && h.matchingDetails(it.comparisonId).length" class="wp-final-details">
-                <li v-for="f in h.matchingDetails(it.comparisonId)" :key="f.shirtFeatureId"><b>{{ splitWords(f.category) }}:</b> {{ f.observation }}</li>
-              </ul>
+              <div v-if="it.includeDetails && h.matchingDetails(it.comparisonId).length" class="wp-final-details">
+                <div v-for="f in h.matchingDetails(it.comparisonId)" :key="f.shirtFeatureId" class="wp-final-detail">
+                  <span class="wp-final-detail-cat">{{ splitWords(f.category) }}</span>
+                  <span>{{ f.observation }}</span>
+                </div>
+              </div>
             </div>
           </div>
           <!-- Then each matching detail on its own: your shirt next to the match photo, one ring on each picture.
@@ -247,7 +250,9 @@ defineExpose({ cover, sheet })
 .wp-final-game-rating { font-size: 13px; color: #3F443B; margin-top: 2px; }
 .wp-final-game-rating b { color: var(--q-primary); }
 .wp-final-game-note { font-size: 11px; color: #8A8D82; margin-top: 6px; }
-.wp-final-details { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: #3F443B; }
+.wp-final-details { margin: 8px 0 0; display: grid; gap: 5px; font-size: 13px; color: #3F443B; }
+.wp-final-detail { display: flex; gap: 8px; align-items: baseline; line-height: 1.45; }
+.wp-final-detail-cat { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--q-primary); background: var(--wp-tint); border-radius: 5px; padding: 2px 7px; }
 .wp-final-list { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.55; color: #3F443B; }
 .wp-final-sign { break-inside: avoid; }
 .wp-final-sign-img { display: block; max-width: 320px; height: 100px; object-fit: contain; object-position: left; }
