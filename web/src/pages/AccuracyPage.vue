@@ -20,7 +20,7 @@
       <!-- Then and now: verdicts as reported, and re-scored with today's rules (free: from the stored findings) -->
       <q-card class="q-mb-md">
         <q-card-section>
-          <div class="text-subtitle1 text-weight-medium">As Reported, And With Today's Scoring Rules</div>
+          <div class="text-subtitle1 text-weight-medium row items-center"><span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="balance" /></span>As Reported, And With Today's Scoring Rules</div>
           <div class="text-caption text-grey-6 q-mb-sm">
             {{ data.confirmed }} confirmed and {{ data.rejected }} rejected photos. "Today's rules" re-scores each photo from the details found at the time,
             so it shows whether changes to the scoring made verdicts better or worse. It doesn't re-check the photos.
@@ -45,7 +45,7 @@
       <!-- The photos it got wrong, to look at -->
       <q-card>
         <q-card-section>
-          <div class="text-subtitle1 text-weight-medium">Where It Disagreed With You</div>
+          <div class="text-subtitle1 text-weight-medium row items-center"><span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="thumbs_up_down" /></span>Where It Disagreed With You</div>
           <div v-if="!data.disagreements.length" class="text-grey-6 q-mt-sm">None: every reviewed photo agreed, or was left inconclusive.</div>
           <q-list v-else separator class="q-mt-sm">
             <q-item v-for="d in data.disagreements" :key="d.comparisonId" clickable :to="`/runs/${d.runId}`">

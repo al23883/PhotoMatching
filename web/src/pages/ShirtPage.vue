@@ -13,7 +13,7 @@
       <!-- Details -->
       <div class="col-12 col-md-4">
         <q-card>
-          <q-card-section class="text-subtitle1 text-weight-medium">Shirt Details</q-card-section>
+          <q-card-section class="text-subtitle1 text-weight-medium row items-center"><span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="checkroom" /></span>Shirt Details</q-card-section>
           <q-card-section class="q-pt-none wp-edit-fields">
             <q-input dense outlined class="wp-field" v-model="form.title" label="Title" />
             <q-select dense outlined class="wp-field" v-model="form.club" label="Club"
@@ -62,7 +62,7 @@
       <div class="col-12 col-md-8">
         <q-card>
           <q-card-section class="row items-center">
-            <div class="text-subtitle1 text-weight-medium">Reference Photos</div>
+            <div class="text-subtitle1 text-weight-medium row items-center"><span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="photo_library" /></span>Reference Photos</div>
             <q-space />
             <q-select dense outlined v-model="uploadView" :options="views" :option-label="viewLabel" label="View" style="width: 190px" class="q-mr-sm" />
             <q-btn color="primary" unelevated icon="upload" label="Add Photos" @click="fileInput.click()" :loading="uploading" />
@@ -147,7 +147,7 @@
         <q-card>
           <q-card-section class="row items-center">
             <div>
-              <div class="text-subtitle1 text-weight-medium">What Identifies This Shirt</div>
+              <div class="text-subtitle1 text-weight-medium row items-center"><span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="fingerprint" /></span>What Identifies This Shirt</div>
               <div class="text-caption text-grey-5">
                 The details that identify this individual shirt. Permanent ones (name/number placement, pattern
                 alignment, heat-press flaws) carry the most weight. Edit, verify or add your own — verified and manual
@@ -198,7 +198,7 @@
         <q-card>
           <q-card-section class="row items-center">
             <div>
-              <div class="text-subtitle1 text-weight-medium">Reports For This Shirt</div>
+              <div class="text-subtitle1 text-weight-medium row items-center"><span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="description" /></span>Reports For This Shirt</div>
               <div class="text-caption text-grey-6">Every analysis run for this shirt, newest first.</div>
             </div>
             <q-space />

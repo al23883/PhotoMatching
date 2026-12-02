@@ -169,7 +169,10 @@
     <!-- The short answer -->
     <q-card v-if="run.report" class="q-mb-md">
       <q-card-section>
-        <div class="wp-eyebrow">The Short Answer</div>
+        <div class="wp-sec-head" style="margin-bottom: 6px">
+          <span class="wp-sec-icon wp-sec-icon--sm"><q-icon name="bolt" /></span>
+          <div class="wp-eyebrow">The Short Answer</div>
+        </div>
         <div class="wp-pt-cards no-print">
           <div v-for="(p, i) in summaryPoints" :key="i" class="wp-pt-card">
             <span class="wp-pt-tick"><q-icon name="check" size="14px" /></span>
