@@ -611,6 +611,17 @@ const presets = [
   { name: 'Racing Green', primary: '#1E6B3A', secondary: '#0D2B1A' },
   { name: 'Black & Gold', primary: '#C9A227', secondary: '#111111' },
   { name: 'Charcoal', primary: '#3A4A5C', secondary: '#1C232B' },
+  { name: 'Sky Blue', primary: '#2E79C4', secondary: '#152A54' },
+  { name: 'Amber & Black', primary: '#E8A317', secondary: '#1A1A1A' },
+  { name: 'Cherry Red', primary: '#C8102E', secondary: '#2B2B2B' },
+  { name: 'Purple & Gold', primary: '#6A2C91', secondary: '#2A1540' },
+  { name: 'Teal & Slate', primary: '#0E8A7D', secondary: '#0C2E2A' },
+  { name: 'Orange & Navy', primary: '#E4621E', secondary: '#0B2545' },
+  { name: 'Burgundy', primary: '#8A1F3D', secondary: '#2A0E16' },
+  { name: 'Forest & Cream', primary: '#2E6B3E', secondary: '#13331F' },
+  { name: 'Monochrome', primary: '#2B2B2B', secondary: '#111111' },
+  { name: 'Crimson & Navy', primary: '#B01030', secondary: '#101B3A' },
+  { name: 'Emerald', primary: '#0F7A52', secondary: '#0A1410' },
 ]
 
 // The logo's main colours (ignoring white, black, greys and transparency), most used first.

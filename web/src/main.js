@@ -20,6 +20,7 @@ import Breadcrumbs from './components/Breadcrumbs.vue'
 import { auth, loadMe } from './auth.js'
 import { loadLookups } from './lookups.js'
 import { setUnauthorizedHandler, setTabTitle } from './lib.js'
+import { applyAppTheme, readPersistedBrand } from './branding.js'
 import PageHeader from './components/PageHeader.vue'
 import EmptyState from './components/EmptyState.vue'
 import PageSkeleton from './components/PageSkeleton.vue'
@@ -57,6 +58,10 @@ router.beforeEach(async (to) => {
 // Name the tab straight away; pages with their own header refine it once their data loads.
 router.afterEach((to) => setTabTitle(to.meta.title))
 setUnauthorizedHandler(() => { auth.user = null; if (router.currentRoute.value.path !== '/login') router.push('/login') })
+
+// Brand the first paint — including the public sign-in page — with the last company's colours.
+const rememberedBrand = readPersistedBrand()
+if (rememberedBrand) applyAppTheme(rememberedBrand.primary, rememberedBrand.secondary)
 
 createApp(App)
   .component('Breadcrumbs', Breadcrumbs)

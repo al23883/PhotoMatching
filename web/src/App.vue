@@ -4,7 +4,10 @@
       <q-toolbar style="min-height: 96px" class="q-px-lg">
         <router-link to="/" class="row items-center no-wrap" style="text-decoration: none">
           <div>
-            <BrandWord class="wp-wordmark" :size="34" />
+            <div class="row items-center no-wrap" style="gap: 8px">
+              <BrandWord class="wp-wordmark" :size="34" />
+              <span class="wp-beta">BETA</span>
+            </div>
             <div class="wp-tagline gt-sm">{{ PRODUCT.tagline }}</div>
           </div>
         </router-link>

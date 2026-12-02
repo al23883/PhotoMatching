@@ -134,6 +134,52 @@ The verdict then falls into one of four buckets:
 
 ---
 
+## How the score is calculated (the exact logic)
+
+For anyone who wants the precise rules, here is how the 0–100 score and the verdict are worked out.
+Every number traces back to the individual details — the AI never sets the score.
+
+**Each detail's weight**
+
+```
+weight = distinctiveness (1–5) × certainty (Low 0.4, Medium 0.7, High 1.0)
+```
+
+- A **matching** detail adds its weight to **support**, scaled by how permanent it is:
+  permanent ×1.0, semi-permanent ×0.6, match-specific ×0.8.
+- A **clear mismatch** adds to **contradiction**: permanent ×2.0, semi-permanent ×0.5,
+  match-specific nothing (mud and stains differ between games).
+- A detail every shirt of the kit shares (distinctiveness 1–2) adds **nothing**.
+- A **low-certainty** mismatch isn't counted — it's flagged for a person to check.
+
+**Patterns in the same area count once**
+
+Details clustered close together on the shirt form one **area**. Within an area the strongest match
+counts in full and the rest count **half**, and the verdict counts *areas*, not individual details —
+because one close look can confirm several neighbouring details at once. Matches spread across
+**different parts** of the shirt therefore count for far more than many matches in one spot.
+
+**The score**
+
+```
+score = 100 × support ÷ (support + contradiction + 4)
+```
+
+The "+4" means a couple of weak agreements can never score highly on their own.
+
+**The verdict**
+
+- **Not a match** — the sighting couldn't be confirmed, the sleeve lengths differ, a distinctive
+  permanent detail clearly mismatches, or contradiction outweighs support.
+- **Match** — score ≥ 75, at least **3** distinctive permanent details agree across different areas
+  (with 2+ at high certainty), and nothing distinctive is left unresolved.
+- **Probable match** — score ≥ 50 and at least **2** distinctive permanent details agree.
+- **Inconclusive** — anything else (usually too little was visible to decide).
+
+When a whole game is scored, the same formula runs on the pooled details from all its photos.
+
+---
+
 ## Step 6 — Combine the photos from each game
 
 Several photos of the same game are stronger together than any one alone. So the app **pools**
@@ -224,5 +270,6 @@ Everything you change is saved automatically and never alters the original AI fi
   photos in the library can't be matched.
 - Results are only as good as the reference photos of your shirt. Clear, well-lit close-ups of
   the distinctive areas give the strongest fingerprint and the best matches.
-- A low score doesn't prove the shirt is fake — often it just means not enough of the shirt was
-  visible in the available photos to decide.
+- A low score doesn't mean your shirt wasn't worn in that game — often it just means the available
+  photos don't show enough to confirm it. (This tool matches a shirt to a specific game; it doesn't
+  judge whether a shirt is genuine or fake.)

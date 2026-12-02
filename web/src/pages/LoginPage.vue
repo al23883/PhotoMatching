@@ -5,6 +5,7 @@
     <q-card class="wp-auth-card">
       <div class="wp-auth-brand">
         <BrandWord class="wp-auth-word" tone="onLight" :size="26" />
+        <span class="wp-beta">BETA</span>
       </div>
       <div class="wp-auth-title"><q-icon name="login" class="wp-title-icon" />{{ remembered ? 'Welcome Back' : 'Sign In' }}</div>
       <div class="wp-auth-sub">{{ remembered ? 'Good to see you again. Enter your password to pick up where you left off.' : 'Sign in to see your shirts and reports.' }}</div>

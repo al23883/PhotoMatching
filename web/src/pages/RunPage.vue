@@ -250,6 +250,7 @@
         <div class="wp-game-ring">
           <span class="wp-pill" :class="toneClass(g.verdict)">{{ g.label }}</span>
           <span class="wp-game-scoreN">{{ g.overall ?? '—' }}<small>/100</small></span>
+          <span class="wp-ai-chip" :class="{ 'wp-ai-chip--warn': gameDisagrees(g) }" v-if="aiGameConf(g)"><q-icon name="smart_toy" />{{ gameDisagrees(g) ? 'AI disagrees' : 'AI: ' + aiGameConf(g) }}<q-tooltip max-width="280px">{{ gameAiTip(g) }}</q-tooltip></span>
           <q-icon name="help_outline" size="18px" color="grey-6" class="no-print">
             <q-tooltip max-width="340px" class="pre-wrap">{{ g.explanation }}</q-tooltip>
           </q-icon>
@@ -265,6 +266,7 @@
               {{ c.review === 'Confirmed' ? 'Confirmed by examiner' : 'Rejected by examiner' }}
             </q-badge>
             <span class="wp-ev-score">{{ c.score }}<small>/100</small></span>
+            <span class="wp-ai-chip" :class="{ 'wp-ai-chip--warn': photoDisagrees(c) }" v-if="c.modelConfidence"><q-icon name="smart_toy" />{{ photoDisagrees(c) ? 'AI disagrees' : 'AI: ' + aiConfLabel(c.modelConfidence) }}<q-tooltip max-width="280px">{{ photoAiTip(c) }}</q-tooltip></span>
             <div class="wp-chips" v-if="detailChips(c).length">
               <span v-for="(ch, i) in detailChips(c)" :key="i" class="wp-chip" :class="chipClass(ch)"><q-icon :name="chipIcon(ch)" />{{ ch.label }}</span>
             </div>
@@ -462,6 +464,29 @@ const detailChips = (c) => {
 }
 const chipClass = (ch) => (ch.result === 'Consistent' ? '' : ch.result === 'Inconsistent' ? 'wp-chip--neg' : 'wp-chip--neutral')
 const chipIcon = (ch) => (ch.result === 'Consistent' ? 'check' : ch.result === 'Inconsistent' ? 'close' : 'visibility_off')
+// The AI's own confidence (its "second opinion"), shown advisory next to the fixed-rule verdict.
+const AI_CONF = { VeryLow: 1, Low: 2, Medium: 3, High: 4, VeryHigh: 5 }
+const AI_LABEL = { 1: 'Very low', 2: 'Low', 3: 'Medium', 4: 'High', 5: 'Very high' }
+const aiConfLabel = (c) => AI_LABEL[AI_CONF[c]] || ''
+// A game's AI confidence as a 1-5 number (average of its photos) and as a label.
+const aiGameNum = (g) => {
+  const vals = (g.items || []).map((c) => AI_CONF[c.modelConfidence]).filter(Boolean)
+  return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0
+}
+const aiGameConf = (g) => AI_LABEL[aiGameNum(g)] || ''
+// Direction each side leans: +1 "is the shirt", -1 "isn't", 0 neutral. Flag only when they point opposite ways,
+// so Inconclusive/Medium cases never raise a flag — it lights up only when a second look is genuinely warranted.
+const ruleDir = (v) => (v === 'Match' || v === 'ProbableMatch' ? 1 : v === 'NotMatch' ? -1 : 0)
+const aiDirNum = (n) => (n >= 4 ? 1 : n > 0 && n <= 2 ? -1 : 0)
+const photoDisagrees = (c) => ruleDir(c.verdict) * aiDirNum(AI_CONF[c.modelConfidence] || 0) < 0
+const gameDisagrees = (g) => ruleDir(g.verdict) * aiDirNum(aiGameNum(g)) < 0
+const AI_TIP = 'The AI’s own confidence that this is your shirt. The verdict and score are set by fixed rules — this is a second opinion.'
+// Which way the clash runs, for the tooltip when AI and rules disagree.
+const clashTip = (leansMatch) => leansMatch
+  ? 'The AI is confident this is your shirt, but the fixed rules were not. The verdict stays rule-based — worth a closer look.'
+  : 'The fixed rules lean towards a match, but the AI is not confident. The verdict stays rule-based — worth a closer look.'
+const photoAiTip = (c) => (photoDisagrees(c) ? clashTip(aiDirNum(AI_CONF[c.modelConfidence] || 0) > 0) : AI_TIP)
+const gameAiTip = (g) => (gameDisagrees(g) ? clashTip(aiDirNum(aiGameNum(g)) > 0) : AI_TIP)
 // Whether a photo has any close-up pairs to show beside it (located matching details, or matched pattern landmarks).
 const hasCloseups = (c) => c.findings.some((f) => !f.rejected && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3 && f.matchBox && f.refBox && f.refImageId)
   || !!((c.landmarkRegions?.length) && run.value?.shirtLandmarks)

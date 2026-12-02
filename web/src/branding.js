@@ -375,16 +375,33 @@ export function applyAppTheme(primary, secondary = null) {
 
 // The colours of the company the user is working in, as saved (the company page previews unsaved ones on top).
 let savedTheme = { primary: null, secondary: null }
-/** Loads the company's colours and themes the app with them. */
+// The last company's brand is remembered so the public sign-in page can show it too.
+const BRAND_KEY = 'wp_brand'
+function persistBrand(t) {
+  try {
+    if (isColour(t.primary) || isColour(t.secondary)) localStorage.setItem(BRAND_KEY, JSON.stringify({ primary: t.primary ?? null, secondary: t.secondary ?? null }))
+    else localStorage.removeItem(BRAND_KEY)
+  } catch { /* storage may be unavailable */ }
+}
+/** The remembered brand from the last company worked in, or null. */
+export function readPersistedBrand() {
+  try { const s = localStorage.getItem(BRAND_KEY); return s ? JSON.parse(s) : null } catch { return null }
+}
+/** Loads the company's colours and themes the app with them; with no company, shows the last remembered brand. */
 export async function loadAppTheme(companyId) {
   savedTheme = { primary: null, secondary: null }
   if (companyId) {
     try {
       const c = await loadCompany(companyId)
       savedTheme = { primary: c.primaryColor, secondary: c.secondaryColor }
+      persistBrand(savedTheme)
     } catch { /* keep Wornsight's colours */ }
+    applyAppTheme(savedTheme.primary, savedTheme.secondary)
+  } else {
+    // The sign-in page (not in a company yet): brand it with the last company worked in, if any.
+    const b = readPersistedBrand()
+    applyAppTheme(b?.primary ?? null, b?.secondary ?? null)
   }
-  applyAppTheme(savedTheme.primary, savedTheme.secondary)
 }
 /** Puts back the saved colours after a preview. */
 export const restoreAppTheme = () => applyAppTheme(savedTheme.primary, savedTheme.secondary)
