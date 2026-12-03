@@ -42,6 +42,15 @@ records:
   scores low; a detail unique to your shirt (the number sits 3mm left of centre) scores high.
 - **Where to look for it** and the best angle to see it.
 
+The AI zooms over every part of each reference photo before writing anything, and aims for
+**12 to 30 details**, favouring permanent ones. Because most match photos are taken from the front,
+it must include at least **6 distinctive details you can check from the front**. The best of these
+describe exactly where the faint woven pattern in the fabric falls against the sponsor's letters,
+the maker's logo and the badge. That placement is effectively random for each shirt, so it works
+like a fingerprint. It also records every crease, snag, mark or stain, notes whether the shirt is
+short- or long-sleeved, and marks the badge, logo and sponsor so later photos can be lined up
+against them. Finally, it suggests extra reference photos that would make matching more reliable.
+
 This only happens once per shirt. If you run several reports on the same shirt, the fingerprint
 is reused.
 
@@ -70,6 +79,13 @@ question: *is there anyone here wearing the target team's kit and number?*
   photo is **long-sleeved** and yours is short-sleeved. That can't be the same shirt, so there's
   no point comparing it.
 
+For each photo the AI lists up to 6 players worth checking. For each one it says whether the kit
+matches your reference photos (yes, possibly or no), whether the number or name matches (yes, no or
+can't be read), and how long the sleeves are. It also boxes the shirt, badge, logo and sponsor, and
+notes anything that helps identify the game: the opposition's kit, the scoreboard, advertising
+boards, the weather, and whether the kit is clean (early) or muddy (late). A number that's only
+partly visible counts as "can't be read", never "no", so a real sighting isn't thrown away.
+
 The photos kept for a closer look are called **candidates**. Identical copies of the same photo
 are only scanned once.
 
@@ -90,12 +106,21 @@ To give it the best possible view, the app:
   exactly that spot. This is what lets it compare "like with like".
 - Shows a **pattern-enhanced** copy of fiddly areas, where the woven tonal pattern is amplified
   so faint fabric lines become visible.
+- Shows **paired close-ups** of the same three areas (around the logo, the badge and above the
+  sponsor) on both shirts, so the pattern's placement can be compared directly.
 
-For each detail it reports one of three results, plus how sure it is (**Low / Medium / High**):
+The AI first checks the sleeve length on both shirts. It then gives one finding for **every**
+numbered detail: one of three results, plus how sure it is (**Low / Medium / High**):
 
 - **Consistent** — this detail matches your shirt.
 - **Inconsistent** — this detail is different.
 - **Not visible** — couldn't be seen in this photo.
+
+It only says Consistent if it actually saw the *specific* detail. "That area looks like the same
+kit" isn't enough and counts as Not visible. Each finding comes with a sentence saying what it saw
+and a box showing where on the photo it looked, so a person can check it. The AI also notes any
+new marks (fresh mud, grass stains, tears) that help link photos from the same game, and writes a
+short plain-English summary of the photo.
 
 Importantly, the AI does **not** decide the verdict. It only reports what it sees, detail by
 detail. The verdict comes next, from fixed rules.
@@ -167,14 +192,28 @@ score = 100 × support ÷ (support + contradiction + 4)
 
 The "+4" means a couple of weak agreements can never score highly on their own.
 
-**The verdict**
+**The verdict, checked in this order**
 
-- **Not a match** — the sighting couldn't be confirmed, the sleeve lengths differ, a distinctive
-  permanent detail clearly mismatches, or contradiction outweighs support.
+- **Not a match** — the sighting couldn't be confirmed, the sleeve lengths differ, a permanent
+  detail of distinctiveness 4 or 5 clearly mismatches (medium or high certainty), or contradiction
+  outweighs support.
 - **Match** — score ≥ 75, at least **3** distinctive permanent details agree across different areas
   (with 2+ at high certainty), and nothing distinctive is left unresolved.
 - **Probable match** — score ≥ 50 and at least **2** distinctive permanent details agree.
 - **Inconclusive** — anything else (usually too little was visible to decide).
+
+Here "distinctive permanent details agree" means permanent details of distinctiveness 3 or more,
+matched with medium or high certainty. A low-certainty match still adds a little to the score but
+never counts towards the verdict.
+
+**A worked example**
+
+- Three permanent details, each distinctiveness 4, all matched with high certainty in different
+  areas of the shirt. Each adds 4 to support, so support is 12 and the score is
+  100 × 12 ÷ 16 = **75**. That's a **Match**.
+- With only two of those details, the score is 100 × 8 ÷ 12 = 67. That's a **Probable match**.
+- Add one clear (medium-certainty) mismatch on a permanent detail of distinctiveness 4 and the
+  photo is **Not a match**, however much else agrees.
 
 When a whole game is scored, the same formula runs on the pooled details from all its photos.
 
@@ -188,7 +227,8 @@ all the photos from a game and scores them as a group:
 - Different photos contribute different details — one shows the number placement, another the
   pattern by the badge; together they prove more than either alone.
 - The **same** detail seen in several photos is still one physical detail, so it's counted once —
-  but seeing it repeatedly makes it more certain.
+  but seeing it repeatedly makes it more certain. Two medium-certainty sightings count as high,
+  and two low-certainty sightings count as medium.
 - **Burst shots** (near-identical frames of the same moment) count as a single look.
 - Photos that clearly *don't* match — or that a human reviewer rejected — are **set aside**, not
   blended in. (Players sometimes swap shirts at half-time, so mixing in a different shirt would
@@ -207,6 +247,30 @@ stronger.
 
 The AI only writes the **wording**. Every verdict and score in the report is the fixed-rule one
 from the steps above — the write-up can't overrule the evidence.
+
+---
+
+## What the AI does — and what it doesn't
+
+The AI (Claude, made by Anthropic) is used at five points. Its job is always to **look and
+describe**. It has a zoom tool so it can inspect any part of a photo at full resolution.
+
+| Stage | What the AI does |
+|---|---|
+| **Fingerprint** | Studies your reference photos and writes the list of identifying details, with their ratings and locations. |
+| **Scan** | Looks at each library photo and lists the players who might be wearing your shirt. |
+| **Pre-screen** (economy mode only) | Takes a quick look at the pattern around the logo, badge and sponsor, to drop clear non-matches. |
+| **Compare** | Checks the shirt in each candidate photo against your fingerprint, one detail at a time. |
+| **Report** | Writes the plain-English wording of the report. |
+
+Everything else is done by **fixed rules in the app**, not by the AI:
+
+- enhancing and cropping the photos, and lining the shirts up
+- predicting where each detail should appear on the shirt in the photo
+- ruling out sleeve-length mismatches
+- skipping duplicate photos and near-identical burst shots
+- every weight, score and verdict, and combining photos per game
+- reusing past results and keeping to the cost cap
 
 ---
 
@@ -243,12 +307,48 @@ Everything you change is saved automatically and never alters the original AI fi
 - **Reuse:** if you've checked the same photos for this shirt before, those results are reused at
   no extra cost. (If the scoring rules have improved since, old results are re-scored with the
   new rules automatically.)
-- **Economy mode:** a cheaper, slower path that uses smaller AI models and a quick "pre-screen"
-  to drop unlikely candidates before the full comparison.
+- **Economy mode:** a cheaper, slower path for large photo libraries. See below.
 - **Cost cap:** you can set a spending limit. If a run reaches it, it stops cleanly, tells you
   what was left unchecked, and can be resumed later — finished work is reused.
 - **Resumable:** if the process is interrupted, it picks up where it left off rather than starting
   over.
+
+---
+
+## Standard vs economy mode
+
+Economy mode makes the cheap early stages cheaper and adds a quick filter before the expensive
+comparison. The fingerprint, the detailed comparison, the scoring rules and the report are the same
+in both modes.
+
+| | Standard | Economy |
+|---|---|---|
+| **Scanning the library** | The most capable AI model (Claude Opus) | A much smaller, cheaper model (Claude Haiku). Libraries of 100+ photos are sent as a discounted batch, which can take minutes to hours. |
+| **When comparing starts** | As soon as each candidate is found, alongside the scan | Only once every photo has been scanned |
+| **Pre-screen** | None | A mid-size model (Claude Sonnet) checks the pattern around the logo, badge and sponsor, and drops candidates that are clearly a different shirt |
+| **Detailed comparison** | Claude Opus, for every candidate | Claude Opus, for candidates that pass the pre-screen |
+| **Lined-up close-ups of each detail** | Yes | No |
+| **Fingerprint, scoring, report** | Same | Same |
+
+Most of the saving comes from the smaller scanning model, which costs a small fraction of the
+largest model.
+
+**What economy mode gives up**
+
+- **Lined-up close-ups.** The small scanning model doesn't mark the badge, logo and sponsor
+  accurately enough to line the shirts up, so those marks are discarded. Without them the app can't
+  show "this is where detail #7 should be" side by side; the AI has to find each detail itself.
+- **Pre-screen mistakes.** If the pre-screen wrongly rules a photo out, that photo never gets the
+  detailed comparison, so a real match could be missed. It's told to keep a photo whenever it's
+  unsure, and the report shows how many were ruled out.
+- **A less careful first pass.** The smaller model may misread a distant number or kit more often,
+  so some real candidates may never be found.
+- **Speed.** Large libraries can take hours, and nothing is compared until the whole scan is done.
+
+Economy results are kept separate from standard ones, so a later standard run won't reuse them.
+
+**Which to use:** economy mode for searching a large library cheaply; standard mode when accuracy
+matters most, or when the library is small enough that the cost doesn't matter.
 
 ---
 

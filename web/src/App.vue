@@ -16,7 +16,8 @@
           <q-route-tab to="/" icon="checkroom" label="Shirts" exact />
           <q-route-tab to="/libraries" icon="photo_library" label="Photo Libraries" />
           <q-route-tab to="/runs" icon="description" label="Reports" />
-          <q-route-tab to="/accuracy" icon="fact_check" label="Accuracy" />
+          <!-- Accuracy is hidden from the menu for now; the page is still reachable at /accuracy -->
+          <!-- <q-route-tab to="/accuracy" icon="fact_check" label="Accuracy" /> -->
         </q-tabs>
         <!-- The company you're working in: shirts, libraries and reports are the company's -->
         <q-btn flat dense no-caps class="q-ml-md wp-account-btn" color="white" :aria-label="`Account menu for ${auth.user.displayName || auth.user.email}`">
