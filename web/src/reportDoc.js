@@ -1,10 +1,10 @@
 // Shared logic for the report builder's final documents: what goes on each photo, the checks a report and
 // certificate must pass before they can be generated, and the shirt photo used on the certificate.
 // The company's brand and templates (wording, colours, what's shown) come from branding.js.
-import { toPoints, api, imageDataUrl, splitWords, featureNo } from './lib.js'
+import { toPoints, api, imageDataUrl, splitWords, featureNo, eventGame } from './lib.js'
 import { mergeCircles } from './circles.js'
 import { auth } from './auth.js'
-import { blankBranding, normalizeBranding, brandFromCompany, loadCompany, fill, reportDefaults, certificateDefaults } from './branding.js'
+import { blankBranding, normalizeBranding, brandFromCompany, loadCompany, fill, reportDefaults, certificateDefaults, syncCompanyLogo } from './branding.js'
 
 export { imageDataUrl }
 export const on = (list) => (list || []).filter((i) => i.include)
@@ -20,7 +20,7 @@ export const certificateNumber = (run, br) => `${br?.certificate?.numberPrefix ?
 /** Words a template can use: {company}, {reportRef}... */
 export const templateContext = (run, b) => ({
   company: b?.branding?.name || '', shirt: b?.title || run?.shirt?.title || '', reportRef: reportRef(run, b),
-  certificateNumber: b?.certificate?.number || '', date: new Date().toLocaleDateString('en-GB', { dateStyle: 'long' }),
+  certificateNumber: b?.certificate?.number || '', website: b?.branding?.website || '', date: new Date().toLocaleDateString('en-GB', { dateStyle: 'long' }),
 })
 
 export function newCertificate(run, br = null) {
@@ -123,10 +123,57 @@ export async function loadBuilder(run, profile = null, company = null) {
   // Reports saved before branding existed pick up the company's brand once; older brands are brought up to date.
   else if (!b.branding) await applyCompanyBranding(b, run, company)
   else b.branding = normalizeBranding(b.branding)
+  // The logo always follows the company's Logo & Colours, unless one was picked for this report only.
+  await syncCompanyLogo(b.branding, company)
   if (b.signature && b.signature.savedId === undefined) b.signature.savedId = null
   // Reports saved before the shirt section existed get it too.
   if (!b.shirtSection) b.shirtSection = { include: true, photoIds: null }
+  if (!Array.isArray(b.excludedGames)) b.excludedGames = []
+  refreshScores(b, run)
   return { b, isNew: !saved }
+}
+
+// Each photo's verdict and score as they are now. They were copied in when the builder was first made, so without
+// this a detail removed on the evidence page (which rescores the photo) never showed in the builder or the report.
+export function refreshScores(b, run) {
+  const byId = Object.fromEntries((run?.comparisons || []).map((c) => [c.id, c]))
+  for (const p of b.photos || []) {
+    const c = byId[p.comparisonId]
+    if (c) { p.verdict = c.verdict; p.score = c.score }
+  }
+}
+
+// After the report is rewritten, the builder's AI-written text (headline, short answer, where worn, worth knowing,
+// next steps) is replaced with the new wording, so e.g. a game excluded before the rewrite no longer appears.
+// Anything the user wrote or edited themselves is kept, after the new items. `oldHeadline` is the headline before
+// the rewrite: the builder's headline is only replaced if the user hadn't changed it.
+const edited = (it) => !!it.original && ((it.title ?? '') !== (it.original.title ?? '') || (it.text ?? '') !== (it.original.text ?? ''))
+export function refreshFromReport(b, run, oldHeadline) {
+  const fresh = builderFromReport(run)
+  if (!b.headline || b.headline === oldHeadline) b.headline = fresh.headline
+  for (const section of ['summary', 'events', 'caveats', 'nextSteps']) {
+    b[section] = [...fresh[section], ...(b[section] || []).filter(edited)]
+  }
+}
+
+// ---- Games left out of the report entirely ----
+// The examiner can exclude a whole game on the evidence page. It then drops out of the summary at the top of the
+// evidence page, the report builder and the final report: its "where worn" entry and all its photos.
+export const isGameExcluded = (b, game) => !!game && (b?.excludedGames || []).includes(game)
+const photoGame = (run, p) => (run?.comparisons || []).find((c) => c.id === p.comparisonId)?.image.event ?? null
+export const photoExcluded = (b, run, p) => isGameExcluded(b, photoGame(run, p))
+export const eventExcluded = (b, run, e) => isGameExcluded(b, eventGame(run, e))
+
+/** Excludes a game from the report, or brings it back (its strong photos and its entry ticked again). */
+export function setGameExcluded(b, run, game, excluded) {
+  const rest = (b.excludedGames || []).filter((g) => g !== game)
+  b.excludedGames = excluded ? [...rest, game] : rest
+  for (const p of b.photos || []) {
+    if (photoGame(run, p) === game) p.include = !excluded && (p.verdict === 'Match' || p.verdict === 'ProbableMatch')
+  }
+  for (const e of b.events || []) {
+    if (eventGame(run, e) === game) e.include = !excluded
+  }
 }
 
 export async function saveBuilder(runId, b) {

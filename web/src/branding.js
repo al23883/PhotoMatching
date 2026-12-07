@@ -137,6 +137,8 @@ export const blankBranding = () => ({
   companyId: null, name: '', legalName: '', tagline: '', registrationNumber: '',
   email: '', phone: '', website: '', address: '',
   primary: '', secondary: '', logo: '',
+  logoVersion: null,  // which version of the company's logo `logo` is
+  customLogo: false,  // true when this report's logo was picked (or removed) for this report only
   report: reportDefaults(), certificate: certificateDefaults(),
   stamp: '', // which version of the company's branding this copy is (see brandStamp)
 })
@@ -176,9 +178,23 @@ export async function brandFromCompany(company) {
     stamp: brandStamp(company),
   })
   if (company.hasLogo) {
-    try { br.logo = await imageDataUrl(`/api/companies/${company.id}/logo?v=${company.logoVersion || ''}`) } catch { /* no logo then */ }
+    try { br.logo = await imageDataUrl(`/api/companies/${company.id}/logo?v=${company.logoVersion || ''}`); br.logoVersion = company.logoVersion ?? null } catch { /* no logo then */ }
   }
   return br
+}
+
+/**
+ * Keeps a report's logo the company's current one (from Logo & Colours), unless a logo was picked for this report
+ * only. Only the logo follows the company: colours and templates still change only on "Reload From Company".
+ */
+export async function syncCompanyLogo(br, company) {
+  if (!br || !company || br.customLogo) return
+  if (!company.hasLogo) { br.logo = ''; br.logoVersion = null; return }
+  if (br.logo && br.logoVersion === (company.logoVersion ?? null)) return
+  try {
+    br.logo = await imageDataUrl(`/api/companies/${company.id}/logo?v=${company.logoVersion || ''}`)
+    br.logoVersion = company.logoVersion ?? null
+  } catch { /* keep the logo it has */ }
 }
 
 /** Contact lines for the documents, in order, leaving out anything blank. */

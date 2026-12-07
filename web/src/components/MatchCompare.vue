@@ -28,7 +28,7 @@
           <div class="row items-center">
             <div class="wp-compare-label">Your Reference Photo</div>
             <q-space />
-            <q-btn-toggle v-if="referenceImages.length > 1" v-model="refId" dense unelevated no-caps size="sm"
+            <q-btn-toggle v-if="refOptions.length > 1" v-model="refId" dense unelevated no-caps size="sm"
                           toggle-color="primary" color="white" text-color="black"
                           :options="refOptions" />
           </div>
@@ -37,6 +37,10 @@
               <BoxOverlay :key="refId" :src="`/api/shirt-images/${refId}/file`" :boxes="refBoxes" :dimmed="selected !== null" @select="toggle"
                           @load="refPane?.focusOn(refFocus)" />
             </ZoomPane>
+            <div v-else-if="referenceImages.length" class="text-grey-5 q-pa-lg">
+              None of these features has been located on your reference photos, so there is nothing to circle on your
+              shirt. Re-analyse the shirt on its shirt page, then run it again.
+            </div>
             <div v-else class="text-grey-5 q-pa-lg">No reference photos.</div>
           </div>
           <div class="text-caption text-grey-5 q-mt-xs no-print">Scroll to zoom, drag to move, double-click to zoom in or out.</div>
@@ -97,20 +101,19 @@ const located = computed(() => visible.value.filter((f) => f.matchBox || f.refBo
 // Comparable = located on both photos, so it can be shown side by side. Others are listed last, very faint.
 const comparable = (f) => !!(f.matchBox && f.refBox && f.refImageId)
 
-// Reference photos with nothing to compare against this match photo (no feature located on both) are shown very
-// faint; numbering same-view photos (Front 1, Front 2...) tells them apart.
+// Only your reference photos that have something circled against this match photo (a feature located on both)
+// are offered; photos with nothing to compare are left out. Numbering same-view photos (Front 1, Front 2...)
+// tells them apart, numbered across all your photos so the names match the shirt page.
+const onBoth = (id) => visible.value.filter((f) => comparable(f) && f.refImageId === id).length
 const refOptions = computed(() => {
   const counts = {}
   return props.referenceImages.map((r) => {
     const n = (counts[r.view] = (counts[r.view] ?? 0) + 1)
     const total = props.referenceImages.filter((x) => x.view === r.view).length
-    const useful = visible.value.some((f) => comparable(f) && f.refImageId === r.id)
-    return {
-      label: total > 1 ? `${viewLabel(r.view)} ${n}` : viewLabel(r.view), value: r.id, icon: 'photo_camera',
-      class: useful ? '' : 'wp-ref-faint',
-      title: useful ? 'Has features to compare' : 'Nothing to compare on this photo',
-    }
-  }).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
+    const label = total > 1 ? `${viewLabel(r.view)} ${n}` : viewLabel(r.view)
+    return { label, value: r.id, icon: 'photo_camera', title: `${onBoth(r.id)} matching feature(s) circled` }
+  }).filter((o) => onBoth(o.value) > 0)
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
 })
 const ordered = computed(() => [...visible.value.filter(comparable), ...visible.value.filter((f) => !comparable(f))])
 const tone = (r) => (r === 'Consistent' ? 'match' : 'mismatch')
@@ -143,7 +146,8 @@ function toggle(id) {
 // On open: start on the requested feature, else the strongest located agreement.
 watch(() => props.comparison, (c) => {
   if (!c) return
-  refId.value = props.referenceImages[0]?.id ?? null
+  // Start on the reference photo holding the most features located on both photos; none if no photo has any.
+  refId.value = [...props.referenceImages].sort((a, b) => onBoth(b.id) - onBoth(a.id)).find((r) => onBoth(r.id) > 0)?.id ?? null
   const start = props.initialFeature
     ?? located.value.find((f) => f.result === 'Consistent' && f.matchBox && f.refBox)?.shirtFeatureId
     ?? located.value[0]?.shirtFeatureId ?? null
@@ -188,11 +192,6 @@ watch(() => props.comparison, (c) => {
     background: var(--wp-surface-2)
   &.active
     background: var(--wp-tint)
-// A reference photo with nothing to compare against this match photo.
-.wp-ref-faint
-  opacity: 0.22
-  &:hover, &.q-btn--active, &[aria-pressed="true"]
-    opacity: 0.6
 // Not located on both photos: nothing to compare side by side, so it recedes.
 .wp-compare-row--faint
   opacity: 0.22

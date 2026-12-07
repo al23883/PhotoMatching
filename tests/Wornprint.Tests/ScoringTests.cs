@@ -199,22 +199,32 @@ public class ScoringTests
     }
 
     [Fact]
-    public void Scan_drops_players_whose_sleeve_differs_from_the_shirt()
+    public void Scan_does_not_drop_a_long_reading_for_a_short_sleeved_shirt()
     {
+        // A matching base layer easily reads as a long sleeve at scan resolution, so "Long" against a short-sleeved
+        // target goes on to the detailed comparison instead of being ruled out.
         var ctx = new MatchContext("", "", "", "", "", "");
         var scan = new ScanResult("Good", ctx,
         [
-            new("left", "red home", "14", "HENRY", "Front", 5, "Yes", "Yes", SleeveLength: "Long"),
+            new("left", "red home", "", "", "Front", 5, "Yes", "NotVisible", SleeveLength: "Long"),
             new("centre", "red home", "", "", "Front", 4, "Yes", "NotVisible", SleeveLength: "ShortWithBaseLayer"),
-            new("right", "red home", "", "", "Front", 4, "Possibly", "NotVisible", SleeveLength: "Unknown"),
+            new("right", "red home", "", "", "Front", 3, "Possibly", "NotVisible", SleeveLength: "Unknown"),
         ]);
         var rows = InvestigationRunner.ToSightings(1, new SourceImage { Id = 7 }, scan, shirtSleeve: "Short");
-        Assert.False(rows.Single(r => r.PositionInFrame == "left").IsCandidate);
-        Assert.True(rows.Single(r => r.PositionInFrame == "centre").IsCandidate);
-        Assert.True(rows.Single(r => r.PositionInFrame == "right").IsCandidate);
-        Assert.Equal("ShortWithBaseLayer", rows.Single(r => r.PositionInFrame == "centre").SleeveLength);
-        Assert.Equal(1, InvestigationRunner.SleeveRuledOut(rows, "Short"));
+        Assert.All(rows, r => Assert.True(r.IsCandidate));
+        Assert.Equal("Long", rows.Single(r => r.PositionInFrame == "left").SleeveLength);
+        Assert.Equal(0, InvestigationRunner.SleeveRuledOut(rows, "Short"));
     }
+
+    [Theory]
+    [InlineData("Short", "Long", false)]
+    [InlineData("Long", "Short", true)]
+    [InlineData("Long", "ShortWithBaseLayer", true)]
+    [InlineData("Short", "ShortWithBaseLayer", false)]
+    [InlineData("Long", "Unknown", false)]
+    [InlineData(null, "Long", false)]
+    public void Scan_rules_out_only_on_a_reliable_sleeve_reading(string? shirt, string? observed, bool rulesOut) =>
+        Assert.Equal(rulesOut, Sleeves.ScanRulesOut(shirt, observed));
 
     [Fact]
     public void Scan_drops_short_sleeves_with_a_base_layer_for_a_long_sleeved_shirt()
@@ -308,6 +318,17 @@ public class ScoringTests
         Assert.Equal(0, withCmp.Comparison.Id);
         Assert.Equal(0, withCmp.Comparison.Findings.Single().Id);
         Assert.Null(InvestigationRunner.CloneSighting(old, 2, 12, withComparison: false).Comparison);
+    }
+
+    [Fact]
+    public void Excluded_games_are_read_from_the_report_builder()
+    {
+        Assert.Equal(["Wolves (2026-11-01)", "Spurs"],
+            InvestigationRunner.ExcludedGames("""{"version":1,"excludedGames":["Wolves (2026-11-01)","Spurs",""]}"""));
+        Assert.Empty(InvestigationRunner.ExcludedGames(null));
+        Assert.Empty(InvestigationRunner.ExcludedGames("""{"version":1}"""));      // older builder: nothing excluded
+        Assert.Empty(InvestigationRunner.ExcludedGames("null"));                   // no builder saved
+        Assert.Empty(InvestigationRunner.ExcludedGames("not json"));
     }
 
     [Fact]

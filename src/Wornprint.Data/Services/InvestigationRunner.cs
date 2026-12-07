@@ -395,7 +395,7 @@ public class InvestigationRunner(
         // Candidates: anyone whose number/name visibly matches always goes forward, whatever the scan thought of the
         // kit - the detailed comparison is the place to rule them out, with reasons. Otherwise up to three players in
         // a plausible kit with an unreadable number (e.g. front-on shots) go forward.
-        var eligible = rows.Where(r => !Sleeves.Mismatch(shirtSleeve, r.SleeveLength)).ToList();
+        var eligible = rows.Where(r => !Sleeves.ScanRulesOut(shirtSleeve, r.SleeveLength)).ToList();
         var identified = eligible.Where(r => r.IdentityMatchesTarget == "Yes" && r.Visibility >= 2).ToList();
         var plausible = eligible.Where(r => r.KitMatchesTarget != "No" && r.IdentityMatchesTarget != "No" && r.Visibility >= 2).ToList();
         // A player the scan thinks is in the target kit outranks a "possibly", whatever the visibility: the three
@@ -407,7 +407,7 @@ public class InvestigationRunner(
     }
 
     internal static int SleeveRuledOut(IEnumerable<Sighting> rows, string? shirtSleeve) =>
-        rows.Count(r => Sleeves.Mismatch(shirtSleeve, r.SleeveLength) && r.Visibility >= 2 && r.IdentityMatchesTarget != "No"
+        rows.Count(r => Sleeves.ScanRulesOut(shirtSleeve, r.SleeveLength) && r.Visibility >= 2 && r.IdentityMatchesTarget != "No"
             && (r.IdentityMatchesTarget == "Yes" || r.KitMatchesTarget != "No"));
 
     // ---- Stage 4 ------------------------------------------------------------------------------
@@ -656,9 +656,17 @@ public class InvestigationRunner(
             .Include(c => c.Findings).ThenInclude(f => f.ShirtFeature)
             .Where(c => c.Sighting!.RunId == run.Id).AsNoTracking().ToListAsync(ct);
 
+        // Games the examiner excluded on the evidence page (saved with the report builder) are left out entirely,
+        // so a rewritten report never mentions them.
+        var excluded = ExcludedGames(run.ReportBuilderJson);
+        var droppedGames = comparisons.Select(c => EventLabel(c.Sighting!.SourceImage!)).Where(excluded.Contains).Distinct().Count();
+        comparisons = comparisons.Where(c => !excluded.Contains(EventLabel(c.Sighting!.SourceImage!))).ToList();
+
         var sb = new StringBuilder();
         sb.AppendLine(FingerprintService.DescribeShirt(shirt));
         sb.AppendLine($"Photos scanned: {run.TotalImages}. Candidate sightings compared: {comparisons.Count}.");
+        if (droppedGames > 0)
+            sb.AppendLine($"The examiner has excluded {droppedGames} game(s) from this report. They are not listed below: do not mention them.");
         if (run.SleeveExcluded > 0)
             sb.AppendLine($"Players in the target kit ruled out before comparing because their shirt's sleeve length differs from the target shirt's: {run.SleeveExcluded}.");
         sb.AppendLine();
@@ -693,6 +701,23 @@ public class InvestigationRunner(
             [VisionPart.FromText(sb.ToString())], Schemas.Report, Opts.ReportEffort, ct);
         run.InputTokens += result.InputTokens; run.OutputTokens += result.OutputTokens; run.CostUsd += result.CostUsd;
         run.ReportJson = JsonSerializer.Serialize(result.Value);
+    }
+
+    /// <summary>The games (event labels) the examiner excluded, from the report builder's saved JSON.</summary>
+    public static HashSet<string> ExcludedGames(string? builderJson)
+    {
+        var set = new HashSet<string>();
+        if (string.IsNullOrWhiteSpace(builderJson)) return set;
+        try
+        {
+            using var doc = JsonDocument.Parse(builderJson);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("excludedGames", out var games) && games.ValueKind == JsonValueKind.Array)
+                foreach (var g in games.EnumerateArray())
+                    if (g.ValueKind == JsonValueKind.String && g.GetString() is { Length: > 0 } s) set.Add(s);
+        }
+        catch (JsonException) { /* unreadable builder data: nothing excluded */ }
+        return set;
     }
 
     // ---- Economy mode ---------------------------------------------------------------------------------

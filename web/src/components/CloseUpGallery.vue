@@ -88,15 +88,21 @@ function expand(b, m) {
   return [x, y, r - x, btm - y]
 }
 
-// Matching features whose centre falls inside this close-up, re-expressed in the close-up's own coordinates.
+const centreIn = (box, [rx, ry, rw, rh]) =>
+  !!box && box[0] + box[2] / 2 > rx && box[0] + box[2] / 2 < rx + rw && box[1] + box[3] / 2 > ry && box[1] + box[3] / 2 < ry + rh
+
+// Matching features circled in a close-up pair, re-expressed in that picture's own coordinates.
+// A feature is circled only when it sits inside the close-up on BOTH pictures: the match photo, and the reference
+// photo this pair shows. With several reference photos, a feature found on a different reference photo would
+// otherwise be circled on the match photo with no partner on yours.
 // A close-up made for one feature circles just that feature; neighbouring details would only add more rings on
 // the same small area. Elsewhere, details on the same spot share one ring.
-function circlesIn(region, side, refImageId, onlyFeature = null) {
-  const [rx, ry, rw, rh] = region
+function circlesIn(p, side) {
+  const [rx, ry, rw, rh] = side === 'match' ? p.matchBox : p.refBox
   return mergeCircles(matches.value
-    .filter((f) => onlyFeature === null || onlyFeature === undefined || f.shirtFeatureId === onlyFeature)
-    .map((f) => ({ f, box: side === 'match' ? f.matchBox : (f.refImageId === refImageId ? f.refBox : null) }))
-    .filter(({ box }) => box && box[0] + box[2] / 2 > rx && box[0] + box[2] / 2 < rx + rw && box[1] + box[3] / 2 > ry && box[1] + box[3] / 2 < ry + rh)
+    .filter((f) => p.featureId === null || p.featureId === undefined || f.shirtFeatureId === p.featureId)
+    .filter((f) => f.refImageId === p.refImageId && centreIn(f.refBox, p.refBox) && centreIn(f.matchBox, p.matchBox))
+    .map((f) => ({ f, box: side === 'match' ? f.matchBox : f.refBox }))
     .map(({ f, box }) => ({
       key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), tone: 'match', shape: 'circle',
       box: [(box[0] - rx) / rw * 1000, (box[1] - ry) / rh * 1000, box[2] / rw * 1000, box[3] / rh * 1000],
@@ -107,7 +113,7 @@ function circlesIn(region, side, refImageId, onlyFeature = null) {
 // The rings on one picture of a pair. In the report there is never more than one: the detail the close-up is for.
 function ringsFor(p, side) {
   if (props.report && !p.featureId) return []
-  const rings = side === 'ref' ? circlesIn(p.refBox, 'ref', p.refImageId, p.featureId) : circlesIn(p.matchBox, 'match', null, p.featureId)
+  const rings = circlesIn(p, side)
   return props.report ? rings.slice(0, 1) : rings
 }
 

@@ -120,7 +120,17 @@
               <div v-for="(p, i) in photos" :key="i" class="wp-newphoto">
                 <img :src="p.url" style="cursor: pointer" @click="cropIndex = i" />
                 <q-btn round dense flat size="xs" icon="crop" class="wp-newphoto-crop" @click="cropIndex = i"><q-tooltip>Crop</q-tooltip></q-btn>
-                <span class="wp-newphoto-view">{{ viewLabel(p.view) }}</span>
+                <button type="button" class="wp-newphoto-view wp-newphoto-view--pick">
+                  <span class="ellipsis">{{ viewLabel(p.view) }}</span><q-icon name="arrow_drop_down" size="14px" />
+                  <q-tooltip>Change view</q-tooltip>
+                  <q-menu anchor="bottom left" self="top left">
+                    <q-list dense style="min-width: 160px">
+                      <q-item v-for="v in views" :key="v" clickable v-close-popup :active="p.view === v" active-class="text-primary" @click="p.view = v">
+                        <q-item-section>{{ viewLabel(v) }}</q-item-section>
+                      </q-item>
+                    </q-list>
+                  </q-menu>
+                </button>
                 <q-btn round dense flat size="xs" icon="close" class="wp-newphoto-x" @click="removePhoto(i)" />
               </div>
             </div>

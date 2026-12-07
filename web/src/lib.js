@@ -154,8 +154,12 @@ export const verdictColor = (v) => ({ Match: 'primary', ProbableMatch: 'positive
 export const verdictLabel = (v) => ({ Match: 'Match', ProbableMatch: 'Probable match', Inconclusive: 'Inconclusive', NotMatch: 'Not a match' }[v] || v)
 export const resultColor = (r) => ({ Consistent: 'positive', Inconsistent: 'negative', NotVisible: 'grey-6' }[r] || 'grey')
 export const confidenceColor = (c) => ({ Confirmed: 'primary', Strong: 'positive', Moderate: 'teal-7', Weak: 'grey-7', Excluded: 'negative' }[c] || 'grey')
+/** The game (as named in run.games) a report event or builder event item is about, or null. */
+export const eventGame = (run, e) =>
+  e.game ?? (run?.report?.events || []).find((x) => x.eventLabel === (e.original?.title ?? e.title ?? e.eventLabel))?.game ?? null
+
 export function eventResult(run, e) {
-  const name = e.game ?? (run?.report?.events || []).find((x) => x.eventLabel === (e.original?.title ?? e.title ?? e.eventLabel))?.game
+  const name = eventGame(run, e)
   const g = name && (run?.games || []).find((x) => x.game === name)
   return g ? { label: `${verdictLabel(g.verdict)} · ${g.score}`, color: verdictColor(g.verdict), verdict: g.verdict }
     : { label: e.confidence, color: confidenceColor(e.confidence), verdict: null }

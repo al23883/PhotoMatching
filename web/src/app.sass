@@ -242,6 +242,19 @@ body
   padding: 1px 0
   text-transform: uppercase
   letter-spacing: 0.06em
+
+// New Shirt dialog: the view strip doubles as a dropdown to retag the photo
+.wp-newphoto-view--pick
+  display: flex
+  align-items: center
+  justify-content: center
+  gap: 0
+  border: 0
+  font-family: inherit
+  cursor: pointer
+  padding: 1px 0 1px 4px
+  &:hover
+    background: rgba(23, 22, 14, 0.82)
 .wp-newphoto-x
   position: absolute
   top: 2px
@@ -768,6 +781,12 @@ body
   border-radius: 14px
   background: var(--wp-surface)
   border: 1px solid var(--wp-line)
+// A game left out of the report: kept as a faint heading so it can be put back
+.wp-game-head--excluded
+  border-style: dashed
+  .wp-game-name
+    color: var(--wp-muted)
+    text-decoration: line-through
 .wp-game-name
   font-weight: 700
   font-size: 18px

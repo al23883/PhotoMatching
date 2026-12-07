@@ -241,13 +241,19 @@
 
     <template v-for="g in shownGroups" :key="g.game">
       <!-- One game: its combined rating, then its photos -->
-      <div class="wp-game-head">
-        <q-icon name="stadium" size="22px" color="primary" />
+      <div class="wp-game-head" :class="{ 'wp-game-head--excluded': gameOff(g.game) }">
+        <q-icon :name="gameOff(g.game) ? 'block' : 'stadium'" size="22px" :color="gameOff(g.game) ? 'grey-6' : 'primary'" />
         <div style="min-width: 0">
           <div class="wp-game-name">{{ g.game }}</div>
-          <div class="wp-game-meta">{{ g.combined }} photo{{ g.combined === 1 ? '' : 's' }} · {{ g.agreements }} detail{{ g.agreements === 1 ? '' : 's' }} agree<span v-if="g.setAside" class="text-orange-9"> · {{ g.setAside }} set aside</span></div>
+          <div v-if="gameOff(g.game)" class="wp-game-meta">Excluded from the report · {{ g.items.length }} photo{{ g.items.length === 1 ? '' : 's' }} hidden</div>
+          <div v-else class="wp-game-meta">{{ g.combined }} photo{{ g.combined === 1 ? '' : 's' }} · {{ g.agreements }} detail{{ g.agreements === 1 ? '' : 's' }} agree<span v-if="g.setAside" class="text-orange-9"> · {{ g.setAside }} set aside</span></div>
         </div>
-        <div class="wp-game-ring">
+        <q-btn v-if="builder && g.game !== UNKNOWN_GAME" class="no-print q-ml-sm" flat dense no-caps size="sm"
+               :color="gameOff(g.game) ? 'primary' : 'negative'" :icon="gameOff(g.game) ? 'undo' : 'block'"
+               :label="gameOff(g.game) ? 'Include Game' : 'Exclude Game'" @click="excludeGame(g.game, !gameOff(g.game))">
+          <q-tooltip>{{ gameOff(g.game) ? 'Put this game back in the report' : 'Leave this game out of the summary, the report builder and the final report' }}</q-tooltip>
+        </q-btn>
+        <div v-if="!gameOff(g.game)" class="wp-game-ring">
           <span class="wp-pill" :class="toneClass(g.verdict)">{{ g.label }}</span>
           <span class="wp-game-scoreN">{{ g.overall ?? '—' }}<small>/100</small></span>
           <span class="wp-ai-chip" :class="{ 'wp-ai-chip--warn': gameDisagrees(g) }" v-if="aiGameConf(g)"><q-icon name="smart_toy" />{{ gameDisagrees(g) ? 'AI disagrees' : 'AI: ' + aiGameConf(g) }}<q-tooltip max-width="280px">{{ gameAiTip(g) }}</q-tooltip></span>
@@ -257,7 +263,7 @@
         </div>
       </div>
 
-      <q-card v-for="c in g.items" :key="c.id" class="q-mb-md" :id="`img-${c.image.id}`">
+      <q-card v-for="c in (gameOff(g.game) ? [] : g.items)" :key="c.id" class="q-mb-md" :id="`img-${c.image.id}`">
         <q-card-section>
           <!-- Verdict, score and review actions -->
           <div class="wp-ev-head">
@@ -402,7 +408,7 @@ import MatchCompare from '../components/MatchCompare.vue'
 import CloseUpGallery from '../components/CloseUpGallery.vue'
 import { api, verdictColor, verdictLabel, resultColor, confidenceColor, eventResult, splitWords, fmtDate, dialogButtons, toPoints, featureNo, numberFeatures, runFeatureIds } from '../lib.js'
 import PointList from '../components/PointList.vue'
-import { loadBuilder, saveBuilder, groupByGame } from '../reportDoc.js'
+import { loadBuilder, saveBuilder, groupByGame, isGameExcluded, eventExcluded, setGameExcluded, refreshScores, refreshFromReport, UNKNOWN_GAME } from '../reportDoc.js'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -426,7 +432,9 @@ const shirtLine = computed(() => {
 
 // ---- Verdict hero: overall verdict, best game score, counts ----
 const RANK = { Match: 0, ProbableMatch: 1, Inconclusive: 2, NotMatch: 3 }
-const games = computed(() => run.value?.games || [])
+// Games the examiner excluded from the report are left out of the headline verdict, the dial and the counts.
+const gameOff = (game) => isGameExcluded(builder.value, game)
+const games = computed(() => (run.value?.games || []).filter((g) => !gameOff(g.game)))
 const toneClass = (v) => ({ Match: 'wp-pill--match', ProbableMatch: 'wp-pill--probable', Inconclusive: 'wp-pill--inconc', NotMatch: 'wp-pill--notmatch' }[v] || 'wp-pill--inconc')
 // The strongest game (best verdict, then highest score) gives the headline verdict and the dial score.
 const overallGame = computed(() => [...games.value].sort((a, b) => (RANK[a.verdict] ?? 2) - (RANK[b.verdict] ?? 2) || (b.score ?? -1) - (a.score ?? -1))[0] || null)
@@ -578,7 +586,7 @@ const shown = computed(() => (showAll.value ? reportable.value : reportable.valu
 const hiddenCount = computed(() => reportable.value.filter((c) => !strong(c)).length)
 // The photos shown, grouped by game, each game rated from all of its photos.
 const shownGroups = computed(() => groupByGame(shown.value, (c) => c.image.event, run.value))
-const matchEvents = computed(() => (run.value.report?.events ?? []).filter((e) => e.confidence !== 'Excluded' && e.supportingImageIds.length))
+const matchEvents = computed(() => (run.value.report?.events ?? []).filter((e) => e.confidence !== 'Excluded' && e.supportingImageIds.length && !eventExcluded(builder.value, run.value, e)))
 // Only fine details are shown: design-level features (the kit has a sponsor, badge, patch) prove nothing.
 const isDesignLevel = (f) => (f.distinctiveness ?? 0) <= 2
 const visibleFindings = (c) => c.findings.filter((f) => f.result !== 'NotVisible' && !isDesignLevel(f))
@@ -609,6 +617,15 @@ let saveTimer = null
 function queueSave() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => saveBuilder(props.id, builder.value).catch(() => $q.notify({ type: 'negative', message: 'Couldn’t save your report choices' })), 600)
+}
+
+// Leaves a whole game out of the report (or puts it back). Saved with the report choices, so the report builder
+// and the final report follow it.
+function excludeGame(game, excluded) {
+  setGameExcluded(builder.value, run.value, game, excluded)
+  queueSave()
+  $q.notify({ color: 'primary', textColor: 'white', icon: excluded ? 'block' : 'undo',
+    message: excluded ? `${game} excluded from the report.` : `${game} put back in the report.` })
 }
 
 function scrollTo(imageId) {
@@ -644,6 +661,8 @@ async function rejectDetail(c, featureId, rejected) {
   const fc = fresh.comparisons.find((x) => x.id === c.id)
   if (fc) c.findings = fc.findings
   else { const f = c.findings.find((x) => x.shirtFeatureId === featureId); if (f) f.rejected = rejected }
+  // The report builder copies each photo's score: keep it in step with the rescore.
+  if (builder.value) { refreshScores(builder.value, run.value); queueSave() }
   await rescored(c, fresh, `${featureNo(featureId)} ${rejected ? 'removed' : 'restored'}. This photo: ${verdictLabel(r.verdict)} · ${r.score}/100.`)
 }
 // Refreshes the games/report after a review and returns whether this photo's game actually changed. Only notifies when
@@ -670,13 +689,19 @@ function rewriteReport() {
   $q.dialog({
     title: 'Rewrite This Report?',
     message: 'The summary, match notes and next steps are written again in the latest style, from the checks already done. ' +
-      'Nothing is scanned or compared again, so it takes about a minute and costs a few cents. The current wording is replaced.',
+      'Nothing is scanned or compared again, so it takes about a minute and costs a few cents. The current wording is replaced.' +
+      (builder.value?.excludedGames?.length ? ` Games you excluded are left out: ${builder.value.excludedGames.join(', ')}.` : ''),
     ...dialogButtons('Rewrite', 'auto_fix_high'),
   }).onOk(async () => {
     rewriting.value = true
     try {
+      // Save any game just excluded first: the rewrite reads the excluded games from the saved report choices.
+      if (builder.value) { clearTimeout(saveTimer); await saveBuilder(props.id, builder.value) }
+      const oldHeadline = run.value.report?.headline ?? ''
       const { costUsd } = await api.post(`/api/runs/${props.id}/rewrite-report`)
       await load()
+      // The report builder's AI-written text follows the rewrite (your own edits are kept).
+      if (builder.value) { refreshFromReport(builder.value, run.value, oldHeadline); await saveBuilder(props.id, builder.value) }
       $q.notify({ type: 'positive', message: `Report rewritten (cost $${Number(costUsd || 0).toFixed(2)})` })
     } finally { rewriting.value = false }
   })

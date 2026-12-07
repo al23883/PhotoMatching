@@ -89,19 +89,23 @@
         </q-card-section>
       </q-card>
 
-      <q-card v-if="b.events.length" id="sec-events">
+      <q-card v-if="events.length" id="sec-events">
         <q-card-section>
-          <div class="wp-bsec-title"><q-icon name="stadium" />Where Your Shirt Was Worn <span class="wp-bsec-count">{{ count(b.events) }}</span></div>
+          <div class="wp-bsec-title"><q-icon name="stadium" />Where Your Shirt Was Worn <span class="wp-bsec-count">{{ count(events) }}</span></div>
+          <div v-if="b.excludedGames?.length" class="text-caption text-grey-7 q-mb-sm">
+            <q-icon name="block" class="q-mr-xs" />Left out on the evidence page: {{ b.excludedGames.join(', ') }}.
+            <router-link :to="`/runs/${run.id}`">Put a game back</router-link>
+          </div>
           <div v-if="err('events')" class="wp-sec-error"><q-icon name="error_outline" class="q-mr-xs" />{{ err('events') }}</div>
-          <BuilderItem v-for="it in b.events" :key="it.id" :item="it" title-label="Match" text-label="Why we think so">
+          <BuilderItem v-for="it in events" :key="it.id" :item="it" title-label="Match" text-label="Why we think so">
             <template #badge><q-badge :color="eventResult(run, it).color" :label="eventResult(run, it).label" class="q-mr-xs" /></template>
           </BuilderItem>
         </q-card-section>
       </q-card>
 
-      <q-card v-if="b.photos.length" id="sec-photos">
+      <q-card v-if="photos.length" id="sec-photos">
         <q-card-section>
-          <div class="wp-bsec-title"><q-icon name="photo_library" />Photo Evidence <span class="wp-bsec-count">{{ count(b.photos) }}</span></div>
+          <div class="wp-bsec-title"><q-icon name="photo_library" />Photo Evidence <span class="wp-bsec-count">{{ count(photos) }}</span></div>
           <div class="text-caption text-grey-7 q-mb-sm">
             Tick the photos to show in the report, then pick which circled matches appear on each one. Click a thumbnail to see the photo full size.
           </div>
@@ -226,6 +230,17 @@
                 <img v-if="b.branding?.logo" :src="b.branding.logo" alt="Company logo" />
                 <span v-else class="text-caption text-grey-7">No logo</span>
               </div>
+              <!-- A logo for this report only: the company's own logo is left as it is -->
+              <div class="row q-mt-xs" style="gap: 4px">
+                <q-btn flat dense no-caps size="sm" color="primary" icon="upload" :label="b.branding?.logo ? 'Change Logo' : 'Add Logo'" @click="logoInput.click()">
+                  <q-tooltip>Use a different logo on this report only (PNG, JPG or WebP)</q-tooltip>
+                </q-btn>
+                <q-btn v-if="b.branding?.logo" flat dense no-caps size="sm" color="negative" icon="delete" label="Remove Logo" @click="b.branding.logo = ''; b.branding.customLogo = true" />
+                <q-btn v-if="b.branding?.customLogo && runCompany" flat dense no-caps size="sm" icon="undo" label="Use Company Logo"
+                       @click="b.branding.customLogo = false; syncCompanyLogo(b.branding, runCompany)" />
+              </div>
+              <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden
+                     @change="(e) => { useLogoFile(e.target.files[0]); e.target.value = '' }" />
               <div class="row items-center q-mt-xs" style="gap: 6px">
                 <span v-for="c in [b.branding?.primary, b.branding?.secondary].filter(Boolean)" :key="c" class="wp-brand-swatch" :style="{ background: c }" />
                 <span class="text-caption text-grey-6 ellipsis">{{ b.branding?.name || 'No company name' }}</span>
@@ -338,8 +353,9 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
 import { api, viewLabel, verdictColor, verdictLabel, confidenceColor, eventResult, splitWords, dialogButtons, numberFeatures, runFeatureIds } from '../lib.js'
 import { on, uid, item, reportHelpers, reportRef, certificateImageId, validateBuilder, builderFromReport, loadBuilder, saveBuilder, groupByGame,
-  loadProfile, applyNewReportDefaults, applyCompanyBranding, applySavedSignature, loadRunCompany, templateContext } from '../reportDoc.js'
-import { fill, brandStamp } from '../branding.js'
+  loadProfile, applyNewReportDefaults, applyCompanyBranding, applySavedSignature, loadRunCompany, templateContext,
+  photoExcluded, eventExcluded } from '../reportDoc.js'
+import { fill, brandStamp, syncCompanyLogo } from '../branding.js'
 import BuilderItem from '../components/BuilderItem.vue'
 import SignaturePad from '../components/SignaturePad.vue'
 import FinalReport from '../components/FinalReport.vue'
@@ -375,7 +391,10 @@ function toggleCloseup(it, key, on) {
 }
 
 // The photos grouped by game, each game rated from all of its photos.
-const photoGroups = computed(() => groupByGame(b.value?.photos || [], (it) => comp(it)?.image.event, run.value))
+// Games excluded on the evidence page are not offered here at all.
+const events = computed(() => (b.value?.events || []).filter((e) => !eventExcluded(b.value, run.value, e)))
+const photos = computed(() => (b.value?.photos || []).filter((p) => !photoExcluded(b.value, run.value, p)))
+const photoGroups = computed(() => groupByGame(photos.value, (it) => comp(it)?.image.event, run.value))
 
 // ---- Photo viewer (thumbnail click) ----
 const viewerIndex = ref(null)
@@ -441,6 +460,36 @@ async function reloadBranding() {
     $q.notify({ type: 'positive', icon: 'check', message: `Branding updated from ${company.name}` })
   } finally { reloadingBrand.value = false }
 }
+// The line at the foot of every PDF page: the template's footer, then the company website (unless the footer
+// already has it, e.g. through {website}).
+function pdfFooter() {
+  const text = fill(b.value.branding.report.footerText, templateContext(run.value, b.value)).replace(/^\s*·\s*/, '').trim()
+  const site = (b.value.branding.website || '').trim()
+  return site && !text.includes(site) ? [text, site].filter(Boolean).join(' · ') : text
+}
+
+// A logo picked for this report only. It is stored inside the report (like the company logo it replaces), so it is
+// scaled down to keep the saved report small; "Reload From Company" puts the company's logo back.
+const logoInput = ref(null)
+const LOGO_EDGE = 600
+async function useLogoFile(file) {
+  if (!file) return
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { $q.notify({ type: 'negative', message: 'Please choose a PNG, JPG or WebP image.' }); return }
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, LOGO_EDGE / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    b.value.branding.logo = canvas.toDataURL('image/png')   // PNG keeps a transparent background
+    b.value.branding.customLogo = true
+    b.value.branding.report.showLogo = true
+    $q.notify({ type: 'positive', icon: 'check', message: 'Logo updated for this report.' })
+  } catch {
+    $q.notify({ type: 'negative', message: 'That image couldn’t be read. Please try another.' })
+  }
+}
 async function useSignature(s) {
   try { await applySavedSignature(b.value, s) } catch { $q.notify({ type: 'negative', message: 'That signature couldn’t be loaded. Please try again.' }) }
 }
@@ -468,7 +517,7 @@ async function generate() {
     const made = []
 
     generatingWhat.value = 'Making the report…'
-    const report = await reportPdf({ cover: paperReport.value.cover, sheet: paperReport.value.sheet, footer: fill(b.value.branding.report.footerText, templateContext(run.value, b.value)).replace(/^\s*·\s*/, '') })
+    const report = await reportPdf({ cover: paperReport.value.cover, sheet: paperReport.value.sheet, footer: pdfFooter() })
     report.save(`${name} - Report ${ref_}.pdf`)
     made.push('report')
 

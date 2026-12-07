@@ -66,12 +66,19 @@ public static class Prompts
           cuff band or trim on the shirt's sleeve at or above the elbow; below it the fabric changes - plain where
           the shirt has a pattern, tighter to the arm, a different sheen, weave or shade, or no sleeve trim, badge or
           stripe that the shirt's sleeves carry; the base layer's own plain, tight cuff at the wrist. A base layer in
-          the club colour, or in the same colour as the shirt, is the hard case: zoom in on the upper arm and look
-          for the shirt's sleeve hem, a seam or a step in the fabric there.
+          the club colour, or in the same colour as the shirt, is the hard case - and it is VERY common, because
+          players in winter wear base layers that match the shirt exactly. Zoom in on the upper arm and look for
+          the shirt's sleeve hem, a seam or a step in the fabric there. Typical giveaways: a sleeve sponsor patch
+          or badge sits on a section that ends in a hem a few centimetres below it; the shirt's tonal pattern is
+          visible on the upper sleeve but the forearm is smooth and plain; the forearm fabric is shinier, tighter
+          or a slightly different shade; the sleeve's silhouette steps in or flares out just above the elbow.
+          Any one of these means ShortWithBaseLayer, not Long.
         - Long: the shirt's own fabric (same colour, pattern, trims and sheen, no hem above the elbow) carries on
           past the elbow to a cuff at the wrist that belongs to the shirt (the same ribbing or trim as its collar
           or hem). A long-sleeved shirt pushed up to the elbow is still Long: look for gathered, rucked fabric and
-          no clean hem.
+          no clean hem. Only answer Long when you have positively seen BOTH the shirt's pattern or trim carrying on
+          below the elbow AND no hem on the upper arm. An arm that is simply blue all the way down is not enough:
+          that is just as likely a matching base layer, so answer Unknown.
         - Unknown: the arms are hidden, out of frame, behind another player, too small or too blurred to tell, or
           you cannot decide between the answers above. Never guess: a wrong Short or Long throws away a real
           match, while Unknown only means the sleeves are not used.
@@ -155,9 +162,12 @@ public static class Prompts
         - visibility: 1 (barely visible) to 5 (shirt fills a large part of the frame, sharp).
         - sleeveLength: the sleeve of the shirt this player is wearing: Short, ShortWithBaseLayer, Long or Unknown,
           following the sleeve rules above. Look at both arms. Players whose shirt sleeve plainly differs from the
-          target shirt's (given with the target description) are ruled out automatically, so answer Short,
-          ShortWithBaseLayer or Long only when you have actually seen the shirt's own sleeve end (or carry on to the
-          wrist); otherwise answer Unknown. Still list the player.
+          target shirt's (given with the target description) are ruled out automatically, with NO further check,
+          so a wrong answer here silently loses a real match. Answer Short, ShortWithBaseLayer or Long only when
+          you have actually seen the shirt's own sleeve end (or carry on to the wrist); otherwise answer Unknown.
+          In particular, never answer Long just because the whole arm is covered in the club colour: look for a
+          hem or a change of fabric on the upper arm first, and if you cannot rule one out, answer Unknown. Still
+          list the player.
         - context: read anything that helps identify the match: opposition kit, scoreboard, advertising boards,
           stadium, competition patches or badges, captain's armband, weather and pitch conditions, whether it
           looks like a warm-up, first half (clean kit) or late in the game (muddy kit). Use empty strings when
@@ -193,6 +203,14 @@ public static class Prompts
           feature before you mark it NotVisible: the pattern is faint, but at full resolution it is usually there.
           Allow for the shirt stretching over a moving body: judge the pattern by which shapes sit next to which
           letters and edges, not by exact distances.
+        - Irregular, "random-looking" patterns (scattered angular fragments, brush strokes, camouflage, abstract
+          shapes of different sizes) are the EASIEST to match, not the hardest: no two shirts have the same shapes
+          in the same places. When the pattern is visible in the match photo, trace two or three of its most
+          distinctive shapes (a large wedge, a cluster, a gap, a long straight edge) and find where they sit
+          relative to the sponsor letters, the crest and the logo on both shirts. If several distinctive shapes sit
+          in the same places against the same letters and edges, that is near-proof of the same shirt: mark those
+          pattern-placement features Consistent, High when the close-up is sharp. Do not fall back to NotVisible or
+          Low just because the pattern is tonal: if you can trace its shapes in the enhanced view, it is visible.
         - You also get PAIRED CLOSE-UPS: the same landmark areas (around the manufacturer logo, around the crest,
           above the sponsor) on the reference shirt and on the match shirt, each natural and pattern-enhanced, and
           labelled [logo], [crest] and [sponsor]. Compare each pair directly: which pattern shapes touch, point at
@@ -240,8 +258,13 @@ public static class Prompts
         then a match photograph with a close-up of the player's shirt. Use the zoom tool (a few zooms at most)
         to look at the same three areas on the match shirt, then decide whether the tonal pattern is placed the
         same way against those landmarks on both shirts.
-        - Unlikely: in at least one clearly visible pair the pattern's placement plainly differs (e.g. a motif
-          that sits right above a letter on one shirt is clearly absent or clearly elsewhere on the other).
+        For irregular, random-looking patterns, pick two or three of the most distinctive shapes next to each
+        landmark on the reference shirt and look for them in the same place on the match shirt: these are easy
+        to spot once you look for specific shapes rather than the overall texture.
+        - Unlikely: in at least one clearly visible, sharp pair the pattern's placement plainly differs (e.g. a
+          motif that sits right above a letter on one shirt is clearly absent or clearly elsewhere on the other),
+          and stretching, folds or the angle cannot explain it. A soft, folded or partly hidden pair is never
+          grounds for Unlikely.
         - Possible: you can't tell (folds, blur, hidden areas, too small) or the evidence is mixed.
         - Likely: the placement agrees in the pairs you can see.
         When in doubt, answer Possible. A slower, more careful check follows for anything not ruled out, so

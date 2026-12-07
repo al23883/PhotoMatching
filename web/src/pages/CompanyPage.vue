@@ -251,7 +251,6 @@
               <div class="wp-csec-title"><q-icon name="checklist" />What’s On It</div>
               <div class="column">
                 <q-toggle v-model="ct.showLogo" :disable="!canManage" color="primary" label="Company Logo" />
-                <q-toggle v-model="ct.showCompanyName" :disable="!canManage" color="primary" label="Company Name" />
                 <q-toggle v-model="ct.showProductBrand" :disable="!canManage" color="primary" :label="`${PRODUCT.name} Brand`" />
                 <q-toggle v-model="ct.showPhoto" :disable="!canManage" color="primary" label="Shirt Photo" />
                 <q-toggle v-model="ct.showSeal" :disable="!canManage" color="primary" label="Seal" />

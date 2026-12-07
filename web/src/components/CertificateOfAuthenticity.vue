@@ -14,17 +14,21 @@
             <WornsightMark :size="28" tone="onLight" class="wp-cert-mark" />
             <span class="wp-cert-brand">{{ PRODUCT_WORD }}</span>
           </span>
-          <!-- Who issued it: the company's logo and name -->
+          <!-- Who issued it: the company's logo (no name at the top) -->
           <span v-if="showIssuer" class="wp-cert-issuer" :class="{ 'wp-cert-issuer--centre': !t.showProductBrand }">
-            <img v-if="showLogo" :src="br.logo" alt="" class="wp-cert-issuer-logo" />
-            <span v-if="companyName" class="wp-cert-issuer-name">{{ companyName }}<span v-if="br.tagline" class="wp-cert-issuer-tag">{{ br.tagline }}</span></span>
+            <img :src="br.logo" alt="" class="wp-cert-issuer-logo" />
           </span>
         </div>
         <div class="wp-cert-title">{{ fillT(t.title) }}</div>
         <div v-if="t.kicker" class="wp-cert-kicker">{{ fillT(t.kicker) }}</div>
 
         <div class="wp-cert-body">
-          <img v-if="imageId && t.showPhoto" :src="`/api/shirt-images/${imageId}/file`" class="wp-cert-photo" :class="`wp-cert-photo--${t.photoShape}`" />
+          <!-- A circle can't show a rectangular photo uncropped, so the photo sits whole inside a round frame.
+               Sized with max-width/max-height (not object-fit, which the PDF renderer ignores) so it never stretches. -->
+          <span v-if="imageId && t.showPhoto && t.photoShape === 'circle'" class="wp-cert-photo-circle">
+            <img :src="`/api/shirt-images/${imageId}/file`" alt="" />
+          </span>
+          <img v-else-if="imageId && t.showPhoto" :src="`/api/shirt-images/${imageId}/file`" class="wp-cert-photo" :class="`wp-cert-photo--${t.photoShape}`" />
           <div class="wp-cert-text">
             <div class="wp-cert-shirt">{{ title }}</div>
             <div class="wp-cert-sub">{{ subtitle }}</div>
@@ -90,8 +94,7 @@ const br = computed(() => normalizeBranding(props.branding))
 const t = computed(() => br.value.certificate)
 const certStyle = computed(() => certificateStyle(br.value))
 const showLogo = computed(() => !!(t.value.showLogo && br.value.logo))
-const companyName = computed(() => (t.value.showCompanyName ? br.value.name : ''))
-const showIssuer = computed(() => showLogo.value || !!companyName.value)
+const showIssuer = computed(() => showLogo.value)
 const contact = computed(() => [br.value.legalName && br.value.legalName !== br.value.name ? br.value.legalName : '',
   ...contactLines(br.value), br.value.registrationNumber].filter(Boolean).join('  ·  '))
 const fillT = (s) => fill(s, { company: br.value.name, shirt: props.shirtTitle || props.title, reportRef: props.reportRef,
@@ -115,7 +118,10 @@ const issued = computed(() => props.cert.issuedOn
 .wp-cert-kicker { font-size: 0.95cqw; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--cert-muted, #6B6F63); margin-top: 0.6cqw; }
 
 .wp-cert-body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 3.2cqw; margin: 1.8cqw 2cqw 0; text-align: left; }
-.wp-cert-photo { flex: none; width: 17cqw; height: 17cqw; object-fit: cover; border-radius: 50%; border: 0.4cqw solid #fff; box-shadow: 0 0 0 0.2cqw var(--q-primary); }
+/* The shirt photo keeps its own proportions: never stretched or cropped, just sized to fit the space. */
+.wp-cert-photo { flex: none; box-sizing: border-box; width: auto; height: auto; max-width: 20cqw; max-height: 20cqw; border-radius: 0.2cqw; border: 0.4cqw solid #fff; box-shadow: 0 0 0 0.2cqw var(--q-primary); background: #fff; }
+.wp-cert-photo-circle { flex: none; box-sizing: border-box; width: 17cqw; height: 17cqw; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #fff; border: 0.4cqw solid #fff; box-shadow: 0 0 0 0.2cqw var(--q-primary); }
+.wp-cert-photo-circle img { display: block; width: auto; height: auto; max-width: 11.5cqw; max-height: 11.5cqw; }
 .wp-cert-text { flex: 1; min-width: 0; }
 .wp-cert-shirt { font-size: 2.3cqw; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 .wp-cert-sub { font-size: 1.2cqw; color: var(--cert-muted, #6B6F63); margin-top: 0.3cqw; }
@@ -157,8 +163,6 @@ const issued = computed(() => props.cert.issuedOn
 .wp-cert-head--issuer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .wp-cert-issuer { display: flex; align-items: center; justify-content: flex-end; gap: 0.8cqw; min-width: 0; }
 .wp-cert-issuer-logo { height: 4.2cqw; max-width: 14cqw; object-fit: contain; }
-.wp-cert-issuer-name { font-size: 1cqw; font-weight: 600; line-height: 1.25; max-width: 12cqw; text-align: left; }
-.wp-cert-issuer-tag { display: block; font-weight: 400; font-size: 0.85em; color: var(--cert-muted, #6B6F63); }
 /* No Wornsight brand: the issuer takes the middle of the header. */
 .wp-cert-issuer--centre { justify-content: center; }
 /* Border styles */

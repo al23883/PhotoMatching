@@ -6,22 +6,24 @@
   -->
   <div class="wp-final" :class="{ 'wp-final--paper': paper }" :style="docStyle">
     <div v-if="b.includeCover" ref="cover" class="wp-print-cover wp-final-cover">
+      <!-- The company's logo (Logo & Colours), shown as it is on the cover; the product mark
+           only when there is no company logo -->
       <div class="wp-print-cover-brand">
-        <template v-if="t.showProductBrand">
+        <span v-if="showLogo" class="wp-final-logo-tile"><img :src="br.logo" alt="" /></span>
+        <template v-else-if="t.showProductBrand">
           <WornsightMark :size="60" :tone="coverDark ? 'onDark' : 'onLight'" />
           <div class="wp-print-cover-word">{{ PRODUCT_WORD }}</div>
         </template>
-        <!-- Who issued it: the user's own logo, on a white tile so any logo reads on the dark cover -->
-        <div v-if="showLogo || companyName" class="wp-final-issuer wp-final-issuer--cover">
-          <span v-if="t.preparedByLabel" class="wp-final-issuer-by">{{ t.preparedByLabel }}</span>
-          <span v-if="showLogo" class="wp-final-issuer-tile"><img :src="br.logo" alt="" /></span>
-          <span v-if="companyName" class="wp-final-issuer-name">{{ companyName }}<span v-if="br.tagline" class="wp-final-issuer-tag">{{ br.tagline }}</span></span>
-        </div>
       </div>
       <div>
         <div class="wp-print-cover-kicker">{{ fillT(t.kicker) }}</div>
         <div class="wp-print-cover-title">{{ b.title }}</div>
         <div class="wp-print-cover-sub">{{ b.subtitle }}</div>
+        <!-- Who prepared it: the person signing the report -->
+        <div v-if="preparedBy" class="wp-final-prepared">
+          <span v-if="t.preparedByLabel" class="wp-final-issuer-by">{{ t.preparedByLabel }}</span>
+          {{ preparedBy }}<span v-if="b.signature?.role" class="wp-final-prepared-tag"> · {{ b.signature.role }}</span>
+        </div>
         <div class="wp-print-cover-verdict">{{ b.headline }}</div>
       </div>
       <div class="wp-print-cover-foot">
@@ -33,7 +35,11 @@
     <div ref="sheet" class="wp-final-sheet">
       <div class="pdf-block">
         <div class="row items-center no-wrap q-mb-md">
-          <template v-if="t.showProductBrand">
+          <template v-if="showLogo">
+            <img :src="br.logo" alt="" class="wp-final-issuer-logo" />
+            <div class="wp-eyebrow q-ml-sm" style="font-size: 10px">{{ fillT(t.kicker) }}</div>
+          </template>
+          <template v-else-if="t.showProductBrand">
             <WornsightMark :size="30" tone="onLight" />
             <div class="q-ml-sm">
               <div class="font-display text-weight-bold" style="letter-spacing: 0.18em">{{ PRODUCT_WORD }}</div>
@@ -42,9 +48,8 @@
           </template>
           <div v-else class="wp-eyebrow" style="font-size: 11px">{{ fillT(t.kicker) }}</div>
           <q-space />
-          <div v-if="showLogo || companyName" class="wp-final-issuer">
-            <img v-if="showLogo" :src="br.logo" alt="" class="wp-final-issuer-logo" />
-            <span v-if="companyName" class="wp-final-issuer-name">{{ companyName }}</span>
+          <div v-if="companyName" class="wp-final-issuer">
+            <span class="wp-final-issuer-name">{{ companyName }}</span>
           </div>
           <div class="wp-ref text-right">Ref {{ ref_ }}<br />{{ fmtDate(run.finishedUtc || run.createdUtc) }}</div>
         </div>
@@ -84,15 +89,15 @@
         <div v-if="it.text" class="wp-final-point-text">{{ it.text }}</div>
       </div>
 
-      <template v-if="on(b.events).length">
+      <template v-if="finalEvents.length">
         <div class="wp-final-h pdf-block">{{ hd.events }}</div>
-        <div v-for="it in on(b.events)" :key="it.id" class="wp-final-block pdf-block">
+        <div v-for="it in finalEvents" :key="it.id" class="wp-final-block pdf-block">
           <div class="row items-center"><q-badge :color="eventResult(run, it).color" :label="eventResult(run, it).label" class="q-mr-sm" /><b>{{ it.title }}</b></div>
           <div class="wp-final-point-text pre-wrap">{{ it.text }}</div>
         </div>
       </template>
 
-      <template v-if="on(b.photos).length">
+      <template v-if="finalPhotos.length">
         <div class="wp-final-h pdf-block">{{ hd.photos }}</div>
         <template v-for="g in photoGroups" :key="g.game">
           <!-- One game: its overall rating (all its photos combined), then the photos picked from it -->
@@ -186,9 +191,10 @@
 import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed } from 'vue'
 import { viewLabel, fmtDate, verdictColor, verdictLabel, confidenceColor, eventResult, splitWords } from '../lib.js'
-import { on, reportHelpers, reportRef, groupByGame, templateContext, shirtFacts, shirtPhotos } from '../reportDoc.js'
+import { on, reportHelpers, reportRef, groupByGame, templateContext, shirtFacts, shirtPhotos, eventExcluded, photoExcluded } from '../reportDoc.js'
 import { normalizeBranding, reportStyle, contactLines, fill, isLight } from '../branding.js'
 import WornsightMark from './WornsightMark.vue'
+import { auth } from '../auth.js'
 import CloseUpGallery from './CloseUpGallery.vue'
 
 const props = defineProps({ run: { type: Object, required: true }, b: { type: Object, required: true }, paper: Boolean })
@@ -202,11 +208,16 @@ const docStyle = computed(() => reportStyle(br.value))
 const coverDark = computed(() => !isLight(docStyle.value['--doc-cover-bg'] || '#0A1410'))
 const showLogo = computed(() => !!(t.value.showLogo && br.value.logo))
 const companyName = computed(() => (t.value.showCompanyName ? br.value.name : ''))
+// The person who prepared the report: whoever signs it, else the signed-in user.
+const preparedBy = computed(() => props.b.signature?.name?.trim() || auth.user?.displayName || '')
 const contact = computed(() => contactLines(br.value))
 const fillT = (s) => fill(s, templateContext(props.run, props.b))
 const comp = (it) => props.run?.comparisons?.find((c) => c.id === it.comparisonId)
 // The ticked photos grouped by game, each game rated from all of its photos in the report.
-const photoGroups = computed(() => groupByGame(on(props.b.photos), (it) => comp(it)?.image.event, props.run))
+// Ticked items, less any game excluded on the evidence page.
+const finalEvents = computed(() => on(props.b.events).filter((e) => !eventExcluded(props.b, props.run, e)))
+const finalPhotos = computed(() => on(props.b.photos).filter((p) => !photoExcluded(props.b, props.run, p)))
+const photoGroups = computed(() => groupByGame(finalPhotos.value, (it) => comp(it)?.image.event, props.run))
 const provenance = computed(() => (props.b.provenance || []).filter((p) => p.title?.trim() || p.text?.trim()))
 // The shirt section: what's known about the shirt, and its reference photos three to a row (each row is kept
 // whole on a PDF page).
@@ -273,17 +284,15 @@ defineExpose({ cover, sheet })
 .wp-final-issuer { display: flex; align-items: center; gap: 10px; margin-right: 18px; padding-right: 18px; border-right: 1px solid var(--wp-line); }
 .wp-final-issuer-logo { height: 44px; max-width: 160px; object-fit: contain; }
 .wp-final-issuer-name { font-weight: 600; font-size: 13px; max-width: 180px; line-height: 1.25; }
-.wp-final-issuer--cover { margin: 0 0 0 auto; padding: 0; border: none; gap: 14px; }
-.wp-final-issuer--cover .wp-final-issuer-name { font-size: 15px; max-width: 220px; }
+.wp-final-logo-tile { display: inline-flex; align-items: center; }
+.wp-final-logo-tile img { height: 64px; max-width: 240px; object-fit: contain; display: block; }
+.wp-final-prepared { margin-top: 10px; font-size: 15px; font-weight: 600; color: var(--doc-cover-accent, #E9B949); text-transform: uppercase; letter-spacing: 0.08em; }
+.wp-final-prepared .wp-final-issuer-by { margin-right: 8px; color: var(--doc-cover-accent, #E9B949); }
+.wp-final-prepared-tag { font-weight: 400; opacity: 0.8; }
 .wp-final-issuer-by { font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
-.wp-final-issuer-tile { display: flex; align-items: center; justify-content: center; background: #fff; border-radius: 10px; padding: 10px 14px; }
-.wp-final-issuer-tile img { height: 56px; max-width: 200px; object-fit: contain; display: block; }
 .wp-print-cover-brand { width: 100%; }
-.wp-final-issuer--cover .wp-final-issuer-name { color: var(--doc-cover-text, #FFFFFF); }
-.wp-final-issuer--cover .wp-final-issuer-by { color: var(--doc-cover-accent, #E9B949); }
 /* Badges in the brand colour carry whichever text colour reads on it. */
 .wp-final :deep(.q-badge.bg-primary) { color: var(--doc-on-primary, #FFFFFF) !important; }
-.wp-final-issuer-tag { display: block; font-weight: 400; font-size: 0.85em; opacity: 0.8; }
 .wp-final-contact-body { display: flex; gap: 16px; align-items: flex-start; font-size: 13px; line-height: 1.5; color: #3F443B; }
 .wp-final-contact-logo { height: 48px; max-width: 140px; object-fit: contain; }
 .wp-final-contact-reg { font-size: 12px; color: #8A8D82; margin-top: 4px; }

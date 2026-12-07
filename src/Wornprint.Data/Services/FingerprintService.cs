@@ -42,6 +42,20 @@ public class FingerprintService(
             var result = await vision.RequestAsync<FingerprintResult>(
                 "fingerprint", Prompts.Fingerprint, parts, Schemas.Fingerprint, options.Value.FingerprintEffort,
                 zoomable, options.Value.FingerprintMaxZooms, ct);
+            long tokensIn = result.InputTokens, tokensOut = result.OutputTokens;
+
+            // An answer whose boxes look like pixels loses every box (see below), which leaves the evidence with no
+            // rings on the reference photos at all. That is an occasional slip, not the norm, so ask once more.
+            if (Boxes.LooksLikePixels(result.Value.Features.Select(x => (IReadOnlyList<int>?)x.Box)))
+            {
+                log.LogWarning("Fingerprint for shirt {ShirtId}: boxes out of range ({Boxes}), retrying once", shirtId,
+                    string.Join("; ", result.Value.Features.Where(x => x.Box is { Count: 4 } && !Boxes.InRange(x.Box))
+                        .Select(x => $"photo {x.ReferencePhoto} [{string.Join(",", x.Box)}]")));
+                result = await vision.RequestAsync<FingerprintResult>(
+                    "fingerprint", Prompts.Fingerprint, parts, Schemas.Fingerprint, options.Value.FingerprintEffort,
+                    zoomable, options.Value.FingerprintMaxZooms, ct);
+                tokensIn += result.InputTokens; tokensOut += result.OutputTokens;
+            }
             var fp = result.Value;
 
             // Replace model-generated features; keep anything a person added or verified. Old features that earlier
@@ -105,7 +119,7 @@ public class FingerprintService(
             shirt.FingerprintStatus = FingerprintStatus.Ready;
             shirt.FingerprintUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
-            return (result.InputTokens, result.OutputTokens);
+            return (tokensIn, tokensOut);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
