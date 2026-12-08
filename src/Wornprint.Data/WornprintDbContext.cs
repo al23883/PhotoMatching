@@ -53,6 +53,8 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.Property(x => x.PrimaryColor).HasMaxLength(9);
             e.Property(x => x.SecondaryColor).HasMaxLength(9);
             e.Property(x => x.LogoContentType).HasMaxLength(50);
+            e.Property(x => x.ClaudeApiKeyProtected).HasMaxLength(2000);
+            e.Property(x => x.ClaudeApiKeyHint).HasMaxLength(20);
         });
 
         b.Entity<CompanyMember>(e =>

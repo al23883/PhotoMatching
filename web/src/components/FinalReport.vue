@@ -126,7 +126,7 @@
           <!-- Then each matching detail on its own: your shirt next to the match photo, one ring on each picture.
                Photos whose close-ups were never picked show every matching detail. -->
           <CloseUpGallery v-if="comp(it) && (it.closeups === undefined || it.closeups.length)" compact report :zoomable="!paper"
-            :only="it.closeups ?? null" :image-id="it.imageId"
+            :only="it.closeups ?? null" :image-id="it.imageId" :moves="it.circleMoves || null" :ring-color="b.circleColor"
             :landmark-regions="comp(it).landmarkRegions || []" :shirt-landmarks="run.shirtLandmarks" :findings="comp(it).findings"
             class="wp-final-closeups" />
         </template>

@@ -23,13 +23,15 @@ public class InvestigationRunner(
     WornprintDbContext db,
     FingerprintService fingerprints,
     LibraryIndexer indexer,
-    ClaudeVisionClient vision,
+    ClaudeKeys keys,
     IOptions<ClaudeOptions> options,
     ILogger<InvestigationRunner> log)
 {
     private readonly SemaphoreSlim _dbLock = new(1, 1);
     private readonly SemaphoreSlim _apiGate = new(Math.Max(1, options.Value.MaxParallelRequests));
     private ClaudeOptions Opts => options.Value;
+    // Sends the run's AI requests with its company's own API key (set at the start of RunAsync / RewriteReportAsync).
+    private ClaudeVisionClient vision = null!;
 
     public async Task RunAsync(int runId, CancellationToken ct)
     {
@@ -40,6 +42,8 @@ public class InvestigationRunner(
 
         try
         {
+            vision = await keys.VisionForCompanyAsync(run.CompanyId, ct);
+
             // 1. Fingerprint
             if (run.Shirt!.FingerprintStatus != FingerprintStatus.Ready)
             {
@@ -643,6 +647,7 @@ public class InvestigationRunner(
     {
         var run = await db.Runs.FirstOrDefaultAsync(r => r.Id == runId, ct) ?? throw new KeyNotFoundException($"Run {runId} not found.");
         if (run.Status != RunStatus.Completed) throw new InvalidOperationException("Only a finished report can be rewritten.");
+        vision = await keys.VisionForCompanyAsync(run.CompanyId, ct);
         var shirt = await db.Shirts.Include(s => s.Images).Include(s => s.Features)
             .AsNoTracking().FirstAsync(s => s.Id == run.ShirtId, ct);
         await ReportAsync(run, shirt, ct);

@@ -24,4 +24,5 @@ public sealed record ApiShirtDetailResponse(
     string? ObservedKit,
     List<ApiShirtImageResponse> Images,
     List<ApiFeatureResponse> Features,
-    string? SleeveLength = null);
+    string? SleeveLength = null,
+    bool IsCountry = false);

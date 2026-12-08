@@ -499,6 +499,9 @@ namespace Wornprint.Data.Migrations
                         .HasMaxLength(9)
                         .HasColumnType("nvarchar(9)");
 
+                    b.Property<bool>("IsCountry")
+                        .HasColumnType("bit");
+
                     b.Property<int>("Kind")
                         .HasColumnType("int");
 
@@ -549,6 +552,9 @@ namespace Wornprint.Data.Migrations
 
                     b.Property<DateTime?>("FingerprintUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsCountry")
+                        .HasColumnType("bit");
 
                     b.Property<string>("KitType")
                         .HasMaxLength(40)
@@ -948,6 +954,17 @@ namespace Wornprint.Data.Migrations
 
                     b.Property<string>("CertificateTemplateJson")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ClaudeApiKeyHint")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ClaudeApiKeyProtected")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("ClaudeApiKeyUpdatedUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("datetime2");

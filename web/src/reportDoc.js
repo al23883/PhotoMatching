@@ -8,6 +8,8 @@ import { blankBranding, normalizeBranding, brandFromCompany, loadCompany, fill, 
 
 export { imageDataUrl }
 export const on = (list) => (list || []).filter((i) => i.include)
+/** The colour matching details are circled in, unless the report picks another. */
+export const DEFAULT_CIRCLE_COLOR = '#16A34A'
 export const uid = () => Math.random().toString(36).slice(2, 10)
 export const item = (title, text, extra = {}) => ({ id: uid(), include: true, title, text, original: { title, text }, ...extra })
 const today = () => new Date().toISOString().slice(0, 10)
@@ -45,6 +47,8 @@ export function builderFromReport(run) {
     headline: rep.headline || '',
     includeCover: true,
     includeMethod: true,
+    // The colour of the circles round matching details (each photo item can also keep circles it moved, in circleMoves).
+    circleColor: DEFAULT_CIRCLE_COLOR,
     // The shirt itself: its details and reference photos (photoIds null = every photo).
     shirtSection: { include: true, photoIds: null },
     // Older reports split into many sentence-points: tick the first few, the rest are there to add back.
@@ -129,6 +133,7 @@ export async function loadBuilder(run, profile = null, company = null) {
   // Reports saved before the shirt section existed get it too.
   if (!b.shirtSection) b.shirtSection = { include: true, photoIds: null }
   if (!Array.isArray(b.excludedGames)) b.excludedGames = []
+  if (!/^#[0-9a-f]{6}$/i.test(b.circleColor || '')) b.circleColor = DEFAULT_CIRCLE_COLOR
   refreshScores(b, run)
   return { b, isNew: !saved }
 }
@@ -247,7 +252,7 @@ export function groupByGame(items, game, run) {
 export function shirtFacts(run) {
   const s = run?.shirt || {}
   return [
-    ['Club', s.club], ['Season', s.season], ['Kit', s.kitType], ['Manufacturer', s.manufacturer],
+    [s.isCountry ? 'Country' : 'Club', s.club], ['Season', s.season], ['Kit', s.kitType], ['Manufacturer', s.manufacturer],
     ['Player', s.playerName], ['Number', s.squadNumber], ['Name On Back', s.nameOnBack],
   ].filter(([, v]) => String(v ?? '').trim()).map(([label, value]) => ({ label, value }))
 }

@@ -3,22 +3,25 @@
     A photo with feature boxes drawn on it. Boxes are [x, y, w, h] in thousandths of the image size, so they line
     up at any display size. An "active" box gets a spotlight; the others fade back.
   -->
-  <div class="wp-boxes" :class="{ 'wp-boxes--block': block, 'wp-boxes--has-active': dimmed ?? boxes.some((b) => b.active) }">
+  <div ref="root" class="wp-boxes" :class="{ 'wp-boxes--block': block, 'wp-boxes--has-active': dimmed ?? boxes.some((b) => b.active) }">
     <img :src="src" :alt="alt" :style="imgStyle" @load="onLoad" @error="$emit('load')" />
-    <div v-for="b in boxes" :key="b.key" class="wp-box" :class="[`wp-box--${b.tone || 'neutral'}`, { active: b.active, 'wp-box--circle': b.shape === 'circle' }]"
-         :style="geometry(b)"
-         @click.stop="$emit('select', b.key)">
-      <span v-if="b.label" class="wp-box-tag" :class="tagPlace(b)">{{ b.label }}</span>
-      <q-tooltip v-if="b.tooltip" max-width="320px">{{ b.tooltip }}</q-tooltip>
+    <div v-for="b in placed" :key="b.key" class="wp-box"
+         :class="[`wp-box--${b.tone || 'neutral'}`, { active: b.active, 'wp-box--circle': b.shape === 'circle', 'wp-box--movable': canMove(b), dragging: drag?.key === b.key }]"
+         :style="[geometry(b), toneStyle(b)]"
+         @pointerdown="startDrag($event, b)" @pointermove="onDrag" @pointerup="endDrag" @pointercancel="endDrag"
+         @click.stop="onClick(b)">
+      <span v-if="b.label" class="wp-box-tag" :class="tagPlace(b)" :style="tagStyle(b)">{{ b.label }}</span>
+      <q-tooltip v-if="b.tooltip && !drag" max-width="320px" class="pre-wrap">{{ b.tooltip }}{{ canMove(b) ? '\n\nDrag to move this circle.' : '' }}</q-tooltip>
     </div>
   </div>
 </template>
 
 <script setup>
 // boxes: [{ key, label, box: [x,y,w,h], tone: 'match' | 'mismatch' | 'ref' | 'neutral', shape?: 'circle' | 'box', active?, tooltip? }]
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
+import { isLight } from '../branding.js'
 
-defineProps({
+const props = defineProps({
   src: { type: String, required: true },
   alt: { type: String, default: '' },
   boxes: { type: Array, default: () => [] },
@@ -27,8 +30,13 @@ defineProps({
   // Fade every box that isn't active. Defaults to "when any box here is active"; pass true when a feature is selected
   // that has no box on this photo, so the others still step back.
   dimmed: { type: Boolean, default: null },
+  // Circles can be dragged to a new spot; each drop emits "move" with the circle's key and its new centre [x, y]
+  // in thousandths of the photo.
+  movable: { type: Boolean, default: false },
+  // The colour of matching ("match") circles and boxes, e.g. "#16A34A". Empty keeps the default green.
+  ringColor: { type: String, default: '' },
 })
-const emit = defineEmits(['select', 'load'])
+const emit = defineEmits(['select', 'load', 'move'])
 
 // The photo's width / height. Boxes are in thousandths of each side, so a circle has to allow for the photo's
 // shape or it comes out as an oval (tall on portrait photos, wide on landscape ones).
@@ -57,6 +65,65 @@ function geometry(b) {
     return { left: (cx - dw / 2) / 10 + '%', top: (cy - dh / 2) / 10 + '%', width: dw / 10 + '%', height: dh / 10 + '%' }
   }
   return { left: x / 10 + '%', top: y / 10 + '%', width: w / 10 + '%', height: h / 10 + '%' }
+}
+
+// ---- Colour ----
+// Set inline rather than through a CSS variable or color-mix(), which the PDF capture (html2canvas) can't read.
+const HEX = /^#[0-9a-f]{6}$/i
+function rgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16)
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
+}
+const coloured = (b) => (b.tone || 'neutral') === 'match' && HEX.test(props.ringColor || '')
+const toneStyle = (b) => (coloured(b) ? { borderColor: props.ringColor, background: rgba(props.ringColor, 0.08) } : null)
+const tagStyle = (b) => (coloured(b) ? { background: props.ringColor, color: isLight(props.ringColor) ? '#0E1012' : '#FFFFFF' } : null)
+
+// ---- Dragging circles ----
+const root = ref(null)
+const drag = ref(null) // { key, pointerId, offset: [dx, dy], start: [x, y], centre: [x, y], moved }
+let justDragged = false
+const canMove = (b) => props.movable && b.shape === 'circle'
+// The boxes as drawn: the one being dragged follows the pointer.
+const centredOn = ([, , w, h], [cx, cy]) => [cx - w / 2, cy - h / 2, w, h]
+const placed = computed(() => props.boxes.map((b) => (drag.value?.key === b.key ? { ...b, box: centredOn(b.box, drag.value.centre) } : b)))
+function centreOf(b) {
+  const g = geometry(b)
+  return [(parseFloat(g.left) + parseFloat(g.width) / 2) * 10, (parseFloat(g.top) + parseFloat(g.height) / 2) * 10]
+}
+function pointer(e) {
+  const r = root.value.getBoundingClientRect()
+  return [(e.clientX - r.left) / r.width * 1000, (e.clientY - r.top) / r.height * 1000]
+}
+const clamp = (v) => Math.min(1000, Math.max(0, v))
+function startDrag(e, b) {
+  if (!canMove(b) || e.button !== 0) return
+  // Keep a surrounding ZoomPane from panning while a circle is moved.
+  e.stopPropagation()
+  e.preventDefault()
+  const [px, py] = pointer(e)
+  const [cx, cy] = centreOf(b)
+  drag.value = { key: b.key, pointerId: e.pointerId, offset: [px - cx, py - cy], start: [cx, cy], centre: [cx, cy], moved: false }
+  e.currentTarget.setPointerCapture?.(e.pointerId)
+}
+function onDrag(e) {
+  const d = drag.value
+  if (!d || e.pointerId !== d.pointerId) return
+  const [px, py] = pointer(e)
+  d.centre = [clamp(px - d.offset[0]), clamp(py - d.offset[1])]
+  if (Math.hypot(d.centre[0] - d.start[0], d.centre[1] - d.start[1]) > 4) d.moved = true
+}
+function endDrag(e) {
+  const d = drag.value
+  if (!d || e.pointerId !== d.pointerId) return
+  drag.value = null
+  if (d.moved) {
+    justDragged = true
+    emit('move', d.key, d.centre.map((v) => Math.round(v)))
+  }
+}
+function onClick(b) {
+  if (justDragged) { justDragged = false; return }
+  emit('select', b.key)
 }
 
 // Where a label goes so it stays on the photo: above the shape normally, below it when the shape is at the top
@@ -127,6 +194,13 @@ function tagPlace(b) {
     &.within
       top: 6%
       transform: translate(-50%, 0)
+.wp-box--movable
+  cursor: grab
+  touch-action: none
+  &.dragging
+    cursor: grabbing
+    transition: none
+    z-index: 2
 .wp-box--neutral
   border-color: #FFFFFF
   .wp-box-tag

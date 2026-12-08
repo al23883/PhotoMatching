@@ -70,10 +70,13 @@
           </q-menu>
         </q-btn>
       </q-toolbar>
-      <q-banner v-if="status && !status.apiKeyConfigured" dense class="bg-warning text-black">
-        <template #avatar><q-icon name="key" /></template>
-        No Claude API key configured. Add it to src/Wornprint.Api/appsettings.Local.json (Claude:ApiKey) or set ANTHROPIC_API_KEY, then restart the API.
-      </q-banner>
+      <!-- A slim one-line warning: no Claude API key for the company the user is working in -->
+      <div v-if="status && !status.apiKeyConfigured" class="wp-key-bar bg-warning text-black">
+        <q-icon name="key" size="18px" class="wp-key-bar-icon" />
+        <span v-if="status.canManageCompany" class="wp-key-bar-text">Connect your Claude API key to start analysing shirts and building reports.</span>
+        <span v-else class="wp-key-bar-text">Shirt analysis and reports are paused until a company admin connects a Claude API key.</span>
+        <router-link v-if="status.canManageCompany && status.companyId" :to="`/company/${status.companyId}?tab=ai`" class="wp-key-bar-link">Connect API Key</router-link>
+      </div>
     </q-header>
     <q-page-container>
       <router-view v-slot="{ Component, route }">
@@ -144,6 +147,11 @@ async function signOut() {
 </script>
 
 <style>
+/* Always one line: the message is cut short with "…" on narrow screens, the link never wraps. */
+.wp-key-bar { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 clamp(12px, 3vw, 48px); font-size: 14px; line-height: 42px; white-space: nowrap; overflow: hidden; }
+.wp-key-bar-icon { flex: none; }
+.wp-key-bar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wp-key-bar-link { flex: none; color: inherit; font-weight: 700; text-decoration: underline; }
 .wp-company-btn { padding: 4px 10px !important; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12); }
 .wp-company-logo { display: inline-flex; align-items: center; justify-content: center; height: 26px; max-width: 64px; padding: 2px 4px; background: #fff; border-radius: 6px; }
 .wp-company-logo img { max-height: 22px; max-width: 56px; object-fit: contain; display: block; }

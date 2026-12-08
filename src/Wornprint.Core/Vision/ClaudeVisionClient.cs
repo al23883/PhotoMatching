@@ -35,7 +35,17 @@ public class ClaudeVisionClient
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
-    private readonly AnthropicClient _client;
+    // One Anthropic client per API key, shared by every request made with that key (each company has its own key).
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, AnthropicClient> Clients = new();
+
+    /// <summary>
+    /// The message shown when there is no key to use. The key belongs to the company (Company Settings), not to the
+    /// app's configuration.
+    /// </summary>
+    public const string NoKeyMessage =
+        "This company has no Claude API key yet. An owner or admin can add one under Company Settings > AI.";
+
+    private readonly AnthropicClient? _client;
     private readonly ClaudeOptions _options;
     private readonly ImageLoader _images;
     private readonly ILogger<ClaudeVisionClient> _log;
@@ -45,12 +55,30 @@ public class ClaudeVisionClient
         _options = options.Value;
         _images = images;
         _log = log;
+    }
+
+    private ClaudeVisionClient(ClaudeVisionClient shared, AnthropicClient client)
+    {
+        _options = shared._options;
+        _images = shared._images;
+        _log = shared._log;
+        _client = client;
+    }
+
+    /// <summary>
+    /// This client, sending its requests with the given API key (a company's own key). The client registered in DI
+    /// has no key of its own, so every request goes through one of these.
+    /// </summary>
+    public ClaudeVisionClient WithApiKey(string apiKey)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey)) throw new InvalidOperationException(NoKeyMessage);
         // Runs send many requests at once (scans and comparisons overlap), so a burst can meet the account's rate
         // limit; the client waits and retries those (and overloaded / server errors) a few more times than its default 2.
-        _client = string.IsNullOrWhiteSpace(_options.ApiKey)
-            ? new AnthropicClient { MaxRetries = 4 }
-            : new AnthropicClient { ApiKey = _options.ApiKey, MaxRetries = 4 };
+        var client = Clients.GetOrAdd(apiKey.Trim(), k => new AnthropicClient { ApiKey = k, MaxRetries = 4 });
+        return new ClaudeVisionClient(this, client);
     }
+
+    private AnthropicClient Client => _client ?? throw new InvalidOperationException(NoKeyMessage);
 
     public Task<VisionResult<T>> RequestAsync<T>(
         string stage, string system, IReadOnlyList<VisionPart> parts, string schemaJson, string effort, CancellationToken ct) =>
@@ -183,12 +211,12 @@ public class ClaudeVisionClient
         BetaMessage response;
         try
         {
-            response = await _client.Beta.Messages.Create(request, ct);
+            response = await Client.Beta.Messages.Create(request, ct);
         }
         catch (Anthropic.Exceptions.AnthropicUnauthorizedException)
         {
             throw new InvalidOperationException(
-                "Claude API key missing or invalid. Set Claude:ApiKey in src/Wornprint.Api/appsettings.Local.json (or the ANTHROPIC_API_KEY environment variable) and restart the API.");
+                "The company's Claude API key was refused. An owner or admin can check or replace it under Company Settings > AI.");
         }
         var usage = response.Usage;
         _log.LogInformation(
@@ -272,18 +300,18 @@ public class ClaudeVisionClient
     private async Task RunBatchAsync<T>(string stage, string model, List<Anthropic.Models.Beta.Messages.Batches.Request> requests,
         Dictionary<string, VisionResult<T>?> results, int total, Func<int, int, Task>? progress, CancellationToken ct)
     {
-        var batch = await _client.Beta.Messages.Batches.Create(
+        var batch = await Client.Beta.Messages.Batches.Create(
             new Anthropic.Models.Beta.Messages.Batches.BatchCreateParams { Requests = requests }, ct);
         _log.LogInformation("Claude {Stage}: batch {Batch} submitted with {Count} requests on {Model}", stage, batch.ID, requests.Count, model);
 
         while (batch.ProcessingStatus.ToString().Trim('"') != "ended")
         {
             await Task.Delay(TimeSpan.FromSeconds(Math.Max(5, _options.BatchPollSeconds)), ct);
-            batch = await _client.Beta.Messages.Batches.Retrieve(batch.ID, cancellationToken: ct);
+            batch = await Client.Beta.Messages.Batches.Retrieve(batch.ID, cancellationToken: ct);
             if (progress is not null) await progress(results.Count, total);
         }
 
-        await foreach (var item in _client.Beta.Messages.Batches.ResultsStreaming(batch.ID, cancellationToken: ct))
+        await foreach (var item in Client.Beta.Messages.Batches.ResultsStreaming(batch.ID, cancellationToken: ct))
         {
             if (item.Result.TryPickSucceeded(out var ok))
             {

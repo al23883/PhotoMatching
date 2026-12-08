@@ -13,7 +13,8 @@ using Wornprint.Data.Services;
 using Wornprint.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-// Secrets (the Anthropic API key) live in appsettings.Local.json, which is git-ignored.
+// Local overrides (e.g. the connection string) live in appsettings.Local.json, which is git-ignored. The Claude API
+// key is not configured here: each company sets its own under Company Settings > AI (stored encrypted, see ClaudeKeys).
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
 builder.Services.Configure<ClaudeOptions>(builder.Configuration.GetSection(ClaudeOptions.Section));
@@ -51,6 +52,7 @@ builder.Services.AddSingleton<ImageLoader>();
 builder.Services.AddSingleton<ClaudeVisionClient>();
 builder.Services.AddSingleton<IImageSourceProvider, FolderImageSourceProvider>();
 builder.Services.AddSingleton<IImageSourceProvider, GettyImagesSourceProvider>();
+builder.Services.AddScoped<ClaudeKeys>();
 builder.Services.AddScoped<FingerprintService>();
 builder.Services.AddScoped<LibraryIndexer>();
 builder.Services.AddScoped<InvestigationRunner>();

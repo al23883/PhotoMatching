@@ -16,7 +16,10 @@ public class Shirt
     /// <summary>The user who added this shirt.</summary>
     public string? OwnerId { get; set; }
     public string Title { get; set; } = "";
+    /// <summary>The club, or the country when <see cref="IsCountry"/> is set.</summary>
     public string? Club { get; set; }
+    /// <summary>True for a national team (country) shirt, false for a club shirt.</summary>
+    public bool IsCountry { get; set; }
     public string? Season { get; set; }
     public string? KitType { get; set; }          // Home / Away / Third / GK / Cup...
     public string? Manufacturer { get; set; }
@@ -324,11 +327,15 @@ public class FeatureFinding
 public enum FindingResult { Consistent, Inconsistent, NotVisible }
 
 // ---------------------------------------------------------------------------
-// Admin-managed dropdown values (kit types, manufacturers, clubs). Reference
+// Admin-managed dropdown values (kit types, manufacturers, clubs and countries). Reference
 // data only; code-coupled lists (feature categories, permanence, views) stay in code.
 // ---------------------------------------------------------------------------
 
-public enum LookupKind { KitType, Manufacturer, Club }
+/// <summary>
+/// The kinds of dropdown value. Stored as numbers, so <see cref="ClubCountry"/> (formerly "Club") keeps its rows:
+/// it holds both clubs and national teams, told apart by <see cref="LookupValue.IsCountry"/>.
+/// </summary>
+public enum LookupKind { KitType, Manufacturer, ClubCountry }
 
 public class LookupValue
 {
@@ -339,4 +346,6 @@ public class LookupValue
     public string? Color1 { get; set; }
     public string? Color2 { get; set; }
     public int SortOrder { get; set; }
+    /// <summary>For <see cref="LookupKind.ClubCountry"/>: true for a national team, false for a club.</summary>
+    public bool IsCountry { get; set; }
 }

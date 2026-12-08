@@ -14,4 +14,5 @@ public sealed record ApiShirtSummaryResponse(
     FingerprintStatus FingerprintStatus,
     int ImageCount,
     int FeatureCount,
-    int? CoverImageId);
+    int? CoverImageId,
+    bool IsCountry);

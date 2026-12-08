@@ -107,7 +107,26 @@
         <q-card-section>
           <div class="wp-bsec-title"><q-icon name="photo_library" />Photo Evidence <span class="wp-bsec-count">{{ count(photos) }}</span></div>
           <div class="text-caption text-grey-7 q-mb-sm">
-            Tick the photos to show in the report, then pick which circled matches appear on each one. Click a thumbnail to see the photo full size.
+            Tick the photos to show in the report, then pick which circled matches appear on each one. Drag a circle to move it
+            if it isn't quite on the detail. Click a thumbnail to see the photo full size.
+          </div>
+          <!-- The colour of the circles, for this report only -->
+          <div class="wp-ring-colours q-mb-sm">
+            <span class="text-caption text-weight-medium q-mr-xs">Circle Colour</span>
+            <button v-for="c in circleColours" :key="c.value" type="button" class="wp-ring-swatch"
+              :class="{ 'wp-ring-swatch--on': sameColour(b.circleColor, c.value) }" :style="{ background: c.value }"
+              :aria-label="c.label" @click="b.circleColor = c.value">
+              <q-tooltip>{{ c.label }}</q-tooltip>
+            </button>
+            <button type="button" class="wp-ring-swatch wp-ring-swatch--custom"
+              :class="{ 'wp-ring-swatch--on': !circleColours.some((c) => sameColour(b.circleColor, c.value)) }"
+              :style="circleColours.some((c) => sameColour(b.circleColor, c.value)) ? null : { background: b.circleColor }" aria-label="Pick any colour">
+              <q-icon name="colorize" size="14px" />
+              <q-tooltip>Pick any colour</q-tooltip>
+              <q-popup-proxy cover transition-show="scale" transition-hide="scale">
+                <q-color v-model="b.circleColor" format-model="hex" no-header-tabs default-view="palette" />
+              </q-popup-proxy>
+            </button>
           </div>
           <div v-if="err('photos')" class="wp-sec-error"><q-icon name="error_outline" class="q-mr-xs" />{{ err('photos') }}</div>
           <template v-for="g in photoGroups" :key="g.game">
@@ -129,7 +148,8 @@
                 <div class="text-caption text-grey-7">Each one shows your shirt next to the match photo, with the detail ringed. Tick the ones to show.</div>
                 <CloseUpGallery compact selectable :image-id="it.imageId" :landmark-regions="comp(it).landmarkRegions || []"
                   :shirt-landmarks="run.shirtLandmarks" :findings="comp(it).findings" :selected="it.closeups ?? null"
-                  @toggle="(key, on) => toggleCloseup(it, key, on)" />
+                  movable :moves="it.circleMoves || null" :ring-color="b.circleColor"
+                  @toggle="(key, on) => toggleCloseup(it, key, on)" @move="(key, centre) => moveCircle(it, key, centre)" />
               </template>
             </template>
           </BuilderItem>
@@ -354,7 +374,7 @@ import { useQuasar } from 'quasar'
 import { api, viewLabel, verdictColor, verdictLabel, confidenceColor, eventResult, splitWords, dialogButtons, numberFeatures, runFeatureIds } from '../lib.js'
 import { on, uid, item, reportHelpers, reportRef, certificateImageId, validateBuilder, builderFromReport, loadBuilder, saveBuilder, groupByGame,
   loadProfile, applyNewReportDefaults, applyCompanyBranding, applySavedSignature, loadRunCompany, templateContext,
-  photoExcluded, eventExcluded } from '../reportDoc.js'
+  photoExcluded, eventExcluded, DEFAULT_CIRCLE_COLOR } from '../reportDoc.js'
 import { fill, brandStamp, syncCompanyLogo } from '../branding.js'
 import BuilderItem from '../components/BuilderItem.vue'
 import SignaturePad from '../components/SignaturePad.vue'
@@ -389,6 +409,24 @@ function toggleCloseup(it, key, on) {
   const cur = it.closeups ?? on ?? []
   it.closeups = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]
 }
+// A circle dragged to a new spot (centre in thousandths of its picture), or put back (null). Saved with the report.
+function moveCircle(it, key, centre) {
+  const moves = { ...(it.circleMoves || {}) }
+  if (centre) moves[key] = centre
+  else delete moves[key]
+  it.circleMoves = moves
+}
+
+// The circle colour choices: the usual green, the company's own colours, and a few that stand out on most kits.
+const sameColour = (a, c) => (a || '').toUpperCase() === (c || '').toUpperCase()
+const circleColours = computed(() => {
+  const list = [{ value: DEFAULT_CIRCLE_COLOR, label: 'Green (Default)' }]
+  const add = (value, label) => { if (/^#[0-9a-f]{6}$/i.test(value || '') && !list.some((c) => sameColour(c.value, value))) list.push({ value, label }) }
+  add(b.value?.branding?.primary, 'Company Primary Colour')
+  add(b.value?.branding?.secondary, 'Company Secondary Colour')
+  for (const [value, label] of [['#E5484D', 'Red'], ['#2B59FF', 'Blue'], ['#F5B400', 'Yellow'], ['#FF6B00', 'Orange'], ['#D946EF', 'Pink'], ['#FFFFFF', 'White'], ['#0E1012', 'Black']]) add(value, label)
+  return list
+})
 
 // The photos grouped by game, each game rated from all of its photos.
 // Games excluded on the evidence page are not offered here at all.
@@ -565,6 +603,11 @@ onMounted(async () => {
 .wp-shirt-pick-box { position: absolute; top: 4px; left: 4px; background: rgba(255, 255, 255, 0.9); border-radius: 4px; }
 .wp-shirt-pick-view { font-size: 11px; text-align: center; padding: 2px 0; }
 .wp-cert-card--on { box-shadow: 0 0 0 2px var(--q-primary) !important; }
+.wp-ring-colours { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.wp-ring-swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--wp-line-strong); padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; background: var(--wp-surface-2); color: var(--wp-muted); }
+.wp-ring-swatch:hover { transform: scale(1.1); }
+.wp-ring-swatch--on { box-shadow: 0 0 0 2px var(--wp-surface), 0 0 0 4px var(--q-primary); }
 .wp-bgame { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; flex-wrap: wrap; }
 .wp-prov { border: 1px solid var(--wp-line); border-radius: 12px; padding: 10px; margin-bottom: 8px; background: var(--wp-surface-2); }
 

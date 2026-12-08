@@ -189,7 +189,8 @@
         </div>
         <q-card-section class="wp-form-body column" style="gap: 12px">
           <q-input class="wp-field" outlined v-model="form.value" label="Value" autofocus />
-          <div v-if="kind === 'Club'" class="row no-wrap" style="gap: 12px">
+          <q-checkbox v-if="kind === 'ClubCountry'" v-model="form.isCountry" color="primary" label="This is a national team (country)" />
+          <div v-if="kind === 'ClubCountry'" class="row no-wrap" style="gap: 12px">
             <q-input class="col wp-field" outlined v-model="form.color1" label="Primary Colour" placeholder="#15502F" />
             <q-input class="col wp-field" outlined v-model="form.color2" label="Secondary Colour" placeholder="#FFFFFF" />
           </div>
@@ -258,7 +259,7 @@ const companies = ref([])
 const companySearch = ref('')
 const allLookups = ref([])
 const kind = ref('KitType')
-const kinds = [{ label: 'Kit Types', value: 'KitType', icon: 'checkroom' }, { label: 'Manufacturers', value: 'Manufacturer', icon: 'factory' }, { label: 'Clubs', value: 'Club', icon: 'shield' }]
+const kinds = [{ label: 'Kit Types', value: 'KitType', icon: 'checkroom' }, { label: 'Manufacturers', value: 'Manufacturer', icon: 'factory' }, { label: 'Clubs & Countries', value: 'ClubCountry', icon: 'shield' }]
 const userSearch = ref('')
 const lookupSearch = ref('')
 const dialog = ref(false)
@@ -284,8 +285,8 @@ const stats = computed(() => {
     { icon: 'photo_library', label: 'Photo Libraries', value: nf.format(o.libraries), sub: `${nf.format(o.sourcePhotos)} photos indexed` },
     { icon: 'description', label: 'Reports', value: nf.format(o.runs), sub: `${rs.Completed || 0} completed · ${inProgress} in progress · ${rs.Failed || 0} failed` },
     { icon: 'token', label: 'Claude Tokens', value: compact(o.inputTokens + o.outputTokens), sub: `${compact(o.inputTokens)} in · ${compact(o.outputTokens)} out` },
-    { icon: 'list', label: 'Dropdown Values', value: nf.format((lk.KitType || 0) + (lk.Manufacturer || 0) + (lk.Club || 0)),
-      sub: `${lk.Club || 0} clubs · ${lk.Manufacturer || 0} makers · ${lk.KitType || 0} kit types`, tab: 'lookups' },
+    { icon: 'list', label: 'Dropdown Values', value: nf.format((lk.KitType || 0) + (lk.Manufacturer || 0) + (lk.ClubCountry || 0)),
+      sub: `${lk.ClubCountry || 0} clubs & countries · ${lk.Manufacturer || 0} makers · ${lk.KitType || 0} kit types`, tab: 'lookups' },
   ]
 })
 
@@ -308,9 +309,10 @@ function filterUsers(rows, term) {
 }
 
 const lookupCols = computed(() => [
-  ...(kind.value === 'Club' ? [{ name: 'swatch', label: '', field: 'color1', align: 'left', style: 'width: 40px' }] : []),
+  ...(kind.value === 'ClubCountry' ? [{ name: 'swatch', label: '', field: 'color1', align: 'left', style: 'width: 40px' }] : []),
   { name: 'value', label: 'Value', field: 'value', align: 'left', sortable: true },
-  ...(kind.value === 'Club' ? [{ name: 'colours', label: 'Colours', field: (r) => `${r.color1 || ''} ${r.color2 || ''}`, align: 'left' }] : []),
+  ...(kind.value === 'ClubCountry' ? [{ name: 'type', label: 'Type', field: (r) => (r.isCountry ? 'Country' : 'Club'), align: 'left', sortable: true }] : []),
+  ...(kind.value === 'ClubCountry' ? [{ name: 'colours', label: 'Colours', field: (r) => `${r.color1 || ''} ${r.color2 || ''}`, align: 'left' }] : []),
   { name: 'used', label: 'Shirts Using It', field: 'used', align: 'right', sortable: true },
   { name: 'actions', label: '', field: 'id', align: 'right' },
 ])
@@ -382,11 +384,11 @@ function delUser(u) {
 
 // ---- dropdown values ----
 function editLookup(row) {
-  form.value = row ? { ...row } : { value: '', color1: '', color2: '', kind: kind.value }
+  form.value = row ? { ...row } : { value: '', color1: '', color2: '', isCountry: false, kind: kind.value }
   dialog.value = true
 }
 async function saveLookup() {
-  const body = { kind: kind.value, value: form.value.value, color1: form.value.color1, color2: form.value.color2 }
+  const body = { kind: kind.value, value: form.value.value, color1: form.value.color1, color2: form.value.color2, isCountry: !!form.value.isCountry }
   if (form.value.id) await api.put(`/api/admin/lookups/${form.value.id}`, body)
   else await api.post('/api/admin/lookups', body)
   dialog.value = false

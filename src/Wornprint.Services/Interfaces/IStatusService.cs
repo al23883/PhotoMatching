@@ -2,8 +2,8 @@ using Wornprint.Services.Models.Status;
 
 namespace Wornprint.Services.Interfaces;
 
-/// <summary>How the API is configured.</summary>
+/// <summary>How the API is configured, and whether the user's current company has a Claude API key.</summary>
 public interface IStatusService
 {
-    ApiStatusResponse Get();
+    Task<ApiStatusResponse> GetAsync();
 }

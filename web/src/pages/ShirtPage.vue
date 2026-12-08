@@ -16,7 +16,8 @@
           <q-card-section class="text-subtitle1 text-weight-medium row items-center"><span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="checkroom" /></span>Shirt Details</q-card-section>
           <q-card-section class="q-pt-none wp-edit-fields">
             <q-input dense outlined class="wp-field" v-model="form.title" label="Title" />
-            <q-select dense outlined class="wp-field" v-model="form.club" label="Club"
+            <q-checkbox v-model="form.isCountry" dense color="primary" label="National Team (Country) Shirt" @update:model-value="clubOrCountryChanged" />
+            <q-select dense outlined class="wp-field" v-model="form.club" :label="form.isCountry ? 'Country' : 'Club'"
               use-input input-debounce="0" :options="clubOptions" @filter="filterClubs"
               new-value-mode="add-unique" fill-input hide-selected clearable>
               <template #prepend><ClubSwatch v-if="form.club" :club="form.club" :size="14" /></template>
@@ -335,7 +336,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api, categories, permanences, views, angles, viewLabel, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars, featureNo, numberFeatures } from '../lib.js'
-import { lookups } from '../lookups.js'
+import { lookups, clubOrCountryOptions } from '../lookups.js'
 import ClubSwatch from '../components/ClubSwatch.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
 import MatchPhotoPicker from '../components/MatchPhotoPicker.vue'
@@ -352,8 +353,13 @@ const clubOptions = ref([])
 function filterClubs(val, update) {
   update(() => {
     const n = (val || '').toLowerCase()
-    clubOptions.value = n ? lookups.clubs.filter((c) => c.toLowerCase().includes(n)) : lookups.clubs
+    const all = clubOrCountryOptions(form.value.isCountry)
+    clubOptions.value = n ? all.filter((c) => c.toLowerCase().includes(n)) : all
   })
+}
+// Switching between club and country clears a pick that isn't in the other list.
+function clubOrCountryChanged(isCountry) {
+  if (form.value.club && !clubOrCountryOptions(isCountry).includes(form.value.club)) form.value.club = ''
 }
 const mfrOptions = ref([])
 function filterMfr(val, update) {
@@ -458,7 +464,7 @@ async function load() {
   shirt.value = loaded
   checkPhotos()
   const s = shirt.value
-  form.value = { title: s.title, club: s.club, season: s.season, kitType: s.kitType, manufacturer: s.manufacturer,
+  form.value = { title: s.title, club: s.club, isCountry: !!s.isCountry, season: s.season, kitType: s.kitType, manufacturer: s.manufacturer,
     playerName: s.playerName, squadNumber: s.squadNumber, nameOnBack: s.nameOnBack, notes: s.notes, matchOn: s.matchOn || [],
     sleeveLength: s.sleeveLength || null }
 }

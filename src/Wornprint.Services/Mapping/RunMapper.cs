@@ -25,7 +25,7 @@ public static class RunMapper
         i.Id, i.View, i.IsDefault, i.OriginalFileName);
 
     public static ApiRunShirtResponse ToRunShirt(this Shirt s) => new(
-        s.Id, s.Title, s.Club, s.Season, s.KitType, s.PlayerName, s.SquadNumber, s.NameOnBack, s.FingerprintSummary, s.Manufacturer, s.SleeveLength);
+        s.Id, s.Title, s.Club, s.Season, s.KitType, s.PlayerName, s.SquadNumber, s.NameOnBack, s.FingerprintSummary, s.Manufacturer, s.SleeveLength, s.IsCountry);
 
     public static ApiRunLibraryResponse ToRunLibrary(this ImageLibrary l) => new(l.Id, l.Name, l.Location);
 

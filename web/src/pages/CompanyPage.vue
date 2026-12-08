@@ -13,10 +13,93 @@
       <q-tab name="report" icon="description" label="Report Template" />
       <q-tab name="certificate" icon="workspace_premium" label="Certificate Template" />
       <q-tab name="members" icon="group" :label="`Members${members.length ? ` (${members.length})` : ''}`" />
+      <q-tab name="ai" icon="auto_awesome" label="AI">
+        <q-badge v-if="!company.hasClaudeApiKey" color="warning" text-color="black" floating rounded label="!" />
+      </q-tab>
     </q-tabs>
 
+    <!-- ===================== AI (the company's Claude API key) ===================== -->
+    <q-card v-if="tab === 'ai'">
+      <q-card-section>
+        <div class="wp-csec-title"><q-icon name="key" />Claude API Key</div>
+        <div class="text-caption text-grey-6 q-mb-md">
+          {{ PRODUCT.name }} uses Claude to study your shirts and compare them with match photos. Every AI request for this
+          company’s shirts and reports is made with this company’s own key, so the usage is billed to your Anthropic account.
+          The key is stored encrypted and is never shown again once saved.
+        </div>
+        <q-banner rounded dense class="q-mb-md" :class="company.hasClaudeApiKey ? 'wp-key-ok' : 'wp-key-missing'">
+          <template #avatar><q-icon :name="company.hasClaudeApiKey ? 'verified' : 'key_off'" /></template>
+          <template v-if="company.hasClaudeApiKey">
+            A key is set<span v-if="company.claudeApiKeyHint"> (ending <b>{{ company.claudeApiKeyHint }}</b>)</span><span
+              v-if="company.claudeApiKeyUpdatedUtc">, saved {{ new Date(company.claudeApiKeyUpdatedUtc).toLocaleDateString('en-GB', { dateStyle: 'medium' }) }}</span>.
+          </template>
+          <template v-else>
+            No key yet: shirts can’t be studied and reports can’t be run until {{ canManage ? 'you add one' : 'an owner or admin adds one' }}.
+          </template>
+        </q-banner>
+        <q-form v-if="canManage" class="column" style="gap: 10px; max-width: 640px" @submit.prevent="saveClaudeKey">
+          <q-input v-model="claudeKey" class="wp-field" outlined :type="showKey ? 'text' : 'password'" autocomplete="off"
+            :label="company.hasClaudeApiKey ? 'Replace The Key' : 'API Key'" placeholder="sk-ant-..."
+            hint="Paste the key you created on the Claude Platform.">
+            <template #append>
+              <q-icon :name="showKey ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showKey = !showKey" />
+            </template>
+          </q-input>
+          <div class="row q-gutter-sm items-center">
+            <q-btn flat no-caps color="primary" icon="help_outline" label="How Do I Get A Key?" @click="keyHelp = true" />
+            <q-space />
+            <q-btn v-if="company.hasClaudeApiKey" flat no-caps color="negative" icon="delete" label="Remove Key" @click="removeClaudeKey" />
+            <q-btn type="submit" color="primary" unelevated icon="save" label="Save Key" :disable="!claudeKey.trim()" :loading="saving === 'key'" />
+          </div>
+        </q-form>
+
+        <!-- How to get a key -->
+        <q-dialog v-model="keyHelp">
+          <q-card class="wp-key-guide">
+            <q-card-section class="row items-center q-pb-sm">
+              <q-icon name="key" color="primary" size="22px" class="q-mr-sm" />
+              <div class="text-h6">How To Get A Claude API Key</div>
+              <q-space />
+              <q-btn flat round dense icon="close" v-close-popup aria-label="Close" />
+            </q-card-section>
+            <q-card-section class="q-pt-sm">
+            <ol class="wp-key-steps">
+              <li>
+                <b>Sign in to the Claude Platform</b> at
+                <a :href="CLAUDE_PLATFORM" target="_blank" rel="noopener noreferrer">platform.claude.com</a>.
+                If you don’t have an account yet, sign up there: it’s free to create.
+              </li>
+              <li>
+                <b>Set up billing.</b> On the Billing page, add a payment method or buy some credits. API usage is
+                paid for separately from a Claude.ai Pro or Max subscription.
+              </li>
+              <li>
+                <b>Create a key.</b> Open <a :href="CLAUDE_KEYS" target="_blank" rel="noopener noreferrer">API Keys</a>, click
+                <i>Create Key</i> and give it a name you’ll recognise, e.g. “{{ PRODUCT.name }}”.
+              </li>
+              <li>
+                <b>Copy the key straight away.</b> It starts with <code>sk-ant-</code> and is only shown once. If you lose it,
+                create a new one.
+              </li>
+              <li><b>Paste it into the API Key box</b> on this page and press <i>Save Key</i>. Everyone in {{ company.name }} can then study shirts and run reports.</li>
+            </ol>
+            <div class="wp-key-tips text-caption">
+              <div><q-icon name="savings" size="16px" class="q-mr-xs" />Set a monthly spend limit on the Claude Platform’s Limits page so costs can’t run away. Each report shows what it cost.</div>
+              <div><q-icon name="lock" size="16px" class="q-mr-xs" />Treat the key like a password: don’t email it or put it in a document. If it may have leaked, delete it on the Claude Platform and paste a new one here.</div>
+            </div>
+            </q-card-section>
+            <q-card-actions align="right" class="q-px-md q-pb-md">
+              <q-btn flat no-caps label="Close" color="grey-8" v-close-popup />
+              <q-btn unelevated no-caps color="primary" icon-right="open_in_new" label="Open Claude API Keys"
+                :href="CLAUDE_KEYS" target="_blank" rel="noopener noreferrer" />
+            </q-card-actions>
+          </q-card>
+        </q-dialog>
+      </q-card-section>
+    </q-card>
+
     <!-- ===================== Details ===================== -->
-    <q-card v-if="tab === 'details'">
+    <q-card v-else-if="tab === 'details'">
       <q-card-section>
         <q-form class="row q-col-gutter-md" @submit.prevent="saveDetails">
           <div class="col-12 col-md-6 column" style="gap: 10px">
@@ -376,7 +459,7 @@
 <script setup>
 import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed, watch, onMounted, onBeforeUnmount, defineComponent, h } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useQuasar, QBtn, QIcon, QBanner, QChip } from 'quasar'
 import { api, dialogButtons } from '../lib.js'
 import { auth, refreshMe, currentCompany } from '../auth.js'
@@ -390,7 +473,9 @@ import PhotoCropper from '../components/PhotoCropper.vue'
 const props = defineProps({ id: String })
 const $q = useQuasar()
 const router = useRouter()
-const tab = ref('details')
+// ?tab=ai opens a tab directly (e.g. from the "no API key" banner).
+const tabs = ['details', 'brand', 'report', 'certificate', 'members', 'ai']
+const tab = ref(tabs.includes(useRoute().query.tab) ? useRoute().query.tab : 'details')
 const company = ref(null)
 const members = ref([])
 const form = ref({})
@@ -513,6 +598,34 @@ function removeLogo() {
     .onOk(async () => {
       const c = await api.del(`/api/companies/${props.id}/logo`)
       company.value = { ...company.value, hasLogo: c.hasLogo, logoVersion: c.logoVersion }
+      refreshMe()
+    })
+}
+
+// ---- AI: the company's Claude API key (write-only: the server never sends it back) ----
+// Where keys are made (console.anthropic.com/settings/keys now redirects to the API Keys page here).
+const CLAUDE_PLATFORM = 'https://platform.claude.com'
+const CLAUDE_KEYS = 'https://platform.claude.com/keys/api-keys'
+const keyHelp = ref(false) // the "How To Get A Claude API Key" modal
+const claudeKey = ref('')
+const showKey = ref(false)
+const keyFields = (c) => ({ hasClaudeApiKey: c.hasClaudeApiKey, claudeApiKeyHint: c.claudeApiKeyHint, claudeApiKeyUpdatedUtc: c.claudeApiKeyUpdatedUtc })
+async function saveClaudeKey() {
+  saving.value = 'key'
+  try {
+    const c = await api.put(`/api/companies/${props.id}/claude-key`, { apiKey: claudeKey.value.trim() })
+    company.value = { ...company.value, ...keyFields(c) }
+    claudeKey.value = ''
+    showKey.value = false
+    refreshMe() // the "no API key" banner checks again
+    $q.notify({ type: 'positive', icon: 'check', message: 'Claude API key saved' })
+  } catch { /* the error is shown already */ } finally { saving.value = null }
+}
+function removeClaudeKey() {
+  $q.dialog({ title: 'Remove The API Key?', message: 'Shirts can’t be studied and reports can’t be run for this company until a new key is added.', ...dialogButtons('Remove', 'delete', 'negative') })
+    .onOk(async () => {
+      const c = await api.del(`/api/companies/${props.id}/claude-key`)
+      company.value = { ...company.value, ...keyFields(c) }
       refreshMe()
     })
 }
@@ -700,6 +813,14 @@ onBeforeUnmount(() => ro?.disconnect())
 </script>
 
 <style scoped>
+.wp-key-ok { border-left: 4px solid var(--q-positive); background: #EEF8F1; color: #14532D; }
+.wp-key-missing { border-left: 4px solid #D9A400; background: #FFF8E1; color: #6B4E00; }
+.wp-key-guide { width: 600px; max-width: 94vw; border-radius: 14px; }
+.wp-key-steps { margin: 0 0 12px; padding-left: 20px; line-height: 1.55; }
+.wp-key-steps li { margin-bottom: 8px; }
+.wp-key-steps code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--wp-surface); border: 1px solid var(--wp-line); }
+.wp-key-tips { display: flex; flex-direction: column; gap: 6px; color: var(--wp-muted); }
+.wp-key-tips > div { display: flex; align-items: flex-start; }
 .wp-csec-title { display: flex; align-items: center; gap: 8px; font-family: var(--wp-display); font-weight: 700; font-size: 20px; margin-bottom: 12px; }
 .wp-csec-title .q-icon { color: var(--q-primary); font-size: 20px; }
 .wp-logo-drop { position: relative; display: flex; align-items: center; justify-content: center; height: 180px; padding: 20px; border-radius: 10px;

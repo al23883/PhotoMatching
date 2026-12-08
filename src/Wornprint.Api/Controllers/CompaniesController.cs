@@ -37,6 +37,14 @@ public sealed class CompaniesController(ICompanyService companies) : ApiControll
     public async Task<ActionResult> Delete(int id) => FromResult(await companies.DeleteAsync(id));
 
     // ---- Logo ----
+    // The company's Claude API key (write-only: it is never read back).
+    [HttpPut("{id:int}/claude-key")]
+    public async Task<ActionResult<ApiCompanySettingsResponse>> SetClaudeKey(int id, ApiClaudeKeyRequest request) =>
+        FromResult(await companies.SetClaudeKeyAsync(id, request));
+
+    [HttpDelete("{id:int}/claude-key")]
+    public async Task<ActionResult<ApiCompanySettingsResponse>> DeleteClaudeKey(int id) => FromResult(await companies.DeleteClaudeKeyAsync(id));
+
     [HttpGet("{id:int}/logo")]
     public async Task<ActionResult> GetLogo(int id) => FromFile(await companies.GetLogoAsync(id));
 

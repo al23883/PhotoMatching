@@ -25,6 +25,11 @@ public interface ICompanyService
 
     Task<ServiceResult<ApiCompanySettingsResponse>> UpdateTemplatesAsync(int id, ApiCompanyTemplatesRequest request);
 
+    /// <summary>Sets the company's Claude API key (owners and admins). Every AI request for the company uses it.</summary>
+    Task<ServiceResult<ApiCompanySettingsResponse>> SetClaudeKeyAsync(int id, ApiClaudeKeyRequest request);
+
+    Task<ServiceResult<ApiCompanySettingsResponse>> DeleteClaudeKeyAsync(int id);
+
     Task<ServiceResult<ApiFileResponse>> GetLogoAsync(int id);
 
     Task<ServiceResult<ApiCompanySettingsResponse>> UploadLogoAsync(int id, ApiUploadLogoRequest request);

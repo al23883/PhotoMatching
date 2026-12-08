@@ -16,8 +16,9 @@ writes a report explaining, feature by feature, why each photo does or doesn't m
 
 ## Setup
 
-1. Put a Claude API key in `src/Wornprint.Api/appsettings.Local.json` (git-ignored):
-   `{ "Claude": { "ApiKey": "sk-ant-..." } }` (or set `ANTHROPIC_API_KEY`).
+1. The Claude API key is set per company, not in configuration: after signing in, an owner or admin opens
+   **Company Settings > AI** and pastes the key. It is stored encrypted on the company (ASP.NET Core Data Protection)
+   and every AI request for that company's shirts and reports uses it.
 2. SQL Server on `localhost`, database `Wornprint`. Migrations are applied automatically when the API starts.
 3. Build the frontend once: `cd web && npm install && npm run build` (outputs to the API's `wwwroot`).
 4. Run `Wornprint.Api` (Visual Studio, or `dotnet run -c Release --project src/Wornprint.Api`) and open http://localhost:5090.

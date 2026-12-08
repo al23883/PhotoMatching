@@ -79,11 +79,14 @@
         </div>
 
         <q-card-section class="wp-form-body">
+          <!-- Club or national team: drives which list the dropdown below offers -->
+          <q-checkbox v-model="form.isCountry" color="primary" class="q-mb-sm wp-country-check"
+            label="This is a national team (country) shirt" @update:model-value="clubOrCountryChanged" />
           <div class="row q-col-gutter-md">
-            <q-select class="col-12 col-sm-7 wp-field" outlined v-model="form.club" label="Club"
+            <q-select class="col-12 col-sm-7 wp-field" outlined v-model="form.club" :label="form.isCountry ? 'Country' : 'Club'"
               use-input input-debounce="0" :options="clubOptions" @filter="filterClubs"
               new-value-mode="add-unique" fill-input hide-selected clearable autofocus
-              hint="Type to search or add your own">
+              :hint="form.isCountry ? 'Type to search the national teams' : 'Type to search or add your own'">
               <template #prepend><ClubSwatch v-if="form.club" :club="form.club" /></template>
               <template #option="scope">
                 <q-item v-bind="scope.itemProps">
@@ -161,7 +164,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, matchTargets, seasons, views, viewLabel } from '../lib.js'
-import { lookups } from '../lookups.js'
+import { lookups, clubOrCountryOptions } from '../lookups.js'
 import ClubSwatch from '../components/ClubSwatch.vue'
 import PhotoCropper from '../components/PhotoCropper.vue'
 
@@ -175,14 +178,14 @@ watch(view, (v) => localStorage.setItem('wp-shirts-view', v))
 const columns = [
   { name: 'thumb', label: '', field: 'coverImageId', align: 'left', style: 'width: 58px' },
   { name: 'title', label: 'Shirt', field: 'title', align: 'left', sortable: true },
-  { name: 'club', label: 'Club', field: 'club', align: 'left', sortable: true },
+  { name: 'club', label: 'Club / Country', field: 'club', align: 'left', sortable: true },
   { name: 'season', label: 'Season', field: 'season', align: 'left', sortable: true },
   { name: 'kit', label: 'Kit', field: 'kitType', align: 'left', sortable: true },
   { name: 'player', label: 'Player', field: 'playerName', align: 'left', sortable: true },
   { name: 'number', label: 'No.', field: 'squadNumber', align: 'left', sortable: true },
   { name: 'status', label: 'Status', field: 'fingerprintStatus', align: 'left', sortable: true },
 ]
-const blank = () => ({ title: '', club: '', season: '', kitType: '', manufacturer: '', playerName: '', squadNumber: '', nameOnBack: '', notes: '', matchOn: [] })
+const blank = () => ({ title: '', club: '', isCountry: false, season: '', kitType: '', manufacturer: '', playerName: '', squadNumber: '', nameOnBack: '', notes: '', matchOn: [] })
 const form = ref(blank())
 
 // Reference photos chosen in the dialog (uploaded after the shirt is created).
@@ -218,8 +221,13 @@ const clubOptions = ref([])
 function filterClubs(val, update) {
   update(() => {
     const n = (val || '').toLowerCase()
-    clubOptions.value = n ? lookups.clubs.filter((c) => c.toLowerCase().includes(n)) : lookups.clubs
+    const all = clubOrCountryOptions(form.value.isCountry)
+    clubOptions.value = n ? all.filter((c) => c.toLowerCase().includes(n)) : all
   })
+}
+// Switching between club and country clears a pick that isn't in the other list.
+function clubOrCountryChanged(isCountry) {
+  if (form.value.club && !clubOrCountryOptions(isCountry).includes(form.value.club)) form.value.club = ''
 }
 const mfrOptions = ref([])
 function filterMfr(val, update) {

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Wornprint.Core.Vision;
 using Wornprint.Data;
+using Wornprint.Data.Services;
 using Wornprint.Services.Infrastructure;
 using Wornprint.Services.Interfaces;
 using Wornprint.Services.Mapping;
@@ -11,7 +12,7 @@ using Wornprint.Services.Models.Companies;
 
 namespace Wornprint.Services.Implementations;
 
-public sealed partial class CompanyService(WornprintDbContext db, UserManager<AppUser> users, ICurrentUser currentUser) : ICompanyService
+public sealed partial class CompanyService(WornprintDbContext db, UserManager<AppUser> users, ICurrentUser currentUser, ClaudeKeys claudeKeys) : ICompanyService
 {
     private const long MaxUpload = 5 * 1024 * 1024;
     private const int MaxLogoEdge = 1200;
@@ -85,6 +86,34 @@ public sealed partial class CompanyService(WornprintDbContext db, UserManager<Ap
             return ServiceError.BadRequest("The template is too large to save.");
         if (request.Report.HasValue) c.ReportTemplateJson = report;
         if (request.Certificate.HasValue) c.CertificateTemplateJson = cert;
+        await db.SaveChangesAsync();
+        return await SettingsAsync(c);
+    }
+
+    // ------------------------------------------------------------------ AI (the company's Claude API key)
+
+    public async Task<ServiceResult<ApiCompanySettingsResponse>> SetClaudeKeyAsync(int id, ApiClaudeKeyRequest request)
+    {
+        if (!CompanyMapper.CanManage(await AccessAsync(id))) return ServiceError.Forbidden();
+        var c = await db.Companies.FirstOrDefaultAsync(x => x.Id == id);
+        if (c is null) return ServiceError.NotFound();
+        var key = request.ApiKey?.Trim() ?? "";
+        if (!ClaudeKeyShape().IsMatch(key))
+            return ServiceError.BadRequest("That doesn't look like a Claude API key. It starts with \"sk-ant-\" (copy it from the Claude Console).");
+        (c.ClaudeApiKeyProtected, c.ClaudeApiKeyHint) = claudeKeys.Protect(key);
+        c.ClaudeApiKeyUpdatedUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        return await SettingsAsync(c);
+    }
+
+    public async Task<ServiceResult<ApiCompanySettingsResponse>> DeleteClaudeKeyAsync(int id)
+    {
+        if (!CompanyMapper.CanManage(await AccessAsync(id))) return ServiceError.Forbidden();
+        var c = await db.Companies.FirstOrDefaultAsync(x => x.Id == id);
+        if (c is null) return ServiceError.NotFound();
+        c.ClaudeApiKeyProtected = null;
+        c.ClaudeApiKeyHint = null;
+        c.ClaudeApiKeyUpdatedUtc = DateTime.UtcNow;
         await db.SaveChangesAsync();
         return await SettingsAsync(c);
     }
@@ -228,4 +257,7 @@ public sealed partial class CompanyService(WornprintDbContext db, UserManager<Ap
 
     [GeneratedRegex("^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")]
     private static partial Regex HexColour();
+
+    [GeneratedRegex("^sk-ant-[A-Za-z0-9_-]{20,400}$")]
+    private static partial Regex ClaudeKeyShape();
 }

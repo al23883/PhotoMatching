@@ -40,6 +40,17 @@ public class Company
     public string? ReportTemplateJson { get; set; }
     public string? CertificateTemplateJson { get; set; }
 
+    // ---- AI ----
+    /// <summary>
+    /// The company's Claude (Anthropic) API key, encrypted with ASP.NET Core Data Protection (see
+    /// <see cref="Services.ClaudeKeys"/>). Every AI request for the company's shirts and reports uses it. Never sent
+    /// to the browser.
+    /// </summary>
+    public string? ClaudeApiKeyProtected { get; set; }
+    /// <summary>The end of the key (e.g. "…xAAA"), so people can tell which key is set without seeing it.</summary>
+    public string? ClaudeApiKeyHint { get; set; }
+    public DateTime? ClaudeApiKeyUpdatedUtc { get; set; }
+
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 
     public List<CompanyMember> Members { get; set; } = [];

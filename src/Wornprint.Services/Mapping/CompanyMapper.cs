@@ -24,7 +24,10 @@ public static class CompanyMapper
         ParseJson(c.ReportTemplateJson),
         ParseJson(c.CertificateTemplateJson),
         access,
-        CanManage(access));
+        CanManage(access),
+        c.ClaudeApiKeyProtected is not null,
+        CanManage(access) ? c.ClaudeApiKeyHint : null,
+        CanManage(access) ? c.ClaudeApiKeyUpdatedUtc : null);
 
     /// <summary>Copies the request onto the company, trimming and cutting each field to its column size.</summary>
     public static Company Apply(this Company c, string name, ApiUpdateCompanyRequest r)

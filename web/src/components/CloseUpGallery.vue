@@ -23,6 +23,10 @@
             <q-badge v-if="p.badge" color="positive" class="q-mr-sm">{{ p.badge }}</q-badge>
             <div class="text-weight-medium ellipsis">{{ p.title }}</div>
             <q-space />
+            <q-btn v-if="movable && hasMoves(p)" class="no-print" flat dense no-caps size="sm" color="grey-8" icon="restart_alt" label="Reset Circles"
+              @click="resetMoves(p)">
+              <q-tooltip>Put the circles on this pair back where they were found</q-tooltip>
+            </q-btn>
             <q-btn v-if="reviewable && p.featureId" class="no-print" flat dense no-caps size="sm" color="negative" icon="thumb_down_off_alt" label="Not right"
               @click="emit('reject', p.featureId)">
               <q-tooltip>This detail doesn’t really match: remove it from the evidence and rescore</q-tooltip>
@@ -33,12 +37,14 @@
             <div class="wp-closeup-head">Your shirt</div>
             <div class="wp-closeup-head">Match photo</div>
             <template v-if="zoomable">
-              <ZoomPane fluid class="wp-closeup-zoom"><BoxOverlay block :src="crop('shirt', p.refImageId, p.refBox)" :boxes="ringsFor(p, 'ref')" /></ZoomPane>
-              <ZoomPane fluid class="wp-closeup-zoom"><BoxOverlay block :src="crop('source', imageId, p.matchBox)" :boxes="ringsFor(p, 'match')" /></ZoomPane>
+              <ZoomPane fluid class="wp-closeup-zoom"><BoxOverlay block :src="crop('shirt', p.refImageId, p.refBox)" :boxes="ringsFor(p, 'ref')" :ring-color="ringColor" /></ZoomPane>
+              <ZoomPane fluid class="wp-closeup-zoom"><BoxOverlay block :src="crop('source', imageId, p.matchBox)" :boxes="ringsFor(p, 'match')" :ring-color="ringColor" /></ZoomPane>
             </template>
             <template v-else>
-              <BoxOverlay block :src="crop('shirt', p.refImageId, p.refBox)" :boxes="ringsFor(p, 'ref')" />
-              <BoxOverlay block :src="crop('source', imageId, p.matchBox)" :boxes="ringsFor(p, 'match')" />
+              <BoxOverlay block :src="crop('shirt', p.refImageId, p.refBox)" :boxes="ringsFor(p, 'ref')" :ring-color="ringColor"
+                :movable="movable" @move="(k, c) => emit('move', moveKey(p, 'ref', k), c)" />
+              <BoxOverlay block :src="crop('source', imageId, p.matchBox)" :boxes="ringsFor(p, 'match')" :ring-color="ringColor"
+                :movable="movable" @move="(k, c) => emit('move', moveKey(p, 'match', k), c)" />
             </template>
           </div>
         </div>
@@ -73,8 +79,15 @@ const props = defineProps({
   report: Boolean,
   zoomable: Boolean,
   reviewable: Boolean,
+  // The report builder: circles can be dragged. Each drop emits "move" with "pairKey:side:circleKey" and the new
+  // centre [x, y] in thousandths of that picture (null puts it back where it was found).
+  movable: Boolean,
+  // Where circles were moved to, by the same keys (saved with the report).
+  moves: { type: Object, default: null },
+  // The colour of the circles (the report's own choice); empty keeps the default green.
+  ringColor: { type: String, default: '' },
 })
-const emit = defineEmits(['toggle', 'reject'])
+const emit = defineEmits(['toggle', 'reject', 'move'])
 const crop = (kind, id, box) => `/api/crop?kind=${kind}&id=${id}&box=${box.join(',')}&mode=natural`
 const parse = (s) => (Array.isArray(s) ? s : String(s).split(',').map(Number))
 
@@ -111,10 +124,19 @@ function circlesIn(p, side) {
 }
 
 // The rings on one picture of a pair. In the report there is never more than one: the detail the close-up is for.
+// A ring moved in the report builder is drawn where it was put (same size, new centre).
+const moveKey = (p, side, ringKey) => `${p.key}:${side}:${ringKey}`
 function ringsFor(p, side) {
   if (props.report && !p.featureId) return []
   const rings = circlesIn(p, side)
-  return props.report ? rings.slice(0, 1) : rings
+  return (props.report ? rings.slice(0, 1) : rings).map((r) => {
+    const c = props.moves?.[moveKey(p, side, r.key)]
+    return Array.isArray(c) ? { ...r, box: [c[0] - r.box[2] / 2, c[1] - r.box[3] / 2, r.box[2], r.box[3]] } : r
+  })
+}
+const hasMoves = (p) => !!props.moves && Object.keys(props.moves).some((k) => k.startsWith(`${p.key}:`))
+function resetMoves(p) {
+  for (const k of Object.keys(props.moves || {})) if (k.startsWith(`${p.key}:`)) emit('move', k, null)
 }
 
 const pairs = computed(() => {

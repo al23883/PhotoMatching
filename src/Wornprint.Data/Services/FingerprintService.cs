@@ -10,7 +10,7 @@ namespace Wornprint.Data.Services;
 
 /// <summary>Stage 1: studies the reference photos of the physical shirt and records its identifying features.</summary>
 public class FingerprintService(
-    WornprintDbContext db, ClaudeVisionClient vision, IOptions<ClaudeOptions> options, ILogger<FingerprintService> log)
+    WornprintDbContext db, ClaudeKeys keys, IOptions<ClaudeOptions> options, ILogger<FingerprintService> log)
 {
     public async Task<(long In, long Out)> BuildAsync(int shirtId, CancellationToken ct)
     {
@@ -18,6 +18,8 @@ public class FingerprintService(
             .FirstOrDefaultAsync(s => s.Id == shirtId, ct) ?? throw new KeyNotFoundException($"Shirt {shirtId} not found.");
         if (shirt.Images.Count == 0)
             throw new InvalidOperationException("Upload at least one reference photo (ideally front, back and both sides) first.");
+        // The shirt's company pays for its AI requests, with its own key.
+        var vision = await keys.VisionForCompanyAsync(shirt.CompanyId, ct);
 
         shirt.FingerprintStatus = FingerprintStatus.Building;
         shirt.FingerprintError = null;
@@ -135,7 +137,7 @@ public class FingerprintService(
     {
         var bits = new List<string>();
         void Add(string label, string? v) { if (!string.IsNullOrWhiteSpace(v)) bits.Add($"{label}: {v}"); }
-        Add("Club", s.Club); Add("Season", s.Season); Add("Kit", s.KitType); Add("Manufacturer", s.Manufacturer);
+        Add(s.IsCountry ? "National team" : "Club", s.Club); Add("Season", s.Season); Add("Kit", s.KitType); Add("Manufacturer", s.Manufacturer);
         Add("Player", s.PlayerName); Add("Squad number", s.SquadNumber); Add("Name on back", s.NameOnBack); Add("Notes", s.Notes);
         var typed = bits.Count == 0 ? "Target shirt: no details supplied." : "Target shirt (details typed by the user). " + string.Join("; ", bits);
         if (Sleeves.ShirtSleeve(s.SleeveLength) is { } sleeve)
