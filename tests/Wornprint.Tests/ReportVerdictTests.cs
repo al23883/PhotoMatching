@@ -95,6 +95,7 @@ public class FindingRejectionTests
         foreach (var f in c.Findings.Take(3)) f.Rejected = true;
         var after = InvestigationRunner.ScoreGames([c], features).Single();
         Assert.True(after.Score < before.Score);
-        Assert.Equal(1, after.DistinctiveAgreements);
+        // One feature left: the photo no longer counts as a match, so nothing from it counts for the game.
+        Assert.Equal(0, after.DistinctiveAgreements);
     }
 }

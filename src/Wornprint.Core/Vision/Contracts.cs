@@ -22,7 +22,7 @@ public sealed record KitIdentification(
 
 public sealed record FingerprintFeature(
     string Category, string Permanence, string Region, string Description,
-    int Distinctiveness, List<string> BestViews, int ReferencePhoto, List<int> Box);
+    int Distinctiveness, List<string> BestViews, int ReferencePhoto, List<int> Box, string? Area = null);
 
 // ---- Stage 2: scan a match photo for candidate sightings -------------------------------------------
 
@@ -80,6 +80,8 @@ public static class Schemas
     private const string Categories =
         """["NamePlacement","NumberPlacement","LetteringDefect","BadgeOrCrest","SponsorPrint","SleevePatch","PatternAlignment","SeamOrStitching","Crease","MudOrStain","DamageOrRepair","FabricWear","CollarOrCuff","Other"]""";
     private const string Views = """["Front","Back","Left","Right","Sleeve","Collar"]""";
+    private const string Areas =
+        """["CrestPlacement","FrontSponsorPlacement","BackSponsorPlacement","SleeveSponsorAndPatchPlacement","NameAndNumberPrint","FabricPattern","RipsPullsAndHoles","DamagedOrPeelingPrint","MudAndStains","KitDesign","NotCompared"]""";
 
     public static readonly string Fingerprint = $$"""
     {
@@ -103,9 +105,10 @@ public static class Schemas
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["category","permanence","region","description","distinctiveness","bestViews","referencePhoto","box"],
+            "required": ["category","area","permanence","region","description","distinctiveness","bestViews","referencePhoto","box"],
             "properties": {
               "category": { "type": "string", "enum": {{Categories}} },
+              "area": { "type": "string", "enum": {{Areas}} },
               "permanence": { "type": "string", "enum": ["Permanent","SemiPermanent","MatchSpecific"] },
               "region": { "type": "string" },
               "description": { "type": "string" },

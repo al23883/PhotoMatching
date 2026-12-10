@@ -86,3 +86,18 @@ export async function certificatePdf(el, background = '#FBF8EF') {
 
 // A safe file name from a title.
 export const fileName = (s) => String(s || 'document').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 120)
+
+/** Fixed pages (each element is one A4 portrait page, laid out at 794 x 1123 px), with a footer on each. */
+export async function pagesPdf(pages, footer = '') {
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true })
+  for (const [i, el] of pages.entries()) {
+    if (i) pdf.addPage('a4', 'portrait')
+    const c = await capture(el, '#ffffff')
+    pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, A4.w, A4.h)
+    pdf.setFontSize(8)
+    pdf.setTextColor(120)
+    if (footer) pdf.text(footer, MARGIN, A4.h - 6)
+    pdf.text(`Page ${i + 1} of ${pages.length}`, A4.w - MARGIN, A4.h - 6, { align: 'right' })
+  }
+  return pdf
+}

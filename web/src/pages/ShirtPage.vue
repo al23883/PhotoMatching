@@ -173,9 +173,6 @@
             <template #body-cell-permanence="p">
               <q-td :props="p"><q-badge :color="permColor(p.value)">{{ splitWords(p.value) }}</q-badge></q-td>
             </template>
-            <template #body-cell-distinctiveness="p">
-              <q-td :props="p"><q-rating :model-value="p.value" readonly size="14px" :max="5" color="primary" /></q-td>
-            </template>
             <template #body-cell-description="p">
               <q-td :props="p" style="white-space: normal; min-width: 320px" :class="{ 'text-strike text-grey-6': p.row.disabled }">
                 {{ p.value }}
@@ -193,6 +190,9 @@
             </template>
           </q-table>
         </q-card>
+      </div>
+      <div class="col-12">
+        <GradingPanel :shirt-id="shirt.id" />
       </div>
 
       <div class="col-12">
@@ -244,10 +244,7 @@
           </div>
           <q-input v-model="featureForm.region" label="Where (Relative To Seams, Collar, Lettering...)" />
           <q-input v-model="featureForm.description" label="What" type="textarea" autogrow />
-          <div>
-            <div class="text-caption">Distinctiveness (1 = every shirt of this kit has it, 5 = unique to this shirt)</div>
-            <q-rating v-model="featureForm.distinctiveness" :max="5" size="24px" color="primary" />
-          </div>
+          <q-select v-model="featureForm.area" :options="FEATURE_AREAS" emit-value map-options label="Comparison Area" hint="Only these areas are compared. Kit design is the same on every shirt, so it never counts towards a match." />
           <q-select v-model="featureForm.bestViewsList" :options="angles" multiple label="Visible From" />
           <q-toggle v-model="featureForm.userVerified" label="Verified By Examiner" />
           <q-toggle v-model="featureForm.disabled" label="Exclude From Matching" />
@@ -335,12 +332,13 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
-import { api, categories, permanences, views, angles, viewLabel, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars, featureNo, numberFeatures } from '../lib.js'
+import { api, categories, permanences, views, angles, viewLabel, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars, featureNo, numberFeatures, FEATURE_AREAS, areaLabel } from '../lib.js'
 import { lookups, clubOrCountryOptions } from '../lookups.js'
 import ClubSwatch from '../components/ClubSwatch.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
 import MatchPhotoPicker from '../components/MatchPhotoPicker.vue'
 import PhotoCropper from '../components/PhotoCropper.vue'
+import GradingPanel from '../components/GradingPanel.vue'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -411,7 +409,7 @@ const featureColumns = [
   { name: 'id', label: '#', field: 'id', align: 'left', format: featureNo, sort: (a, b) => a - b },
   { name: 'category', label: 'Category', field: 'category', align: 'left', format: splitWords },
   { name: 'permanence', label: 'Permanence', field: 'permanence', align: 'left' },
-  { name: 'distinctiveness', label: 'Distinctive', field: 'distinctiveness', align: 'left' },
+  { name: 'area', label: 'Area', field: 'area', align: 'left', format: areaLabel },
   { name: 'region', label: 'Where', field: 'region', align: 'left', style: 'white-space: normal; max-width: 220px' },
   { name: 'description', label: 'What', field: 'description', align: 'left' },
   { name: 'bestViews', label: 'Views', field: 'bestViews', align: 'left' },
@@ -589,14 +587,14 @@ async function buildFingerprint() {
 function editFeature(f) {
   featureForm.value = f
     ? { ...f, bestViewsList: f.bestViews ? f.bestViews.split(',') : [] }
-    : { category: 'NamePlacement', permanence: 'Permanent', region: '', description: '', distinctiveness: 3, bestViewsList: ['Back'], userVerified: true, disabled: false }
+    : { category: 'NamePlacement', permanence: 'Permanent', area: 'NameAndNumberPrint', region: '', description: '', distinctiveness: 3, bestViewsList: ['Back'], userVerified: true, disabled: false }
   featureDialog.value = true
 }
 
 async function saveFeature() {
   const f = featureForm.value
   const body = { category: f.category, permanence: f.permanence, region: f.region, description: f.description,
-    distinctiveness: f.distinctiveness, bestViews: f.bestViewsList.join(','), userVerified: f.userVerified, disabled: f.disabled }
+    distinctiveness: f.distinctiveness ?? 3, area: f.area, bestViews: f.bestViewsList.join(','), userVerified: f.userVerified, disabled: f.disabled }
   if (f.id) await api.put(`/api/features/${f.id}`, body)
   else await api.post(`/api/shirts/${props.id}/features`, body)
   featureDialog.value = false

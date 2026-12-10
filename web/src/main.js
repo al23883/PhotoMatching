@@ -30,9 +30,12 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/login', component: LoginPage, meta: { public: true, title: 'Sign In' } },
+    { path: '/verify/:reference?', component: () => import('./pages/VerifyPage.vue'), props: true, meta: { public: true, title: 'Verify A Report' } },
+    { path: '/grading-guide', component: () => import('./pages/GradingGuidePage.vue'), meta: { public: true, title: 'How Grading Works' } },
     { path: '/signup', component: () => import('./pages/SignupPage.vue'), meta: { public: true, title: 'Create Your Account' } },
     { path: '/admin', component: () => import('./pages/AdminPage.vue'), meta: { admin: true, title: 'Admin' } },
     { path: '/', component: ShirtsPage, meta: { title: 'Shirts' } },
+    { path: '/shirts/:id/report', component: () => import('./pages/ShirtReportPage.vue'), props: true, meta: { title: 'Authentication Report' } },
     { path: '/shirts/:id', component: () => import('./pages/ShirtPage.vue'), props: true, meta: { title: 'Shirt' } },
     { path: '/libraries', component: () => import('./pages/LibrariesPage.vue'), meta: { title: 'Photo Libraries' } },
     { path: '/runs', component: () => import('./pages/RunsPage.vue'), meta: { title: 'Reports' } },

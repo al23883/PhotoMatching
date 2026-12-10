@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Text.Json;
 using Wornprint.Core.Domain;
+using Wornprint.Core.Matching;
 using Wornprint.Core.Vision;
 using Wornprint.Data.Services;
 using Wornprint.Services.Models.Runs;
@@ -58,7 +59,8 @@ public static class RunMapper
         return new ApiFindingResponse(
             f.ShirtFeatureId, f.Result, f.Certainty, f.Observation, f.Weight,
             feat?.Category, feat?.Permanence, feat?.Distinctiveness, feat?.Description, feat?.Region,
-            Boxes.Parse(f.MatchBox), feat?.RefImageId, Boxes.Parse(feat?.RefBox), f.Rejected);
+            Boxes.Parse(f.MatchBox), feat?.RefImageId, Boxes.Parse(feat?.RefBox), f.Rejected,
+            feat is null ? null : FeatureAreas.Of(feat), FeatureAreas.Answer(f.Result, f.Certainty, f.Rejected));
     }
 
     /// <summary>A candidate sighting with its comparison, if it has been compared yet.</summary>

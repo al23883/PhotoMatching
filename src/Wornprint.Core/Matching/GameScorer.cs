@@ -4,98 +4,117 @@ namespace Wornprint.Core.Matching;
 
 /// <summary>One checked photo from a game, as input to <see cref="GameScorer"/>.</summary>
 /// <param name="PictureHash">The photo's picture fingerprint (see ImageLoader.PictureHash), to spot burst shots.</param>
-public sealed record GamePhoto(int ComparisonId, MatchVerdict Verdict, ReviewStatus Review, IReadOnlyList<ScoredFinding> Findings, long? PictureHash = null);
+/// <param name="MarksMissingOnShirt">Marks (mud, stains, blood) seen in the photo that the shirt doesn't have.</param>
+public sealed record GamePhoto(int ComparisonId, ReviewStatus Review, IReadOnlyList<ScoredFinding> Findings, long? PictureHash = null,
+    bool SightingConfirmed = true, bool SleeveMismatch = false, int MarksMissingOnShirt = 0);
 
-/// <summary>The combined verdict for one game.</summary>
+/// <summary>How far one game gets under the photo-match rules (spec section 4).</summary>
+public enum GameMatchLevel
+{
+    /// <summary>No photo from the game counts as a match.</summary>
+    None,
+    /// <summary>1 or 2 photos count as a match (or 3+ without enough different features): grade 9 territory.</summary>
+    SinglePhoto,
+    /// <summary>3 separate matching photos, 4+ different unique features (2+ not mud), nothing contradicts: grade 10 / 10★.</summary>
+    Full,
+    /// <summary>A clear photo from this game contradicts the shirt.</summary>
+    Contradicted,
+}
+
+/// <summary>The result for one game.</summary>
+/// <param name="Score">Not a score out of 100: the number of different unique features that match across the matching photos.</param>
+/// <param name="PhotosCombined">Matching photos, counting a burst of near-identical shots once.</param>
+/// <param name="PhotosSetAside">Photos not used: not this player or shirt, rejected by the examiner, or not enough to match.</param>
+/// <param name="DistinctiveAgreements">Different unique features matching (same as Score).</param>
+/// <param name="Confirmed">
+/// The game and date are known from the photo captions. The spec also wants them checked against the fixture list;
+/// that check is not built yet, so for now the caption metadata (event name and date) is taken as confirmation.
+/// </param>
+/// <param name="MarksLineUp">On an unwashed shirt, a mud or stain mark lines up in at least one matching photo (needed for 10★).</param>
 public sealed record GameScore(
     string Game, MatchVerdict Verdict, int Score, int PhotosCombined, int PhotosSetAside,
-    int DistinctiveAgreements, IReadOnlyList<int> AgreeingFeatureIds, string Explanation);
+    int DistinctiveAgreements, IReadOnlyList<int> AgreeingFeatureIds, string Explanation,
+    GameMatchLevel Level = GameMatchLevel.None, bool Confirmed = false, bool MarksLineUp = false,
+    int NonMudAgreements = 0, IReadOnlyList<int>? MatchingComparisonIds = null, IReadOnlyList<int>? ContradictingComparisonIds = null,
+    string? EventName = null, DateOnly? EventDate = null);
 
 /// <summary>
-/// Combines all the photos from one game into a single verdict and score, as accurately as the evidence allows.
+/// Applies the grading spec's game rules (section 4) to all the checked photos from one game. Fixed counts only.
 ///
-/// Rather than averaging photo scores, it pools the evidence itself, detail by detail, then scores the pool with the
-/// same rules as a single photo (<see cref="EvidenceScorer"/>):
-///   - Different details seen in different photos add up: one photo may show the name placement and another the
-///     pattern by the crest; together they prove more than either alone.
-///   - The same detail seen in several photos is still one physical detail, so it counts once. Repeated sightings
-///     only make it more certain: certainties combine as independent observations, 1 - (1 - c1)(1 - c2)...
-///     (Low 0.4, Medium 0.7, High 1.0), so two Medium sightings (0.91) count as High and two Low (0.64) as Medium.
-///   - Photos that are "Not a match", or that the examiner rejected, are set aside, not pooled. Players often change
-///     shirts at half-time and a misidentified player looks like a mismatch, so mixing them in would cancel genuine
-///     evidence of the shirt that was worn. They are reported with the game as a warning.
-///   - Photos the examiner confirmed are pooled whatever their own verdict.
-/// A game therefore reaches "Match" on the same terms as a single photo (score 75+, 3+ distinctive permanent details
-/// agreeing, 2+ with high certainty, nothing unresolved), but the details may come from several photos.
+/// Each photo is judged by <see cref="EvidenceScorer"/>. Photos the examiner rejected are left out. A burst of
+/// near-identical shots (same moment, a second apart) is one look at the shirt, so it counts as one photo, not several.
+///
+/// The game is photo-matched (Full) when:
+///   - 3 separate photos each count as a match,
+///   - across them at least 4 different unique features match, at least 2 of them not mud or stains,
+///   - no clear photo from the game contradicts the shirt.
+/// Single photo (SinglePhoto): 1 or 2 matching photos (or 3+ that don't reach the feature counts), nothing contradicting.
+/// Contradicted: any clear photo from the game rules the shirt out. One clear contradiction is enough.
+/// Whether the game and date are confirmed is reported separately: an unconfirmed game goes to human review.
 /// </summary>
 public static class GameScorer
 {
-    public static GameScore Score(string game, IReadOnlyList<GamePhoto> photos)
+    public const int FullMatchPhotos = 3;
+    public const int FullMatchFeatures = 4;
+    public const int FullMatchNonMudFeatures = 2;
+
+    /// <param name="eventName">The game as the captions give it ("Home v Away"); with <paramref name="eventDate"/> it confirms the game.</param>
+    public static GameScore Score(string game, IReadOnlyList<GamePhoto> photos, string? eventName = null, DateOnly? eventDate = null,
+        bool patternVaries = true, bool? washed = null)
     {
-        // The examiner has the last word; otherwise only photos that aren't a clear mismatch are pooled.
-        var pooledPhotos = photos.Where(p => p.Review switch
+        var confirmed = !string.IsNullOrWhiteSpace(eventName) && eventDate is not null;
+        var used = photos.Where(p => p.Review != ReviewStatus.Rejected).ToList();
+        var judged = used.Select(p => (Photo: p, Outcome: EvidenceScorer.Score(p.Findings, p.SightingConfirmed, p.SleeveMismatch,
+            patternVaries, washed, p.MarksMissingOnShirt))).ToList();
+
+        var contradicting = judged.Where(j => j.Outcome.Contradicted).ToList();
+        var matching = judged.Where(j => j.Outcome.Verdict == MatchVerdict.Match).ToList();
+        var looks = Bursts(matching.Select(m => m.Photo).ToList()).Count;
+
+        var matchedFindings = matching.SelectMany(m => m.Photo.Findings.Where(f =>
+                f.Answer == FeatureAnswer.Match && FeatureAreas.IsUnique(f.Area, patternVaries, washed)))
+            .GroupBy(f => f.Feature.Id).Select(g => g.First()).ToList();
+        var featureIds = matchedFindings.Select(f => f.Feature.Id).ToList();
+        var nonMud = matchedFindings.Count(f => !FeatureAreas.IsMud(f.Area));
+        var marksLineUp = washed != true && matchedFindings.Any(f => FeatureAreas.IsMud(f.Area));
+
+        GameMatchLevel level;
+        if (contradicting.Count > 0) level = GameMatchLevel.Contradicted;
+        else if (looks >= FullMatchPhotos && featureIds.Count >= FullMatchFeatures && nonMud >= FullMatchNonMudFeatures) level = GameMatchLevel.Full;
+        else if (looks >= 1) level = GameMatchLevel.SinglePhoto;
+        else level = GameMatchLevel.None;
+
+        var verdict = level switch
         {
-            ReviewStatus.Rejected => false,
-            ReviewStatus.Confirmed => true,
-            _ => p.Verdict != MatchVerdict.NotMatch,
-        }).ToList();
-        var setAside = photos.Count - pooledPhotos.Count;
-
-        if (pooledPhotos.Count == 0)
-        {
-            var why = photos.Count == 0 ? "No photos were checked from this game."
-                : $"None of the {photos.Count} photo(s) from this game match your shirt (or the examiner rejected them).";
-            return new GameScore(game, photos.Count == 0 ? MatchVerdict.Inconclusive : MatchVerdict.NotMatch, 0, 0, setAside, 0, [], why);
-        }
-
-        // Burst shots (near-identical photos of the same moment) are one look at the shirt, not several: within a
-        // burst each detail keeps only its best reading, so a burst can't make a detail look more certain than it is.
-        var bursts = Bursts(pooledPhotos);
-        var looks = bursts.Select(Merge).ToList();
-        var burstPhotos = bursts.Where(b => b.Count > 1).Sum(b => b.Count);
-
-        // Pool the findings detail by detail.
-        var pooled = new List<ScoredFinding>();
-        foreach (var byFeature in looks.SelectMany(f => f).GroupBy(f => f.Feature.Id))
-        {
-            var feature = byFeature.First().Feature;
-            var agree = byFeature.Where(f => f.Result == FindingResult.Consistent).ToList();
-            var disagree = byFeature.Where(f => f.Result == FindingResult.Inconsistent).ToList();
-            if (agree.Count > 0)
-                pooled.Add(new ScoredFinding(feature, FindingResult.Consistent, Combine(agree.Select(f => f.Certainty)), Best(agree).Observation));
-            if (disagree.Count > 0)
-            {
-                // A clear (Medium/High) disagreement keeps its own certainty; low-certainty ones stay "unresolved".
-                var clear = disagree.Where(f => f.Certainty is "High" or "Medium").ToList();
-                var d = clear.Count > 0 ? Best(clear) : disagree[0];
-                pooled.Add(new ScoredFinding(feature, FindingResult.Inconsistent, d.Certainty, d.Observation));
-            }
-            if (agree.Count == 0 && disagree.Count == 0)
-                pooled.Add(new ScoredFinding(feature, FindingResult.NotVisible, "Low", ""));
-        }
-
-        var outcome = EvidenceScorer.Score(pooled, sightingConfirmed: true);
-        var agreeing = pooled.Where(f => f.Result == FindingResult.Consistent && f.Feature.Distinctiveness >= 3).ToList();
-        var distinctivePermanent = agreeing.Count(f => f.Feature.Permanence == Permanence.Permanent);
+            GameMatchLevel.Full => MatchVerdict.Match,
+            GameMatchLevel.SinglePhoto => MatchVerdict.ProbableMatch,
+            GameMatchLevel.Contradicted => MatchVerdict.NotMatch,
+            _ => photos.Count == 0 ? MatchVerdict.Inconclusive
+                : judged.All(j => j.Outcome.Verdict == MatchVerdict.NotMatch) ? MatchVerdict.NotMatch : MatchVerdict.Inconclusive,
+        };
 
         var lines = new List<string>
         {
-            $"Combined {pooledPhotos.Count} photo(s) from this game, detail by detail.",
-            $"{agreeing.Count} distinctive detail(s) agree across them ({distinctivePermanent} permanent): " +
-                (agreeing.Count > 0 ? string.Join(", ", agreeing.Select(f => $"#{f.Feature.Id}")) : "none") + ".",
-            $"Combined score {outcome.Score}/100.",
+            $"{photos.Count} photo(s) checked from this game; {matching.Count} count as a match" +
+                (looks < matching.Count ? $" ({looks} separate, after counting near-identical burst shots once)." : "."),
+            $"{featureIds.Count} different unique feature(s) match across them ({nonMud} not mud or stains).",
         };
-        if (burstPhotos > 0)
-            lines.Add($"{burstPhotos} of the photos are near-identical burst shots, so each burst counts as one look at the shirt.");
-        // The single-photo scorer's verdict line, without its per-photo wording.
-        var verdictLine = outcome.Explanation.Split('\n').LastOrDefault(l => l.StartsWith("Match") || l.StartsWith("Probable") || l.StartsWith("Inconclusive") || l.StartsWith("Not a match") || l.StartsWith("Excluded"));
-        if (verdictLine is not null) lines.Add(verdictLine);
-        if (setAside > 0)
-            lines.Add($"{setAside} other photo(s) from this game don't match or were rejected, so they were set aside. " +
-                      "That can mean a different shirt (players often change at half-time) or a different player.");
+        if (photos.Count - used.Count > 0) lines.Add($"{photos.Count - used.Count} photo(s) rejected by the examiner and left out.");
+        lines.Add(level switch
+        {
+            GameMatchLevel.Full => "Photo-matched: 3 separate matching photos, enough different features, and nothing contradicts.",
+            GameMatchLevel.SinglePhoto when looks >= FullMatchPhotos =>
+                $"Single photo match: {looks} photos match, but the 3-photo rule also needs {FullMatchFeatures} different unique features ({FullMatchNonMudFeatures} not mud).",
+            GameMatchLevel.SinglePhoto => $"Single photo match: {looks} matching photo(s), fewer than the {FullMatchPhotos} needed for a full photo match.",
+            GameMatchLevel.Contradicted => $"Contradicted: {contradicting.Count} clear photo(s) from this game do not match your shirt.",
+            _ => "No photo from this game counts as a match.",
+        });
+        if (!confirmed) lines.Add("The game and date could not be confirmed from the photo captions.");
 
-        return new GameScore(game, outcome.Verdict, outcome.Score, pooledPhotos.Count, setAside,
-            agreeing.Count, agreeing.Select(f => f.Feature.Id).ToList(), string.Join("\n", lines));
+        return new GameScore(game, verdict, featureIds.Count, looks, photos.Count - looks, featureIds.Count, featureIds,
+            string.Join("\n", lines), level, confirmed, marksLineUp, nonMud,
+            matching.Select(m => m.Photo.ComparisonId).ToList(), contradicting.Select(c => c.Photo.ComparisonId).ToList(),
+            eventName, eventDate);
     }
 
     /// <summary>Picture hashes this close (bits out of 64) are the same moment: a burst, or the same photo re-saved.</summary>
@@ -112,32 +131,4 @@ public static class GameScorer
                     parent[Root(i)] = Root(j);
         return Enumerable.Range(0, photos.Count).GroupBy(Root).Select(g => g.Select(i => photos[i]).ToList()).ToList();
     }
-
-    /// <summary>One burst's findings as a single look: per detail, the surest agreement and the surest disagreement.</summary>
-    private static List<ScoredFinding> Merge(List<GamePhoto> burst)
-    {
-        if (burst.Count == 1) return [.. burst[0].Findings];
-        var merged = new List<ScoredFinding>();
-        foreach (var byFeature in burst.SelectMany(p => p.Findings).GroupBy(f => f.Feature.Id))
-        {
-            var agree = byFeature.Where(f => f.Result == FindingResult.Consistent).ToList();
-            var disagree = byFeature.Where(f => f.Result == FindingResult.Inconsistent).ToList();
-            if (agree.Count > 0) merged.Add(Best(agree));
-            if (disagree.Count > 0) merged.Add(Best(disagree));
-            if (agree.Count == 0 && disagree.Count == 0) merged.Add(byFeature.First());
-        }
-        return merged;
-    }
-
-    /// <summary>Combines repeated sightings of one detail as independent observations.</summary>
-    internal static string Combine(IEnumerable<string> certainties)
-    {
-        var miss = 1.0;
-        foreach (var c in certainties) miss *= 1 - EvidenceScorer.CertaintyFactor(c);
-        var p = 1 - miss;
-        return p >= 0.85 ? "High" : p >= 0.55 ? "Medium" : "Low";
-    }
-
-    private static ScoredFinding Best(IEnumerable<ScoredFinding> fs) =>
-        fs.OrderByDescending(f => EvidenceScorer.CertaintyFactor(f.Certainty)).First();
 }

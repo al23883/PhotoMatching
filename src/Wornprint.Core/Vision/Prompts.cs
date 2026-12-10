@@ -130,6 +130,13 @@ public static class Prompts
           tight around the feature, including the landmarks the description refers to. People use these boxes
           to see each feature highlighted.
         - Mud, stains or damage on the reference shirt are MatchSpecific unless clearly permanent (e.g. a repair).
+        - area: which fixed comparison area the feature belongs to. CrestPlacement, FrontSponsorPlacement,
+          BackSponsorPlacement, SleeveSponsorAndPatchPlacement (distance from cuff and seams, tilt, flaws),
+          NameAndNumberPrint (position, spacing, curve of the name, cracks or flaws), FabricPattern (where a printed
+          or woven pattern falls against the crest, sponsor and numbers), RipsPullsAndHoles, DamagedOrPeelingPrint
+          (which edge of a patch or print is lifting, cracks, missing pieces), MudAndStains, KitDesign (overall
+          design, colours, manufacturer logo, patch type: the same on every shirt of the kit). Use NotCompared for
+          anything else (creases, stitching, collar or cuff wear): it is recorded but never counts.
         - frontLandmarks: on the reference photo that shows the front most squarely (referencePhoto = its
           number), boxes around the manufacturer logo (logo and wordmark together), the crest, and the whole
           sponsor wordmark, in thousandths like the feature boxes. Leave a box empty if that element is not visible.
@@ -233,7 +240,7 @@ public static class Prompts
           against the named letter, the crease, the flaw) and it agrees. Seeing only that the area looks like the
           same kit is not enough: if the region is visible but its specific detail can't be resolved, answer
           NotVisible. Inconsistent likewise needs the specific detail to be seen and to differ.
-        - certainty (the score depends on it, so use the levels consistently):
+        - certainty (the grade depends on it, so use the levels consistently; a Low answer is treated as "can't see" and never counts either way):
           High = the detail is clearly resolved, in a close-up or zoom, and the call is unambiguous.
           Medium = the detail is visible but partly obscured, foreshortened or soft; the call is probably right.
           Low = the detail is at the limit of what can be seen; a judgement call that could go either way.
@@ -274,19 +281,19 @@ public static class Prompts
     public static readonly string Report = Domain + """
 
         TASK: You are writing the conclusion of a photo-matching report. You are given the target shirt, and for
-        every match photograph checked: the event it came from (where known), the scored verdict, the key
+        every match photograph checked: the event it came from (where known), the verdict, the key
         feature findings and any match-specific marks. Decide which match or matches the shirt was worn in.
         - Group evidence by match/event. Matching mud or damage across several photos of the same event is worth
           explaining, but it is already counted in the combined result.
-        - The verdicts and scores are NOT yours to decide. Every photo's verdict and score, and each game's
+        - The verdicts are NOT yours to decide. Every photo's verdict, and each game's
           COMBINED RESULT, were calculated by fixed rules from the feature findings and the examiner's checks, and
-          they are final. Never upgrade, downgrade or re-judge them, and never give a different score. Your job is
+          they are final. Never upgrade, downgrade or re-judge them, and never give any score or percentage. Your job is
           only to explain them in words: the headline, summary and conclusion must state each game's combined
-          verdict as given (Match, Probable match, Inconclusive or Not a match).
-        - events[].confidence must follow the game's combined verdict: Match = Confirmed, Probable match = Strong,
+          verdict as given (Match, Photo-matched (single photo), Inconclusive or Not a match).
+        - events[].confidence must follow the game's combined verdict: Match = Confirmed, Photo-matched (single photo) = Strong,
           Inconclusive = Weak, Not a match = Excluded. (It is replaced by the calculated verdict when shown.)
-        - The report is about where the shirt WAS worn. Only list events whose combined verdict is Match, Probable
-          match or Inconclusive and that have supporting photos. Do not list excluded photos or events in events,
+        - The report is about where the shirt WAS worn. Only list events whose combined verdict is Match, Photo-matched
+          (single photo) or Inconclusive and that have supporting photos. Do not list excluded photos or events in events,
           and in conclusion mention them only as a count
           (e.g. "8 other photos were ruled out on pattern placement").
         - Cite image ids for every claim. Do not invent events: if the event is unknown, describe what the

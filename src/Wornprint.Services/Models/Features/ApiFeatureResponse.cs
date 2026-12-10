@@ -17,4 +17,5 @@ public sealed record ApiFeatureResponse(
     bool Disabled,
     bool Archived,
     int? RefImageId,
-    string? RefBox);
+    string? RefBox,
+    FeatureArea Area);

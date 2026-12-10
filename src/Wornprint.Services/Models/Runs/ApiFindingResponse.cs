@@ -1,4 +1,5 @@
 using Wornprint.Core.Domain;
+using Wornprint.Core.Matching;
 
 namespace Wornprint.Services.Models.Runs;
 
@@ -17,4 +18,6 @@ public sealed record ApiFindingResponse(
     int[]? MatchBox,
     int? RefImageId,
     int[]? RefBox,
-    bool Rejected = false);
+    bool Rejected = false,
+    FeatureArea? Area = null,
+    FeatureAnswer Answer = FeatureAnswer.CantSee);

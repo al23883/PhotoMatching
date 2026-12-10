@@ -1,7 +1,7 @@
 // Shared logic for the report builder's final documents: what goes on each photo, the checks a report and
 // certificate must pass before they can be generated, and the shirt photo used on the certificate.
 // The company's brand and templates (wording, colours, what's shown) come from branding.js.
-import { toPoints, api, imageDataUrl, splitWords, featureNo, eventGame } from './lib.js'
+import { toPoints, api, imageDataUrl, splitWords, featureNo, eventGame, isUniqueMatch } from './lib.js'
 import { mergeCircles } from './circles.js'
 import { auth } from './auth.js'
 import { blankBranding, normalizeBranding, brandFromCompany, loadCompany, fill, reportDefaults, certificateDefaults, syncCompanyLogo } from './branding.js'
@@ -192,10 +192,10 @@ export function reportHelpers(run) {
 
   // Findings on a photo that agree with the shirt and are distinctive enough to be worth listing.
   const matchingDetails = (cid) => (comparisonsById[cid]?.findings || [])
-    .filter((f) => !f.rejected && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3 && f.observation)
+    .filter((f) => !f.rejected && isUniqueMatch(f) && f.observation)
   // The circles: those same details, where they were located on the match photo.
   const circlesFor = (cid) => (comparisonsById[cid]?.findings || [])
-    .filter((f) => f.matchBox && !f.rejected && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3)
+    .filter((f) => f.matchBox && !f.rejected && isUniqueMatch(f))
   // The circles kept for a photo (feature ids). Photos saved before this existed keep all of them.
   const chosen = (it) => it.circles ?? circlesFor(it.comparisonId).map((f) => f.shirtFeatureId)
   const circleBox = (f, kept) => ({

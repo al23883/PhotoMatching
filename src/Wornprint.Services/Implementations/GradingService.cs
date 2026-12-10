@@ -1,0 +1,155 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Wornprint.Core.Domain;
+using Wornprint.Core.Grading;
+using Wornprint.Core.Matching;
+using Wornprint.Data;
+using Wornprint.Data.Services;
+using Wornprint.Services.Infrastructure;
+using Wornprint.Services.Interfaces;
+using Wornprint.Services.Models.Grading;
+
+namespace Wornprint.Services.Implementations;
+
+public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUser) : IGradingService
+{
+    private const int MaxListItems = 20;
+    private const int MaxText = 500;
+
+    public static readonly JsonSerializerOptions AnswersJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public async Task<ServiceResult<ApiGradingResponse>> GetAsync(int shirtId)
+    {
+        var shirt = await MyShirtAsync(shirtId);
+        if (shirt is null) return ServiceError.NotFound();
+        var saved = await db.ShirtGradings.AsNoTracking().FirstOrDefaultAsync(g => g.ShirtId == shirtId);
+        return await BuildAsync(shirt, saved, Parse(saved?.AnswersJson));
+    }
+
+    public async Task<ServiceResult<ApiGradingResponse>> SaveAsync(int shirtId, ApiGradingRequest request)
+    {
+        var shirt = await MyShirtAsync(shirtId, tracked: true);
+        if (shirt is null) return ServiceError.NotFound();
+        if (request.Answers is null) return ServiceError.BadRequest("The grading answers are missing.");
+        if (request.RunId is { } rid && !await db.Runs.AnyAsync(r => r.Id == rid && r.ShirtId == shirtId && r.Status == RunStatus.Completed))
+            return ServiceError.BadRequest("That run isn't a completed run of this shirt.");
+
+        var answers = Clean(request.Answers);
+        shirt.PatternVaries = request.PatternVaries;
+
+        var grading = await db.ShirtGradings.FirstOrDefaultAsync(g => g.ShirtId == shirtId);
+        if (grading is null) db.ShirtGradings.Add(grading = new ShirtGrading { ShirtId = shirtId });
+        grading.AnswersJson = JsonSerializer.Serialize(answers, AnswersJson);
+        grading.RunId = request.RunId;
+        grading.UpdatedUtc = DateTime.UtcNow;
+        var me = await db.Users.AsNoTracking().Where(u => u.Id == currentUser.Id).Select(u => new { u.DisplayName, u.Email }).FirstOrDefaultAsync();
+        grading.UpdatedBy = me is null ? currentUser.Id : string.IsNullOrWhiteSpace(me.DisplayName) ? me.Email : $"{me.DisplayName} ({me.Email})";
+
+        var response = await BuildAsync(shirt, grading, answers);
+        grading.Grade = response.Result.Grade is null ? null : GradeFromLabel(response.Result.Grade);
+        grading.NeedsReview = response.Result.NeedsReview;
+        await db.SaveChangesAsync();
+        return response;
+    }
+
+    internal Task<Shirt?> MyShirtAsync(int id, bool tracked = false)
+    {
+        var uid = currentUser.Id;
+        var q = db.Shirts.Where(s => s.Id == id && db.MyCompanyIds(uid).Contains(s.CompanyId));
+        return (tracked ? q : q.AsNoTracking()).FirstOrDefaultAsync();
+    }
+
+    /// <summary>Everything a grade (and its report) is worked out from, loaded once.</summary>
+    internal sealed record GradingContext(
+        Shirt Shirt, ShirtGrading? Saved, GradingAnswers Answers, List<ApiGradingRunResponse> Runs, InvestigationRun? Run,
+        List<GameScore> Games, List<Comparison> Comparisons, Dictionary<int, ShirtFeature> Features, GradeOutcome Outcome);
+
+    /// <summary>Loads the shirt's grading: its saved answers, the graded run's games under the photo-match rules, and the grade.</summary>
+    internal async Task<GradingContext> LoadAsync(Shirt shirt, ShirtGrading? saved, GradingAnswers answers)
+    {
+        var runs = await db.Runs.AsNoTracking()
+            .Where(r => r.ShirtId == shirt.Id && r.Status == RunStatus.Completed)
+            .OrderByDescending(r => r.Id)
+            .Select(r => new ApiGradingRunResponse(r.Id, r.CreatedUtc, r.Library!.Name))
+            .ToListAsync();
+        var runId = saved?.RunId is { } chosen && runs.Any(r => r.Id == chosen) ? chosen : runs.FirstOrDefault()?.Id;
+
+        var features = await db.ShirtFeatures.AsNoTracking().Where(f => f.ShirtId == shirt.Id).ToDictionaryAsync(f => f.Id);
+        var games = new List<GameScore>();
+        var comparisons = new List<Comparison>();
+        InvestigationRun? run = null;
+        if (runId is { } id)
+        {
+            run = await db.Runs.AsNoTracking().Include(r => r.Library).FirstAsync(r => r.Id == id);
+            var excluded = InvestigationRunner.ExcludedGames(run.ReportBuilderJson);
+            comparisons = (await db.Comparisons.AsNoTracking()
+                    .Include(c => c.Sighting!).ThenInclude(s => s.SourceImage)
+                    .Include(c => c.Findings)
+                    .Where(c => c.Sighting!.RunId == id).ToListAsync())
+                .Where(c => !excluded.Contains(InvestigationRunner.EventLabel(c.Sighting!.SourceImage!))).ToList();
+            games = InvestigationRunner.ScoreGames(comparisons, features, shirt.PatternVaries, answers.Washed)
+                .OrderByDescending(g => g.Level).ThenByDescending(g => g.PhotosCombined).ToList();
+        }
+        return new GradingContext(shirt, saved, answers, runs, run, games, comparisons, features, GradeEngine.Evaluate(answers, games));
+    }
+
+    /// <summary>The player as the report and its sentences name them: the full name, spelled as on the shirt.</summary>
+    internal static string? PlayerOf(Shirt s) => s.PlayerName ?? s.NameOnBack;
+
+    private async Task<ApiGradingResponse> BuildAsync(Shirt shirt, ShirtGrading? saved, GradingAnswers answers)
+    {
+        var ctx = await LoadAsync(shirt, saved, answers);
+        var outcome = ctx.Outcome;
+        var result = new ApiGradeResultResponse(
+            outcome.Grade is { } g ? Grades.Label(g) : null,
+            outcome.Grade is { } n ? Grades.Name(n) : null,
+            outcome.Passed,
+            GradeWording.PhotoMatchLabel(outcome.PhotoMatch),
+            outcome.MatchedGame?.Game,
+            answers.Service == ReportService.QuickOpinion ? GradingReportBuilder.QuickOpinionSentence(answers, shirt)
+                : GradeWording.Summary(outcome, answers, PlayerOf(shirt), shirt.Season),
+            outcome.NeedsReview,
+            [.. outcome.Missing], [.. outcome.ReviewReasons], [.. outcome.Caps], [.. outcome.Steps]);
+
+        return new ApiGradingResponse(shirt.Id, answers, saved?.RunId, ctx.Run?.Id, shirt.PatternVaries, ctx.Runs, ctx.Games, result,
+            saved?.UpdatedUtc, saved?.UpdatedBy);
+    }
+
+    public static GradingAnswers Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new GradingAnswers();
+        try { return JsonSerializer.Deserialize<GradingAnswers>(json, AnswersJson) ?? new GradingAnswers(); }
+        catch (JsonException) { return new GradingAnswers(); }
+    }
+
+    private static Grade? GradeFromLabel(string label) => label == "10★" ? Grade.G10Star : int.TryParse(label, out var n) ? (Grade)n : null;
+
+    /// <summary>Trims free-text answers and drops empty ones, so a blank line never counts as an alteration or inconsistency.</summary>
+    private static GradingAnswers Clean(GradingAnswers a)
+    {
+        static List<string> Lines(IEnumerable<string>? xs) => (xs ?? [])
+            .Select(x => Text.Clean(x, MaxText)).Where(x => x is not null).Select(x => x!).Distinct().Take(MaxListItems).ToList();
+        return a with
+        {
+            PreChecks = (a.PreChecks ?? []).Where(p => Enum.IsDefined(p.Key) && Enum.IsDefined(p.Value)).ToDictionary(p => p.Key, p => p.Value),
+            ProvenanceDocuments = (a.ProvenanceDocuments ?? []).Where(Enum.IsDefined).Distinct().ToList(),
+            ProvenanceGame = Text.Clean(a.ProvenanceGame, 200),
+            ProvenanceNotes = Text.Clean(a.ProvenanceNotes, 4000),
+            Alterations = Lines(a.Alterations),
+            Inconsistencies = Lines(a.Inconsistencies),
+            DeclaredGame = Text.Clean(a.DeclaredGame, 300),
+            Size = Text.Clean(a.Size, 20),
+            Competition = Text.Clean(a.Competition, 100),
+            Service = Enum.IsDefined(a.Service) ? a.Service : ReportService.Full,
+            SignatureAddOn = a.Signed && a.SignatureAddOn,
+            SignatureResult = a.Signed && a.SignatureAddOn && a.SignatureResult is { } sr && SignatureCheck.IsDecision(sr) ? sr : null,
+            SignatureAuthenticator = a.Signed && a.SignatureAddOn ? Text.Clean(a.SignatureAuthenticator, 200) : null,
+            QuickOpinion = a.QuickOpinion is { } q && Enum.IsDefined(q) ? q : null,
+            QuickOpinionConcerns = Lines(a.QuickOpinionConcerns),
+        };
+    }
+}

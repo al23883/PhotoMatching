@@ -19,6 +19,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICompanyService, CompanyService>();
         services.AddScoped<IShirtService, ShirtService>();
         services.AddScoped<IFeatureService, FeatureService>();
+        services.AddScoped<GradingService>();
+        services.AddScoped<IGradingService>(sp => sp.GetRequiredService<GradingService>());
+        services.AddScoped<IShirtReportService, ShirtReportService>();
         services.AddScoped<IShirtImageService, ShirtImageService>();
         services.AddScoped<ILibraryService, LibraryService>();
         services.AddScoped<ISourceImageService, SourceImageService>();

@@ -312,18 +312,39 @@ public class InvestigationRunner(
         return copy;
     }
 
-    /// <summary>Recomputes a comparison's verdict, score, weights and explanation from its stored findings.</summary>
-    public static void Rescore(Comparison c, IReadOnlyDictionary<int, ShirtFeature> features)
+    /// <summary>
+    /// Recomputes a comparison's verdict, matched-feature count, weights and explanation from its stored findings.
+    /// The stored per-photo verdict is for display and assumes the shirt's washing isn't known; games and grades are
+    /// always worked out afresh from the findings (<see cref="ScoreGames"/>) with the examiner's answers.
+    /// </summary>
+    public static void Rescore(Comparison c, IReadOnlyDictionary<int, ShirtFeature> features, bool patternVaries = true)
     {
         var findings = c.Findings.Where(f => f.ShirtFeatureId is { } id && features.ContainsKey(id)).ToList();
         var scored = findings.Select(f => ToScored(f, features[f.ShirtFeatureId!.Value])).ToList();
         var sleeveMismatch = EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength);
-        var outcome = EvidenceScorer.Score(scored, c.SightingConfirmed, sleeveMismatch);
+        var outcome = EvidenceScorer.Score(scored, c.SightingConfirmed, sleeveMismatch, patternVaries);
         c.Verdict = outcome.Verdict;
         c.Score = outcome.Score;
         c.ScoringExplanation = outcome.Explanation;
         for (var i = 0; i < findings.Count; i++) findings[i].Weight = outcome.Weights[i];
     }
+
+    /// <summary>
+    /// Marks (mud, stains, blood) the comparison saw in the match photo that aren't on the shirt. On an unwashed shirt
+    /// each one contradicts the photo (spec section 3, mud and stain rule).
+    /// </summary>
+    public static int MarksMissingOnShirt(string? additionalObservationsJson)
+    {
+        if (string.IsNullOrWhiteSpace(additionalObservationsJson)) return 0;
+        try
+        {
+            return JsonSerializer.Deserialize<List<AdditionalObservation>>(additionalObservationsJson, JsonOptions)?
+                .Count(o => o.Category == nameof(FeatureCategory.MudOrStain)) ?? 0;
+        }
+        catch (JsonException) { return 0; }
+    }
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static ScoredFinding ToScored(FeatureFinding f, ShirtFeature feature) => f.Rejected
         ? new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Removed by the examiner.")
@@ -676,23 +697,23 @@ public class InvestigationRunner(
             sb.AppendLine($"Players in the target kit ruled out before comparing because their shirt's sleeve length differs from the target shirt's: {run.SleeveExcluded}.");
         sb.AppendLine();
 
-        var games = ScoreGames(comparisons, shirt.Features.ToDictionary(f => f.Id)).ToDictionary(g => g.Game);
+        var games = ScoreGames(comparisons, shirt.Features.ToDictionary(f => f.Id), shirt.PatternVaries).ToDictionary(g => g.Game);
         foreach (var evt in comparisons.GroupBy(c => EventLabel(c.Sighting!.SourceImage!)).OrderBy(g => g.Key))
         {
             sb.AppendLine($"=== EVENT: {evt.Key} ===");
             if (games.TryGetValue(evt.Key, out var game))
-                sb.AppendLine($"COMBINED RESULT (calculated by fixed rules, final): {VerdictText(game.Verdict)}, score {game.Score}/100, " +
-                              $"{game.PhotosCombined} photo(s) combined, {game.PhotosSetAside} set aside, {game.DistinctiveAgreements} distinctive detail(s) agreeing.");
+                sb.AppendLine($"COMBINED RESULT (calculated by fixed rules, final): {VerdictText(game.Verdict)}: {game.PhotosCombined} matching photo(s), " +
+                              $"{game.DistinctiveAgreements} different unique feature(s) matching ({game.NonMudAgreements} not mud or stains).");
             foreach (var c in evt.OrderByDescending(c => c.Score))
             {
                 var img = c.Sighting!.SourceImage!;
-                sb.AppendLine($"- Image id {img.Id} ({img.ExternalKey}): verdict {VerdictText(c.Verdict)}, score {c.Score}/100" +
+                sb.AppendLine($"- Image id {img.Id} ({img.ExternalKey}): verdict {VerdictText(c.Verdict)}, {c.Score} unique feature(s) matching" +
                               (c.Review == ReviewStatus.Unreviewed ? "." : $", {(c.Review == ReviewStatus.Confirmed ? "confirmed" : "rejected")} by the examiner."));
                 if (!string.IsNullOrWhiteSpace(img.Caption)) sb.AppendLine($"  Caption: {img.Caption}");
                 if (!string.IsNullOrWhiteSpace(c.Sighting.ContextClues)) sb.AppendLine($"  Photo context: {c.Sighting.ContextClues}");
                 sb.AppendLine($"  Assessment: {c.Assessment}");
                 foreach (var f in c.Findings.Where(f => f.Result != FindingResult.NotVisible && !f.Rejected).OrderByDescending(f => Math.Abs(f.Weight)).Take(8))
-                    sb.AppendLine($"  Feature #{f.ShirtFeatureId} [{f.ShirtFeature?.Permanence}, distinctiveness {f.ShirtFeature?.Distinctiveness}] {f.Result} ({f.Certainty}): {Cut(f.Observation, 300)}");
+                    sb.AppendLine($"  Feature #{f.ShirtFeatureId} [{(f.ShirtFeature is { } sf ? FeatureAreas.Label(FeatureAreas.Of(sf)) : "")}] {f.Result} ({f.Certainty}): {Cut(f.Observation, 300)}");
                 if (c.AdditionalObservationsJson != "[]")
                     sb.AppendLine($"  Other marks seen: {Cut(c.AdditionalObservationsJson, 600)}");
             }
@@ -841,13 +862,25 @@ public class InvestigationRunner(
     }
     // ---- helpers ------------------------------------------------------------------------------
 
-    public static List<GameScore> ScoreGames(IEnumerable<Comparison> comparisons, IReadOnlyDictionary<int, ShirtFeature> features) =>
+    /// <summary>
+    /// Applies the game rules (<see cref="GameScorer"/>) to every game in a run, straight from the stored findings.
+    /// </summary>
+    /// <param name="washed">The examiner's answer, once given: it decides whether mud counts and whether marks missing on the shirt contradict.</param>
+    public static List<GameScore> ScoreGames(IEnumerable<Comparison> comparisons, IReadOnlyDictionary<int, ShirtFeature> features,
+        bool patternVaries = true, bool? washed = null) =>
         comparisons
             .GroupBy(c => EventLabel(c.Sighting!.SourceImage!))
-            .Select(g => GameScorer.Score(g.Key, g.Select(c => new GamePhoto(c.Id, c.Verdict, c.Review,
-                c.Findings.Where(f => f.ShirtFeatureId is int fid && features.ContainsKey(fid))
-                    .Select(f => ToScored(f, features[f.ShirtFeatureId!.Value])).ToList(),
-                c.Sighting!.SourceImage!.PictureHash)).ToList()))
+            .Select(g =>
+            {
+                var image = g.First().Sighting!.SourceImage!;
+                return GameScorer.Score(g.Key, g.Select(c => new GamePhoto(c.Id, c.Review,
+                        c.Findings.Where(f => f.ShirtFeatureId is int fid && features.ContainsKey(fid))
+                            .Select(f => ToScored(f, features[f.ShirtFeatureId!.Value])).ToList(),
+                        c.Sighting!.SourceImage!.PictureHash, c.SightingConfirmed,
+                        EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength),
+                        MarksMissingOnShirt(c.AdditionalObservationsJson))).ToList(),
+                    image.EventName, image.EventDate, patternVaries, washed);
+            })
             .ToList();
 
     public static ReportResult WithCodeVerdicts(ReportResult report, IEnumerable<Comparison> comparisons, IReadOnlyList<GameScore> games)
@@ -870,7 +903,7 @@ public class InvestigationRunner(
     private static string VerdictText(MatchVerdict v) => v switch
     {
         MatchVerdict.Match => "Match",
-        MatchVerdict.ProbableMatch => "Probable match",
+        MatchVerdict.ProbableMatch => "Photo-matched (single photo)",
         MatchVerdict.Inconclusive => "Inconclusive",
         _ => "Not a match",
     };
@@ -899,7 +932,7 @@ public class InvestigationRunner(
         sb.AppendLine();
         sb.AppendLine("FINGERPRINT (check every numbered feature):");
         foreach (var f in features)
-            sb.AppendLine($"#{f.Id} [{f.Category}; {f.Permanence}; distinctiveness {f.Distinctiveness}/5; best seen from {Or(f.BestViews)}] " +
+            sb.AppendLine($"#{f.Id} [{FeatureAreas.Label(FeatureAreas.Of(f))}; {f.Category}; {f.Permanence}; best seen from {Or(f.BestViews)}] " +
                           $"Where: {f.Region}. What: {f.Description}{(f.UserVerified ? " (verified by examiner)" : "")}");
         return sb.ToString();
     }

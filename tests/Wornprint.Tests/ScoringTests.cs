@@ -12,37 +12,6 @@ public class ScoringTests
     private static ScoredFinding S(ShirtFeature f, FindingResult r, string c = "High") => new(f, r, c, "obs");
 
     [Fact]
-    public void Several_distinctive_permanent_agreements_is_a_match()
-    {
-        var findings = new[]
-        {
-            S(F(Permanence.Permanent, 5), FindingResult.Consistent),
-            S(F(Permanence.Permanent, 4), FindingResult.Consistent),
-            S(F(Permanence.Permanent, 4), FindingResult.Consistent, "Medium"),
-            S(F(Permanence.Permanent, 2), FindingResult.Consistent),
-            S(F(Permanence.MatchSpecific, 3), FindingResult.NotVisible),
-        };
-        var r = EvidenceScorer.Score(findings, sightingConfirmed: true);
-        Assert.Equal(MatchVerdict.Match, r.Verdict);
-        Assert.True(r.Score >= 75);
-    }
-
-    [Fact]
-    public void Clear_contradiction_on_distinctive_permanent_feature_excludes_despite_agreements()
-    {
-        var findings = new[]
-        {
-            S(F(Permanence.Permanent, 5), FindingResult.Consistent),
-            S(F(Permanence.Permanent, 5), FindingResult.Consistent),
-            S(F(Permanence.Permanent, 4), FindingResult.Consistent),
-            S(F(Permanence.Permanent, 5), FindingResult.Inconsistent, "Medium"),
-        };
-        var r = EvidenceScorer.Score(findings, true);
-        Assert.Equal(MatchVerdict.NotMatch, r.Verdict);
-        Assert.Contains("Excluded by permanent feature", r.Explanation);
-    }
-
-    [Fact]
     public void Low_certainty_contradiction_does_not_exclude_outright()
     {
         var findings = new[]
@@ -54,39 +23,6 @@ public class ScoringTests
         };
         var r = EvidenceScorer.Score(findings, true);
         Assert.NotEqual(MatchVerdict.NotMatch, r.Verdict);
-    }
-
-    [Fact]
-    public void Low_certainty_disagreement_is_not_counted_but_is_flagged()
-    {
-        var agree = new[]
-        {
-            S(F(Permanence.Permanent, 5), FindingResult.Consistent, "Medium"),
-            S(F(Permanence.Permanent, 3), FindingResult.Consistent, "Medium"),
-        };
-        var borderline = S(F(Permanence.Permanent, 4), FindingResult.Inconsistent, "Low");
-        var without = EvidenceScorer.Score(agree, true);
-        var with = EvidenceScorer.Score(agree.Append(borderline).ToArray(), true);
-        Assert.Equal(without.Score, with.Score);
-        Assert.Equal(without.Verdict, with.Verdict);
-        Assert.Equal(0, with.Weights.Last());
-        Assert.Contains($"Unresolved", with.Explanation);
-        Assert.Contains($"#{borderline.Feature.Id}", with.Explanation);
-    }
-
-    [Fact]
-    public void Unresolved_distinctive_disagreement_caps_verdict_at_probable()
-    {
-        var strong = new[]
-        {
-            S(F(Permanence.Permanent, 5), FindingResult.Consistent),
-            S(F(Permanence.Permanent, 4), FindingResult.Consistent),
-            S(F(Permanence.Permanent, 4), FindingResult.Consistent, "Medium"),
-            S(F(Permanence.Permanent, 2), FindingResult.Consistent),
-        };
-        Assert.Equal(MatchVerdict.Match, EvidenceScorer.Score(strong, true).Verdict);
-        var withDoubt = strong.Append(S(F(Permanence.Permanent, 4), FindingResult.Inconsistent, "Low")).ToArray();
-        Assert.Equal(MatchVerdict.ProbableMatch, EvidenceScorer.Score(withDoubt, true).Verdict);
     }
 
     [Fact]
@@ -121,7 +57,7 @@ public class ScoringTests
             },
         };
         var copy = InvestigationRunner.CloneSighting(old, 2, 12, withComparison: true, features);
-        Assert.Equal(MatchVerdict.ProbableMatch, copy.Comparison!.Verdict);
+        Assert.Equal(MatchVerdict.Match, copy.Comparison!.Verdict);
         Assert.Equal(0, copy.Comparison.Findings.Single(f => f.ShirtFeatureId == c.Id).Weight);
     }
 
@@ -473,22 +409,6 @@ public class ScoringTests
         Assert.Equal(29.20m, Wornprint.Core.Pricing.Cost("claude-opus-5-5", 1_000_000, 1_000_000, 1_000_000, 1_000_000, batch: false));
         // Haiku in a batch is half price: (0.10 + 0.50) / 2.
         Assert.Equal(0.30m, Wornprint.Core.Pricing.Cost("claude-haiku-5-5", 1_000_000, 0, 0, 1_000_000, batch: true));
-    }
-
-    [Fact]
-    public void Design_level_agreement_earns_nothing()
-    {
-        // Sponsor present, badge present, sleeve patch present: true of every shirt of the kit.
-        var generic = new[]
-        {
-            S(F(Permanence.Permanent, 2), FindingResult.Consistent),
-            S(F(Permanence.Permanent, 2), FindingResult.Consistent),
-            S(F(Permanence.Permanent, 1), FindingResult.Consistent),
-        };
-        var r = EvidenceScorer.Score(generic, true);
-        Assert.Equal(0, r.Score);
-        Assert.Equal(MatchVerdict.Inconclusive, r.Verdict);
-        Assert.All(r.Weights, w => Assert.Equal(0, w));
     }
 
     [Fact]

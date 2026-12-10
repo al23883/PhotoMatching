@@ -1,0 +1,27 @@
+using Wornprint.Core.Grading;
+
+namespace Wornprint.Services.Models.Reports;
+
+/// <summary>
+/// A shirt's report: the live draft (always built from the current answers and photos) and, once signed off, the
+/// issued report exactly as issued. Blockers say why it can't be issued yet; ReviewReasons need a reviewer's decision.
+/// </summary>
+public sealed record ApiShirtReportResponse(
+    int ShirtId,
+    string ShirtTitle,
+    int CompanyId,
+    string CompanyName,
+    bool CompanyHasLogo,
+    GradingReport Draft,
+    GradingReport? Issued,
+    string? Reference,
+    DateTime? IssuedUtc,
+    int Issue,
+    string? SignerName,
+    string? SignerRole,
+    bool HasSignature,
+    string? ReviewNote,
+    bool DraftDiffersFromIssued,
+    List<string> Blockers,
+    List<string> ReviewReasons,
+    List<ApiReportIssueResponse> History);

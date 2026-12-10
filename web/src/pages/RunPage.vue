@@ -109,9 +109,9 @@
             <circle cx="75" cy="75" r="62" fill="none" :stroke="dialColor" stroke-width="12" stroke-linecap="round"
               :stroke-dasharray="DIAL_C" :stroke-dashoffset="dialOffset" />
           </svg>
-          <div class="wp-dial-val"><b>{{ overallScore }}</b><span>/ 100</span></div>
+          <div class="wp-dial-val"><b>{{ overallScore }}</b><span>/ 3</span></div>
         </div>
-        <div class="wp-dial-cap">Best match score</div>
+        <div class="wp-dial-cap">Matching photos (best game)</div>
       </div>
     </q-card>
 
@@ -255,7 +255,7 @@
         </q-btn>
         <div v-if="!gameOff(g.game)" class="wp-game-ring">
           <span class="wp-pill" :class="toneClass(g.verdict)">{{ g.label }}</span>
-          <span class="wp-game-scoreN">{{ g.overall ?? '—' }}<small>/100</small></span>
+          <span class="wp-game-scoreN">{{ g.overall ?? 0 }}<small> unique feature{{ g.overall === 1 ? "" : "s" }}</small></span>
           <span class="wp-ai-chip" :class="{ 'wp-ai-chip--warn': gameDisagrees(g) }" v-if="aiGameConf(g)"><q-icon name="smart_toy" />{{ gameDisagrees(g) ? 'AI disagrees' : 'AI: ' + aiGameConf(g) }}<q-tooltip max-width="280px">{{ gameAiTip(g) }}</q-tooltip></span>
           <q-icon name="help_outline" size="18px" color="grey-6" class="no-print">
             <q-tooltip max-width="340px" class="pre-wrap">{{ g.explanation }}</q-tooltip>
@@ -271,7 +271,7 @@
             <q-badge v-if="c.review !== 'Unreviewed'" :color="c.review === 'Confirmed' ? 'positive' : 'negative'" outline>
               {{ c.review === 'Confirmed' ? 'Confirmed by examiner' : 'Rejected by examiner' }}
             </q-badge>
-            <span class="wp-ev-score">{{ c.score }}<small>/100</small></span>
+            <span class="wp-ev-score">{{ c.score }}<small> matching</small></span>
             <span class="wp-ai-chip" :class="{ 'wp-ai-chip--warn': photoDisagrees(c) }" v-if="c.modelConfidence"><q-icon name="smart_toy" />{{ photoDisagrees(c) ? 'AI disagrees' : 'AI: ' + aiConfLabel(c.modelConfidence) }}<q-tooltip max-width="280px">{{ photoAiTip(c) }}</q-tooltip></span>
             <div class="wp-chips" v-if="detailChips(c).length">
               <span v-for="(ch, i) in detailChips(c)" :key="i" class="wp-chip" :class="chipClass(ch)"><q-icon :name="chipIcon(ch)" />{{ ch.label }}</span>
@@ -329,7 +329,7 @@
               <div class="wp-finding-top">
                 <span class="wp-finding-num font-mono">{{ featureNo(f.shirtFeatureId) }}</span>
                 <span class="text-weight-medium">{{ splitWords(f.category) }}</span>
-                <span class="text-caption text-grey-5">· {{ splitWords(f.permanence) }} · distinctiveness {{ f.distinctiveness }}/5</span>
+                <span class="text-caption text-grey-5">· {{ areaLabel(f.area) }}</span>
                 <q-space />
                 <q-icon v-if="f.observation" name="expand_more" size="18px" class="wp-finding-chev no-print" />
                 <q-btn v-if="f.matchBox || f.refBox" class="no-print" flat round dense size="sm" icon="center_focus_strong" @click.stop="openCompare(c, f.shirtFeatureId)">
@@ -343,7 +343,7 @@
               <div v-if="f.rejected" class="wp-finding-removed"><q-icon name="block" size="14px" /> Removed by you: not counted in the score or the report</div>
               <div class="wp-finding-desc">{{ f.featureDescription }}</div>
               <div class="wp-finding-meta">
-                <q-badge :color="resultColor(f.result)">{{ splitWords(f.result) }}</q-badge>
+                <q-badge :color="answerColor(f.answer)">{{ answerLabel(f.answer) }}</q-badge>
                 <span class="text-caption text-grey-5">{{ f.certainty }} certainty</span>
                 <q-space />
                 <span class="font-mono wp-finding-weight" :class="f.weight > 0 ? 'text-positive' : f.weight < 0 ? 'text-negative' : 'text-grey-6'">{{ f.weight > 0 ? '+' : '' }}{{ f.weight }}</span>
@@ -406,7 +406,7 @@ import PhotoViewer from '../components/PhotoViewer.vue'
 import BoxOverlay from '../components/BoxOverlay.vue'
 import MatchCompare from '../components/MatchCompare.vue'
 import CloseUpGallery from '../components/CloseUpGallery.vue'
-import { api, verdictColor, verdictLabel, resultColor, confidenceColor, eventResult, splitWords, fmtDate, dialogButtons, toPoints, featureNo, numberFeatures, runFeatureIds } from '../lib.js'
+import { api, verdictColor, verdictLabel, resultColor, confidenceColor, eventResult, splitWords, fmtDate, dialogButtons, toPoints, featureNo, numberFeatures, runFeatureIds, areaLabel, isUniqueMatch, isStandardArea, answerLabel, answerColor } from '../lib.js'
 import PointList from '../components/PointList.vue'
 import { loadBuilder, saveBuilder, groupByGame, isGameExcluded, eventExcluded, setGameExcluded, refreshScores, refreshFromReport, UNKNOWN_GAME } from '../reportDoc.js'
 
@@ -419,7 +419,7 @@ const showAll = ref(false)
 const compare = ref({ c: null, featureId: null })
 function openCompare(c, featureId = null) { compare.value = { c, featureId } }
 // Matching features are circled on the evidence photo.
-const matchBoxes = (c) => c.findings.filter((f) => f.matchBox && !f.rejected && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3).map((f) => ({
+const matchBoxes = (c) => c.findings.filter((f) => f.matchBox && isUniqueMatch(f)).map((f) => ({
   key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), box: f.matchBox,
   tone: 'match', shape: 'circle', tooltip: `${splitWords(f.category)}: ${f.observation}`,
 }))
@@ -439,17 +439,18 @@ const toneClass = (v) => ({ Match: 'wp-pill--match', ProbableMatch: 'wp-pill--pr
 // The strongest game (best verdict, then highest score) gives the headline verdict and the dial score.
 const overallGame = computed(() => [...games.value].sort((a, b) => (RANK[a.verdict] ?? 2) - (RANK[b.verdict] ?? 2) || (b.score ?? -1) - (a.score ?? -1))[0] || null)
 const overallVerdict = computed(() => overallGame.value?.verdict || null)
-const overallScore = computed(() => overallGame.value?.score ?? null)
+// Matching photos in the best game, against the 3 a full photo match needs (no scores out of 100).
+const overallScore = computed(() => overallGame.value ? overallGame.value.photosCombined ?? 0 : null)
 const matchedGames = computed(() => games.value.filter((g) => ['Match', 'ProbableMatch'].includes(g.verdict)).length)
 const DIAL_C = 2 * Math.PI * 62
 const dialColor = '#E9B949'
-const dialOffset = computed(() => DIAL_C * (1 - (overallScore.value ?? 0) / 100))
+const dialOffset = computed(() => DIAL_C * (1 - Math.min(1, (overallScore.value ?? 0) / 3)))
 
 // Index into the evidence photos currently shown (null = viewer closed); previous/next steps through them in order.
 const zoom = ref(null)
 const viewerPhotos = computed(() => (run.value ? shown.value : []).map((c) => ({
   src: `/api/source-images/${c.image.id}/file`,
-  title: `Image ${c.image.id} · ${verdictLabel(c.verdict)} (${c.score}/100)`,
+  title: `Image ${c.image.id} · ${verdictLabel(c.verdict)} (${c.score} matching)`,
   subtitle: [c.image.event, c.image.externalKey].filter(Boolean).join(' · '),
 })))
 
@@ -463,7 +464,7 @@ const detailChips = (c) => {
   const rank = { Inconsistent: 0, Consistent: 1, NotVisible: 2 }
   const byLabel = new Map()
   for (const f of c.findings) {
-    if (f.rejected || (f.distinctiveness ?? 0) < 3) continue
+    if (f.rejected || isStandardArea(f.area)) continue
     const label = splitWords(f.category)
     const cur = byLabel.get(label)
     if (!cur || (rank[f.result] ?? 3) < (rank[cur.result] ?? 3)) byLabel.set(label, { label, result: f.result })
@@ -496,7 +497,7 @@ const clashTip = (leansMatch) => leansMatch
 const photoAiTip = (c) => (photoDisagrees(c) ? clashTip(aiDirNum(AI_CONF[c.modelConfidence] || 0) > 0) : AI_TIP)
 const gameAiTip = (g) => (gameDisagrees(g) ? clashTip(aiDirNum(aiGameNum(g)) > 0) : AI_TIP)
 // Whether a photo has any close-up pairs to show beside it (located matching details, or matched pattern landmarks).
-const hasCloseups = (c) => c.findings.some((f) => !f.rejected && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3 && f.matchBox && f.refBox && f.refImageId)
+const hasCloseups = (c) => c.findings.some((f) => isUniqueMatch(f) && f.matchBox && f.refBox && f.refImageId)
   || !!((c.landmarkRegions?.length) && run.value?.shirtLandmarks)
 // First key point of a report event, for the event row's one-liner.
 const firstKey = (e) => e.keyPoints?.[0]?.point || ''
@@ -565,7 +566,7 @@ function openCandidate(i) {
 const candidatePhotos = computed(() => candOrder.value
   .map((id) => run.value?.candidates?.find((c) => c.sightingId === id)).filter(Boolean).map((c) => ({
   src: `/api/source-images/${c.image.id}/file`,
-  title: `Image ${c.image.id} · ${c.compared ? `${verdictLabel(c.verdict)} (${c.score}/100)` : 'Waiting to be compared'}`,
+  title: `Image ${c.image.id} · ${c.compared ? `${verdictLabel(c.verdict)} (${c.score} matching)` : 'Waiting to be compared'}`,
   subtitle: [c.image.event, c.image.externalKey].filter(Boolean).join(' · '),
 })))
 
@@ -588,7 +589,7 @@ const hiddenCount = computed(() => reportable.value.filter((c) => !strong(c)).le
 const shownGroups = computed(() => groupByGame(shown.value, (c) => c.image.event, run.value))
 const matchEvents = computed(() => (run.value.report?.events ?? []).filter((e) => e.confidence !== 'Excluded' && e.supportingImageIds.length && !eventExcluded(builder.value, run.value, e)))
 // Only fine details are shown: design-level features (the kit has a sponsor, badge, patch) prove nothing.
-const isDesignLevel = (f) => (f.distinctiveness ?? 0) <= 2
+const isDesignLevel = (f) => isStandardArea(f.area)
 const visibleFindings = (c) => c.findings.filter((f) => f.result !== 'NotVisible' && !isDesignLevel(f))
 const notVisibleCount = (c) => c.findings.filter((f) => f.result === 'NotVisible' && !isDesignLevel(f)).length
 const designLevelCount = (c) => c.findings.filter(isDesignLevel).length
@@ -663,7 +664,7 @@ async function rejectDetail(c, featureId, rejected) {
   else { const f = c.findings.find((x) => x.shirtFeatureId === featureId); if (f) f.rejected = rejected }
   // The report builder copies each photo's score: keep it in step with the rescore.
   if (builder.value) { refreshScores(builder.value, run.value); queueSave() }
-  await rescored(c, fresh, `${featureNo(featureId)} ${rejected ? 'removed' : 'restored'}. This photo: ${verdictLabel(r.verdict)} · ${r.score}/100.`)
+  await rescored(c, fresh, `${featureNo(featureId)} ${rejected ? 'removed' : 'restored'}. This photo: ${verdictLabel(r.verdict)} · ${r.score} unique feature(s) matching.`)
 }
 // Refreshes the games/report after a review and returns whether this photo's game actually changed. Only notifies when
 // it did (or when given a lead line, e.g. a finding was removed), so confirming a match no longer claims a rescore.
@@ -675,7 +676,7 @@ async function rescored(c, fresh = null, lead = '') {
   const g = (fresh.games || []).find((x) => x.game === c.image.event)
   const changed = !!g && (!prev || prev.score !== g.score || prev.verdict !== g.verdict)
   if (g && (changed || lead))
-    $q.notify({ color: 'primary', textColor: 'white', icon: 'calculate', message: `${lead ? lead + ' ' : ''}${c.image.event} ${changed ? 'rescored' : 'unchanged'}: ${verdictLabel(g.verdict)} · ${g.score}/100 (${g.photosCombined} photo${g.photosCombined === 1 ? '' : 's'} counted, ${g.photosSetAside} set aside)` })
+    $q.notify({ color: 'primary', textColor: 'white', icon: 'calculate', message: `${lead ? lead + ' ' : ''}${c.image.event} ${changed ? 'rescored' : 'unchanged'}: ${verdictLabel(g.verdict)} · ${g.photosCombined} matching photo${g.photosCombined === 1 ? "" : "s"}, ${g.score} unique feature${g.score === 1 ? "" : "s"}` })
   return changed
 }
 

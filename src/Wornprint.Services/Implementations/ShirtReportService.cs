@@ -1,0 +1,247 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Wornprint.Core.Domain;
+using Wornprint.Core.Grading;
+using Wornprint.Core.Vision;
+using Wornprint.Data;
+using Wornprint.Services.Infrastructure;
+using Wornprint.Services.Interfaces;
+using Wornprint.Services.Models.Reports;
+
+namespace Wornprint.Services.Implementations;
+
+public sealed class ShirtReportService(WornprintDbContext db, GradingService grading, ImageLoader images, ICurrentUser currentUser) : IShirtReportService
+{
+    private const string DefaultPrefix = "TM-";
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    public async Task<ServiceResult<ApiShirtReportResponse>> GetAsync(int shirtId)
+    {
+        var shirt = await grading.MyShirtAsync(shirtId);
+        if (shirt is null) return ServiceError.NotFound();
+        return await BuildResponseAsync(shirt, baseUrl: null);
+    }
+
+    public async Task<ServiceResult<ApiShirtReportResponse>> IssueAsync(int shirtId, ApiIssueReportRequest request)
+    {
+        var shirt = await grading.MyShirtAsync(shirtId);
+        if (shirt is null) return ServiceError.NotFound();
+
+        var ctx = await LoadAsync(shirt);
+        var blockers = Blockers(ctx);
+        if (blockers.Count > 0) return ServiceError.BadRequest(blockers[0]);
+        if (ctx.Outcome.NeedsReview && (!request.ReviewConfirmed || string.IsNullOrWhiteSpace(request.ReviewNote)))
+            return ServiceError.BadRequest("This grade is flagged for human review. Confirm it has been reviewed and say what was decided.");
+
+        var uid = currentUser.Id;
+        var signature = await db.Signatures.AsNoTracking()
+            .Where(s => s.OwnerId == uid && (request.SignatureId == null ? s.IsDefault : s.Id == request.SignatureId))
+            .FirstOrDefaultAsync();
+        if (signature is null) return ServiceError.BadRequest("Add a signature in My Profile before signing a report.");
+        var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == uid);
+        var signerName = Text.Clean(signature.SignerName) ?? Text.Clean(user.DisplayName);
+        var signerRole = Text.Clean(signature.SignerRole);
+        if (signerName is null || signerRole is null)
+            return ServiceError.BadRequest("Every report needs the signer's full name and role: add them to your signature in My Profile.");
+
+        var report = await db.ShirtReports.FirstOrDefaultAsync(r => r.ShirtId == shirtId);
+        if (report is null)
+        {
+            // The reference comes from the row id, so the row is saved once to get it.
+            report = new ShirtReport { ShirtId = shirtId, CompanyId = shirt.CompanyId, Reference = $"pending-{Guid.NewGuid():N}", Issue = 0 };
+            db.ShirtReports.Add(report);
+            await db.SaveChangesAsync();
+            report.Reference = $"{await PrefixAsync(shirt.CompanyId)}{report.Id:D6}";
+        }
+
+        var issuedUtc = DateTime.UtcNow;
+        var built = Build(ctx, report.Reference, $"{signerName}, {signerRole}", issuedUtc, VerifyUrl(request.BaseUrl, report.Reference));
+        var snapshot = JsonSerializer.Serialize(built, Json);
+        var signatureResult = SignatureCheck.Of(ctx.Answers);
+        var reviewNote = ctx.Outcome.NeedsReview ? Text.Clean(request.ReviewNote, 2000) : null;
+
+        report.Issue++;
+        report.Kind = ctx.Answers.Service;
+        report.RunId = ctx.Answers.Service == ReportService.Full ? ctx.Run?.Id : null;
+        report.SnapshotJson = snapshot;
+        report.Grade = ctx.Outcome.Grade;
+        report.SignatureResult = signatureResult;
+        report.IssuedUtc = issuedUtc;
+        report.IssuedById = uid;
+        report.SignerName = signerName;
+        report.SignerRole = signerRole;
+        report.SignatureImage = signature.Image;
+        report.SignatureContentType = signature.ContentType;
+        report.ReviewNote = reviewNote;
+        report.ImagesAnalysed = built.ImagesAnalysed;
+        report.ImagesLicensed = built.ImagesLicensed;
+        report.Issues.Add(new ShirtReportIssue
+        {
+            Issue = report.Issue, IssuedUtc = issuedUtc, Kind = report.Kind, Grade = report.Grade, SignatureResult = signatureResult,
+            Headline = built.Headline ?? "", SnapshotJson = snapshot, IssuedById = uid, SignerName = signerName, SignerRole = signerRole,
+            ReviewNote = reviewNote, ImagesAnalysed = built.ImagesAnalysed, ImagesLicensed = built.ImagesLicensed,
+        });
+        await db.SaveChangesAsync();
+
+        return await BuildResponseAsync(shirt, request.BaseUrl);
+    }
+
+    public async Task<ServiceResult<ApiFileResponse>> GetSignatureAsync(int shirtId)
+    {
+        var shirt = await grading.MyShirtAsync(shirtId);
+        if (shirt is null) return ServiceError.NotFound();
+        var r = await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(x => x.ShirtId == shirtId);
+        return SignatureFile(r);
+    }
+
+    // ---- public verification ------------------------------------------------------------------
+
+    public async Task<ServiceResult<ApiVerifyResponse>> VerifyAsync(string reference)
+    {
+        var r = await IssuedAsync(reference);
+        if (r is null) return ServiceError.NotFound();
+        var company = await db.Companies.AsNoTracking().Where(c => c.Id == r.CompanyId)
+            .Select(c => new { c.Name, HasLogo = c.LogoImage != null }).FirstAsync();
+        var report = JsonSerializer.Deserialize<GradingReport>(r.SnapshotJson, Json)!;
+        return new ApiVerifyResponse(r.Reference, company.Name, company.HasLogo, report, r.IssuedUtc, r.Issue, await HistoryAsync(r.Id));
+    }
+
+    public async Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side)
+    {
+        var r = await IssuedAsync(reference);
+        if (r is null) return ServiceError.NotFound();
+        var report = JsonSerializer.Deserialize<GradingReport>(r.SnapshotJson, Json)!;
+        if (n < 0 || n >= report.Evidence.Count) return ServiceError.NotFound();
+        var e = report.Evidence[n];
+        // Only the crops shown in the issued report, of photos belonging to the report's company and shirt.
+        string? path = null;
+        int[]? box = null;
+        if (side == "match")
+        {
+            path = await db.SourceImages.AsNoTracking().Where(i => i.Id == e.SourceImageId && i.Library!.CompanyId == r.CompanyId)
+                .Select(i => i.FilePath).FirstOrDefaultAsync();
+            box = e.MatchCrop;
+        }
+        else if (side == "shirt" && e.ShirtImageId is { } sid)
+        {
+            path = await db.ShirtImages.AsNoTracking().Where(i => i.Id == sid && i.ShirtId == r.ShirtId)
+                .Select(i => i.FilePath).FirstOrDefaultAsync();
+            box = e.ShirtCrop;
+        }
+        if (path is null || box is null || !File.Exists(path)) return ServiceError.NotFound();
+        var img = images.Crop(path, box, enhance: false, minLongEdge: 900);
+        return new ApiFileResponse(img.MediaType, Content: Convert.FromBase64String(img.Base64));
+    }
+
+    public async Task<ServiceResult<ApiFileResponse>> VerifyLogoAsync(string reference)
+    {
+        var r = await IssuedAsync(reference);
+        if (r is null) return ServiceError.NotFound();
+        var logo = await db.Companies.AsNoTracking().Where(c => c.Id == r.CompanyId)
+            .Select(c => new { c.LogoImage, c.LogoContentType }).FirstAsync();
+        if (logo.LogoImage is not { Length: > 0 }) return ServiceError.NotFound();
+        return new ApiFileResponse(logo.LogoContentType ?? "image/png", Content: logo.LogoImage);
+    }
+
+    public async Task<ServiceResult<ApiFileResponse>> VerifySignatureAsync(string reference) => SignatureFile(await IssuedAsync(reference));
+
+    // ---- helpers ------------------------------------------------------------------------------
+
+    /// <summary>An issued report by its reference (case and spaces ignored); null for unknown or never-issued references.</summary>
+    private async Task<ShirtReport?> IssuedAsync(string reference)
+    {
+        var key = (reference ?? "").Trim().ToUpperInvariant();
+        if (key.Length is 0 or > 40) return null;
+        return await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(r => r.Reference == key && r.Issue > 0);
+    }
+
+    private static ServiceResult<ApiFileResponse> SignatureFile(ShirtReport? r) =>
+        r?.SignatureImage is { Length: > 0 } image
+            ? new ApiFileResponse(r.SignatureContentType ?? "image/png", Content: image) { NoCache = true }
+            : ServiceError.NotFound();
+
+    private Task<List<ApiReportIssueResponse>> HistoryAsync(int reportId) =>
+        db.ShirtReportIssues.AsNoTracking().Where(i => i.ShirtReportId == reportId).OrderByDescending(i => i.Issue)
+            .Select(i => new ApiReportIssueResponse(i.Issue, i.IssuedUtc, i.Kind.ToString(), i.Headline, i.SignerName, i.SignerRole))
+            .ToListAsync();
+
+    private async Task<GradingService.GradingContext> LoadAsync(Shirt shirt)
+    {
+        var saved = await db.ShirtGradings.AsNoTracking().FirstOrDefaultAsync(g => g.ShirtId == shirt.Id);
+        return await grading.LoadAsync(shirt, saved, GradingService.Parse(saved?.AnswersJson));
+    }
+
+    private async Task<ApiShirtReportResponse> BuildResponseAsync(Shirt shirt, string? baseUrl)
+    {
+        var ctx = await LoadAsync(shirt);
+        var issued = await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(r => r.ShirtId == shirt.Id);
+        var company = await db.Companies.AsNoTracking().Where(c => c.Id == shirt.CompanyId)
+            .Select(c => new { c.Name, HasLogo = c.LogoImage != null }).FirstAsync();
+        var isIssued = issued is { Issue: > 0 };
+
+        var issuedReport = isIssued ? JsonSerializer.Deserialize<GradingReport>(issued!.SnapshotJson, Json) : null;
+        // The draft carries the issued reference (a re-issue keeps it) but no signer or date until it is signed.
+        var draft = Build(ctx, isIssued ? issued!.Reference : null, null, null, isIssued ? VerifyUrl(baseUrl, issued!.Reference) : null);
+        var differs = issuedReport is not null && (issuedReport.Kind != draft.Kind || issuedReport.Headline != draft.Headline
+            || issuedReport.Sentence != draft.Sentence || !issuedReport.KeyEvidence.SequenceEqual(draft.KeyEvidence)
+            || issuedReport.Evidence.Count != draft.Evidence.Count);
+
+        return new ApiShirtReportResponse(
+            shirt.Id, shirt.Title, shirt.CompanyId, company.Name, company.HasLogo,
+            draft, issuedReport,
+            isIssued ? issued!.Reference : null,
+            isIssued ? issued!.IssuedUtc : null,
+            issued?.Issue ?? 0,
+            issued?.SignerName, issued?.SignerRole, issued?.SignatureImage is { Length: > 0 }, issued?.ReviewNote,
+            differs,
+            Blockers(ctx),
+            [.. ctx.Outcome.ReviewReasons],
+            isIssued ? await HistoryAsync(issued!.Id) : []);
+    }
+
+    private static GradingReport Build(GradingService.GradingContext ctx, string? reference, string? authenticatedBy, DateTime? issuedUtc, string? verifyUrl) =>
+        GradingReportBuilder.Build(new GradingReportInput(
+            ctx.Shirt, ctx.Answers, ctx.Outcome, ctx.Games, ctx.Comparisons, ctx.Features,
+            ctx.Run?.ScannedImages ?? 0, reference, authenticatedBy, issuedUtc, verifyUrl));
+
+    /// <summary>Why the report can't be issued yet (empty when it can).</summary>
+    internal static List<string> Blockers(GradingService.GradingContext ctx)
+    {
+        var o = ctx.Outcome;
+        var a = ctx.Answers;
+        var list = new List<string>();
+        if (a.Service == ReportService.QuickOpinion)
+        {
+            if (a.QuickOpinion is null) list.Add("Give the quick opinion first: Consistent with player spec or Concerns found.");
+            else if (a.QuickOpinion == QuickOpinionResult.ConcernsFound && a.QuickOpinionConcerns.Count == 0)
+                list.Add("List the concerns found, so the customer knows what they are.");
+        }
+        else if (o.Missing.Count > 0) list.Add($"Answer every grading question first ({o.Missing.Count} still to answer).");
+        else if (o.Grade is null) list.Add("The rules can't give a grade yet: resolve the human-review points first.");
+        if (SignatureCheck.Missing(a) is { Count: > 0 } sig)
+            list.Add($"The signature add-on was bought: record the {string.Join(" and the ", sig).ToLowerInvariant()} first.");
+        return list;
+    }
+
+    /// <summary>The company's reference prefix (report template "refPrefix"), or TM-.</summary>
+    private async Task<string> PrefixAsync(int companyId)
+    {
+        var json = await db.Companies.AsNoTracking().Where(c => c.Id == companyId).Select(c => c.ReportTemplateJson).FirstOrDefaultAsync();
+        if (string.IsNullOrWhiteSpace(json)) return DefaultPrefix;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("refPrefix", out var p)
+                && p.ValueKind == JsonValueKind.String && Text.Clean(p.GetString(), 10) is { } prefix ? prefix.ToUpperInvariant() : DefaultPrefix;
+        }
+        catch (JsonException) { return DefaultPrefix; }
+    }
+
+    /// <summary>The verification address printed on the report, from the site's own address.</summary>
+    private static string? VerifyUrl(string? baseUrl, string reference) =>
+        Uri.TryCreate(baseUrl, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
+            ? $"{u.GetLeftPart(UriPartial.Authority)}/verify/{Uri.EscapeDataString(reference)}"
+            : null;
+}

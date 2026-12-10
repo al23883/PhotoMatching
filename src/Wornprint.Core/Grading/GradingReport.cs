@@ -1,0 +1,518 @@
+using System.Text.RegularExpressions;
+using Wornprint.Core.Domain;
+using Wornprint.Core.Matching;
+using Wornprint.Core.Vision;
+
+namespace Wornprint.Core.Grading;
+
+/// <summary>One line of the page 1 summary box: always present, never blank (unknown answers read "Not confirmed").</summary>
+public sealed record ReportField(string Label, string Value);
+
+/// <summary>A numbered circle on an evidence photo and its one-line caption ("Crest placement: matches").</summary>
+/// <param name="MatchBox">The circle on the match-photo crop, in thousandths of the crop.</param>
+/// <param name="RefBox">The circle on the customer's-shirt crop, in thousandths of the crop (null when the feature isn't on that photo).</param>
+public sealed record EvidenceMark(int Number, FeatureArea Area, bool Matches, string Caption, int[]? MatchBox, int[]? RefBox);
+
+/// <summary>
+/// One evidence image: a side-by-side crop of the customer's shirt and the match photo, with numbered circles.
+/// Crops are boxes in thousandths of each original photo (served by /api/crop).
+/// </summary>
+public sealed record EvidencePhoto(
+    int ComparisonId, int SourceImageId, int[] MatchCrop, int? ShirtImageId, int[]? ShirtCrop,
+    string Game, string? Credit, IReadOnlyList<EvidenceMark> Marks);
+
+public enum EvidenceKind
+{
+    /// <summary>Passed and photo-matched: up to 3 matching photos.</summary>
+    Matches,
+    /// <summary>Not passed: up to 3 photos from the claimed game showing why it doesn't match.</summary>
+    Contradictions,
+    /// <summary>No photos to show (no photo match, or not passed for reasons the photos don't show).</summary>
+    None,
+}
+
+/// <summary>
+/// The report of spec section 5, as data: the same fields, the same order and the same wording every time. Every
+/// piece of text is fixed wording with placeholders filled in; nothing here is written freely, by a person or the AI.
+/// </summary>
+public sealed record GradingReport(
+    // Page 1
+    string? Grade,
+    string? GradeName,
+    bool? Passed,
+    IReadOnlyList<ReportField> Summary,
+    string Sentence,
+    string? SignatureLine,
+    IReadOnlyList<string> KeyEvidence,
+    // Page 2
+    EvidenceKind EvidenceKind,
+    string EvidenceIntro,
+    IReadOnlyList<EvidencePhoto> Evidence,
+    // Page 3
+    IReadOnlyList<string> ProvenanceNotes,
+    IReadOnlyList<string> KnownDifferences,
+    IReadOnlyList<string> HowItWorks,
+    // Cost tracking (spec section 7)
+    int ImagesAnalysed,
+    int ImagesLicensed,
+    // The kind of report, and the line shown in the grade box: "Grade 10★ · Signature: Authentic", kept separate.
+    ReportService Kind = ReportService.Full,
+    string? Headline = null,
+    string? Signature = null);
+
+/// <summary>Everything a report is built from. Comparisons must include their findings and their sighting's photo.</summary>
+public sealed record GradingReportInput(
+    Shirt Shirt,
+    GradingAnswers Answers,
+    GradeOutcome Outcome,
+    IReadOnlyList<GameScore> Games,
+    IReadOnlyList<Comparison> Comparisons,
+    IReadOnlyDictionary<int, ShirtFeature> Features,
+    int ImagesAnalysed,
+    string? Reference,
+    string? AuthenticatedBy,
+    DateTime? IssuedUtc,
+    string? VerifyUrl);
+
+/// <summary>Builds the fixed report (spec sections 5 and 6) from the grade and its evidence.</summary>
+public static class GradingReportBuilder
+{
+    public const string NotConfirmed = "Not confirmed";
+    public const int MaxEvidencePhotos = 3;
+    public const int MaxKeyEvidence = 3;
+
+    /// <summary>"How it works": the same sentences on every report.</summary>
+    public static readonly IReadOnlyList<string> HowItWorks =
+    [
+        "Your shirt was inspected in person and photographed, and the details that make it unique were recorded: print placement, fabric pattern, damage and match marks.",
+        "Match photos were compared with your shirt feature by feature, and each feature was recorded as matches, does not match or can't be seen.",
+        "The grade comes only from those results and the inspection answers, using fixed rules that are the same for every shirt.",
+        "Every report is checked and signed by a named authenticator before it is issued.",
+    ];
+
+    public static GradingReport Build(GradingReportInput i)
+    {
+        var o = i.Outcome;
+        var a = i.Answers;
+        var s = i.Shirt;
+        if (a.Service == ReportService.QuickOpinion) return BuildQuickOpinion(i);
+        var signature = SignatureCheck.Of(a);
+
+        var evidence = SelectEvidence(i, out var kind);
+        var games = i.Comparisons.Select(c => c.Sighting?.SourceImage).Where(x => x is not null)
+            .Select(x => GameKey(x!)).Distinct().Count();
+
+        var summary = new List<ReportField>
+        {
+            new("Grade", o.Grade is { } g ? Grades.Label(g) : NotConfirmed),
+            new("Signature", GradeWording.SignatureLabel(signature)),
+            new("Result", o.Passed is { } p ? (p ? "Passed" : "Not passed") : NotConfirmed),
+            new("Photo match", GradeWording.PhotoMatchLabel(o.PhotoMatch)),
+            new("Match worn", MatchWorn(o.Grade)),
+            new("Washed", a.Washed is { } w ? (w ? "Yes" : "No") : NotConfirmed),
+            new("Provenance", a.ProvenanceDocuments.Count > 0 ? "Documented" : "Not documented"),
+            new("Alterations", a.Alterations.Count > 0 ? "Disclosed (listed in notes)" : "None found"),
+            new("Player", Or(s.PlayerName ?? s.NameOnBack)),
+            new("Club or country", Or(s.Club)),
+            new("Season", Or(s.Season)),
+            new("Kit", Kit(s.KitType)),
+            new("Sleeve", s.SleeveLength is "Short" or "Long" ? s.SleeveLength : NotConfirmed),
+            new("Manufacturer", Or(s.Manufacturer)),
+            new("Size", Or(a.Size)),
+            new("Name and number on back", Or(string.Join(" ", new[] { s.NameOnBack, s.SquadNumber }.Where(x => !string.IsNullOrWhiteSpace(x))))),
+            new("Competition", Or(a.Competition)),
+            new("Matched game", o.MatchedGame?.EventName is { Length: > 0 } game ? game : "None"),
+            new("Match date", o.MatchedGame?.EventDate is { } d ? d.ToString("d MMMM yyyy") : "None"),
+            new("Games checked", $"{games} game{(games == 1 ? "" : "s")}, {i.ImagesAnalysed} photo{(i.ImagesAnalysed == 1 ? "" : "s")}"),
+            new("Report reference", Or(i.Reference, "Assigned when issued")),
+            new("Verify online", Or(i.VerifyUrl, "Available once issued")),
+            new("Authenticated by", AuthenticatedBy(i, signature)),
+            new("Date issued", i.IssuedUtc is { } issued ? issued.ToString("d MMMM yyyy") : "Not yet issued"),
+        };
+
+        var notes = new List<string>();
+        if (a.ProvenanceDocuments.Count > 0)
+            notes.Add("Documents supplied: " + string.Join(", ", a.ProvenanceDocuments.Select(DocumentLabel)) + ".");
+        else
+            notes.Add("No provenance documents were supplied. A customer's account alone is not documented provenance.");
+        if (a.ProvenanceLinksGame && !string.IsNullOrWhiteSpace(a.ProvenanceGame))
+            notes.Add($"The documents link your shirt to {a.ProvenanceGame}.");
+        if (Sentence(a.ProvenanceNotes) is { } pn) notes.Add(pn);
+
+        var differences = a.Alterations.Select(x => $"Altered after the match: {Clean(x)}.").ToList();
+        differences.AddRange(a.Inconsistencies.Select(x => $"Does not fit the claim: {Clean(x)}."));
+        differences.AddRange(a.PreChecks.Where(pc => pc.Value == YesNoCantTell.No).OrderBy(pc => pc.Key)
+            .Select(pc => $"Pre-check not met: {GradeEngine.PreCheckText(pc.Key)}."));
+
+        return new GradingReport(
+            o.Grade is { } gg ? Grades.Label(gg) : null,
+            o.Grade is { } gn ? Grades.Name(gn) : null,
+            o.Passed,
+            summary,
+            GradeWording.Summary(o, a, s.PlayerName ?? s.NameOnBack, s.Season),
+            GradeWording.SignatureLine(signature, Clean(a.SignatureAuthenticator)),
+            KeyEvidence(i, evidence).Take(MaxKeyEvidence).ToList(),
+            kind,
+            kind switch
+            {
+                EvidenceKind.Matches => "Your shirt beside the match photos. The numbered circles mark the features that match.",
+                EvidenceKind.Contradictions => "Photos from the claimed game showing why your shirt does not match. The circled feature is the one that differs.",
+                _ when o.Passed == false => "No match photos are shown. The details that don't fit are listed in the notes.",
+                _ => "No match photo has been found for your shirt yet.",
+            },
+            evidence,
+            notes,
+            differences,
+            HowItWorks,
+            i.ImagesAnalysed,
+            evidence.Count,
+            ReportService.Full,
+            Headline(o.Grade is { } hg ? $"Grade {Grades.Label(hg)}" : "Not graded", signature),
+            GradeWording.SignatureLabel(signature));
+    }
+
+    /// <summary>"Grade 10★ · Signature: Authentic": the signature result beside the grade, never part of it.</summary>
+    public static string Headline(string left, SignatureResult signature) =>
+        signature == SignatureResult.NoSignature ? left : $"{left} · Signature: {GradeWording.SignatureLabel(signature)}";
+
+    private static string AuthenticatedBy(GradingReportInput i, SignatureResult signature)
+    {
+        var by = Or(i.AuthenticatedBy, "Not yet signed");
+        return SignatureCheck.IsDecision(signature) && Clean(i.Answers.SignatureAuthenticator) is { Length: > 0 } sa
+            ? $"{by}. Signature: {sa}"
+            : by;
+    }
+
+    // ---- the quick opinion --------------------------------------------------------------------
+
+    /// <summary>"How it works" for the quick opinion: the same on every quick opinion.</summary>
+    public static readonly IReadOnlyList<string> QuickOpinionHowItWorks =
+    [
+        "A quick opinion is a photo-only check that your shirt is the correct player-spec version for the claimed player and season.",
+        "It gives a written opinion only: Consistent with player spec, or Concerns found. It gives no grade and no certificate of authenticity, and no match photos are searched.",
+        "Your shirt can be upgraded to full authentication at any time, which adds photo matching and a grade.",
+    ];
+
+    public static string QuickOpinionLabel(QuickOpinionResult? r) => r switch
+    {
+        QuickOpinionResult.ConsistentWithPlayerSpec => "Consistent with player spec",
+        QuickOpinionResult.ConcernsFound => "Concerns found",
+        _ => NotConfirmed,
+    };
+
+    /// <summary>The quick opinion's fixed sentence.</summary>
+    public static string QuickOpinionSentence(GradingAnswers a, Shirt s)
+    {
+        var player = Or(s.PlayerName ?? s.NameOnBack, "the claimed player");
+        var season = Or(s.Season, "the claimed season");
+        return a.QuickOpinion switch
+        {
+            QuickOpinionResult.ConsistentWithPlayerSpec => $"Your shirt is consistent with the player-spec version for {player}, {season}.",
+            QuickOpinionResult.ConcernsFound => $"Concerns were found about whether your shirt is the player-spec version for {player}, {season}.",
+            _ => "No opinion has been given yet.",
+        };
+    }
+
+    private static GradingReport BuildQuickOpinion(GradingReportInput i)
+    {
+        var a = i.Answers;
+        var s = i.Shirt;
+        var signature = SignatureCheck.Of(a);
+        var concerns = a.QuickOpinionConcerns.Select(x => Sentence(x)).OfType<string>().ToList();
+
+        var summary = new List<ReportField>
+        {
+            new("Service", "Quick opinion"),
+            new("Opinion", QuickOpinionLabel(a.QuickOpinion)),
+            new("Grade", "Not graded (quick opinion)"),
+            new("Signature", GradeWording.SignatureLabel(signature)),
+            new("Player", Or(s.PlayerName ?? s.NameOnBack)),
+            new("Club or country", Or(s.Club)),
+            new("Season", Or(s.Season)),
+            new("Kit", Kit(s.KitType)),
+            new("Sleeve", s.SleeveLength is "Short" or "Long" ? s.SleeveLength : NotConfirmed),
+            new("Manufacturer", Or(s.Manufacturer)),
+            new("Size", Or(a.Size)),
+            new("Name and number on back", Or(string.Join(" ", new[] { s.NameOnBack, s.SquadNumber }.Where(x => !string.IsNullOrWhiteSpace(x))))),
+            new("Report reference", Or(i.Reference, "Assigned when issued")),
+            new("Verify online", Or(i.VerifyUrl, "Available once issued")),
+            new("Authenticated by", AuthenticatedBy(i, signature)),
+            new("Date issued", i.IssuedUtc is { } issued ? issued.ToString("d MMMM yyyy") : "Not yet issued"),
+        };
+
+        var sentence = QuickOpinionSentence(a, s);
+        var bullets = a.QuickOpinion == QuickOpinionResult.ConcernsFound
+            ? concerns.Take(MaxKeyEvidence).ToList()
+            : ["Club, season, kit, manufacturer and design checked against the player-spec version.", "Name and number checked against the claimed player."];
+
+        return new GradingReport(
+            null, null, null, summary, sentence,
+            GradeWording.SignatureLine(signature, Clean(a.SignatureAuthenticator)),
+            bullets,
+            EvidenceKind.None,
+            "A quick opinion uses your shirt's photos only. No match photos are searched or shown.",
+            [],
+            ["Provenance is not assessed in a quick opinion."],
+            concerns,
+            QuickOpinionHowItWorks,
+            0, 0,
+            ReportService.QuickOpinion,
+            Headline($"Quick opinion: {QuickOpinionLabel(a.QuickOpinion)}", signature),
+            GradeWording.SignatureLabel(signature));
+    }
+
+    // ---- page 2: evidence ---------------------------------------------------------------------
+
+    private static List<EvidencePhoto> SelectEvidence(GradingReportInput i, out EvidenceKind kind)
+    {
+        var byId = i.Comparisons.ToDictionary(c => c.Id);
+        var o = i.Outcome;
+
+        if (o.Passed == true && o.MatchedGame is { MatchingComparisonIds: { Count: > 0 } ids })
+        {
+            kind = EvidenceKind.Matches;
+            var photos = ids.Where(byId.ContainsKey).Select(id => byId[id])
+                .Select(c => (C: c, Marks: Marks(c, i, matches: true)))
+                .OrderByDescending(x => x.Marks.Count).ThenBy(x => x.C.Id)
+                .ToList();
+            return Distinct(photos).Take(MaxEvidencePhotos).Select(x => Photo(x.C, x.Marks, i)).ToList();
+        }
+
+        if (o.Passed == false)
+        {
+            // The claimed game first; failing that, any game whose photos contradict the shirt.
+            var game = i.Games.FirstOrDefault(g => g.Game == i.Answers.DeclaredGame && g.Level == GameMatchLevel.Contradicted)
+                       ?? i.Games.FirstOrDefault(g => g.Level == GameMatchLevel.Contradicted);
+            if (game is { ContradictingComparisonIds: { Count: > 0 } bad })
+            {
+                kind = EvidenceKind.Contradictions;
+                var photos = bad.Where(byId.ContainsKey).Select(id => byId[id])
+                    .Select(c => (C: c, Marks: Marks(c, i, matches: false)))
+                    .Where(x => x.Marks.Count > 0)
+                    .OrderByDescending(x => x.Marks.Count(m => Certainty(x.C, m) == "High")).ThenBy(x => x.C.Id)
+                    .ToList();
+                // One photo when one clear (High certainty) contradiction is enough; otherwise up to 3.
+                var take = photos.Count > 0 && photos[0].Marks.Any(m => Certainty(photos[0].C, m) == "High") ? 1 : MaxEvidencePhotos;
+                return Distinct(photos).Take(take).Select(x => Photo(x.C, x.Marks, i)).ToList();
+            }
+        }
+
+        kind = EvidenceKind.None;
+        return [];
+    }
+
+    private static string? Certainty(Comparison c, EvidenceMark m) =>
+        c.Findings.FirstOrDefault(f => f.ShirtFeatureId == m.Number)?.Certainty;
+
+    /// <summary>Leaves out near-identical burst shots: they would show the same moment twice.</summary>
+    private static IEnumerable<(Comparison C, List<EvidenceMark> Marks)> Distinct(IEnumerable<(Comparison C, List<EvidenceMark> Marks)> photos)
+    {
+        var kept = new List<long>();
+        foreach (var p in photos)
+        {
+            if (p.C.Sighting?.SourceImage?.PictureHash is { } h)
+            {
+                if (kept.Any(k => ImageLoader.HashDistance(k, h) <= GameScorer.BurstDistance)) continue;
+                kept.Add(h);
+            }
+            yield return p;
+        }
+    }
+
+    /// <summary>
+    /// The marks for one photo. Matching photos: every unique feature that matches. Contradicting photos: every
+    /// permanent feature that clearly doesn't match. Numbers are filled in by <see cref="Photo"/>; until then the
+    /// number holds the feature id.
+    /// </summary>
+    private static List<EvidenceMark> Marks(Comparison c, GradingReportInput i, bool matches)
+    {
+        var list = new List<EvidenceMark>();
+        foreach (var f in c.Findings)
+        {
+            if (f.ShirtFeatureId is not { } fid || !i.Features.TryGetValue(fid, out var feature)) continue;
+            var area = FeatureAreas.Of(feature);
+            var answer = FeatureAreas.Answer(f.Result, f.Certainty, f.Rejected);
+            if (matches && answer == FeatureAnswer.Match && FeatureAreas.IsUnique(area, i.Shirt.PatternVaries, i.Answers.Washed))
+                list.Add(new EvidenceMark(fid, area, true, GradeWording.Caption(area, true), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox)));
+            else if (!matches && answer == FeatureAnswer.NoMatch && area is not FeatureArea.NotCompared && !FeatureAreas.IsMud(area))
+                list.Add(new EvidenceMark(fid, area, false, GradeWording.Caption(area, false, Reason(f.Observation)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox)));
+        }
+        return list;
+    }
+
+    /// <summary>Lays out one evidence photo: crops around the marked features, and the circles moved into crop space.</summary>
+    private static EvidencePhoto Photo(Comparison c, List<EvidenceMark> marks, GradingReportInput i)
+    {
+        var image = c.Sighting!.SourceImage!;
+        var matchBoxes = marks.Select(m => m.MatchBox).OfType<int[]>().ToList();
+        var matchCrop = Crop(matchBoxes, Boxes.Parse(c.Sighting.ShirtBox));
+
+        // The customer's shirt: the reference photo holding most of the marked features.
+        var refImage = marks.Select(m => i.Features[m.Number].RefImageId).OfType<int>()
+            .GroupBy(x => x).OrderByDescending(g => g.Count()).Select(g => (int?)g.Key).FirstOrDefault();
+        var refBoxes = marks.Where(m => i.Features[m.Number].RefImageId == refImage).Select(m => m.RefBox).OfType<int[]>().ToList();
+        var shirtCrop = refImage is null ? null : Crop(refBoxes, null);
+
+        var numbered = marks.Select((m, n) => m with
+        {
+            Number = n + 1,
+            Caption = $"{n + 1}. {m.Caption}",
+            MatchBox = m.MatchBox is { } mb ? Within(mb, matchCrop) : null,
+            RefBox = m.RefBox is { } rb && shirtCrop is not null && i.Features[m.Number].RefImageId == refImage ? Within(rb, shirtCrop) : null,
+        }).ToList();
+
+        return new EvidencePhoto(c.Id, image.Id, matchCrop, refImage, shirtCrop, image.EventName ?? "Unknown game", image.Credit, numbered);
+    }
+
+    /// <summary>A crop around the given boxes with some margin, or around the fallback (the player's shirt), or the whole photo.</summary>
+    internal static int[] Crop(IReadOnlyList<int[]> boxes, int[]? fallback)
+    {
+        int x0, y0, x1, y1;
+        if (boxes.Count > 0)
+        {
+            x0 = boxes.Min(b => b[0]); y0 = boxes.Min(b => b[1]);
+            x1 = boxes.Max(b => b[0] + b[2]); y1 = boxes.Max(b => b[1] + b[3]);
+        }
+        else if (fallback is { Length: 4 }) { x0 = fallback[0]; y0 = fallback[1]; x1 = fallback[0] + fallback[2]; y1 = fallback[1] + fallback[3]; }
+        else return [0, 0, 1000, 1000];
+
+        // Margin: half the size again, at least 60 thousandths each side, so the circles have context around them.
+        var mx = Math.Max(60, (x1 - x0) / 2);
+        var my = Math.Max(60, (y1 - y0) / 2);
+        x0 = Math.Max(0, x0 - mx); y0 = Math.Max(0, y0 - my);
+        x1 = Math.Min(1000, x1 + mx); y1 = Math.Min(1000, y1 + my);
+        return [x0, y0, Math.Max(1, x1 - x0), Math.Max(1, y1 - y0)];
+    }
+
+    /// <summary>A box on the whole photo, re-expressed in thousandths of a crop of it.</summary>
+    internal static int[] Within(int[] box, int[] crop)
+    {
+        double Sx(double v) => (v - crop[0]) * 1000.0 / crop[2];
+        double Sy(double v) => (v - crop[1]) * 1000.0 / crop[3];
+        var x0 = Math.Clamp(Sx(box[0]), 0, 1000); var y0 = Math.Clamp(Sy(box[1]), 0, 1000);
+        var x1 = Math.Clamp(Sx(box[0] + box[2]), 0, 1000); var y1 = Math.Clamp(Sy(box[1] + box[3]), 0, 1000);
+        return [(int)Math.Round(x0), (int)Math.Round(y0), Math.Max(1, (int)Math.Round(x1 - x0)), Math.Max(1, (int)Math.Round(y1 - y0))];
+    }
+
+    // ---- page 1: key evidence -----------------------------------------------------------------
+
+    private static IEnumerable<string> KeyEvidence(GradingReportInput i, IReadOnlyList<EvidencePhoto> evidence)
+    {
+        var o = i.Outcome;
+        var a = i.Answers;
+
+        if (o.Passed == false)
+        {
+            foreach (var pc in a.PreChecks.Where(p => p.Value == YesNoCantTell.No).OrderBy(p => p.Key))
+                yield return $"Not met: {GradeEngine.PreCheckText(pc.Key)}.";
+            foreach (var x in a.Inconsistencies) yield return $"Does not fit the claim: {Clean(x)}.";
+            var contradicted = evidence.SelectMany(e => e.Marks).Select(m => FeatureAreas.Label(m.Area).ToLowerInvariant()).Distinct().ToList();
+            if (contradicted.Count > 0)
+                yield return $"Match photos from {evidence[0].Game} do not match your shirt: {Join(contradicted)}.";
+            if (a.Genuine == YesNoCantTell.No) yield return "Your shirt does not appear to be genuine.";
+            yield break;
+        }
+
+        if (o.MatchedGame is { } game)
+        {
+            var date = game.EventDate is { } d ? $", {d:d MMMM yyyy}" : "";
+            yield return $"Found in {game.PhotosCombined} match photo{(game.PhotosCombined == 1 ? "" : "s")} from {game.EventName ?? game.Game}{date}, with nothing contradicting it.";
+            var areas = game.AgreeingFeatureIds.Where(i.Features.ContainsKey)
+                .Select(id => FeatureAreas.Label(FeatureAreas.Of(i.Features[id])).ToLowerInvariant()).Distinct().ToList();
+            if (areas.Count > 0)
+                yield return $"{game.DistinctiveAgreements} unique feature{(game.DistinctiveAgreements == 1 ? "" : "s")} match: {Join(areas)}.";
+            if (game.MarksLineUp && a.Washed == false) yield return "Match marks on your unwashed shirt line up with a match photo.";
+        }
+        if (a.ProvenanceDocuments.Count > 0)
+            yield return "Documented provenance: " + Join(a.ProvenanceDocuments.Select(x => DocumentLabel(x).ToLowerInvariant()).ToList()) + ".";
+        if (o.MatchedGame is null)
+        {
+            if (a.Wear == WearEvidence.ClearMatchWear) yield return "Clear match wear was found when your shirt was inspected.";
+            else if (a.Wear == WearEvidence.SignsOfWear) yield return "Signs of wear were found when your shirt was inspected.";
+            if (a.PlayerSpec == YesNoCantTell.Yes) yield return "Confirmed as a player-spec shirt, correct for the player and season.";
+        }
+        if (a.Alterations.Count > 0) yield return "Alterations made after the match are listed in the notes.";
+    }
+
+    // ---- wording helpers ----------------------------------------------------------------------
+
+    private static string MatchWorn(Grade? g) => g switch
+    {
+        >= Grade.G7 => "Yes",
+        Grade.G6 => "No",
+        _ => NotConfirmed,
+    };
+
+    private static string Kit(string? kit) => kit?.Trim().ToLowerInvariant() switch
+    {
+        null or "" => NotConfirmed,
+        var k when k.Contains("home") => "Home",
+        var k when k.Contains("away") => "Away",
+        var k when k.Contains("third") => "Third",
+        var k when k.Contains("gk") || k.Contains("goal") || k.Contains("keeper") => "Goalkeeper",
+        _ => "Special",
+    };
+
+    public static string DocumentLabel(ProvenanceDocument d) => d switch
+    {
+        ProvenanceDocument.Letter => "Letter",
+        ProvenanceDocument.SignedStatement => "Signed statement",
+        ProvenanceDocument.ClubOrKitStaffRecord => "Club or kit-staff record",
+        ProvenanceDocument.AuctionRecordWithHistory => "Auction record with history",
+        _ => "Photo of the player with the shirt",
+    };
+
+    private static string GameKey(SourceImage x) => $"{x.EventName}|{x.EventDate}";
+
+    private static string Or(string? value, string fallback = NotConfirmed) => string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
+
+    private static string Join(IReadOnlyList<string> xs) =>
+        xs.Count <= 1 ? string.Concat(xs) : string.Join(", ", xs.Take(xs.Count - 1)) + " and " + xs[^1];
+
+    /// <summary>
+    /// The short reason after "does not match –": the first sentence of the comparison's observation, put into the
+    /// report's wording (your shirt, never "target" or "reference"; no first person; no percentages).
+    /// </summary>
+    public static string Reason(string? observation)
+    {
+        var text = Clean(observation);
+        var end = text.IndexOfAny(['.', ';']);
+        if (end > 0) text = text[..end];
+        text = text.TrimEnd(' ', ',');
+        if (text.Length > 140) text = text[..137].TrimEnd() + "...";
+        text = text.Length > 0 ? char.ToLowerInvariant(text[0]) + text[1..] : "it differs from your shirt";
+        return text;
+    }
+
+    /// <summary>Outside text as a sentence of the report: cleaned, capitalised, full stop at the end (null when empty).</summary>
+    public static string? Sentence(string? text)
+    {
+        var t = Clean(text);
+        return t.Length == 0 ? null : char.ToUpperInvariant(t[0]) + t[1..] + ".";
+    }
+
+    /// <summary>Puts any outside text (observations, examiner notes) into the report's wording rules.</summary>
+    public static string Clean(string? text)
+    {
+        var t = (text ?? "").Trim();
+        t = Regex.Replace(t, @"\b(the\s+)?(target|reference)(\s+shirt)?\b", "your shirt", RegexOptions.IgnoreCase);
+        t = Regex.Replace(t, @"\bI\s+(think|believe|would say|am confident)( that)?\s*", "", RegexOptions.IgnoreCase);
+        t = Regex.Replace(t, @"\b(my|our) confidence\b", "the evidence", RegexOptions.IgnoreCase);
+        t = Regex.Replace(t, @",?\s*(about\s+|around\s+)?\d+(\.\d+)?\s*(%|percent|/\s*100)(\s+(sure|certain|confident|likely))?", "", RegexOptions.IgnoreCase);
+        t = Regex.Replace(t, @"\byour shirt shirt\b", "your shirt", RegexOptions.IgnoreCase);
+        t = Regex.Replace(t, @"\s+([,.;])", "$1");
+        t = Regex.Replace(t, @",\.", ".");
+        t = Regex.Replace(t, @"\s{2,}", " ").Trim();
+        return t.TrimEnd('.');
+    }
+
+    /// <summary>Breaches of the spec's writing rules in a piece of report text (empty when it's clean). Used by tests.</summary>
+    public static IReadOnlyList<string> WritingProblems(string text)
+    {
+        var problems = new List<string>();
+        if (Regex.IsMatch(text, @"\b(target|reference)\b", RegexOptions.IgnoreCase)) problems.Add("says target or reference");
+        if (Regex.IsMatch(text, @"\b(I|my|I'm|I've)\b")) problems.Add("uses the first person");
+        if (Regex.IsMatch(text, @"%|\bpercent\b|/\s*100|out of 100", RegexOptions.IgnoreCase)) problems.Add("gives a percentage or score");
+        return problems;
+    }
+}

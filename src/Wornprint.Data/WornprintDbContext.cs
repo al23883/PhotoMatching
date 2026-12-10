@@ -10,6 +10,9 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
     public DbSet<Shirt> Shirts => Set<Shirt>();
     public DbSet<ShirtImage> ShirtImages => Set<ShirtImage>();
     public DbSet<ShirtFeature> ShirtFeatures => Set<ShirtFeature>();
+    public DbSet<ShirtGrading> ShirtGradings => Set<ShirtGrading>();
+    public DbSet<ShirtReport> ShirtReports => Set<ShirtReport>();
+    public DbSet<ShirtReportIssue> ShirtReportIssues => Set<ShirtReportIssue>();
     public DbSet<ImageLibrary> Libraries => Set<ImageLibrary>();
     public DbSet<SourceImage> SourceImages => Set<SourceImage>();
     public DbSet<InvestigationRun> Runs => Set<InvestigationRun>();
@@ -83,6 +86,38 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.Property(x => x.Color1).HasMaxLength(9);
             e.Property(x => x.Color2).HasMaxLength(9);
             e.HasIndex(x => new { x.Kind, x.Value }).IsUnique();
+        });
+
+        b.Entity<ShirtReport>(e =>
+        {
+            e.HasIndex(x => x.ShirtId).IsUnique();
+            e.HasIndex(x => x.Reference).IsUnique();
+            e.HasIndex(x => x.CompanyId);
+            e.HasOne(x => x.Shirt).WithMany().HasForeignKey(x => x.ShirtId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Reference).HasMaxLength(40);
+            e.Property(x => x.SignerName).HasMaxLength(200);
+            e.Property(x => x.SignerRole).HasMaxLength(200);
+            e.Property(x => x.IssuedById).HasMaxLength(450);
+            e.Property(x => x.SignatureContentType).HasMaxLength(60);
+            e.Property(x => x.ReviewNote).HasMaxLength(2000);
+        });
+
+        b.Entity<ShirtReportIssue>(e =>
+        {
+            e.HasIndex(x => new { x.ShirtReportId, x.Issue }).IsUnique();
+            e.HasOne(x => x.Report).WithMany(r => r.Issues).HasForeignKey(x => x.ShirtReportId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Headline).HasMaxLength(200);
+            e.Property(x => x.SignerName).HasMaxLength(200);
+            e.Property(x => x.SignerRole).HasMaxLength(200);
+            e.Property(x => x.IssuedById).HasMaxLength(450);
+            e.Property(x => x.ReviewNote).HasMaxLength(2000);
+        });
+
+        b.Entity<ShirtGrading>(e =>
+        {
+            e.HasIndex(x => x.ShirtId).IsUnique();
+            e.HasOne(x => x.Shirt).WithMany().HasForeignKey(x => x.ShirtId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.UpdatedBy).HasMaxLength(300);
         });
 
         b.Entity<Shirt>(e =>

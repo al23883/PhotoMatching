@@ -1,0 +1,17 @@
+using Wornprint.Core.Grading;
+using Wornprint.Core.Matching;
+
+namespace Wornprint.Services.Models.Grading;
+
+/// <summary>A shirt's grading answers, the games of the graded run under the photo-match rules, and the resulting grade.</summary>
+public sealed record ApiGradingResponse(
+    int ShirtId,
+    GradingAnswers Answers,
+    int? RunId,
+    int? GradedRunId,
+    bool PatternVaries,
+    List<ApiGradingRunResponse> Runs,
+    List<GameScore> Games,
+    ApiGradeResultResponse Result,
+    DateTime? UpdatedUtc,
+    string? UpdatedBy);

@@ -9,7 +9,7 @@
         </div>
         <q-space />
         <q-toggle v-model="autoZoom" dense size="sm" color="primary" label="Zoom To Selected Feature" class="q-mr-md text-caption" />
-        <q-badge :color="verdictColor(comparison.verdict)" class="q-mr-sm">{{ verdictLabel(comparison.verdict) }} · {{ comparison.score }}/100</q-badge>
+        <q-badge :color="verdictColor(comparison.verdict)" class="q-mr-sm">{{ verdictLabel(comparison.verdict) }}</q-badge>
         <q-btn flat round dense icon="close" @click="$emit('close')" />
       </q-card-section>
       <q-separator />

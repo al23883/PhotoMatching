@@ -133,7 +133,7 @@
           <div class="wp-bgame">
             <q-icon name="stadium" color="primary" size="18px" />
             <span class="text-weight-bold">{{ g.game }}</span>
-            <q-badge :color="g.color" class="q-ml-sm">{{ g.label }} · {{ g.overall ?? '—' }}/100<q-tooltip max-width="340px" class="pre-wrap">{{ g.explanation }}</q-tooltip></q-badge>
+            <q-badge :color="g.color" class="q-ml-sm">{{ g.label }}<q-tooltip max-width="340px" class="pre-wrap">{{ g.explanation }}</q-tooltip></q-badge>
             <span class="text-caption text-grey-7 q-ml-sm">{{ g.combined }} photo{{ g.combined === 1 ? '' : 's' }} combined<span v-if="g.setAside"> · {{ g.setAside }} set aside</span></span>
           </div>
           <BuilderItem v-for="it in g.items" :key="it.id" :item="it" :image-id="it.imageId" title-label="Photo Title" text-label="What it shows"
@@ -437,7 +437,7 @@ const photoGroups = computed(() => groupByGame(photos.value, (it) => comp(it)?.i
 // ---- Photo viewer (thumbnail click) ----
 const viewerIndex = ref(null)
 const viewerPhotos = computed(() => (b.value?.photos || []).map((p) => ({
-  src: `/api/source-images/${p.imageId}/file`, title: p.title, subtitle: `${verdictLabel(p.verdict)} · ${p.score}/100`,
+  src: `/api/source-images/${p.imageId}/file`, title: p.title, subtitle: verdictLabel(p.verdict),
 })))
 function viewPhoto(it) { viewerIndex.value = b.value.photos.indexOf(it) }
 

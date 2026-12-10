@@ -103,7 +103,7 @@
           <!-- One game: its overall rating (all its photos combined), then the photos picked from it -->
           <div class="wp-final-game pdf-block">
             <div class="wp-final-game-name">{{ g.game }}</div>
-            <div class="wp-final-game-rating">Combined verdict: <b>{{ g.label }}, {{ g.overall ?? '—' }}/100</b> · {{ g.combined }} photo{{ g.combined === 1 ? '' : 's' }} combined · {{ g.agreements }} distinctive detail{{ g.agreements === 1 ? '' : 's' }} agree<span v-if="g.setAside"> · {{ g.setAside }} photo{{ g.setAside === 1 ? '' : 's' }} set aside (possibly a different shirt, e.g. after half-time)</span></div>
+            <div class="wp-final-game-rating">Combined verdict: <b>{{ g.label }}</b> · {{ g.combined }} matching photo{{ g.combined === 1 ? '' : 's' }} · {{ g.agreements }} unique feature{{ g.agreements === 1 ? '' : 's' }} match</div>
           </div>
         <template v-for="it in g.items" :key="it.id">
           <div class="wp-final-photo pdf-block">
@@ -111,7 +111,7 @@
             <img :src="`/api/source-images/${it.imageId}/file`" alt="" class="wp-final-photo-img" />
             <div>
               <div class="row items-center q-mb-xs">
-                <q-badge :color="verdictColor(it.verdict)" :label="`${verdictLabel(it.verdict)} · ${it.score}/100`" class="q-mr-sm" />
+                <q-badge :color="verdictColor(it.verdict)" :label="verdictLabel(it.verdict)" class="q-mr-sm" />
                 <b>{{ it.title }}</b>
               </div>
               <div class="wp-final-point-text pre-wrap">{{ it.text }}</div>
@@ -131,7 +131,7 @@
             class="wp-final-closeups" />
         </template>
         </template>
-        <div class="wp-final-game-note pdf-block">Combined verdict: each game's photos are pooled detail by detail and scored with the same rules as a single photo. Details seen in different photos add up; a detail seen in several photos counts once. Photos that don't match, or that were rejected on review, are set aside.</div>
+        <div class="wp-final-game-note pdf-block">How a game is matched: a photo counts as a match when at least 2 unique features match and nothing contradicts. A game is photo-matched when 3 separate photos match, with at least 4 different unique features (2 of them not mud or stains), and no clear photo from the game contradicts your shirt.</div>
       </template>
 
       <div class="row q-col-gutter-lg pdf-block" v-if="on(b.caveats).length || on(b.nextSteps).length">

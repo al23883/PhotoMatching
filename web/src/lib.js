@@ -151,7 +151,7 @@ export const matchTargets = [
 ].sort((a, b) => a.label.localeCompare(b.label))
 
 export const verdictColor = (v) => ({ Match: 'primary', ProbableMatch: 'positive', Inconclusive: 'grey-7', NotMatch: 'negative' }[v] || 'grey')
-export const verdictLabel = (v) => ({ Match: 'Match', ProbableMatch: 'Probable match', Inconclusive: 'Inconclusive', NotMatch: 'Not a match' }[v] || v)
+export const verdictLabel = (v) => ({ Match: 'Match', ProbableMatch: 'Single photo match', Inconclusive: 'Inconclusive', NotMatch: 'Not a match' }[v] || v)
 export const resultColor = (r) => ({ Consistent: 'positive', Inconsistent: 'negative', NotVisible: 'grey-6' }[r] || 'grey')
 export const confidenceColor = (c) => ({ Confirmed: 'primary', Strong: 'positive', Moderate: 'teal-7', Weak: 'grey-7', Excluded: 'negative' }[c] || 'grey')
 /** The game (as named in run.games) a report event or builder event item is about, or null. */
@@ -161,7 +161,7 @@ export const eventGame = (run, e) =>
 export function eventResult(run, e) {
   const name = eventGame(run, e)
   const g = name && (run?.games || []).find((x) => x.game === name)
-  return g ? { label: `${verdictLabel(g.verdict)} · ${g.score}`, color: verdictColor(g.verdict), verdict: g.verdict }
+  return g ? { label: `${verdictLabel(g.verdict)} · ${g.score} feature${g.score === 1 ? '' : 's'}`, color: verdictColor(g.verdict), verdict: g.verdict }
     : { label: e.confidence, color: confidenceColor(e.confidence), verdict: null }
 }
 export const splitWords = (s) => (s || '').replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -220,3 +220,25 @@ export function numberFeatures(ids) {
 }
 export const runFeatureIds = (run) => (run?.comparisons || []).flatMap((c) => (c.findings || []).map((f) => f.shirtFeatureId))
 export const featureNo = (id) => `#${featureNumbers.value.get(id) ?? id}`
+
+// ---- Grading spec: fixed comparison areas (section 3) ----
+export const FEATURE_AREAS = [
+  { value: 'CrestPlacement', label: 'Crest placement' },
+  { value: 'FrontSponsorPlacement', label: 'Front sponsor placement' },
+  { value: 'BackSponsorPlacement', label: 'Back sponsor placement' },
+  { value: 'SleeveSponsorAndPatchPlacement', label: 'Sleeve sponsor and patch placement' },
+  { value: 'NameAndNumberPrint', label: 'Name and number print' },
+  { value: 'FabricPattern', label: 'Fabric pattern' },
+  { value: 'RipsPullsAndHoles', label: 'Rips, pulls and holes' },
+  { value: 'DamagedOrPeelingPrint', label: 'Damaged or peeling patches and prints' },
+  { value: 'MudAndStains', label: 'Mud and stains' },
+  { value: 'KitDesign', label: 'Kit design (standard)' },
+  { value: 'NotCompared', label: 'Not compared' },
+]
+export const areaLabel = (a) => FEATURE_AREAS.find((x) => x.value === a)?.label || splitWords(a)
+/** Standard (kit design) and uncompared details never count towards a photo match. */
+export const isStandardArea = (a) => a === 'KitDesign' || a === 'NotCompared'
+/** A finding that counts towards a photo match: a clear Match on a unique feature. */
+export const isUniqueMatch = (f) => !f.rejected && f.answer === 'Match' && !isStandardArea(f.area)
+export const answerLabel = (a) => ({ Match: 'Match', NoMatch: 'No match', CantSee: 'Can’t see' }[a] || a)
+export const answerColor = (a) => ({ Match: 'positive', NoMatch: 'negative', CantSee: 'grey-6' }[a] || 'grey')

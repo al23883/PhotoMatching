@@ -43,6 +43,11 @@ public class Shirt
     /// <summary>JSON <see cref="Vision.LandmarkSet"/>: logo, crest and sponsor boxes on the best front reference photo.</summary>
     public string? LandmarksJson { get; set; }
     public string? SleeveLength { get; set; }
+    /// <summary>
+    /// Whether the kit's printed or woven pattern falls differently on every shirt (camouflage, sublimated designs).
+    /// Only then do fabric-pattern features count as unique (grading spec section 3).
+    /// </summary>
+    public bool PatternVaries { get; set; } = true;
 
     public List<ShirtImage> Images { get; set; } = [];
     public List<ShirtFeature> Features { get; set; } = [];
@@ -93,6 +98,23 @@ public class ShirtFeature
     /// <summary>The reference photo (ShirtImage id) where the feature is clearest, and its box there ("x,y,w,h" in 0-1000).</summary>
     public int? RefImageId { get; set; }
     public string? RefBox { get; set; }
+    /// <summary>
+    /// Which of the grading spec's fixed comparison areas this feature belongs to. Null on features from before areas
+    /// existed: <see cref="Matching.FeatureAreas.Of"/> then derives it from the category.
+    /// </summary>
+    public FeatureArea? Area { get; set; }
+}
+
+/// <summary>
+/// The only areas the grading rules compare (spec section 3). Every area but <see cref="KitDesign"/> is unique (it can
+/// identify one individual shirt); <see cref="FabricPattern"/> only when the pattern varies shirt to shirt, and
+/// <see cref="MudAndStains"/> only on unwashed shirts. <see cref="NotCompared"/> holds details outside the list
+/// (creases, collar wear...): they are shown to the examiner but never count towards or against a grade.
+/// </summary>
+public enum FeatureArea
+{
+    CrestPlacement, FrontSponsorPlacement, BackSponsorPlacement, SleeveSponsorAndPatchPlacement, NameAndNumberPrint,
+    FabricPattern, RipsPullsAndHoles, DamagedOrPeelingPrint, MudAndStains, KitDesign, NotCompared,
 }
 
 public enum FeatureCategory

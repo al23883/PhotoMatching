@@ -57,7 +57,7 @@
 import { computed } from 'vue'
 import BoxOverlay from './BoxOverlay.vue'
 import ZoomPane from './ZoomPane.vue'
-import { splitWords, featureNo } from '../lib.js'
+import { splitWords, featureNo, isUniqueMatch } from '../lib.js'
 import { mergeCircles } from '../circles.js'
 
 const props = defineProps({
@@ -92,7 +92,7 @@ const crop = (kind, id, box) => `/api/crop?kind=${kind}&id=${id}&box=${box.join(
 const parse = (s) => (Array.isArray(s) ? s : String(s).split(',').map(Number))
 
 // Matching, fine-detail features: the ones worth circling.
-const matches = computed(() => props.findings.filter((f) => !f.rejected && f.result === 'Consistent' && (f.distinctiveness ?? 0) >= 3))
+const matches = computed(() => props.findings.filter((f) => !f.rejected && isUniqueMatch(f)))
 
 // A little context around a feature box so its landmarks are in view.
 function expand(b, m) {

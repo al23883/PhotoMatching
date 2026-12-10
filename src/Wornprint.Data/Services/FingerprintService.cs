@@ -82,6 +82,7 @@ public class FingerprintService(
                 shirt.Features.Add(new ShirtFeature
                 {
                     Category = Enum.TryParse<FeatureCategory>(f.Category, out var c) ? c : FeatureCategory.Other,
+                    Area = Enum.TryParse<FeatureArea>(f.Area, out var area) ? area : null,
                     Permanence = Enum.TryParse<Permanence>(f.Permanence, out var p) ? p : Permanence.SemiPermanent,
                     Region = Truncate(f.Region, 300),
                     Description = f.Description,

@@ -587,6 +587,9 @@ namespace Wornprint.Data.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<bool>("PatternVaries")
+                        .HasColumnType("bit");
+
                     b.Property<string>("PlayerName")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -627,6 +630,9 @@ namespace Wornprint.Data.Migrations
 
                     b.Property<bool>("Archived")
                         .HasColumnType("bit");
+
+                    b.Property<int?>("Area")
+                        .HasColumnType("int");
 
                     b.Property<string>("BestViews")
                         .IsRequired()
@@ -681,6 +687,45 @@ namespace Wornprint.Data.Migrations
                     b.ToTable("ShirtFeatures");
                 });
 
+            modelBuilder.Entity("Wornprint.Core.Domain.ShirtGrading", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AnswersJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("Grade")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("NeedsReview")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("RunId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ShirtId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShirtId")
+                        .IsUnique();
+
+                    b.ToTable("ShirtGradings");
+                });
+
             modelBuilder.Entity("Wornprint.Core.Domain.ShirtImage", b =>
                 {
                     b.Property<int>("Id")
@@ -721,6 +766,156 @@ namespace Wornprint.Data.Migrations
                     b.HasIndex("ShirtId");
 
                     b.ToTable("ShirtImages");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.ShirtReport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Grade")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ImagesAnalysed")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ImagesLicensed")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Issue")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IssuedById")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("IssuedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int?>("RunId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ShirtId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SignatureContentType")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<byte[]>("SignatureImage")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<int?>("SignatureResult")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SignerName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SignerRole")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.HasIndex("ShirtId")
+                        .IsUnique();
+
+                    b.ToTable("ShirtReports");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.ShirtReportIssue", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("Grade")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Headline")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("ImagesAnalysed")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ImagesLicensed")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Issue")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IssuedById")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("IssuedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("ShirtReportId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SignatureResult")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SignerName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SignerRole")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShirtReportId", "Issue")
+                        .IsUnique();
+
+                    b.ToTable("ShirtReportIssues");
                 });
 
             modelBuilder.Entity("Wornprint.Core.Domain.Sighting", b =>
@@ -1249,6 +1444,17 @@ namespace Wornprint.Data.Migrations
                     b.Navigation("Shirt");
                 });
 
+            modelBuilder.Entity("Wornprint.Core.Domain.ShirtGrading", b =>
+                {
+                    b.HasOne("Wornprint.Core.Domain.Shirt", "Shirt")
+                        .WithMany()
+                        .HasForeignKey("ShirtId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Shirt");
+                });
+
             modelBuilder.Entity("Wornprint.Core.Domain.ShirtImage", b =>
                 {
                     b.HasOne("Wornprint.Core.Domain.Shirt", "Shirt")
@@ -1258,6 +1464,28 @@ namespace Wornprint.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Shirt");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.ShirtReport", b =>
+                {
+                    b.HasOne("Wornprint.Core.Domain.Shirt", "Shirt")
+                        .WithMany()
+                        .HasForeignKey("ShirtId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Shirt");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.ShirtReportIssue", b =>
+                {
+                    b.HasOne("Wornprint.Core.Domain.ShirtReport", "Report")
+                        .WithMany("Issues")
+                        .HasForeignKey("ShirtReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Report");
                 });
 
             modelBuilder.Entity("Wornprint.Core.Domain.Sighting", b =>
@@ -1340,6 +1568,11 @@ namespace Wornprint.Data.Migrations
                     b.Navigation("Features");
 
                     b.Navigation("Images");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.ShirtReport", b =>
+                {
+                    b.Navigation("Issues");
                 });
 
             modelBuilder.Entity("Wornprint.Core.Domain.Sighting", b =>
