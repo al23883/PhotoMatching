@@ -1,12 +1,12 @@
 <template>
   <div class="page">
-    <Breadcrumbs :items="[{ label: 'Reports' }]" />
-    <PageHeader eyebrow="History" icon="description" title="Reports"
-      subtitle="Every analysis you've run. Open one to read the evidence, or to build the final report and certificate." />
+    <Breadcrumbs :items="[{ label: 'Results' }]" />
+    <PageHeader eyebrow="History" icon="fact_check" title="Results"
+      subtitle="Every photo-library search you've run. Open one to see the evidence, then build the final report from it in the Report Builder." />
 
     <PageSkeleton v-if="!loaded" variant="table" bare />
-    <EmptyState v-else-if="!runs.length" icon="description" title="No Reports Yet"
-      text="Open a shirt and choose Goto Library to search a photo library for the games it was worn in. Each search becomes a report here.">
+    <EmptyState v-else-if="!runs.length" icon="fact_check" title="No Results Yet"
+      text="Open a shirt and choose Goto Library to search a photo library for the games it was worn in. Each search shows up here with its results.">
       <q-btn color="primary" unelevated icon="checkroom" label="Go To Shirts" to="/" />
     </EmptyState>
 
@@ -14,10 +14,10 @@
     <q-table v-else :rows="runs" :columns="columns" row-key="id" flat bordered class="wp-table wp-table--click"
              :pagination="{ rowsPerPage: 10 }" :rows-per-page-options="[10, 25, 50, 0]"
              no-data-label="No reports yet. Open a shirt and choose ‘Goto Library’."
-             @row-click="(_, r) => $router.push(`/runs/${r.id}`)">
+             @row-click="(_, r) => $router.push(`/results/${r.id}`)">
       <template #body-cell-thumb="p">
         <q-td :props="p" style="width: 56px">
-          <router-link :to="`/shirts/${p.row.shirtId}`" @click.stop>
+          <router-link :to="`/shirts/${p.row.shirtId}/setup/details`" @click.stop>
             <q-avatar size="40px" rounded class="wp-row-thumb">
               <img v-if="p.row.shirtCoverImageId" :src="`/api/shirt-images/${p.row.shirtCoverImageId}/file`" />
               <q-icon v-else name="checkroom" color="grey-5" />
@@ -28,8 +28,8 @@
       </template>
       <template #body-cell-shirt="p">
         <q-td :props="p">
-          <router-link :to="`/shirts/${p.row.shirtId}`" class="wp-runs-shirt" @click.stop>{{ p.row.shirtTitle }}</router-link>
-          <div class="text-caption text-grey-7">Report #{{ p.row.id }} · {{ fmtDay(p.row.createdUtc) }}</div>
+          <router-link :to="`/shirts/${p.row.shirtId}/setup/details`" class="wp-runs-shirt" @click.stop>{{ p.row.shirtTitle }}</router-link>
+          <div class="text-caption text-grey-7">Results #{{ p.row.id }} · {{ fmtDay(p.row.createdUtc) }}</div>
         </q-td>
       </template>
       <template #body-cell-status="p">
@@ -47,7 +47,7 @@
       <template #body-cell-actions="p">
         <q-td :props="p" class="text-right no-wrap">
           <q-btn dense no-caps size="sm" icon="info" label="Details" color="primary" outline class="q-mr-xs q-px-sm" @click.stop="details = p.row" />
-          <q-btn flat round dense size="sm" icon="chevron_right" color="primary" :to="`/runs/${p.row.id}`" @click.stop><q-tooltip>Open the report</q-tooltip></q-btn>
+          <q-btn flat round dense size="sm" icon="chevron_right" color="primary" :to="`/results/${p.row.id}`" @click.stop><q-tooltip>Open the report</q-tooltip></q-btn>
         </q-td>
       </template>
     </q-table>
@@ -63,7 +63,7 @@
             </q-avatar>
             <div style="min-width: 0">
               <div class="wp-form-title ellipsis">{{ details.shirtTitle }}</div>
-              <div class="wp-form-sub">Report #{{ details.id }}<span v-if="details.shirtDetails"> · {{ details.shirtDetails }}</span></div>
+              <div class="wp-form-sub">Results #{{ details.id }}<span v-if="details.shirtDetails"> · {{ details.shirtDetails }}</span></div>
             </div>
           </div>
           <q-btn flat round dense icon="close" class="wp-form-close" v-close-popup />
@@ -84,9 +84,9 @@
           </div>
         </q-card-section>
         <div class="wp-form-actions">
-          <q-btn flat icon="checkroom" label="Open Shirt" :to="`/shirts/${details.shirtId}`" />
-          <q-btn v-if="details.status === 'Completed'" flat icon="edit_note" label="Report Builder" :to="`/runs/${details.id}/builder`" />
-          <q-btn color="primary" unelevated icon="description" label="Open Report" :to="`/runs/${details.id}`" />
+          <q-btn flat icon="checkroom" label="Open Shirt" :to="`/shirts/${details.shirtId}/setup/details`" />
+          <q-btn v-if="details.status === 'Completed'" flat icon="edit_note" label="Report Builder" :to="`/results/${details.id}/builder`" />
+          <q-btn color="primary" unelevated icon="fact_check" label="Open Results" :to="`/results/${details.id}`" />
         </div>
       </q-card>
     </q-dialog>

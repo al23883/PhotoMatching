@@ -48,7 +48,7 @@
           <div class="text-subtitle1 text-weight-medium row items-center"><span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="thumbs_up_down" /></span>Where It Disagreed With You</div>
           <div v-if="!data.disagreements.length" class="text-grey-6 q-mt-sm">None: every reviewed photo agreed, or was left inconclusive.</div>
           <q-list v-else separator class="q-mt-sm">
-            <q-item v-for="d in data.disagreements" :key="d.comparisonId" clickable :to="`/runs/${d.runId}`">
+            <q-item v-for="d in data.disagreements" :key="d.comparisonId" clickable :to="`/results/${d.runId}`">
               <q-item-section avatar>
                 <q-avatar rounded size="48px"><img :src="`/api/source-images/${d.imageId}/file`" /></q-avatar>
               </q-item-section>

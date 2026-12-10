@@ -1,12 +1,12 @@
 <template>
   <!-- The certificate of authenticity as its own document: one landscape page, downloaded as its own PDF. -->
   <div class="page" v-if="run && b">
-    <Breadcrumbs :items="[{ label: 'Reports', to: '/runs' }, { label: `Report #${run.id}`, to: `/runs/${run.id}` },
-      { label: 'Report Builder', to: `/runs/${run.id}/builder` }, { label: 'Certificate' }]" />
-    <PageHeader :back="`/runs/${run.id}/builder`" :eyebrow="`Report #${run.id}`" icon="workspace_premium" title="Certificate Of Authenticity"
-      :tab-title="`Certificate · Report #${run.id}`"
+    <Breadcrumbs :items="[{ label: 'Results', to: '/results' }, { label: `Results #${run.id}`, to: `/results/${run.id}` },
+      { label: 'Report Builder', to: `/results/${run.id}/builder` }, { label: 'Certificate' }]" />
+    <PageHeader :back="`/results/${run.id}/builder`" :eyebrow="`Results #${run.id}`" icon="workspace_premium" title="Certificate Of Authenticity"
+      :tab-title="`Certificate · Results #${run.id}`"
       subtitle="One landscape page, downloaded as its own PDF. Edit its wording in the report builder.">
-      <q-btn flat icon="edit" label="Edit In Report Builder" color="grey-8" class="q-mr-sm" :to="`/runs/${run.id}/builder`" />
+      <q-btn flat icon="edit" label="Edit In Report Builder" color="grey-8" class="q-mr-sm" :to="`/results/${run.id}/builder`" />
       <q-btn color="primary" unelevated icon="picture_as_pdf" label="Download PDF" :disable="!b.certificate?.issue || issues.length > 0"
         :loading="busy" @click="download">
         <q-tooltip v-if="issues.length">Fix the {{ issues.length }} item{{ issues.length === 1 ? '' : 's' }} listed below in the report builder first</q-tooltip>
@@ -17,7 +17,7 @@
       <template #avatar><q-icon name="rule" /></template>
       <div class="text-weight-bold">Fix these in the report builder before downloading:</div>
       <div v-for="(i, n) in issues" :key="n">• {{ i.message }}</div>
-      <template #action><q-btn flat color="primary" icon="edit_note" label="Open Report Builder" :to="`/runs/${run.id}/builder`" /></template>
+      <template #action><q-btn flat color="primary" icon="edit_note" label="Open Report Builder" :to="`/results/${run.id}/builder`" /></template>
     </q-banner>
 
     <CertificateOfAuthenticity v-if="b.certificate?.issue" :branding="b.branding" :cert="b.certificate" :title="b.title" :subtitle="b.subtitle"
@@ -28,7 +28,7 @@
         <q-icon name="workspace_premium" size="48px" color="grey-5" />
         <div class="text-subtitle1 q-mt-sm">No certificate has been issued for this report yet.</div>
         <div class="text-body2 text-grey-7 q-mb-md">Tick “Issue A Certificate Of Authenticity” in the report builder.</div>
-        <q-btn color="primary" unelevated icon="edit_note" label="Open Report Builder" :to="`/runs/${run.id}/builder`" />
+        <q-btn color="primary" unelevated icon="edit_note" label="Open Report Builder" :to="`/results/${run.id}/builder`" />
       </q-card-section>
     </q-card>
 

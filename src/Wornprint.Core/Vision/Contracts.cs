@@ -53,6 +53,18 @@ public sealed record CompareFinding(int FeatureNumber, string Result, string Cer
 
 public sealed record AdditionalObservation(string Category, string Region, string Description);
 
+// ---- Fine check: the shortlisted photos, side by side with the reference at the same scale ------------
+
+/// <summary>Where the logo, crest and sponsor are on a close-up of the player's shirt (thousandths of that close-up).</summary>
+public sealed record LocateResult(List<int> LogoBox, List<int> CrestBox, List<int> SponsorBox);
+
+public sealed record FineCheckResult(List<FineCheckFinding> Findings, string Summary);
+
+/// <param name="Result">Same, Different or CantTell.</param>
+/// <param name="ReferencePoint">The exact point on the reference: which band or shape touches which part of which letter or outline.</param>
+/// <param name="MatchPoint">The same band or shape on the match shirt, described the same way.</param>
+public sealed record FineCheckFinding(int FeatureNumber, string Result, string Certainty, string ReferencePoint, string MatchPoint);
+
 // ---- Economy pre-screen: a quick look at the paired pattern close-ups -------------------------------
 
 public sealed record PrescreenResult(string SameShirt, string Reason);
@@ -278,6 +290,45 @@ public static class Schemas
         },
         "caveats": { "type": "array", "items": { "type": "string" } },
         "recommendedNextSteps": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+    """;
+
+    public static readonly string Locate = """
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["logoBox","crestBox","sponsorBox"],
+      "properties": {
+        "logoBox": { "type": "array", "items": { "type": "integer" } },
+        "crestBox": { "type": "array", "items": { "type": "integer" } },
+        "sponsorBox": { "type": "array", "items": { "type": "integer" } }
+      }
+    }
+    """;
+
+    public static readonly string FineCheck = """
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["findings","summary"],
+      "properties": {
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["featureNumber","result","certainty","referencePoint","matchPoint"],
+            "properties": {
+              "featureNumber": { "type": "integer" },
+              "result": { "type": "string", "enum": ["Same","Different","CantTell"] },
+              "certainty": { "type": "string", "enum": ["Low","Medium","High"] },
+              "referencePoint": { "type": "string" },
+              "matchPoint": { "type": "string" }
+            }
+          }
+        },
+        "summary": { "type": "string" }
       }
     }
     """;

@@ -199,17 +199,17 @@
         <q-card>
           <q-card-section class="row items-center">
             <div>
-              <div class="text-subtitle1 text-weight-medium row items-center"><span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="description" /></span>Reports For This Shirt</div>
-              <div class="text-caption text-grey-6">Every analysis run for this shirt, newest first.</div>
+              <div class="text-subtitle1 text-weight-medium row items-center"><span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="fact_check" /></span>Results For This Shirt</div>
+              <div class="text-caption text-grey-6">Every photo-library search for this shirt, newest first.</div>
             </div>
             <q-space />
-            <q-btn flat color="primary" icon="photo_library" label="New Report" @click="runDialog = true" :disable="!shirt.images.length" />
+            <q-btn flat color="primary" icon="photo_library" label="New Search" @click="runDialog = true" :disable="!shirt.images.length" />
           </q-card-section>
           <q-table flat class="wp-table cursor-pointer" :rows="reports" :columns="reportColumns" row-key="id" :pagination="{ rowsPerPage: 10 }"
-                   :rows-per-page-options="[10, 25, 0]" no-data-label="No reports yet. Use Goto Library to search for the games this shirt was worn in."
-                   @row-click="(_, r) => router.push(`/runs/${r.id}`)">
+                   :rows-per-page-options="[10, 25, 0]" no-data-label="No results yet. Use Goto Library to search for the games this shirt was worn in."
+                   @row-click="(_, r) => router.push(`/results/${r.id}`)">
             <template #body-cell-id="p">
-              <q-td :props="p"><router-link :to="`/runs/${p.row.id}`" class="text-weight-medium" @click.stop>Report #{{ p.row.id }}</router-link></q-td>
+              <q-td :props="p"><router-link :to="`/results/${p.row.id}`" class="text-weight-medium" @click.stop>Results #{{ p.row.id }}</router-link></q-td>
             </template>
             <template #body-cell-status="p">
               <q-td :props="p">
@@ -225,7 +225,7 @@
             </template>
             <template #body-cell-actions="p">
               <q-td :props="p" class="text-right">
-                <q-btn flat round dense size="sm" icon="chevron_right" color="primary" :to="`/runs/${p.row.id}`" @click.stop><q-tooltip>Open the report</q-tooltip></q-btn>
+                <q-btn flat round dense size="sm" icon="chevron_right" color="primary" :to="`/results/${p.row.id}`" @click.stop><q-tooltip>Open the report</q-tooltip></q-btn>
               </q-td>
             </template>
           </q-table>
@@ -437,7 +437,7 @@ const reports = ref([])
 const reportStatusColor = (s) => ({ Completed: 'positive', Failed: 'negative', Queued: 'grey-6' }[s] || 'info')
 const reportFinished = (r) => r.status === 'Completed' || r.status === 'Failed'
 const reportColumns = [
-  { name: 'id', label: 'Report', field: 'id', align: 'left', sortable: true },
+  { name: 'id', label: 'Results', field: 'id', align: 'left', sortable: true },
   { name: 'createdUtc', label: 'Started', field: 'createdUtc', align: 'left', sortable: true,
     format: (d) => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) },
   { name: 'libraryName', label: 'Photo Set', field: 'libraryName', align: 'left' },
@@ -623,7 +623,7 @@ async function startRun() {
     const { id } = await api.post('/api/runs', { shirtId: Number(props.id), libraryId: libId, economy: economy.value,
       costCapUsd: Number(costCap.value) > 0 ? Number(costCap.value) : null })
     runDialog.value = false
-    router.push(`/runs/${id}`)
+    router.push(`/results/${id}`)
   } finally {
     starting.value = false
   }

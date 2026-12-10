@@ -15,8 +15,11 @@
       <q-separator />
       <div class="wp-viewer-stage">
         <q-spinner v-if="loading" size="32px" color="grey-6" class="absolute-center" />
-        <BoxOverlay :key="current.src" :src="current.src" :alt="current.title" :boxes="current.boxes || []"
-                    :img-style="{ opacity: loading ? 0 : 1 }" @load="loading = false" />
+        <!-- Wheel to zoom at the cursor, drag to pan, double-click to toggle; resets for each photo. -->
+        <ZoomPane :key="current.src" class="wp-viewer-zoom">
+          <BoxOverlay :src="current.src" :alt="current.title" :boxes="current.boxes || []"
+                      :img-style="{ opacity: loading ? 0 : 1 }" @load="loading = false" />
+        </ZoomPane>
         <q-btn v-if="photos.length > 1" round unelevated color="white" text-color="black" icon="chevron_left"
                class="wp-viewer-nav left" @click="step(-1)" />
         <q-btn v-if="photos.length > 1" round unelevated color="white" text-color="black" icon="chevron_right"
@@ -29,6 +32,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import BoxOverlay from './BoxOverlay.vue'
+import ZoomPane from './ZoomPane.vue'
 
 // photos: [{ src, title, subtitle?, boxes? }] (boxes as BoxOverlay expects); index: which one is open (null = closed).
 const props = defineProps({ photos: { type: Array, default: () => [] }, index: { type: Number, default: null } })
@@ -67,6 +71,11 @@ function onKey(e) {
     height: auto
     object-fit: contain
     transition: opacity 0.2s
+
+.wp-viewer-zoom
+  height: 72vh
+  img
+    max-height: 72vh
 
 .wp-viewer-nav
   position: absolute !important

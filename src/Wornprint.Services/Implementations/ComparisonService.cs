@@ -12,9 +12,12 @@ public sealed class ComparisonService(WornprintDbContext db, ICurrentUser curren
 {
     public async Task<ServiceResult> ReviewAsync(int id, ApiReviewRequest request)
     {
-        var c = await db.Comparisons.Include(x => x.Sighting!).ThenInclude(s => s.Run).FirstOrDefaultAsync(x => x.Id == id);
+        var c = await db.Comparisons.Include(x => x.Findings).Include(x => x.Sighting!).ThenInclude(s => s.Run).FirstOrDefaultAsync(x => x.Id == id);
         if (c is null || !await db.IsMemberAsync(currentUser.Id, c.Sighting!.Run!.CompanyId)) return ServiceError.NotFound();
         c.Review = request.Review;
+        // The photo's shown verdict follows the decision (a confirmed photo shows as a match).
+        var features = await db.ShirtFeatures.AsNoTracking().Where(f => f.ShirtId == c.Sighting.Run.ShirtId).ToDictionaryAsync(f => f.Id);
+        InvestigationRunner.Rescore(c, features);
         c.ReviewNote = request.Note;
         // Who decided, and when: shown beside the decision and in the accuracy page.
         var me = await db.Users.AsNoTracking().Where(u => u.Id == currentUser.Id).Select(u => new { u.DisplayName, u.Email }).FirstOrDefaultAsync();
@@ -31,6 +34,7 @@ public sealed class ComparisonService(WornprintDbContext db, ICurrentUser curren
         var finding = c.Findings.FirstOrDefault(f => f.ShirtFeatureId == featureId);
         if (finding is null) return ServiceError.NotFound();
         finding.Rejected = request.Rejected;
+        finding.ExaminerAnswer = request.Rejected ? null : request.Answer;
         var features = await db.ShirtFeatures.AsNoTracking().Where(f => f.ShirtId == c.Sighting.Run.ShirtId).ToDictionaryAsync(f => f.Id);
         InvestigationRunner.Rescore(c, features);
         await db.SaveChangesAsync();

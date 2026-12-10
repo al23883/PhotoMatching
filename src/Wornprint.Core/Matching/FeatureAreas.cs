@@ -68,6 +68,9 @@ public static class FeatureAreas
     /// a soft, blurred or blocked view is "Can't see", never "No match", and by the no-rounding-up rule a borderline
     /// agreement is "Can't see" too, never "Match". A finding the examiner removed is "Can't see".
     /// </summary>
+    /// <summary>A stored finding's answer: the examiner's own when they set one, otherwise as <see cref="Answer"/> reads it.</summary>
+    public static FeatureAnswer AnswerOf(FeatureFinding f) => f.ExaminerAnswer ?? Answer(f.Result, f.Certainty, f.Rejected);
+
     public static FeatureAnswer Answer(FindingResult result, string? certainty, bool rejected = false) =>
         rejected ? FeatureAnswer.CantSee : result switch
         {

@@ -2027,3 +2027,172 @@ body
   .wp-photo-sum
     -webkit-line-clamp: unset
     display: block
+
+// ---- New-shirt setup wizard ----------------------------------------------------------
+// A full page (results, report builder) shown inside a wizard step: no outer page padding of its own.
+.page.wp-embedded
+  padding: 0
+.wp-ob-stepper
+  margin-bottom: 20px
+.wp-ob-card
+  border-radius: 12px
+.wp-ob-head
+  display: flex
+  align-items: flex-start
+.wp-ob-title
+  font-family: var(--wp-display)
+  font-size: 22px
+  font-weight: 700
+  line-height: 1.2
+.wp-ob-sub
+  color: var(--wp-muted)
+  font-size: 14px
+  margin-top: 2px
+.wp-ob-empty
+  display: flex
+  flex-direction: column
+  align-items: center
+  text-align: center
+  padding: 40px 16px
+  color: var(--wp-muted)
+  border: 1.5px dashed var(--wp-line-strong)
+  border-radius: 12px
+.wp-ob-note
+  background: var(--wp-tint)
+.wp-ob-footer
+  position: sticky
+  bottom: 0
+  z-index: 5
+  display: flex
+  align-items: center
+  gap: 8px
+  margin-top: 20px
+  padding: 12px 16px
+  background: var(--wp-surface)
+  border: 1px solid var(--wp-line)
+  border-radius: 12px
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.04)
+// Step 1's card: a strong rule down each side, with room inside it.
+.wp-ob-card--framed
+  border-left: 4px solid var(--q-primary)
+  border-right: 4px solid var(--q-primary)
+  .q-card__section
+    padding-left: clamp(16px, 3vw, 36px)
+    padding-right: clamp(16px, 3vw, 36px)
+// The setup wizard sits in a centred column with room either side, rather than running edge to edge.
+.page.wp-ob-page
+  max-width: 1600px
+  margin-left: auto
+  margin-right: auto
+  padding-left: clamp(16px, 3vw, 56px)
+  padding-right: clamp(16px, 3vw, 56px)
+// The stepper stays pinned just under the app header while the step's content scrolls beneath it.
+.wp-ob-sticky
+  position: sticky
+  top: var(--wp-head-h, 0px)
+  z-index: 6
+  margin: 0 0 20px
+  padding-top: 8px
+  background: var(--wp-bg)
+// The grade drawer: a tab on the right edge of the setup wizard, opening into a small panel.
+.wp-gd
+  --gd-tone: var(--q-primary)
+  position: fixed
+  right: 0
+  top: calc(var(--wp-head-h, 96px) + 140px)
+  z-index: 7
+  display: flex
+  align-items: flex-start
+  &.is-pass
+    --gd-tone: #2E9D5B
+  &.is-fail
+    --gd-tone: #C0392B
+.wp-gd-tab
+  display: flex
+  align-items: center
+  gap: 6px
+  writing-mode: vertical-rl
+  transform: rotate(180deg)
+  padding: 12px 7px
+  border: 1px solid var(--wp-line-strong)
+  border-left: 0
+  border-right: 4px solid var(--gd-tone)
+  border-radius: 0 8px 8px 0
+  background: var(--wp-surface)
+  color: var(--wp-text)
+  font: 600 13px/1 inherit
+  cursor: pointer
+  box-shadow: 0 2px 10px rgba(0,0,0,.08)
+  .q-icon, .q-spinner
+    transform: rotate(180deg)
+    color: var(--gd-tone)
+.wp-gd-body
+  width: 260px
+  padding: 12px 14px
+  background: var(--wp-surface)
+  border: 1px solid var(--wp-line-strong)
+  border-right: 0
+  border-top: 4px solid var(--gd-tone)
+  border-radius: 0 0 0 10px
+  box-shadow: 0 6px 20px rgba(0,0,0,.12)
+  font-size: 13px
+.wp-gd-medal
+  flex: none
+  width: 40px
+  height: 40px
+  border-radius: 50%
+  border: 2.5px solid var(--gd-tone)
+  display: flex
+  align-items: center
+  justify-content: center
+  font-weight: 800
+  font-size: 16px
+.wp-gd-name
+  font-weight: 700
+  font-size: 14px
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+.wp-gd-pass
+  color: var(--gd-tone)
+  font-weight: 600
+  font-size: 12px
+.wp-gd-lines
+  margin-top: 8px
+  display: grid
+  gap: 3px
+  color: var(--wp-muted)
+  div
+    display: flex
+    align-items: center
+    gap: 5px
+  .is-warn
+    color: #B45309
+.wp-gd-summary
+  margin-top: 6px
+  color: var(--wp-text)
+  line-height: 1.4
+  max-height: 7.2em
+  overflow: auto
+@media (max-width: 600px)
+  .wp-gd-body
+    width: min(260px, calc(100vw - 48px))
+// Result page: the examiner's overrides (whole photo, and each feature's answer).
+.wp-override
+  border: 1px solid var(--wp-line-strong)
+  border-radius: 8px
+  overflow: hidden
+  .q-btn
+    color: var(--wp-muted)
+  .q-btn.is-on.is-yes
+    background: #E7F5EC
+    color: #1E7A44
+  .q-btn.is-on.is-no
+    background: #FBEAEA
+    color: #A93226
+.wp-finding-override
+  display: flex
+  align-items: center
+  flex-wrap: wrap
+  gap: 8px
+  margin: 6px 0 2px

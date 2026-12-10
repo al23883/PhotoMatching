@@ -1,5 +1,5 @@
 <template>
-  <div class="page" v-if="run">
+  <div class="page" :class="{ 'wp-embedded': embedded }" v-if="run">
     <!-- Branded cover, print only -->
     <div class="wp-print-cover print-only" v-if="run.report">
       <div class="wp-print-cover-brand">
@@ -7,23 +7,26 @@
         <div class="wp-print-cover-word">{{ PRODUCT_WORD }}</div>
       </div>
       <div>
-        <div class="wp-print-cover-kicker">Photo-Match Evidence Report</div>
+        <div class="wp-print-cover-kicker">Photo-Match Results</div>
         <div class="wp-print-cover-title">{{ run.shirt.title }}</div>
         <div class="wp-print-cover-sub">{{ shirtLine }}</div>
         <div class="wp-print-cover-verdict">{{ run.report.headline }}</div>
       </div>
       <div class="wp-print-cover-foot">
-        <div>Ref TM-{{ String(run.id).padStart(6, '0') }}</div>
+        <div>Results #{{ run.id }}</div>
         <div>{{ fmtDate(run.finishedUtc || run.createdUtc) }}</div>
       </div>
     </div>
 
-    <Breadcrumbs :items="[{ label: 'Reports', to: '/runs' }, { label: `Report #${run.id}${run.shirt?.title ? ' · ' + run.shirt.title : ''}` }]" />
-    <PageHeader no-print back="/runs" eyebrow="Report" icon="description" :title="`Report #${run.id}`"
-      :tab-title="`Report #${run.id}${run.shirt?.title ? ' · ' + run.shirt.title : ''}`"
+    <Breadcrumbs v-if="!embedded" :items="[{ label: 'Results', to: '/results' }, { label: `Results #${run.id}${run.shirt?.title ? ' · ' + run.shirt.title : ''}` }]" />
+    <PageHeader no-print :back="embedded ? undefined : '/results'" eyebrow="Results" icon="fact_check" :title="`Results #${run.id}`"
+      :tab-title="`Results #${run.id}${run.shirt?.title ? ' · ' + run.shirt.title : ''}`"
       :subtitle="run.shirt?.title">
       <q-btn v-if="finished" flat icon="delete" color="negative" label="Delete" @click="remove" />
-      <q-btn v-if="run.status === 'Completed'" outline color="primary" icon="auto_fix_high" label="Rewrite Report"
+      <q-btn v-if="finished" outline color="warning" icon="restart_alt" label="Run Again From Scratch" :loading="restarting" @click="runFromScratch">
+        <q-tooltip max-width="280px">Start a new analysis of the same shirt and photo library, scanning and comparing every photo again. Nothing is reused, so it costs a full run.</q-tooltip>
+      </q-btn>
+      <q-btn v-if="run.status === 'Completed'" outline color="primary" icon="auto_fix_high" label="Rewrite Summary"
         :loading="rewriting" @click="rewriteReport">
         <q-tooltip max-width="260px">Writes the summary again in the latest style (short bullet points, friendlier wording) from the checks already done. Nothing is scanned or compared again.</q-tooltip>
         <template #loading><q-spinner size="16px" class="q-mr-sm" />Rewriting…</template>
@@ -31,7 +34,7 @@
       <q-btn v-if="run.status === 'Completed'" outline color="primary" icon="folder_zip" label="Evidence Pack" :href="`/api/runs/${run.id}/evidence-pack`">
         <q-tooltip max-width="280px">Download everything behind this report as a zip: the checked photos, every finding and the shirt's fingerprint (as spreadsheets), and your shirt photos. For buyers, auction houses or an independent expert.</q-tooltip>
       </q-btn>
-      <q-btn v-if="run.status === 'Completed'" outline color="primary" icon="edit_note" label="Report Builder" class="q-mr-sm" :to="`/runs/${run.id}/builder`" />
+      <q-btn v-if="run.status === 'Completed'" outline color="primary" icon="edit_note" label="Report Builder" class="q-mr-sm" :to="`/results/${run.id}/builder`" />
       <q-btn v-if="run.status === 'Completed'" color="primary" unelevated icon="print" label="Print / Save As PDF" @click="print" />
     </PageHeader>
 
@@ -41,10 +44,10 @@
         <WornsightMark :size="30" tone="onLight" />
         <div class="q-ml-sm">
           <div class="font-display text-weight-bold" style="letter-spacing: 0.18em; color: var(--wp-text)">{{ PRODUCT_WORD }}</div>
-          <div class="wp-eyebrow" style="font-size: 10px">Photo-Match Evidence Report</div>
+          <div class="wp-eyebrow" style="font-size: 10px">Photo-Match Results</div>
         </div>
         <q-space />
-        <div class="wp-ref text-right">Ref TM-{{ String(run.id).padStart(6, '0') }}<br />{{ fmtDate(run.finishedUtc || run.createdUtc) }}</div>
+        <div class="wp-ref text-right">Results #{{ run.id }}<br />{{ fmtDate(run.finishedUtc || run.createdUtc) }}</div>
       </div>
       <div class="wp-title">{{ run.shirt.title }}</div>
       <div class="text-body2 text-grey-4">{{ shirtLine }}</div>
@@ -63,7 +66,7 @@
       <div class="wp-hero-main">
         <div class="wp-hero-top">
           <span v-if="overallVerdict" class="wp-pill" :class="toneClass(overallVerdict)">{{ verdictLabel(overallVerdict) }}</span>
-          <span class="wp-ref">Ref TM-{{ String(run.id).padStart(6, '0') }}</span>
+          <span class="wp-ref">Results #{{ run.id }}</span>
           <span>·</span>
           <span>{{ fmtDate(run.finishedUtc || run.createdUtc) }}</span>
         </div>
@@ -89,7 +92,7 @@
         </div>
         <div class="wp-hero-notes">
           <div v-if="run.reusedScans || run.reusedComparisons">
-            <q-icon name="savings" />Reused {{ run.reusedScans }} photo scans and {{ run.reusedComparisons }} comparisons from earlier reports, at no cost this time.
+            <q-icon name="savings" />Reused {{ run.reusedScans }} photo scans and {{ run.reusedComparisons }} comparisons from earlier searches, at no cost this time.
           </div>
           <div v-if="run.failedScans" class="text-negative">
             <q-icon name="warning" />{{ run.failedScans }} photo(s) could not be scanned. Run it again to retry them.
@@ -122,7 +125,7 @@
           <WornsightMark :size="26" tone="onLight" />
           <div class="q-ml-sm wp-title" style="font-size: 24px">{{ run.shirt.title }}</div>
           <q-space />
-          <div class="wp-ref text-right">Ref TM-{{ String(run.id).padStart(6, '0') }}</div>
+          <div class="wp-ref text-right">Results #{{ run.id }}</div>
         </div>
         <div class="text-body2 text-grey-5 q-mb-md">{{ shirtLine }}</div>
         <template v-if="!finished">
@@ -269,7 +272,7 @@
           <div class="wp-ev-head">
             <span class="wp-pill" :class="toneClass(c.verdict)">{{ verdictLabel(c.verdict) }}</span>
             <q-badge v-if="c.review !== 'Unreviewed'" :color="c.review === 'Confirmed' ? 'positive' : 'negative'" outline>
-              {{ c.review === 'Confirmed' ? 'Confirmed by examiner' : 'Rejected by examiner' }}
+              <q-icon name="person" size="12px" class="q-mr-xs" />{{ c.review === 'Confirmed' ? 'Match: your call' : 'Not a match: your call' }}
             </q-badge>
             <span class="wp-ev-score">{{ c.score }}<small> matching</small></span>
             <span class="wp-ai-chip" :class="{ 'wp-ai-chip--warn': photoDisagrees(c) }" v-if="c.modelConfidence"><q-icon name="smart_toy" />{{ photoDisagrees(c) ? 'AI disagrees' : 'AI: ' + aiConfLabel(c.modelConfidence) }}<q-tooltip max-width="280px">{{ photoAiTip(c) }}</q-tooltip></span>
@@ -279,17 +282,26 @@
             <q-space />
             <div class="wp-ev-actions no-print">
               <q-btn round flat size="sm" color="primary" icon="compare" @click="openCompare(c)"><q-tooltip>Compare side by side</q-tooltip></q-btn>
-              <q-btn round flat size="sm" color="positive" icon="check" @click="review(c, 'Confirmed')"><q-tooltip>Confirm this match</q-tooltip></q-btn>
-              <q-btn round flat size="sm" color="negative" icon="close" @click="review(c, 'Rejected')"><q-tooltip>Reject this match</q-tooltip></q-btn>
-              <q-btn round flat size="sm" icon="undo" v-if="c.review !== 'Unreviewed'" @click="review(c, 'Unreviewed')"><q-tooltip>Clear review</q-tooltip></q-btn>
+              <!-- Override the AI for the whole photo: count it as a match, or leave it out as not a match -->
+              <q-btn-group flat class="wp-override">
+                <q-btn flat dense no-caps size="sm" icon="check_circle" label="Match" :class="{ 'is-on is-yes': c.review === 'Confirmed' }"
+                  @click="review(c, c.review === 'Confirmed' ? 'Unreviewed' : 'Confirmed')">
+                  <q-tooltip max-width="260px">{{ c.review === 'Confirmed' ? 'Undo: let the rules decide this photo again' : 'Count this photo as a match, whatever the AI said' }}</q-tooltip></q-btn>
+                <q-btn flat dense no-caps size="sm" icon="cancel" label="Not a match" :class="{ 'is-on is-no': c.review === 'Rejected' }"
+                  @click="review(c, c.review === 'Rejected' ? 'Unreviewed' : 'Rejected')">
+                  <q-tooltip max-width="260px">{{ c.review === 'Rejected' ? 'Undo: let the rules decide this photo again' : 'Not a match: leave this photo out of its game' }}</q-tooltip></q-btn>
+              </q-btn-group>
             </div>
           </div>
 
           <!-- Main photo beside its always-shown close-up thumbnails -->
           <div class="wp-ev-images" :class="{ 'wp-ev-images--solo': !hasCloseups(c) }">
             <div class="wp-ev-main">
-              <BoxOverlay block :src="`/api/source-images/${c.image.id}/file`" :boxes="matchBoxes(c)" class="cursor-pointer rounded-borders"
-                          @click="zoom = shown.indexOf(c)" @select="(id) => openCompare(c, id)" />
+              <!-- Zoom in place (hover buttons, Ctrl+wheel, drag to pan); a click opens the large zoomable viewer. -->
+              <ZoomPane fluid class="rounded-borders">
+                <BoxOverlay block :src="`/api/source-images/${c.image.id}/file`" :boxes="matchBoxes(c)" class="cursor-pointer"
+                            @click="zoom = shown.indexOf(c)" @select="(id) => openCompare(c, id)" />
+              </ZoomPane>
               <!-- Pick this photo for the final report (the report builder) -->
               <div v-if="inReport(c)" class="wp-in-report no-print" :class="{ 'wp-in-report--on': inReport(c).include }">
                 <q-checkbox v-model="inReport(c).include" dense color="primary" class="text-weight-medium" label="In Final Report" @update:model-value="queueSave" />
@@ -335,16 +347,20 @@
                 <q-btn v-if="f.matchBox || f.refBox" class="no-print" flat round dense size="sm" icon="center_focus_strong" @click.stop="openCompare(c, f.shirtFeatureId)">
                   <q-tooltip>Show this feature on both photos</q-tooltip>
                 </q-btn>
-                <q-btn v-if="f.result !== 'NotVisible'" class="no-print" flat round dense size="sm" :color="f.rejected ? 'primary' : 'negative'"
-                  :icon="f.rejected ? 'undo' : 'thumb_down_off_alt'" @click.stop="rejectDetail(c, f.shirtFeatureId, !f.rejected)">
-                  <q-tooltip>{{ f.rejected ? 'Put this detail back in the evidence' : 'This detail is wrong: remove it from the evidence' }}</q-tooltip>
-                </q-btn>
               </div>
-              <div v-if="f.rejected" class="wp-finding-removed"><q-icon name="block" size="14px" /> Removed by you: not counted in the score or the report</div>
+              <!-- Your answer replaces the AI's for this feature; the grading rules then run on it -->
+              <div class="wp-finding-override no-print" @click.stop>
+                <span class="text-caption text-grey-7">Your answer:</span>
+                <q-btn-toggle dense no-caps unelevated size="sm" clearable toggle-color="primary"
+                  :model-value="f.rejected ? 'CantSee' : f.examinerAnswer" :options="ANSWER_OPTIONS"
+                  @update:model-value="(v) => setAnswer(c, f, v ?? null)" />
+                <span v-if="f.examinerAnswer || f.rejected" class="text-caption text-grey-6">Overrides the AI · click again to undo</span>
+              </div>
               <div class="wp-finding-desc">{{ f.featureDescription }}</div>
               <div class="wp-finding-meta">
-                <q-badge :color="answerColor(f.answer)">{{ answerLabel(f.answer) }}</q-badge>
-                <span class="text-caption text-grey-5">{{ f.certainty }} certainty</span>
+                <q-badge :color="answerColor(f.answer)">{{ answerLabel(f.answer) }}<template v-if="f.examinerAnswer || f.rejected"> (you)</template></q-badge>
+                <span v-if="f.examinerAnswer || f.rejected" class="text-caption text-grey-5">AI said: {{ answerLabel(aiAnswer(f)) }}, {{ f.certainty }} certainty</span>
+                <span v-else class="text-caption text-grey-5">{{ f.certainty }} certainty</span>
                 <q-space />
                 <span class="font-mono wp-finding-weight" :class="f.weight > 0 ? 'text-positive' : f.weight < 0 ? 'text-negative' : 'text-grey-6'">{{ f.weight > 0 ? '+' : '' }}{{ f.weight }}</span>
               </div>
@@ -352,7 +368,8 @@
             </div>
           </div>
           <div class="q-px-md q-pb-md text-caption text-grey-5" v-if="notVisibleCount(c) || designLevelCount(c)">
-            <span v-if="notVisibleCount(c)">{{ notVisibleCount(c) }} detail(s) couldn't be seen in this photo. </span>
+            <span v-if="notVisibleCount(c)">{{ notVisibleCount(c) }} detail(s) the AI couldn't see in this photo.
+              <a href="#" class="no-print" @click.prevent="toggleShowAll(c.id)">{{ showUnseen.has(c.id) ? 'Hide them' : 'Show them to answer yourself' }}</a>. </span>
             <span v-if="designLevelCount(c)">{{ designLevelCount(c) }} detail(s) that every shirt of this kit has are left out, as they prove nothing on their own.</span>
           </div>
         </div>
@@ -403,6 +420,7 @@ import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import WornsightMark from '../components/WornsightMark.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
+import ZoomPane from '../components/ZoomPane.vue'
 import BoxOverlay from '../components/BoxOverlay.vue'
 import MatchCompare from '../components/MatchCompare.vue'
 import CloseUpGallery from '../components/CloseUpGallery.vue'
@@ -410,7 +428,8 @@ import { api, verdictColor, verdictLabel, resultColor, confidenceColor, eventRes
 import PointList from '../components/PointList.vue'
 import { loadBuilder, saveBuilder, groupByGame, isGameExcluded, eventExcluded, setGameExcluded, refreshScores, refreshFromReport, UNKNOWN_GAME } from '../reportDoc.js'
 
-const props = defineProps({ id: String })
+const props = defineProps({ id: String, embedded: Boolean })
+const emit = defineEmits(['restarted'])
 const router = useRouter()
 const $q = useQuasar()
 const run = ref(null)
@@ -590,8 +609,19 @@ const shownGroups = computed(() => groupByGame(shown.value, (c) => c.image.event
 const matchEvents = computed(() => (run.value.report?.events ?? []).filter((e) => e.confidence !== 'Excluded' && e.supportingImageIds.length && !eventExcluded(builder.value, run.value, e)))
 // Only fine details are shown: design-level features (the kit has a sponsor, badge, patch) prove nothing.
 const isDesignLevel = (f) => isStandardArea(f.area)
-const visibleFindings = (c) => c.findings.filter((f) => f.result !== 'NotVisible' && !isDesignLevel(f))
-const notVisibleCount = (c) => c.findings.filter((f) => f.result === 'NotVisible' && !isDesignLevel(f)).length
+const visibleFindings = (c) => c.findings.filter((f) => !isDesignLevel(f) && (showUnseen.value.has(c.id) || f.result !== 'NotVisible' || f.examinerAnswer || f.rejected))
+const notVisibleCount = (c) => c.findings.filter((f) => f.result === 'NotVisible' && !f.examinerAnswer && !f.rejected && !isDesignLevel(f)).length
+// Photos where the details the AI couldn't see are shown too, so the examiner can answer them.
+const showUnseen = ref(new Set())
+function toggleShowAll(id) { const s = new Set(showUnseen.value); s.has(id) ? s.delete(id) : s.add(id); showUnseen.value = s; if (!expanded.value.has(id)) toggleDetail(id) }
+const ANSWER_OPTIONS = [
+  { label: 'Match', value: 'Match' },
+  { label: 'No match', value: 'NoMatch' },
+  { label: "Can't see", value: 'CantSee' },
+]
+// What the AI's own reading was, before any answer of yours (only Medium or High certainty counts either way).
+const aiAnswer = (f) => (f.certainty === 'Medium' || f.certainty === 'High')
+  ? ({ Consistent: 'Match', Inconsistent: 'NoMatch' }[f.result] || 'CantSee') : 'CantSee'
 const designLevelCount = (c) => c.findings.filter(isDesignLevel).length
 
 let timer
@@ -636,7 +666,8 @@ function scrollTo(imageId) {
 
 function review(c, status) {
   if (status === 'Unreviewed') return save(c, status, null)
-  $q.dialog({ title: status === 'Confirmed' ? 'Confirm This Match' : 'Reject This Match', message: 'Note (optional)', prompt: { model: c.reviewNote || '' }, ...(status === 'Confirmed' ? dialogButtons('Confirm', 'check_circle', 'positive') : dialogButtons('Reject', 'cancel', 'negative')) })
+  $q.dialog({ title: status === 'Confirmed' ? 'Count This Photo As A Match' : 'Mark This Photo Not A Match',
+    message: (status === 'Confirmed' ? 'This overrides the AI and the rules for this photo.' : 'This photo will be left out of its game.') + ' Note (optional):', prompt: { model: c.reviewNote || '' }, ...(status === 'Confirmed' ? dialogButtons('Confirm', 'check_circle', 'positive') : dialogButtons('Reject', 'cancel', 'negative')) })
     .onOk((note) => save(c, status, note))
 }
 async function save(c, status, note) {
@@ -645,26 +676,34 @@ async function save(c, status, note) {
   c.reviewNote = note
   c.reviewedBy = status === 'Unreviewed' ? null : 'you'
   c.reviewedUtc = status === 'Unreviewed' ? null : new Date().toISOString()
-  const changed = await rescored(c)
-  // A photo shown here is already counted towards its game, so confirming it never changes the score. Only tell the
-  // user the game rescored when it actually did (rejecting sets a photo aside); otherwise just confirm the action.
+  const fresh = await api.get(`/api/runs/${props.id}`)
+  const fc = fresh.comparisons.find((x) => x.id === c.id)
+  if (fc) { c.verdict = fc.verdict; c.score = fc.score; c.scoringExplanation = fc.scoringExplanation }
+  const changed = await rescored(c, fresh)
+  // Only tell the user the game rescored when it actually did; otherwise just confirm the action.
   if (!changed) {
-    const msg = { Confirmed: 'Match confirmed.', Rejected: 'Match set aside.', Unreviewed: 'Review cleared.' }[status]
+    const msg = { Confirmed: 'Counted as a match.', Rejected: 'Marked not a match.', Unreviewed: 'Back to the rules\' verdict.' }[status]
     if (msg) $q.notify({ color: 'primary', textColor: 'white', icon: status === 'Confirmed' ? 'check_circle' : status === 'Rejected' ? 'block' : 'undo', message: msg })
   }
 }
+async function setAnswer(c, f, answer) {
+  const r = await api.put(`/api/comparisons/${c.id}/findings/${f.shirtFeatureId}/review`, { rejected: false, answer })
+  await afterFindingReview(c, f.shirtFeatureId, r, `${featureNo(f.shirtFeatureId)} ${answer ? 'set to ' + answerLabel(answer) : 'back to the AI\'s answer'}.`)
+}
 async function rejectDetail(c, featureId, rejected) {
   const r = await api.put(`/api/comparisons/${c.id}/findings/${featureId}/review`, { rejected })
+  await afterFindingReview(c, featureId, r, `${featureNo(featureId)} ${rejected ? 'removed' : 'restored'}.`)
+}
+async function afterFindingReview(c, featureId, r, lead) {
   c.verdict = r.verdict
   c.score = r.score
   c.scoringExplanation = r.scoringExplanation
   const fresh = await api.get(`/api/runs/${props.id}`)
   const fc = fresh.comparisons.find((x) => x.id === c.id)
   if (fc) c.findings = fc.findings
-  else { const f = c.findings.find((x) => x.shirtFeatureId === featureId); if (f) f.rejected = rejected }
   // The report builder copies each photo's score: keep it in step with the rescore.
   if (builder.value) { refreshScores(builder.value, run.value); queueSave() }
-  await rescored(c, fresh, `${featureNo(featureId)} ${rejected ? 'removed' : 'restored'}. This photo: ${verdictLabel(r.verdict)} · ${r.score} unique feature(s) matching.`)
+  await rescored(c, fresh, `${lead} This photo: ${verdictLabel(r.verdict)} · ${r.score} unique feature(s) matching.`)
 }
 // Refreshes the games/report after a review and returns whether this photo's game actually changed. Only notifies when
 // it did (or when given a lead line, e.g. a finding was removed), so confirming a match no longer claims a rescore.
@@ -688,7 +727,7 @@ function print() {
 const rewriting = ref(false)
 function rewriteReport() {
   $q.dialog({
-    title: 'Rewrite This Report?',
+    title: 'Rewrite This Summary?',
     message: 'The summary, match notes and next steps are written again in the latest style, from the checks already done. ' +
       'Nothing is scanned or compared again, so it takes about a minute and costs a few cents. The current wording is replaced.' +
       (builder.value?.excludedGames?.length ? ` Games you excluded are left out: ${builder.value.excludedGames.join(', ')}.` : ''),
@@ -708,8 +747,26 @@ function rewriteReport() {
   })
 }
 
+// A brand-new run of the same shirt and library that reuses nothing from earlier runs. This run is kept as it is.
+const restarting = ref(false)
+function runFromScratch() {
+  const last = Number(run.value.costUsd || 0)
+  $q.dialog({
+    title: 'Run Again From Scratch?',
+    message: `This starts a new analysis that scans and compares every photo in "${run.value.library?.name}" again. Nothing is reused from earlier runs, so it costs a full run${last ? ` (this run cost $${last.toFixed(2)})` : ''}, and takes as long. Results #${run.value.id} is kept, with your decisions on it; the new run doesn't carry them over. The shirt's setup steps will show the new run.`,
+    ...dialogButtons('Run Again', 'restart_alt', 'warning'),
+  }).onOk(async () => {
+    restarting.value = true
+    try {
+      const { id } = await api.post('/api/runs', { shirtId: run.value.shirt.id, libraryId: run.value.library.id, economy: run.value.economy, fromScratch: true })
+      $q.notify({ color: 'primary', textColor: 'white', icon: 'restart_alt', message: `Started Results #${id} from scratch.` })
+      if (props.embedded) emit('restarted', id)
+      else router.push(`/results/${id}`)
+    } finally { restarting.value = false }
+  })
+}
 function remove() {
-  $q.dialog({ title: 'Delete This Report?', message: 'This permanently deletes the report: its summary, every photo check, your confirm and reject decisions, any report builder edits and signature. Your shirt and its photos, and the photo library, are not affected. This cannot be undone. You can run a new analysis at any time, but it will cost again.', ...dialogButtons('Delete', 'delete', 'negative') }).onOk(async () => { await api.del(`/api/runs/${props.id}`); router.push('/runs') })
+  $q.dialog({ title: 'Delete This Report?', message: 'This permanently deletes the report: its summary, every photo check, your confirm and reject decisions, any report builder edits and signature. Your shirt and its photos, and the photo library, are not affected. This cannot be undone. You can run a new analysis at any time, but it will cost again.', ...dialogButtons('Delete', 'delete', 'negative') }).onOk(async () => { await api.del(`/api/runs/${props.id}`); router.push('/results') })
 }
 
 onMounted(async () => { await load(); if (!finished.value) timer = setInterval(load, 3000) })

@@ -65,7 +65,13 @@ public static class GameScorer
         var confirmed = !string.IsNullOrWhiteSpace(eventName) && eventDate is not null;
         var used = photos.Where(p => p.Review != ReviewStatus.Rejected).ToList();
         var judged = used.Select(p => (Photo: p, Outcome: EvidenceScorer.Score(p.Findings, p.SightingConfirmed, p.SleeveMismatch,
-            patternVaries, washed, p.MarksMissingOnShirt))).ToList();
+            patternVaries, washed, p.MarksMissingOnShirt)))
+            // The examiner's call overrides the rules for that photo: a confirmed photo counts as a match.
+            .Select(j => j.Photo.Review == ReviewStatus.Confirmed
+                ? (j.Photo, Outcome: j.Outcome with { Verdict = MatchVerdict.Match, Contradicted = false })
+                : j)
+            .ToList();
+        var confirmedByExaminer = used.Count(p => p.Review == ReviewStatus.Confirmed);
 
         var contradicting = judged.Where(j => j.Outcome.Contradicted).ToList();
         var matching = judged.Where(j => j.Outcome.Verdict == MatchVerdict.Match).ToList();
@@ -100,6 +106,7 @@ public static class GameScorer
             $"{featureIds.Count} different unique feature(s) match across them ({nonMud} not mud or stains).",
         };
         if (photos.Count - used.Count > 0) lines.Add($"{photos.Count - used.Count} photo(s) rejected by the examiner and left out.");
+        if (confirmedByExaminer > 0) lines.Add($"{confirmedByExaminer} photo(s) confirmed as a match by the examiner, overriding the rules for those photos.");
         lines.Add(level switch
         {
             GameMatchLevel.Full => "Photo-matched: 3 separate matching photos, enough different features, and nothing contradicts.",

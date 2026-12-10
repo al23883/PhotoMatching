@@ -20,4 +20,5 @@ public sealed record ApiFindingResponse(
     int[]? RefBox,
     bool Rejected = false,
     FeatureArea? Area = null,
-    FeatureAnswer Answer = FeatureAnswer.CantSee);
+    FeatureAnswer Answer = FeatureAnswer.CantSee,
+    FeatureAnswer? ExaminerAnswer = null);

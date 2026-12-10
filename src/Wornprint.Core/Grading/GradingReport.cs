@@ -331,7 +331,7 @@ public static class GradingReportBuilder
         {
             if (f.ShirtFeatureId is not { } fid || !i.Features.TryGetValue(fid, out var feature)) continue;
             var area = FeatureAreas.Of(feature);
-            var answer = FeatureAreas.Answer(f.Result, f.Certainty, f.Rejected);
+            var answer = FeatureAreas.AnswerOf(f);
             if (matches && answer == FeatureAnswer.Match && FeatureAreas.IsUnique(area, i.Shirt.PatternVaries, i.Answers.Washed))
                 list.Add(new EvidenceMark(fid, area, true, GradeWording.Caption(area, true), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox)));
             else if (!matches && answer == FeatureAnswer.NoMatch && area is not FeatureArea.NotCompared && !FeatureAreas.IsMud(area))

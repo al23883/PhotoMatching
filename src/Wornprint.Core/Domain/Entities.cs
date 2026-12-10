@@ -227,6 +227,8 @@ public class InvestigationRun
     public int ReusedComparisons { get; set; }
     /// <summary>Economy mode: small-model batch scan and pre-screen, full comparison only for what survives.</summary>
     public bool Economy { get; set; }
+    /// <summary>Started from scratch: nothing is reused from earlier runs; every photo is scanned and compared again.</summary>
+    public bool FromScratch { get; set; }
     public int PrescreenedOut { get; set; }
     public int SleeveExcluded { get; set; }
     /// <summary>Photos that could not be scanned (so were not checked at all).</summary>
@@ -344,6 +346,11 @@ public class FeatureFinding
     /// <summary>Where the feature was checked in the match photo ("x,y,w,h" in 0-1000), if the model located it.</summary>
     public string? MatchBox { get; set; }
     public bool Rejected { get; set; }
+    /// <summary>
+    /// The examiner's own answer for this feature (Match / NoMatch / CantSee), set on the results page. When set it
+    /// replaces the AI's reading, and the grading rules run on it. Null = the AI's answer stands.
+    /// </summary>
+    public Matching.FeatureAnswer? ExaminerAnswer { get; set; }
 }
 
 public enum FindingResult { Consistent, Inconsistent, NotVisible }

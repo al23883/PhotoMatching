@@ -19,7 +19,7 @@ namespace Wornprint.Data.Services;
 ///   4. compare each candidate in detail against the fingerprint (reference photos are prompt-cached),
 ///   5. score each comparison with <see cref="EvidenceScorer"/> and write the report.
 /// </summary>
-public class InvestigationRunner(
+public partial class InvestigationRunner(
     WornprintDbContext db,
     FingerprintService fingerprints,
     LibraryIndexer indexer,
@@ -68,7 +68,8 @@ public class InvestigationRunner(
                 ? Key("scan", "economy-no-landmarks", Opts.EconomyScanModel, Opts.EconomyScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge))
                 : Key("scan", Opts.Model, Opts.ScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge));
             run.CompareKey = Key("compare", Opts.Model, Opts.CompareEffort, Prompts.Compare, Schemas.Compare, Describe(comparePrefix), Edge(Opts.CompareMatchImageEdge),
-                alignPlan is null ? "" : $"aligned edge {Opts.AlignedCropEdge} zooms {Opts.CompareMaxZoomsAligned}");
+                alignPlan is null ? "" : $"aligned edge {Opts.AlignedCropEdge} zooms {Opts.CompareMaxZoomsAligned}",
+                Opts.FineCheck ? $"finecheck {Opts.FineCheckMaxPhotos} {Opts.FineCheckMaxFeatures} {Opts.FineCheckEffort}" : "");
 
             // 2. Index
             await SetStatus(run, RunStatus.Scanning, "Indexing the image library...", ct);
@@ -132,6 +133,9 @@ public class InvestigationRunner(
                 await comparing;
                 await EnsureSomethingScannedAsync(run, ct);
             }
+
+            // 4b. Fine check: the photos still in the running, side by side with the reference at the same scale.
+            await FineCheckAsync(run, shirt, features, refImages, ct);
 
             // 5. Report
             await SetStatus(run, RunStatus.Reporting, "Writing the report...", ct);
@@ -255,6 +259,8 @@ public class InvestigationRunner(
     private async Task<List<SourceImage>> ReuseEarlierScansAsync(InvestigationRun run, List<SourceImage> images,
         IReadOnlyDictionary<int, ShirtFeature> features, ChannelWriter<Sighting>? found, CancellationToken ct)
     {
+        // A run started from scratch reuses nothing: every photo is scanned and compared again.
+        if (run.FromScratch) return images;
         var prior = await db.ImageScans.AsNoTracking()
             .Where(s => s.Succeeded && s.RunId != run.Id && s.Run!.ShirtId == run.ShirtId && s.Run.ScanKey == run.ScanKey)
             .Select(s => new { s.RunId, s.SourceImageId, s.ContentHash, s.Run!.CompareKey })
@@ -275,7 +281,10 @@ public class InvestigationRunner(
             var reuseComparison = p.CompareKey == run.CompareKey;
             foreach (var old in oldSightings.Where(s => s.RunId == p.RunId && s.SourceImageId == p.SourceImageId))
             {
-                var copy = CloneSighting(old, run.Id, image.Id, reuseComparison, features);
+                // A comparison the fine check rewrote is only reused by runs that use the fine check too; any other run
+                // compares the photo afresh, so turning the fine check off really does bring back the plain comparison.
+                var reuseThis = reuseComparison && (Opts.FineCheck || old.Comparison is null || !WasFineChecked(old.Comparison));
+                var copy = CloneSighting(old, run.Id, image.Id, reuseThis, features);
                 copy.SourceImage = image;
                 if (copy.Comparison is not null) run.ReusedComparisons++;
                 if (copy.IsCandidate) copiedCandidates.Add(copy);
@@ -323,9 +332,11 @@ public class InvestigationRunner(
         var scored = findings.Select(f => ToScored(f, features[f.ShirtFeatureId!.Value])).ToList();
         var sleeveMismatch = EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength);
         var outcome = EvidenceScorer.Score(scored, c.SightingConfirmed, sleeveMismatch, patternVaries);
-        c.Verdict = outcome.Verdict;
+        c.Verdict = c.Review == ReviewStatus.Confirmed ? MatchVerdict.Match : outcome.Verdict;
         c.Score = outcome.Score;
-        c.ScoringExplanation = outcome.Explanation;
+        c.ScoringExplanation = c.Review == ReviewStatus.Confirmed
+            ? outcome.Explanation + "\nCounted as a match: confirmed by the examiner, overriding the rules' verdict for this photo."
+            : outcome.Explanation;
         for (var i = 0; i < findings.Count; i++) findings[i].Weight = outcome.Weights[i];
     }
 
@@ -346,9 +357,14 @@ public class InvestigationRunner(
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    public static ScoredFinding ToScored(FeatureFinding f, ShirtFeature feature) => f.Rejected
-        ? new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Removed by the examiner.")
-        : new ScoredFinding(feature, f.Result, f.Certainty, f.Observation);
+    public static ScoredFinding ToScored(FeatureFinding f, ShirtFeature feature) => f.ExaminerAnswer switch
+    {
+        FeatureAnswer.Match => new ScoredFinding(feature, FindingResult.Consistent, "High", "Matched, set by the examiner. " + f.Observation),
+        FeatureAnswer.NoMatch => new ScoredFinding(feature, FindingResult.Inconsistent, "High", "Does not match, set by the examiner. " + f.Observation),
+        FeatureAnswer.CantSee => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Can't see, set by the examiner."),
+        _ when f.Rejected => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Removed by the examiner."),
+        _ => new ScoredFinding(feature, f.Result, f.Certainty, f.Observation),
+    };
 
     private static Sighting CopySighting(Sighting old, int runId, int sourceImageId, bool withComparison) => new()
     {

@@ -1,9 +1,9 @@
 <template>
-  <div class="page wp-builder-page" v-if="run && b">
-    <Breadcrumbs :items="[{ label: 'Reports', to: '/runs' }, { label: `Report #${run.id}`, to: `/runs/${run.id}` }, { label: 'Report Builder' }]" />
-    <PageHeader :back="`/runs/${run.id}`" :eyebrow="`Report #${run.id}`" icon="edit_note" title="Report Builder"
-      :tab-title="`Report Builder · Report #${run.id}`"
-      subtitle="Choose what goes in your final report, rename or rewrite anything, add the shirt's provenance and sign it, then generate the documents. Changes save automatically and don't affect the original report." />
+  <div class="page wp-builder-page" :class="{ 'wp-embedded': embedded }" v-if="run && b">
+    <Breadcrumbs v-if="!embedded" :items="[{ label: 'Results', to: '/results' }, { label: `Results #${run.id}`, to: `/results/${run.id}` }, { label: 'Report Builder' }]" />
+    <PageHeader :back="embedded ? undefined : `/results/${run.id}`" :eyebrow="`Results #${run.id}`" icon="edit_note" title="Report Builder"
+      :tab-title="`Report Builder · Results #${run.id}`"
+      subtitle="The report follows the fixed grading template: the grade, its wording and the evidence photos come from the grading answers and the photo match. Here you set the branding, sign it and choose whether to issue a certificate, then generate the documents." />
 
     <!-- The company's branding has changed since this report was built -->
     <q-banner v-if="brandOutdated" rounded dense class="q-mb-md wp-brand-banner">
@@ -14,6 +14,29 @@
         <q-btn color="primary" unelevated no-caps icon="sync" label="Use The Latest Branding" :loading="reloadingBrand" @click="reloadBranding" />
       </template>
     </q-banner>
+
+    <!-- The final grade, worked out from the grading answers and the photo match (grading spec sections 1 and 6) -->
+    <q-card v-if="sr" id="sec-grade" class="q-mb-md wp-grade-card" :class="gradeTone">
+      <q-card-section class="row items-center no-wrap" style="gap: 18px">
+        <div class="wp-grade-medal">
+          <div class="wp-grade-num">{{ quick ? '–' : (gr.grade ?? '–') }}</div>
+          <div class="wp-grade-cap">{{ quick ? 'Opinion' : 'Grade' }}</div>
+        </div>
+        <div class="col" style="min-width: 0">
+          <div class="wp-grade-name">{{ quick ? (gr.headline || 'Quick opinion') : (gr.gradeName ?? 'Not graded yet') }}</div>
+          <div class="wp-grade-result">
+            {{ gr.passed === true ? 'Passed' : gr.passed === false ? 'Not passed' : 'Result not confirmed' }}{{ gr.signature && gr.signature !== 'No signature' ? ` · Signature: ${gr.signature}` : '' }}{{ sr.issued ? ` · Issued as ${sr.reference}` : ' · Draft' }}
+          </div>
+          <div class="wp-grade-sentence">{{ gr.sentence }}</div>
+          <div v-for="(x, n) in sr.blockers" :key="'b' + n" class="wp-grade-flag"><q-icon name="error_outline" size="16px" />{{ x }}</div>
+          <div v-for="(x, n) in sr.reviewReasons" :key="'r' + n" class="wp-grade-flag"><q-icon name="flag" size="16px" />Needs human review: {{ x }}</div>
+        </div>
+        <div class="column" style="gap: 6px">
+          <q-btn outline color="primary" no-caps icon="workspace_premium" label="Edit Grading Answers" :to="`/shirts/${run.shirt.id}/setup/grading`" />
+          <q-btn flat color="primary" no-caps icon="verified" label="Sign Off & Issue" :to="`/shirts/${run.shirt.id}/report`" />
+        </div>
+      </q-card-section>
+    </q-card>
 
     <!-- Checks: what must be fixed before the documents can be generated -->
     <q-card class="q-mb-md wp-checks" :class="issues.length ? 'wp-checks--todo' : 'wp-checks--ok'">
@@ -47,154 +70,15 @@
 
     <!-- ===================== Build ===================== -->
     <div v-if="tab === 'build'" class="column" style="gap: 16px">
-      <q-card id="sec-cover">
-        <q-card-section>
-          <div class="wp-bsec-title"><q-icon name="title" />Cover And Title</div>
-          <div class="column" style="gap: 10px">
-            <q-input v-model="b.title" class="wp-field" outlined dense label="Report Title" :error="!!err('title')" :error-message="err('title')" />
-            <q-input v-model="b.subtitle" class="wp-field" outlined dense label="Shirt Details Line" />
-            <q-input v-model="b.headline" class="wp-field" outlined dense autogrow type="textarea" label="The Short Answer (Headline)"
-              :error="!!err('headline')" :error-message="err('headline')" />
-            <q-toggle v-model="b.includeCover" color="primary" label="Include The Cover Page" />
+      <q-card>
+        <q-card-section class="row items-start no-wrap" style="gap: 12px">
+          <q-icon name="lock" size="22px" color="grey-7" class="q-mt-xs" />
+          <div class="text-body2 text-grey-8">
+            Every report uses the same fields, answer options and wording. The grade, the summary box, the grade sentence,
+            the key evidence, the evidence photos (at most 3) and the provenance notes are filled in from the grading
+            answers and the photo match, so they can't be edited here. To change them, change the
+            <router-link :to="`/shirts/${run.shirt.id}/setup/grading`">grading answers</router-link>.
           </div>
-        </q-card-section>
-      </q-card>
-
-      <q-card id="sec-shirt">
-        <q-card-section>
-          <div class="wp-bsec-title"><q-icon name="checkroom" />Your Shirt</div>
-          <q-toggle v-model="b.shirtSection.include" color="primary" label="Include The Shirt’s Details And Photos" />
-          <template v-if="b.shirtSection.include">
-            <div class="text-caption text-grey-5 q-mt-sm q-mb-sm">Tick the photos of your shirt to show in the report.</div>
-            <div v-if="run.referenceImages?.length" class="row q-gutter-sm">
-              <div v-for="r in run.referenceImages" :key="r.id" class="wp-shirt-pick" :class="{ 'wp-shirt-pick--on': shirtPhotoOn(r.id) }"
-                   @click="toggleShirtPhoto(r.id)">
-                <img :src="`/api/shirt-images/${r.id}/file`" :alt="viewLabel(r.view)" />
-                <q-checkbox dense color="primary" class="wp-shirt-pick-box" :model-value="shirtPhotoOn(r.id)"
-                            @update:model-value="toggleShirtPhoto(r.id)" @click.stop />
-                <div class="wp-shirt-pick-view">{{ viewLabel(r.view) }}</div>
-              </div>
-            </div>
-            <div v-else class="text-caption text-grey-5">This shirt has no reference photos.</div>
-          </template>
-        </q-card-section>
-      </q-card>
-
-      <q-card id="sec-summary">
-        <q-card-section>
-          <div class="wp-bsec-title"><q-icon name="format_list_bulleted" />Summary Points <span class="wp-bsec-count">{{ count(b.summary) }}</span></div>
-          <div v-if="err('summary')" class="wp-sec-error"><q-icon name="error_outline" class="q-mr-xs" />{{ err('summary') }}</div>
-          <BuilderItem v-for="it in b.summary" :key="it.id" :item="it" title-label="Point" text-label="Explanation" />
-          <q-btn flat dense no-caps icon="add" label="Add A Point" color="primary" class="q-mt-sm" @click="addTo(b.summary, { title: 'New point', text: '' })" />
-        </q-card-section>
-      </q-card>
-
-      <q-card v-if="events.length" id="sec-events">
-        <q-card-section>
-          <div class="wp-bsec-title"><q-icon name="stadium" />Where Your Shirt Was Worn <span class="wp-bsec-count">{{ count(events) }}</span></div>
-          <div v-if="b.excludedGames?.length" class="text-caption text-grey-7 q-mb-sm">
-            <q-icon name="block" class="q-mr-xs" />Left out on the evidence page: {{ b.excludedGames.join(', ') }}.
-            <router-link :to="`/runs/${run.id}`">Put a game back</router-link>
-          </div>
-          <div v-if="err('events')" class="wp-sec-error"><q-icon name="error_outline" class="q-mr-xs" />{{ err('events') }}</div>
-          <BuilderItem v-for="it in events" :key="it.id" :item="it" title-label="Match" text-label="Why we think so">
-            <template #badge><q-badge :color="eventResult(run, it).color" :label="eventResult(run, it).label" class="q-mr-xs" /></template>
-          </BuilderItem>
-        </q-card-section>
-      </q-card>
-
-      <q-card v-if="photos.length" id="sec-photos">
-        <q-card-section>
-          <div class="wp-bsec-title"><q-icon name="photo_library" />Photo Evidence <span class="wp-bsec-count">{{ count(photos) }}</span></div>
-          <div class="text-caption text-grey-7 q-mb-sm">
-            Tick the photos to show in the report, then pick which circled matches appear on each one. Drag a circle to move it
-            if it isn't quite on the detail. Click a thumbnail to see the photo full size.
-          </div>
-          <!-- The colour of the circles, for this report only -->
-          <div class="wp-ring-colours q-mb-sm">
-            <span class="text-caption text-weight-medium q-mr-xs">Circle Colour</span>
-            <button v-for="c in circleColours" :key="c.value" type="button" class="wp-ring-swatch"
-              :class="{ 'wp-ring-swatch--on': sameColour(b.circleColor, c.value) }" :style="{ background: c.value }"
-              :aria-label="c.label" @click="b.circleColor = c.value">
-              <q-tooltip>{{ c.label }}</q-tooltip>
-            </button>
-            <button type="button" class="wp-ring-swatch wp-ring-swatch--custom"
-              :class="{ 'wp-ring-swatch--on': !circleColours.some((c) => sameColour(b.circleColor, c.value)) }"
-              :style="circleColours.some((c) => sameColour(b.circleColor, c.value)) ? null : { background: b.circleColor }" aria-label="Pick any colour">
-              <q-icon name="colorize" size="14px" />
-              <q-tooltip>Pick any colour</q-tooltip>
-              <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                <q-color v-model="b.circleColor" format-model="hex" no-header-tabs default-view="palette" />
-              </q-popup-proxy>
-            </button>
-          </div>
-          <div v-if="err('photos')" class="wp-sec-error"><q-icon name="error_outline" class="q-mr-xs" />{{ err('photos') }}</div>
-          <template v-for="g in photoGroups" :key="g.game">
-          <div class="wp-bgame">
-            <q-icon name="stadium" color="primary" size="18px" />
-            <span class="text-weight-bold">{{ g.game }}</span>
-            <q-badge :color="g.color" class="q-ml-sm">{{ g.label }}<q-tooltip max-width="340px" class="pre-wrap">{{ g.explanation }}</q-tooltip></q-badge>
-            <span class="text-caption text-grey-7 q-ml-sm">{{ g.combined }} photo{{ g.combined === 1 ? '' : 's' }} combined<span v-if="g.setAside"> · {{ g.setAside }} set aside</span></span>
-          </div>
-          <BuilderItem v-for="it in g.items" :key="it.id" :item="it" :image-id="it.imageId" title-label="Photo Title" text-label="What it shows"
-            @view="viewPhoto(it)">
-            <template #badge><q-badge :color="verdictColor(it.verdict)" :label="`${verdictLabel(it.verdict)} · ${it.score}`" class="q-mr-xs" /></template>
-            <template #below>
-              <!-- The game photo goes in as it was taken; the matching details follow one at a time as close-ups. -->
-              <q-toggle v-model="it.includeDetails" dense color="primary" :disable="!h.matchingDetails(it.comparisonId).length"
-                :label="`List The Matching Details Under The Photo (${h.matchingDetails(it.comparisonId).length})`" />
-              <template v-if="comp(it)">
-                <div class="text-caption text-weight-medium q-mt-md">Matching Details In The Report</div>
-                <div class="text-caption text-grey-7">Each one shows your shirt next to the match photo, with the detail ringed. Tick the ones to show.</div>
-                <CloseUpGallery compact selectable :image-id="it.imageId" :landmark-regions="comp(it).landmarkRegions || []"
-                  :shirt-landmarks="run.shirtLandmarks" :findings="comp(it).findings" :selected="it.closeups ?? null"
-                  movable :moves="it.circleMoves || null" :ring-color="b.circleColor"
-                  @toggle="(key, on) => toggleCloseup(it, key, on)" @move="(key, centre) => moveCircle(it, key, centre)" />
-              </template>
-            </template>
-          </BuilderItem>
-          </template>
-        </q-card-section>
-      </q-card>
-
-      <div class="row q-col-gutter-md">
-        <div class="col-12 col-md-6">
-          <q-card class="full-height">
-            <q-card-section>
-              <div class="wp-bsec-title"><q-icon name="info" />Worth Knowing <span class="wp-bsec-count">{{ count(b.caveats) }}</span></div>
-              <BuilderItem v-for="it in b.caveats" :key="it.id" :item="it" :has-title="false" text-label="Note" />
-              <q-btn flat dense no-caps icon="add" label="Add A Note" color="primary" class="q-mt-sm" @click="addTo(b.caveats, { text: '' })" />
-            </q-card-section>
-          </q-card>
-        </div>
-        <div class="col-12 col-md-6">
-          <q-card class="full-height">
-            <q-card-section>
-              <div class="wp-bsec-title"><q-icon name="trending_up" />How To Make The Case Stronger <span class="wp-bsec-count">{{ count(b.nextSteps) }}</span></div>
-              <BuilderItem v-for="it in b.nextSteps" :key="it.id" :item="it" :has-title="false" text-label="Step" />
-              <q-btn flat dense no-caps icon="add" label="Add A Step" color="primary" class="q-mt-sm" @click="addTo(b.nextSteps, { text: '' })" />
-            </q-card-section>
-          </q-card>
-        </div>
-      </div>
-
-      <q-card id="sec-provenance">
-        <q-card-section>
-          <div class="wp-bsec-title"><q-icon name="history_edu" />Provenance</div>
-          <div class="text-caption text-grey-7 q-mb-sm">
-            Anything else that tells this shirt's story: where and when it was bought, previous owners, letters or
-            certificates from the club or player, matchday paperwork, auction lots.
-          </div>
-          <div v-for="(p, i) in b.provenance" :key="p.id" class="wp-prov">
-            <div class="row items-center no-wrap" style="gap: 8px">
-              <q-input v-model="p.title" class="wp-field col" outlined dense label="Heading (E.g. Bought From)"
-                :error="!!err(`prov-${p.id}`) && !p.title?.trim()" error-message="Add a heading" />
-              <q-btn flat round dense icon="delete" color="negative" @click="b.provenance.splice(i, 1)"><q-tooltip>Remove</q-tooltip></q-btn>
-            </div>
-            <q-input v-model="p.text" class="wp-field q-mt-sm" outlined dense autogrow type="textarea" label="Details"
-              :error="!!err(`prov-${p.id}`) && !p.text?.trim()" error-message="Add the details" />
-          </div>
-          <q-btn outline no-caps icon="add" label="Add Provenance" color="primary" class="q-mt-sm" @click="b.provenance.push({ id: uid(), title: '', text: '' })" />
         </q-card-section>
       </q-card>
 
@@ -219,7 +103,7 @@
             <q-input v-model="b.certificate.statement" class="wp-field" outlined dense autogrow type="textarea" label="Certificate Statement"
               :error="!!err('certStatement')" :error-message="err('certStatement')" />
             <div class="row items-center" style="gap: 10px">
-              <q-btn outline color="primary" icon="visibility" label="Preview Certificate" :to="`/runs/${run.id}/certificate`" />
+              <q-btn outline color="primary" icon="visibility" label="Preview Certificate" :to="`/results/${run.id}/certificate`" />
               <span class="text-caption text-grey-7">
                 <q-icon name="draw" class="q-mr-xs" />
                 {{ b.signature.include && b.signature.image ? `Signed by ${b.signature.name || 'you'} (from the Signature section below).` : 'The certificate uses the signature below.' }}
@@ -321,18 +205,14 @@
         </q-card-section>
       </q-card>
 
-      <q-card>
-        <q-card-section>
-          <q-toggle v-model="b.includeMethod" color="primary" :label="`Include “${b.branding.report.headings.method}” At The End`" />
-        </q-card-section>
-      </q-card>
     </div>
 
     <!-- ===================== Preview ===================== -->
     <div v-else>
-      <FinalReport :run="run" :b="b" />
+      <AuthenticationReport v-if="sr" :report="gr" v-bind="reportProps" />
+      <PageSkeleton v-else bare />
       <div v-if="b.certificate.issue" class="text-center q-my-md">
-        <q-btn outline color="primary" icon="workspace_premium" label="Preview The Certificate" :to="`/runs/${run.id}/certificate`" />
+        <q-btn outline color="primary" icon="workspace_premium" label="Preview The Certificate" :to="`/results/${run.id}/certificate`" />
         <div class="text-caption text-grey-7 q-mt-xs">The certificate is generated as a separate landscape PDF.</div>
       </div>
     </div>
@@ -340,7 +220,7 @@
     <!-- A4 layouts used to make the PDFs, hidden under an overlay while they are captured -->
     <div v-if="generating" class="wp-pdf-overlay"><q-spinner-dots size="48px" color="primary" />{{ generatingWhat }}</div>
     <div v-if="generating" class="wp-pdf-stage" aria-hidden="true">
-      <FinalReport ref="paperReport" :run="run" :b="b" paper />
+      <AuthenticationReport v-if="sr" ref="paperReport" :report="gr" v-bind="reportProps" />
       <CertificateOfAuthenticity v-if="b.certificate.issue" ref="paperCert" paper :branding="b.branding" :cert="b.certificate" :title="b.title" :subtitle="b.subtitle"
         :signature="b.signature" :image-id="certificateImageId(run)" :report-ref="reportRef(run, b)" />
     </div>
@@ -378,12 +258,12 @@ import { on, uid, item, reportHelpers, reportRef, certificateImageId, validateBu
 import { fill, brandStamp, syncCompanyLogo } from '../branding.js'
 import BuilderItem from '../components/BuilderItem.vue'
 import SignaturePad from '../components/SignaturePad.vue'
-import FinalReport from '../components/FinalReport.vue'
+import AuthenticationReport from '../components/AuthenticationReport.vue'
 import CertificateOfAuthenticity from '../components/CertificateOfAuthenticity.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
 import CloseUpGallery from '../components/CloseUpGallery.vue'
 
-const props = defineProps({ id: String })
+const props = defineProps({ id: String, embedded: Boolean })
 const $q = useQuasar()
 const run = ref(null)
 const b = ref(null) // the builder document (saved as JSON on the run)
@@ -442,7 +322,34 @@ const viewerPhotos = computed(() => (b.value?.photos || []).map((p) => ({
 function viewPhoto(it) { viewerIndex.value = b.value.photos.indexOf(it) }
 
 // ---- Checks ----
-const issues = computed(() => validateBuilder(b.value, run.value))
+// The shirt's authentication report from the fixed grading template: it carries the grade, the summary box, the
+// wording and the evidence photos. The issued version is shown when the draft hasn't changed since it was issued.
+const sr = ref(null)
+const showIssued = computed(() => !!sr.value?.issued && !sr.value.draftDiffersFromIssued)
+const gr = computed(() => (showIssued.value ? sr.value.issued : sr.value?.draft))
+const quick = computed(() => gr.value?.kind === 'QuickOpinion')
+const gradeTone = computed(() => (gr.value?.passed === true ? 'is-pass' : gr.value?.passed === false ? 'is-fail' : ''))
+// Branding from this report's builder; the signature is the issued one, or the one drawn here.
+const reportProps = computed(() => {
+  const sig = b.value?.signature || {}
+  const issuedSig = showIssued.value && sr.value.hasSignature
+  return {
+    shirtTitle: sr.value?.shirtTitle || run.value?.shirt?.title || '',
+    companyName: b.value?.branding?.name || b.value?.branding?.organisation || sr.value?.companyName || '',
+    logoUrl: b.value?.branding?.logo || (sr.value?.companyHasLogo ? `/api/companies/${sr.value.companyId}/logo` : ''),
+    signatureUrl: issuedSig ? `/api/shirts/${run.value.shirt.id}/report/signature?v=${sr.value.issue}` : (sig.include ? sig.image || '' : ''),
+    signerName: showIssued.value ? sr.value.signerName : (sig.include ? sig.name || '' : ''),
+    signerRole: showIssued.value ? sr.value.signerRole : (sig.include ? sig.role || '' : ''),
+  }
+})
+async function loadGrade() {
+  try { sr.value = await api.get(`/api/shirts/${run.value.shirt.id}/report`) } catch { sr.value = null }
+}
+// Grading problems (missing answers and so on) stop the report being generated, like the builder's own checks.
+const issues = computed(() => [
+  ...(sr.value?.blockers || []).map((m) => ({ doc: 'report', field: 'grade', section: 'sec-grade', message: m })),
+  ...validateBuilder(b.value, run.value),
+])
 const err = (field) => issues.value.find((i) => i.field === field)?.message || ''
 async function goTo(section) {
   tab.value = 'build'
@@ -545,18 +452,18 @@ async function generate() {
   generating.value = true
   try {
     // The PDF libraries are big, so they are only loaded when needed.
-    const { imagesReady, reportPdf, certificatePdf, fileName } = await import('../pdf.js')
+    const { imagesReady, pagesPdf, certificatePdf, fileName } = await import('../pdf.js')
     generatingWhat.value = 'Preparing…'
     await nextTick()
     const stage = document.querySelector('.wp-pdf-stage')
     await imagesReady(stage)
     const ref_ = reportRef(run.value, b.value)
-    const name = fileName(b.value.title)
+    const name = fileName(reportProps.value.shirtTitle || b.value.title)
     const made = []
 
     generatingWhat.value = 'Making the report…'
-    const report = await reportPdf({ cover: paperReport.value.cover, sheet: paperReport.value.sheet, footer: pdfFooter() })
-    report.save(`${name} - Report ${ref_}.pdf`)
+    const report = await pagesPdf(paperReport.value.pages(), pdfFooter())
+    report.save(`${name} - Authentication Report${showIssued.value ? ` ${sr.value.reference}` : ' (draft)'}.pdf`)
     made.push('report')
 
     if (b.value.certificate.issue) {
@@ -577,6 +484,7 @@ onMounted(async () => {
   const loaded = await api.get(`/api/runs/${props.id}`)
   numberFeatures(runFeatureIds(loaded))
   run.value = loaded
+  loadGrade()
   try { profile.value = await loadProfile() } catch { /* the builder works without it */ }
   runCompany.value = await loadRunCompany(run.value)
   const { b: doc, isNew } = await loadBuilder(run.value, profile.value, runCompany.value)
@@ -641,4 +549,19 @@ onMounted(async () => {
 .wp-sig-option-paper img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .wp-sig-option-draw { color: #5B655F; }
 .wp-sig-option-label { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; padding: 0 2px 2px; }
+/* The final grade, at the top of the builder */
+.wp-grade-card { border-left: 6px solid var(--wp-line-strong); }
+.wp-grade-card.is-pass { border-left-color: #16A34A; }
+.wp-grade-card.is-fail { border-left-color: #C62828; }
+.wp-grade-medal { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; flex-shrink: 0;
+  border: 4px solid var(--wp-line-strong); background: var(--wp-surface); }
+.is-pass .wp-grade-medal { border-color: #16A34A; }
+.is-fail .wp-grade-medal { border-color: #C62828; }
+.wp-grade-num { font-family: var(--wp-display); font-size: 34px; font-weight: 800; line-height: 1; margin-top: 8px; }
+.wp-grade-cap { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--wp-muted); margin-bottom: 8px; }
+.wp-grade-name { font-family: var(--wp-display); font-size: 20px; font-weight: 700; }
+.wp-grade-result { color: var(--wp-muted); font-weight: 600; font-size: 13px; }
+.wp-grade-sentence { margin-top: 6px; }
+.wp-grade-flag { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: #B45309; font-size: 13px; }
+@media (max-width: 700px) { .wp-grade-card .q-card__section { flex-wrap: wrap; } }
 </style>

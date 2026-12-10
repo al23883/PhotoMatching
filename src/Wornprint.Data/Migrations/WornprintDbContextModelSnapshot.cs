@@ -247,6 +247,10 @@ namespace Wornprint.Data.Migrations
                     b.Property<int>("ComparisonId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ExaminerAnswer")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<string>("MatchBox")
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
@@ -403,6 +407,9 @@ namespace Wornprint.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<bool>("Economy")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("FromScratch")
                         .HasColumnType("bit");
 
                     b.Property<string>("Error")

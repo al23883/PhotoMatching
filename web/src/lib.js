@@ -6,6 +6,8 @@ import { Notify } from 'quasar'
 let onUnauthorized = null
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn }
 
+import { notifyDataChanged } from './dataChanged.js'
+
 async function request(method, url, body, isForm = false) {
   const opts = { method, headers: {} }
   if (body !== undefined) {
@@ -32,6 +34,7 @@ async function request(method, url, body, isForm = false) {
     Notify.create({ type: 'negative', message: msg, timeout: 6000 })
     throw new Error(msg)
   }
+  if (method !== 'GET') notifyDataChanged(url)
   if (res.status === 204) return null
   const type = res.headers.get('content-type') || ''
   return type.includes('json') ? res.json() : res.text()

@@ -60,7 +60,7 @@ public static class RunMapper
             f.ShirtFeatureId, f.Result, f.Certainty, f.Observation, f.Weight,
             feat?.Category, feat?.Permanence, feat?.Distinctiveness, feat?.Description, feat?.Region,
             Boxes.Parse(f.MatchBox), feat?.RefImageId, Boxes.Parse(feat?.RefBox), f.Rejected,
-            feat is null ? null : FeatureAreas.Of(feat), FeatureAreas.Answer(f.Result, f.Certainty, f.Rejected));
+            feat is null ? null : FeatureAreas.Of(feat), FeatureAreas.AnswerOf(f), f.ExaminerAnswer);
     }
 
     /// <summary>A candidate sighting with its comparison, if it has been compared yet.</summary>

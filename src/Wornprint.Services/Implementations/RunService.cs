@@ -44,7 +44,7 @@ public sealed class RunService(
         if (!await db.ShirtImages.AnyAsync(i => i.ShirtId == request.ShirtId)) return ServiceError.BadRequest("Upload reference photos of the shirt first.");
         var run = new InvestigationRun
         {
-            ShirtId = request.ShirtId, LibraryId = request.LibraryId, Economy = request.Economy,
+            ShirtId = request.ShirtId, LibraryId = request.LibraryId, Economy = request.Economy, FromScratch = request.FromScratch,
             CostCapUsd = request.CostCapUsd is > 0 ? request.CostCapUsd : null,
             OwnerId = uid, CompanyId = cid, StatusMessage = "Waiting to start...",
         };

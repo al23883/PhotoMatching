@@ -278,6 +278,56 @@ public static class Prompts
         wrongly answering Unlikely loses a real match, while wrongly answering Possible only costs a little time.
         - reason: one sentence naming the pair and what you saw.
         """;
+    public static readonly string Locate = """
+        You find the fixed printed elements on a football shirt. You are given a close-up of one player's shirt.
+        Return boxes around: the manufacturer logo (logo and wordmark together), the club crest, and the whole
+        front sponsor wordmark. Each box is [x, y, width, height] in THOUSANDTHS of this close-up's width and
+        height from its top-left corner (not pixels; [0,0,1000,1000] is the whole close-up). Make each box tight
+        around the element. Use an empty array for an element that is not visible (e.g. a back view).
+        """;
+
+    public static readonly string FineCheck = Domain + """
+
+        TASK: A SIDE-BY-SIDE FINE CHECK of one match photograph that is still in the running. A first, broader
+        comparison has already been made. It can be fooled: on many kits the pattern lines up against the logo,
+        crest and sponsor almost the same way on every shirt, so "looks about the same" happens on shirts that are
+        not this one. Your job is to decide, feature by feature, whether each one is EXACTLY the same, at the
+        finest level this photograph allows.
+
+        What you get:
+        - The numbered features to check, as recorded on the reference shirt.
+        - Reference close-ups around the manufacturer logo [logo], the crest [crest] and the top of the sponsor
+          [sponsor], natural and pattern-enhanced, and a close-up of each feature on the reference.
+        - The same [logo], [crest] and [sponsor] areas on the match shirt, cut out with the same framing around
+          the same printed element, so each element is about the same size in the reference and match close-ups.
+          Compare them directly, as if laid one over the other.
+        - A close-up of the whole match shirt, and a zoom tool (images "match" and "ref1", "ref2"...).
+
+        For every feature:
+        1. referencePoint: name the exact point on the reference. For a pattern crossing: which line of which band
+           (upper or lower line, light or dark), which part of it (a peak, a trough, a straight run, an edge), and
+           exactly which part of which letter, logo or outline it touches, crosses or clears, and by how much (in
+           letter-stroke widths, or as a fraction of the letter or element's height). For a placement: the gap or
+           offset to the named seam, edge or letter, in the same units.
+        2. matchPoint: find the SAME band or shape on the match shirt (count bands from the element so you have
+           the right one) and describe its point in exactly the same terms.
+        3. result:
+           - Same: the same part of the same band touches, crosses or clears the same part of the same letter or
+             outline, with no shift you can see (within about one letter-stroke width).
+           - Different: a clear shift that stretching, folds or the camera angle cannot explain: the band crosses a
+             different part of the letter, there is a gap where the reference overlaps (or the other way round),
+             a peak sits where the reference has a trough, or the offset differs by more than a stroke width.
+           - CantTell: you cannot resolve the exact point on the match shirt (too small, blurred, folded, hidden,
+             out of frame). If all you can say is "about the same", the answer is CantTell, never Same.
+        4. certainty: High = resolved clearly and unambiguous; Medium = visible but slightly soft or
+           foreshortened, probably right; Low = at the limit of what can be seen (Low never counts either way).
+        Judge by which part of which letter or outline each band meets (topology), not by raw distances: a body in
+        motion stretches the fabric, but stretching cannot move a band from one letter to the next or turn a peak
+        into a trough. A shift that is identical in every crossing of one area can be the camera angle; a shift in
+        one crossing but not its neighbours is a real difference.
+        Answer every feature number you were given. summary: two or three sentences on what decided it.
+        """;
+
     public static readonly string Report = Domain + """
 
         TASK: You are writing the conclusion of a photo-matching report. You are given the target shirt, and for

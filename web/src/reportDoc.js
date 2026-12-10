@@ -1,3 +1,4 @@
+import { notifyDataChanged } from './dataChanged.js'
 // Shared logic for the report builder's final documents: what goes on each photo, the checks a report and
 // certificate must pass before they can be generated, and the shirt photo used on the certificate.
 // The company's brand and templates (wording, colours, what's shown) come from branding.js.
@@ -184,6 +185,8 @@ export function setGameExcluded(b, run, game, excluded) {
 export async function saveBuilder(runId, b) {
   const res = await fetch(`/api/runs/${runId}/builder`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
   if (!res.ok) throw new Error(res.statusText)
+  // Leaving a game out of the report changes the grade.
+  notifyDataChanged(`/api/runs/${runId}/builder`)
 }
 
 
@@ -283,15 +286,8 @@ export function validateBuilder(b, run) {
   if (!b) return issues
 
   // ---- The report ----
-  if (blank(b.title)) add('report', 'title', 'sec-cover', 'Give the report a title.')
-  if (blank(b.headline)) add('report', 'headline', 'sec-cover', 'Write the short answer (headline).')
-  if (!on(b.summary).length) add('report', 'summary', 'sec-summary', 'Tick at least one summary point.')
-  else if (on(b.summary).some((p) => blank(p.title))) add('report', 'summary', 'sec-summary', 'A ticked summary point has no text.')
-  if (on(b.events).some((e) => blank(e.title))) add('report', 'events', 'sec-events', 'A ticked match has no name.')
-  if (on(b.photos).some((p) => blank(p.title))) add('report', 'photos', 'sec-photos', 'A ticked photo has no title.')
-  ;(b.provenance || []).forEach((p, i) => {
-    if (blank(p.title) !== blank(p.text)) add('report', `prov-${p.id}`, 'sec-provenance', `Provenance entry ${i + 1} needs both a heading and details.`)
-  })
+  // Its content (grade, summary box, wording, evidence photos, provenance) comes from the fixed grading template,
+  // so only the signature is checked here.
   const sig = b.signature || {}
   if (sig.include) {
     if (blank(sig.name)) add('report', 'sigName', 'sec-signature', 'Type the name of the person signing.')

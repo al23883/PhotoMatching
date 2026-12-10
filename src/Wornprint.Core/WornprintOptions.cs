@@ -59,6 +59,22 @@ public class ClaudeOptions
     // both through the Message Batches API (half price, results within minutes to hours). Only candidates the
     // pre-screen can't rule out get the full comparison on the main model.
     public string EconomyScanModel { get; set; } = "claude-haiku-5-5";
+
+    /// <summary>
+    /// After the normal comparison, re-check the photos still in the running side by side with the reference, each
+    /// landmark area framed the same way on both shirts, feature by feature at the finest level the photo allows.
+    /// Catches shirts of the same kit that look the same at a glance. Off by default: on small agency photos it mostly
+    /// answers "can't tell" (so matches drop to Inconclusive) and adds about $2 a run. Turn on per environment to try it.
+    /// </summary>
+    public bool FineCheck { get; set; } = false;
+    /// <summary>At most this many photos get the fine check (about $0.10-0.15 each), best-placed games first.</summary>
+    public int FineCheckMaxPhotos { get; set; } = 8;
+    /// <summary>At most this many features are fine-checked per photo: placement and pattern features first.</summary>
+    public int FineCheckMaxFeatures { get; set; } = 12;
+    public string FineCheckEffort { get; set; } = "high";
+    public int FineCheckMaxZooms { get; set; } = 4;
+    /// <summary>Finds the logo, crest and sponsor on a match shirt when the scan didn't (economy scans don't): a cheap call.</summary>
+    public string FineCheckLocateModel { get; set; } = "claude-sonnet-5-5";
     public string EconomyScanEffort { get; set; } = "low";
     public string EconomyPrescreenModel { get; set; } = "claude-sonnet-5-5";
     public string EconomyPrescreenEffort { get; set; } = "medium";
