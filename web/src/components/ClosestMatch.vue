@@ -1,0 +1,207 @@
+<template>
+  <!--
+    Closest match: the games ranked by how many of the shirt's attributes the AI found matching, each with its
+    checklist (one tick per attribute) and the list of details that matched. A working ranking, not a grade.
+  -->
+  <q-card class="q-mb-md wp-cm">
+    <q-card-section>
+      <div class="wp-sec-head" style="margin-bottom: 4px">
+        <span class="wp-sec-icon wp-sec-icon--sm"><q-icon name="leaderboard" /></span>
+        <div class="wp-eyebrow">Closest Match</div>
+      </div>
+      <div class="text-caption text-grey-6 q-mb-md">
+        The games ranked by how many of your shirt's attributes match in their photos, closest first. Only clear readings count
+        (the AI at medium or high certainty, or your own answer); photos you marked not a match are left out.
+      </div>
+
+      <div v-if="!ranked.length" class="text-grey-6">No photo has been checked against your shirt yet.</div>
+
+      <div v-for="(g, i) in shownGames" :key="g.game" class="wp-cm-game" :class="{ 'is-top': i === 0 && g.attributesMatched > 0 }">
+        <div class="wp-cm-head" @click="toggle(g.game)">
+          <span class="wp-cm-rank">{{ i + 1 }}</span>
+          <div style="min-width: 0; flex: 1">
+            <div class="wp-cm-name">
+              {{ g.game }}
+              <span v-if="i === 0 && g.attributesMatched > 0" class="wp-cm-badge"><q-icon name="emoji_events" size="13px" />Candidate match · awaiting confirmation</span>
+            </div>
+            <div class="wp-cm-meta">
+              <b>{{ g.attributesMatched }}</b> of {{ g.attributesChecked }} attribute{{ g.attributesChecked === 1 ? '' : 's' }} match
+              · {{ g.details.length }} detail{{ g.details.length === 1 ? '' : 's' }}
+              · {{ g.photosWithMatch }} of {{ g.photosChecked }} photo{{ g.photosChecked === 1 ? '' : 's' }} with a match
+              <span v-if="g.attributesContradicted" class="text-negative"> · {{ g.attributesContradicted }} don't match</span>
+              <span v-if="g.attributesMixed" class="text-orange-9"> · {{ g.attributesMixed }} mixed</span>
+            </div>
+          </div>
+          <q-btn outline no-caps color="primary" icon="info" label="More info" class="no-print wp-cm-more" @click.stop="info = g">
+            <q-tooltip>The details of your shirt that matched in this game's photos, and what the AI saw</q-tooltip>
+          </q-btn>
+          <q-icon :name="open.has(g.game) ? 'expand_less' : 'expand_more'" size="20px" color="grey-6" class="no-print" />
+        </div>
+
+        <!-- The checklist: one tick per attribute -->
+        <div v-if="open.has(g.game)" class="wp-cm-list">
+          <span v-for="x in g.checklist" :key="x.area" class="wp-cm-item" :class="`is-${x.status}`">
+            <q-icon :name="ICON[x.status]" size="14px" />{{ x.label }}
+            <q-tooltip max-width="260px">{{ tip(x) }}</q-tooltip>
+          </span>
+        </div>
+        <!-- The game's photos: click one to see it full size -->
+        <div v-if="open.has(g.game) && g.photos.length" class="wp-cm-photos">
+          <!-- One photo: the match photo with its circles, beside the close-ups of each matching detail next to your shirt -->
+          <div v-for="c in g.photos" :key="c.id" class="wp-cm-row" :class="{ 'is-solo': !hasCloseups(c) }">
+            <div class="wp-cm-photo" role="button" tabindex="0" @click="compare ??= { c, featureId: null }" @keydown.enter="compare = { c, featureId: null }">
+              <BoxOverlay block :src="`/api/source-images/${c.image.id}/file`" :boxes="circles(c)" @select="(id) => (compare = { c, featureId: id })" />
+              <q-btn unelevated dense no-caps size="sm" color="primary" icon="compare" label="Compare with my shirt" class="wp-cm-compare"
+                     @click.stop="compare = { c, featureId: null }" />
+              <span class="wp-cm-photo-tag" :class="{ 'is-met': photoEvidence(c).meetsPhotoRule }">{{ photoEvidence(c).uniqueMatched }} unique</span>
+              <q-tooltip max-width="260px">{{ photoEvidence(c).uniqueMatched }} unique feature{{ photoEvidence(c).uniqueMatched === 1 ? '' : 's' }} matching
+                · {{ photoEvidence(c).contradictions }} not matching<span v-if="photoEvidence(c).meetsPhotoRule"> · meets the photo rule</span></q-tooltip>
+            </div>
+            <div v-if="hasCloseups(c)" class="wp-cm-closeups">
+              <CloseUpGallery compact zoomable :image-id="c.image.id" :landmark-regions="c.landmarkRegions || []" :shirt-landmarks="shirtLandmarks" :findings="c.findings" />
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div v-if="ranked.length > LIMIT" class="q-mt-sm no-print">
+        <q-btn flat dense no-caps size="sm" color="primary" :icon="all ? 'expand_less' : 'expand_more'"
+               :label="all ? 'Show fewer games' : `Show all ${ranked.length} games`" @click="all = !all" />
+      </div>
+    </q-card-section>
+
+    <PhotoViewer :photos="viewing" v-model:index="viewIndex" />
+    <!-- Side by side: the match photo next to your shirt's photos, feature by feature -->
+    <MatchCompare :comparison="compare?.c ?? null" :initial-feature="compare?.featureId ?? null" :reference-images="referenceImages" @close="compare = null" />
+    <!-- More info: the details of the shirt that matched in one game's photos, with what the AI saw -->
+    <q-dialog :model-value="!!info" @update:model-value="(v) => !v && (info = null)">
+      <q-card v-if="info" class="wp-cm-info">
+        <q-card-section class="wp-cm-info-head">
+          <q-icon name="stadium" size="22px" color="primary" />
+          <div class="col" style="min-width: 0">
+            <div class="wp-cm-info-title">{{ info.game }}</div>
+            <div class="wp-cm-meta">
+              {{ info.attributesMatched }} of {{ info.attributesChecked }} attributes match · {{ info.details.length }} detail{{ info.details.length === 1 ? '' : 's' }}
+              · {{ info.photosWithMatch }} of {{ info.photosChecked }} photos with a match
+            </div>
+          </div>
+          <q-btn flat round dense icon="close" v-close-popup />
+        </q-card-section>
+        <q-card-section class="wp-cm-info-body">
+          <div v-if="!info.details.length" class="text-grey-6">No detail matched clearly in this game's photos.</div>
+          <div v-for="d in info.details" :key="d.id" class="wp-cm-detail">
+            <q-icon name="check_circle" color="positive" size="18px" />
+            <div style="min-width: 0">
+              <div class="wp-cm-detail-title"><span class="font-mono text-grey-6">{{ featureNo(d.id) }}</span> {{ areaName(d.area) }}</div>
+              <div class="wp-cm-detail-ref">{{ d.description }}</div>
+              <div class="wp-cm-detail-seen">
+                <b>Matches in {{ d.photos }} photo{{ d.photos === 1 ? '' : 's' }}</b><span v-if="d.observation"> · {{ d.observation }}</span>
+              </div>
+            </div>
+          </div>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
+  </q-card>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { rankGames, CHECKLIST, photoEvidence } from '../closestMatch.js'
+import PhotoViewer from './PhotoViewer.vue'
+import BoxOverlay from './BoxOverlay.vue'
+import MatchCompare from './MatchCompare.vue'
+import CloseUpGallery from './CloseUpGallery.vue'
+import { featureNo, splitWords, isUniqueMatch } from '../lib.js'
+
+// comparisons: the run's checked photos (with findings).
+// referenceImages: your shirt's photos, for the side-by-side compare.
+// shirtLandmarks: your shirt's landmark regions, for the close-ups.
+const props = defineProps({ comparisons: { type: Array, default: () => [] }, referenceImages: { type: Array, default: () => [] }, shirtLandmarks: { type: Object, default: null } })
+const emit = defineEmits([])
+
+const LIMIT = 5
+const ranked = computed(() => rankGames(props.comparisons))
+const all = ref(false)
+const info = ref(null) // the game whose details are open in the More info window
+const compare = ref(null) // { c, featureId }: the photo open side by side with your shirt
+// A photo has close-ups when a matching detail is placed on both shirts, or landmark regions were found on both.
+const hasCloseups = (c) => (c.findings || []).some((f) => isUniqueMatch(f) && f.matchBox && f.refBox && f.refImageId)
+  || !!(c.landmarkRegions?.length && props.shirtLandmarks)
+// The photo viewer, opened from a game's photos.
+const viewing = ref([])
+const viewIndex = ref(null)
+// The matching unique features, circled on the photo and numbered like everywhere else.
+const circles = (c) => (c.findings || []).filter((f) => f.matchBox && isUniqueMatch(f)).map((f) => ({
+  key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), box: f.matchBox,
+  tone: 'match', shape: 'circle', tooltip: `${splitWords(f.category)}: ${f.observation}`,
+}))
+function view(g, i) {
+  viewing.value = g.photos.map((c) => ({ src: `/api/source-images/${c.image.id}/file`,
+    title: `${photoEvidence(c).uniqueMatched} unique features matching · ${photoEvidence(c).contradictions} not matching`,
+    subtitle: [c.image.event, c.image.externalKey].filter(Boolean).join(' · '), boxes: circles(c) }))
+  viewIndex.value = i
+}
+const shownGames = computed(() => (all.value ? ranked.value : ranked.value.slice(0, LIMIT)))
+
+// The closest game opens with its matched details showing.
+const open = ref(new Set())
+watch(() => ranked.value[0]?.game, (g) => { if (g && !open.value.size) open.value = new Set([g]) }, { immediate: true })
+function toggle(game) { const s = new Set(open.value); s.has(game) ? s.delete(game) : s.add(game); open.value = s }
+
+const ICON = { match: 'check', mixed: 'rule', nomatch: 'close', unseen: 'visibility_off', none: 'remove' }
+const areaName = (a) => CHECKLIST.find((x) => x.area === a)?.label || a
+const photos = (n) => `${n} photo${n === 1 ? '' : 's'}`
+function tip(x) {
+  return {
+    match: `${x.label}: matches in ${photos(x.matchIn)}`,
+    mixed: `${x.label}: matches in ${photos(x.matchIn)}, but doesn't match in ${photos(x.noMatchIn)}`,
+    nomatch: `${x.label}: doesn't match in ${photos(x.noMatchIn)}`,
+    unseen: `${x.label}: couldn't be seen clearly in this game's photos`,
+    none: `${x.label}: no detail of your shirt recorded here`,
+  }[x.status]
+}
+</script>
+
+<style scoped>
+.wp-cm-game { border: 1px solid var(--wp-line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.wp-cm-game.is-top { border-color: var(--wp-lime); box-shadow: 0 0 0 1px var(--wp-lime) inset; }
+.wp-cm-head { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.wp-cm-rank { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+  font-size: 13px; background: var(--wp-surface-2); color: var(--wp-text); border: 1px solid var(--wp-line); }
+.is-top .wp-cm-rank { background: var(--wp-lime); color: var(--wp-ink); border-color: var(--wp-lime); }
+.wp-cm-name { font-weight: 600; color: var(--wp-text); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wp-cm-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px;
+  border-radius: 999px; background: var(--wp-tint); color: var(--wp-lime); }
+.wp-cm-meta { font-size: 12.5px; color: var(--wp-muted); }
+.wp-cm-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.wp-cm-item { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px;
+  font-weight: 600; border: 1px solid var(--wp-line); background: var(--wp-surface-2); color: var(--wp-muted); }
+.wp-cm-item.is-match { background: var(--wp-tint); color: var(--wp-lime); border-color: transparent; }
+.wp-cm-item.is-nomatch { background: #FBEAE8; color: #C0392B; border-color: transparent; }
+.wp-cm-item.is-mixed { background: #FFF4E0; color: #B26A00; border-color: transparent; }
+.wp-cm-item.is-none { opacity: 0.45; }
+.wp-cm-compare { position: absolute; top: 6px; right: 6px; z-index: 3; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.wp-cm-more { font-weight: 600; padding: 4px 14px; border-radius: 8px; }
+.wp-cm-photos { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.wp-cm-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; align-items: start; padding: 10px; border: 1px solid var(--wp-line); border-radius: 10px; background: var(--wp-surface); }
+.wp-cm-row.is-solo { grid-template-columns: minmax(0, 520px); }
+.wp-cm-closeups { max-height: 520px; overflow: auto; }
+@media (max-width: 900px) { .wp-cm-row { grid-template-columns: 1fr; } }
+.wp-cm-photo { position: relative; padding: 0; border: 1px solid var(--wp-line); border-radius: 8px; overflow: hidden; cursor: zoom-in; background: var(--wp-surface-2); }
+.wp-cm-photo-tag { position: absolute; left: 6px; bottom: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(0,0,0,.6); color: #fff; }
+.wp-cm-photo-tag.is-met { background: #0F7A52; }
+.wp-cm-details { margin-top: 10px; border-top: 1px dashed var(--wp-line); padding-top: 8px; }
+.wp-cm-detail { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; padding: 10px 0; color: var(--wp-text); }
+.wp-cm-detail + .wp-cm-detail { border-top: 1px solid var(--wp-line); }
+.wp-cm-detail-title { font-weight: 700; }
+.wp-cm-detail-ref { margin-top: 2px; line-height: 1.45; }
+.wp-cm-detail-seen { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--wp-surface-2); font-size: 13px; line-height: 1.45; color: var(--wp-muted); }
+.wp-cm-detail-seen b { color: #0F7A52; }
+.wp-cm-info { width: 760px; max-width: 94vw; border-radius: 14px; }
+.wp-cm-info-head { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--wp-line); }
+.wp-cm-info-title { font-size: 18px; font-weight: 700; }
+.wp-cm-info-body { max-height: 70vh; overflow: auto; padding-top: 4px; }
+@media print { .wp-cm-game { break-inside: avoid; } }
+</style>

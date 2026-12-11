@@ -551,11 +551,11 @@ onMounted(async () => {
 .wp-sig-option-label { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; padding: 0 2px 2px; }
 /* The final grade, at the top of the builder */
 .wp-grade-card { border-left: 6px solid var(--wp-line-strong); }
-.wp-grade-card.is-pass { border-left-color: #16A34A; }
+.wp-grade-card.is-pass { border-left-color: #0F7A52; }
 .wp-grade-card.is-fail { border-left-color: #C62828; }
 .wp-grade-medal { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; flex-shrink: 0;
   border: 4px solid var(--wp-line-strong); background: var(--wp-surface); }
-.is-pass .wp-grade-medal { border-color: #16A34A; }
+.is-pass .wp-grade-medal { border-color: #0F7A52; }
 .is-fail .wp-grade-medal { border-color: #C62828; }
 .wp-grade-num { font-family: var(--wp-display); font-size: 34px; font-weight: 800; line-height: 1; margin-top: 8px; }
 .wp-grade-cap { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--wp-muted); margin-bottom: 8px; }

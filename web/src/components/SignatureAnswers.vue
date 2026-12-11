@@ -63,7 +63,8 @@ const set = (patch) => emit('update:modelValue', { ...props.modelValue, ...patch
 </script>
 
 <style scoped>
-.wp-sig-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+/* One question per line: Is the shirt signed? above Signature authentication. */
+.wp-sig-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .wp-sig-q { font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
 .wp-sig-grid .wp-sig-q { margin-top: 0; }
 .wp-sig-warn { margin-top: 10px; padding: 8px 12px; border-radius: 10px; font-size: 13px; background: rgba(179,38,30,.07); color: #9A2A22; }

@@ -36,7 +36,15 @@
           :options="sleeveOptions" emit-value map-options clearable />
         <q-input class="col-12 col-sm-6 wp-field" outlined v-model="form.playerName" label="Player" />
         <q-input class="col-12 col-sm-6 wp-field" outlined v-model="form.squadNumber" label="No." />
-        <q-input class="col-12 col-sm-6 wp-field" outlined v-model="form.nameOnBack" label="Nameset" />
+        <div class="col-12 col-sm-6">
+          <q-input class="wp-field" outlined v-model="form.nameOnBack" label="Nameset"
+                   :hint="nameAuto && form.nameOnBack ? 'Worked out from the player’s name: change it if the shirt says something else' : ''" />
+          <!-- Other ways the name could be printed (a spaced double-barrel, or the plain surname) -->
+          <div v-if="otherNamesets.length" class="wp-ns-chips">
+            <span class="text-caption text-grey-7">Or:</span>
+            <q-chip v-for="s in otherNamesets" :key="s" dense clickable outline color="primary" icon="badge" @click="pickNameset(s)">{{ s }}</q-chip>
+          </div>
+        </div>
         <q-input class="col-12 col-sm-6 wp-field" outlined v-model="form.title" label="Title"
         :placeholder="autoTitle" stack-label hint="Leave blank to use the title built from the details above" />
         <q-select class="col-12 col-sm-6 wp-field" outlined v-model="form.matchOn" :options="matchTargets"
@@ -56,6 +64,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { namesetSuggestions } from '../../nameset.js'
 import { api, matchTargets, seasons } from '../../lib.js'
 import { lookups, clubOrCountryOptions } from '../../lookups.js'
 import ClubSwatch from '../ClubSwatch.vue'
@@ -71,6 +80,20 @@ const fromShirt = (s) => ({ title: s.title, club: s.club, isCountry: !!s.isCount
 const form = ref(props.shirt ? fromShirt(props.shirt) : blank())
 let savedJson = JSON.stringify(form.value)
 watch(() => props.shirt, (s) => { if (s) { form.value = fromShirt(s); savedJson = JSON.stringify(form.value) } })
+
+// The nameset follows the player's name (John Smith -> Smith) until it's typed over: once it differs from what was
+// worked out, it's left alone. Other likely forms (Smith Rowe as well as Rowe) are offered as chips.
+const nameAuto = ref(false)
+watch(() => form.value.playerName, (name, old) => {
+  const before = namesetSuggestions(old)[0] || ''
+  const cur = form.value.nameOnBack || ''
+  if (cur && cur !== before) return
+  form.value.nameOnBack = namesetSuggestions(name)[0] || ''
+  nameAuto.value = !!form.value.nameOnBack
+})
+watch(() => form.value.nameOnBack, (v) => { if (v !== (namesetSuggestions(form.value.playerName)[0] || '')) nameAuto.value = false })
+const otherNamesets = computed(() => namesetSuggestions(form.value.playerName).filter((s) => s !== form.value.nameOnBack))
+function pickNameset(s) { form.value.nameOnBack = s; nameAuto.value = false }
 
 const sleeveOptions = [{ value: 'Short', label: 'Short-Sleeved' }, { value: 'Long', label: 'Long-Sleeved' }]
 
@@ -122,3 +145,7 @@ watch(form, (f) => {
 }, { deep: true, immediate: true })
 defineExpose({ submit })
 </script>
+
+<style scoped>
+.wp-ns-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin-top: 4px; }
+</style>

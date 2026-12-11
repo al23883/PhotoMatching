@@ -3,7 +3,7 @@
     <q-card-section class="wp-ob-head">
       <span class="wp-sec-icon q-mr-md"><q-icon name="image_search" /></span>
       <div class="col">
-        <div class="wp-ob-title">Image Selection</div>
+        <div class="wp-ob-title">Library Images</div>
         <div class="wp-ob-sub">Choose the match photos to search. We'll read the shirt and check every candidate for you.</div>
       </div>
     </q-card-section>

@@ -1,0 +1,224 @@
+<template>
+  <!--
+    Confirming the photo match: the one place a person decides which photos are this shirt. The results page only
+    compiles evidence; nothing counts towards the grade until it is confirmed here. The candidate match (the closest
+    game) comes first, with its photos and their evidence; other games can be opened below it.
+  -->
+  <div class="wp-pc">
+    <div v-if="loading" class="text-grey-6"><q-spinner-dots color="primary" /> Loading the photos…</div>
+    <div v-else-if="!games.length" class="gp-empty"><q-icon name="image_search" />No checked photos in these results to confirm.</div>
+    <template v-else>
+      <div v-for="(g, gi) in shownGames" :key="g.game" class="wp-pc-game" :class="{ 'is-candidate': g.game === candidateGame }">
+        <div class="wp-pc-head" @click="toggle(g.game)">
+          <q-icon name="stadium" size="20px" color="primary" />
+          <div style="min-width: 0; flex: 1">
+            <div class="wp-pc-name">
+              {{ g.game }}
+              <span v-if="g.game === candidateGame" class="wp-pc-badge">Candidate match</span>
+            </div>
+            <div class="wp-pc-meta">
+              {{ g.photos.length }} photo{{ g.photos.length === 1 ? '' : 's' }}
+              · <b class="text-positive">{{ count(g, 'Confirmed') }} confirmed</b>
+              · {{ count(g, 'Rejected') }} not a match
+              · {{ count(g, 'Unreviewed') }} to decide
+              <span v-if="g.rank"> · {{ g.rank.attributesMatched }} of {{ g.rank.attributesChecked }} attributes match</span>
+            </div>
+            <div v-if="starHint(g)" class="wp-pc-star"><q-icon name="star" size="14px" />{{ starHint(g) }}</div>
+          </div>
+          <q-btn v-if="open.has(g.game) && readyToConfirm(g).length" flat dense no-caps size="sm" color="positive" icon="done_all"
+                 :label="`Confirm ${readyToConfirm(g).length} meeting the photo rule`" @click.stop="confirmAll(g)">
+            <q-tooltip max-width="280px">Confirms every photo of this game that is still to decide and meets the photo rule (2+ unique features matching, nothing contradicting, game and date in the caption).</q-tooltip>
+          </q-btn>
+          <q-icon :name="open.has(g.game) ? 'expand_less' : 'expand_more'" size="20px" color="grey-6" />
+        </div>
+
+        <div v-if="open.has(g.game)" class="wp-pc-photos">
+          <div v-for="c in g.photos" :key="c.id" class="wp-pc-photo" :class="`is-${c.review.toLowerCase()}`">
+            <img :src="`/api/source-images/${c.image.id}/file`" class="wp-pc-img" @click="compare = c">
+            <div class="wp-pc-body">
+              <div class="wp-pc-facts">
+                <span><b>{{ ev(c).uniqueMatched }}</b> unique matching (2 needed)</span>
+                <span :class="ev(c).contradictions ? 'text-negative' : ''">{{ ev(c).contradictions }} not matching</span>
+                <span>{{ ev(c).mud }} mud/stain</span>
+                <span :class="ev(c).captionConfirmed ? '' : 'text-orange-9'">{{ ev(c).captionConfirmed ? 'Game & date in caption' : 'Game or date not in caption' }}</span>
+              </div>
+              <div class="wp-pc-areas">
+                <span v-for="a in matchedAreas(c)" :key="a" class="wp-pc-area"><q-icon name="check" size="12px" />{{ a }}</span>
+                <span v-if="!matchedAreas(c).length" class="text-caption text-grey-6">No attribute matched clearly</span>
+              </div>
+              <!-- Match marks (10★): each mud or stain mark the AI found lining up, for you to confirm -->
+              <div v-for="f in marks(c)" :key="f.shirtFeatureId" class="wp-pc-mark" :class="{ 'is-on': f.examinerAnswer === 'Match' }">
+                <q-icon name="landscape" size="16px" />
+                <span class="wp-pc-mark-text">{{ f.featureDescription }}<q-tooltip v-if="f.observation" max-width="320px">{{ f.observation }}</q-tooltip></span>
+                <q-btn flat dense no-caps size="sm" :icon="f.examinerAnswer === 'Match' ? 'check_circle' : 'radio_button_unchecked'"
+                       :color="f.examinerAnswer === 'Match' ? 'positive' : 'grey-8'"
+                       :label="f.examinerAnswer === 'Match' ? 'Mark lines up: confirmed' : 'Confirm mark lines up'"
+                       :loading="busyMark === `${c.id}-${f.shirtFeatureId}`" @click="confirmMark(c, f)">
+                  <q-tooltip max-width="280px">{{ f.examinerAnswer === 'Match' ? 'Undo: back to the AI\'s reading'
+                    : 'This mark is in the same place, with the same shape, in this match photo. Needed for 10★ on an unwashed shirt, in a confirmed photo.' }}</q-tooltip>
+                </q-btn>
+              </div>
+              <div v-if="c.reviewNote" class="text-caption text-grey-6">Note: {{ c.reviewNote }}</div>
+            </div>
+            <div class="wp-pc-actions">
+                <q-btn flat dense no-caps size="sm" icon="compare" color="primary" label="Compare" @click="compare = c" />
+                <q-btn-group flat class="wp-override">
+                  <q-btn flat dense no-caps size="sm" icon="check_circle" label="Confirm match" :class="{ 'is-on is-yes': c.review === 'Confirmed' }"
+                         @click="decide(c, c.review === 'Confirmed' ? 'Unreviewed' : 'Confirmed')">
+                    <q-tooltip>{{ c.review === 'Confirmed' ? 'Undo: back to undecided' : 'This photo shows this shirt: it counts towards the photo match' }}</q-tooltip></q-btn>
+                  <q-btn flat dense no-caps size="sm" icon="cancel" label="Not a match" :class="{ 'is-on is-no': c.review === 'Rejected' }"
+                         @click="decide(c, c.review === 'Rejected' ? 'Unreviewed' : 'Rejected')">
+                    <q-tooltip>{{ c.review === 'Rejected' ? 'Undo: back to undecided' : 'Not this shirt: left out of its game' }}</q-tooltip></q-btn>
+                </q-btn-group>
+            </div>
+          </div>
+        </div>
+      </div>
+      <q-btn v-if="games.length > LIMIT" flat dense no-caps size="sm" color="primary" :icon="all ? 'expand_less' : 'expand_more'"
+             :label="all ? 'Show fewer games' : `Show all ${games.length} games`" @click="all = !all" />
+    </template>
+
+    <MatchCompare :comparison="compare" :reference-images="run?.referenceImages || []" @close="compare = null" />
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, watch } from 'vue'
+import { useQuasar } from 'quasar'
+import { api, dialogButtons, numberFeatures, runFeatureIds } from '../lib.js'
+import { rankGames, photoEvidence, CHECKLIST } from '../closestMatch.js'
+import { UNKNOWN_GAME } from '../reportDoc.js'
+import MatchCompare from './MatchCompare.vue'
+
+// runId: the results whose photos are graded.
+// washed: the questionnaire's answer (null until given); match marks only count on an unwashed shirt.
+const props = defineProps({ runId: { type: Number, default: null }, washed: { default: null } })
+const $q = useQuasar()
+
+const run = ref(null)
+const loading = ref(false)
+const compare = ref(null)
+async function load() {
+  if (!props.runId) { run.value = null; return }
+  loading.value = true
+  try {
+    run.value = await api.get(`/api/runs/${props.runId}`)
+    numberFeatures(runFeatureIds(run.value))
+  } finally { loading.value = false }
+}
+watch(() => props.runId, load, { immediate: true })
+
+// Photos of someone else, or of another sleeve length, are never this shirt, so they aren't offered.
+const usable = computed(() => (run.value?.comparisons || []).filter((c) => !(c.scoringExplanation || '').includes('Not used:')))
+// The games in closest-match order (the candidate first), each with all its photos, decided or not.
+const ranking = computed(() => rankGames(usable.value))
+const candidateGame = computed(() => ranking.value.find((g) => g.attributesMatched > 0)?.game ?? null)
+const games = computed(() => {
+  const by = new Map()
+  for (const c of usable.value) {
+    const g = c.image?.event || UNKNOWN_GAME
+    if (!by.has(g)) by.set(g, [])
+    by.get(g).push(c)
+  }
+  const order = ranking.value.map((g) => g.game)
+  const pos = (g) => { const i = order.indexOf(g); return i < 0 ? Infinity : i }
+  return [...by].map(([game, photos]) => ({
+    game, rank: ranking.value.find((r) => r.game === game) || null,
+    photos: photos.sort((a, b) => photoEvidence(b).uniqueMatched - photoEvidence(a).uniqueMatched),
+  })).sort((a, b) => pos(a.game) - pos(b.game) || a.game.localeCompare(b.game))
+})
+const LIMIT = 3
+const all = ref(false)
+const shownGames = computed(() => (all.value ? games.value : games.value.slice(0, LIMIT)))
+
+// The candidate match opens straight away.
+const open = ref(new Set())
+watch(candidateGame, (g) => { if (g && !open.value.size) open.value = new Set([g]) }, { immediate: true })
+function toggle(game) { const s = new Set(open.value); s.has(game) ? s.delete(game) : s.add(game); open.value = s }
+
+const ev = (c) => photoEvidence(c)
+const count = (g, status) => g.photos.filter((c) => c.review === status).length
+const matchedAreas = (c) => [...new Set((c.findings || []).filter((f) => !f.rejected && f.answer === 'Match')
+  .map((f) => CHECKLIST.find((x) => x.area === f.area)?.label).filter(Boolean))]
+// Mud or stain marks the AI read as lining up in this photo, or that you confirmed.
+const marks = (c) => (c.findings || []).filter((f) => f.area === 'MudAndStains' && !f.rejected
+  && (f.examinerAnswer === 'Match' || (f.result === 'Consistent' && !f.examinerAnswer)))
+// Why a game isn't reaching 10★ on its marks, when that's the thing holding it back.
+function starHint(g) {
+  if (props.washed === true) return ''
+  const confirmed = g.photos.filter((c) => c.review === 'Confirmed')
+  if (confirmed.some((c) => marks(c).some((f) => f.examinerAnswer === 'Match')))
+    return props.washed === false ? 'Match marks confirmed: 10★ possible' : 'Match marks confirmed: answer Unwashed in the questionnaire for 10★'
+  const anyMarks = g.photos.some((c) => marks(c).length)
+  if (!anyMarks) return ''
+  return confirmed.some((c) => marks(c).length)
+    ? 'For 10★, confirm a mud or stain mark lining up in one of the confirmed photos'
+    : 'For 10★, confirm the photo and a mud or stain mark lining up in it'
+}
+// Confirming a mark sets your answer on that detail (Match); clicking again goes back to the AI's reading.
+const busyMark = ref(null)
+async function confirmMark(c, f) {
+  busyMark.value = `${c.id}-${f.shirtFeatureId}`
+  try {
+    const answer = f.examinerAnswer === 'Match' ? null : 'Match'
+    await api.put(`/api/comparisons/${c.id}/findings/${f.shirtFeatureId}/review`, { rejected: false, answer })
+    f.examinerAnswer = answer
+    f.answer = answer ?? ((f.certainty === 'High' || f.certainty === 'Medium') && f.result === 'Consistent' ? 'Match' : 'CantSee')
+  } finally { busyMark.value = null }
+}
+const readyToConfirm = (g) => g.photos.filter((c) => c.review === 'Unreviewed' && photoEvidence(c).meetsPhotoRule)
+
+// Each decision saves straight away; the grading panel reloads the grade when it hears of the change.
+async function save(c, status, note) {
+  await api.put(`/api/comparisons/${c.id}/review`, { review: status, note })
+  c.review = status
+  c.reviewNote = note
+}
+function decide(c, status) {
+  if (status === 'Unreviewed') return save(c, status, null)
+  $q.dialog({
+    title: status === 'Confirmed' ? 'Confirm This Photo As A Match' : 'Mark This Photo Not A Match',
+    message: (status === 'Confirmed' ? 'It counts towards the photo match of its game.' : 'It is left out of its game.') + ' Note (optional):',
+    prompt: { model: c.reviewNote || '' },
+    ...(status === 'Confirmed' ? dialogButtons('Confirm', 'check_circle', 'positive') : dialogButtons('Not a match', 'cancel', 'negative')),
+  }).onOk((note) => save(c, status, note))
+}
+function confirmAll(g) {
+  const list = readyToConfirm(g)
+  $q.dialog({
+    title: `Confirm ${list.length} Photo${list.length === 1 ? '' : 's'}`,
+    message: `Confirm every photo of ${g.game} that is still to decide and meets the photo rule? Each counts towards the photo match.`,
+    ...dialogButtons('Confirm', 'done_all', 'positive'),
+  }).onOk(async () => { for (const c of list) await save(c, 'Confirmed', null) })
+}
+</script>
+
+<style scoped>
+.wp-pc-game { border: 1px solid var(--wp-line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.wp-pc-game.is-candidate { border-color: var(--q-primary); }
+.wp-pc-head { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.wp-pc-name { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wp-pc-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--q-primary); color: #fff; }
+.wp-pc-meta { font-size: 12.5px; color: var(--wp-muted); }
+/* One photo per row, spread across the whole card: photo | evidence | actions on the right. */
+.wp-pc-photos { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.wp-pc-photo { display: flex; align-items: center; gap: 14px; padding: 8px 12px 8px 8px; border-radius: 8px; border: 1px solid var(--wp-line); background: var(--wp-surface-2); }
+.wp-pc-photo.is-confirmed { border-color: #0F7A52; box-shadow: 0 0 0 1px #0F7A52 inset; }
+.wp-pc-photo.is-rejected { opacity: 0.6; }
+.wp-pc-img { width: 120px; height: 90px; object-fit: cover; border-radius: 6px; cursor: zoom-in; flex: none; }
+.wp-pc-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.wp-pc-facts { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 13px; color: var(--wp-text); }
+.wp-pc-areas { display: flex; flex-wrap: wrap; gap: 4px; }
+.wp-pc-area { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px;
+  background: color-mix(in srgb, #0F7A52 12%, transparent); color: #15803D; }
+.wp-pc-mark { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 2px 8px; border-radius: 6px;
+  background: #FBF3E2; border: 1px solid #EBD6A8; color: #6B4E10; }
+.wp-pc-mark.is-on { background: #E7F5EC; border-color: #BFE3CD; color: #1E5E3A; }
+.wp-pc-mark-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wp-pc-star { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 12px; font-weight: 600; color: #8A6516; }
+.wp-pc-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+@media (max-width: 700px) {
+  .wp-pc-photo { flex-wrap: wrap; }
+  .wp-pc-actions { flex-basis: 100%; justify-content: flex-end; }
+}
+</style>

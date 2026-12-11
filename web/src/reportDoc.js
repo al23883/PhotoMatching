@@ -10,7 +10,7 @@ import { blankBranding, normalizeBranding, brandFromCompany, loadCompany, fill, 
 export { imageDataUrl }
 export const on = (list) => (list || []).filter((i) => i.include)
 /** The colour matching details are circled in, unless the report picks another. */
-export const DEFAULT_CIRCLE_COLOR = '#16A34A'
+export const DEFAULT_CIRCLE_COLOR = '#0F7A52'
 export const uid = () => Math.random().toString(36).slice(2, 10)
 export const item = (title, text, extra = {}) => ({ id: uid(), include: true, title, text, original: { title, text }, ...extra })
 const today = () => new Date().toISOString().slice(0, 10)

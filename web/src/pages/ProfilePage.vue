@@ -133,8 +133,10 @@
           <q-input v-model="sig.label" class="wp-field" outlined label="Name For This Signature" placeholder="Full Signature"
             :error="!!sigError.label" :error-message="sigError.label" @update:model-value="sigError.label = ''" />
           <div class="row q-col-gutter-sm">
-            <q-input v-model="sig.signerName" class="wp-field col-12 col-sm-6" outlined label="Name Printed Under It" :placeholder="profile.displayName || ''" />
-            <q-input v-model="sig.signerRole" class="wp-field col-12 col-sm-6" outlined label="Role (Optional)" placeholder="Owner, Examiner…" />
+            <q-input v-model="sig.signerName" class="wp-field col-12 col-sm-6" outlined label="Name Printed Under It" :placeholder="profile.displayName || ''"
+              hint="Your full name: needed to sign off authentication reports" />
+            <q-input v-model="sig.signerRole" class="wp-field col-12 col-sm-6" outlined label="Role" placeholder="Owner, Examiner…"
+              hint="Needed to sign off authentication reports" />
           </div>
           <q-checkbox v-if="!sig.id || !sig.wasDefault" v-model="sig.isDefault" dense color="primary" label="Make This My Default Signature" />
           <div v-if="sigError.image" class="wp-auth-alert"><q-icon name="error_outline" size="20px" /><div>{{ sigError.image }}</div></div>

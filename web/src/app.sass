@@ -1128,14 +1128,14 @@ body
 .wp-closeup-grid .wp-boxes
   background: var(--wp-surface-2)
 .wp-closeup-card--on
-  background: rgba(22, 163, 74, 0.06)
+  background: rgba(15, 122, 82, 0.06)
 // ---- Paper: the report, certificate and anything printed stay black ink on white ----
 .wp-final, .wp-cert-wrap, .wp-pdf-stage
   --q-primary: #0E1512
   // Documents keep their condensed headline face (a company can pick another in its templates).
   --wp-display: 'Barlow Condensed', 'Arial Narrow', sans-serif
   --wp-bg: #FFFFFF
-  --q-positive: #16A34A
+  --q-positive: #0F7A52
   --q-negative: #E5484D
   --wp-surface: #FFFFFF
   --wp-surface-2: #F4F6F2
@@ -1659,16 +1659,21 @@ body
     margin-right: 5px
 
 .wp-stats
-  display: grid
-  grid-template-columns: repeat(4, 1fr)
+  display: flex
+  flex-wrap: wrap
   gap: 10px
   margin-top: 22px
 .wp-stat
+  flex: 1 1 150px
+  min-width: 0
   background: var(--wp-surface-2)
   border: 1px solid var(--wp-line)
   border-radius: 12px
   padding: 12px 14px
 .wp-stat-n
+  display: flex
+  align-items: center
+  gap: 8px
   font-family: var(--wp-display)
   font-weight: 700
   font-size: 26px
@@ -1685,6 +1690,22 @@ body
   text-transform: uppercase
   color: var(--wp-muted)
   margin-top: 7px
+// The icon in front of each figure: in the stepper gold, a touch smaller than the number.
+.wp-stat-icon
+  font-size: 22px
+  color: var(--q-primary)
+  flex: none
+// The API cost: gold, so it stands out from the counts beside it.
+.wp-stat--cost
+  background: color-mix(in srgb, var(--q-primary) 12%, var(--wp-surface))
+  border: 1px solid var(--q-primary)
+  .wp-stat-n
+    display: flex
+    align-items: center
+    gap: 6px
+    color: var(--q-primary)
+  .wp-stat-l
+    color: var(--wp-text)
 
 // Score dial on a dark pitch panel at the right of the hero.
 .wp-dial-panel
@@ -1908,6 +1929,27 @@ body
   gap: 10px
   flex-wrap: wrap
   margin-bottom: 14px
+// One fact of a photo's grading evidence (results page): counts only, never a verdict.
+.wp-ev-fact
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  font-size: 12.5px
+  font-weight: 600
+  color: var(--wp-text)
+  .q-icon
+    font-size: 15px
+    color: var(--wp-lime)
+  &.is-bad, &.is-bad .q-icon
+    color: #C0392B
+  &.is-short .q-icon
+    color: var(--wp-muted)
+// A match's heading in the live candidate list while the analysis runs.
+.wp-live-game
+  display: flex
+  align-items: center
+  gap: 6px
+  margin-bottom: 6px
 .wp-ev-score
   font-family: var(--wp-display)
   font-weight: 700
@@ -2010,7 +2052,7 @@ body
   .wp-hero-report
     grid-template-columns: 1fr
   .wp-stats
-    grid-template-columns: repeat(2, 1fr)
+    gap: 8px
   .wp-pt-cards
     grid-template-columns: 1fr
   .wp-photo-grid
@@ -2069,9 +2111,15 @@ body
   margin-top: 20px
   padding: 12px 16px
   background: var(--wp-surface)
-  border: 1px solid var(--wp-line)
-  border-radius: 12px
-  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.04)
+  border: 0
+  border-radius: 0
+  // The background runs the full width of the screen (a wide shadow, clipped top and bottom, so it never adds a
+  // horizontal scrollbar); the content stays in the page's column.
+  box-shadow: 0 0 0 100vmax var(--wp-surface)
+  clip-path: inset(-1px -100vmax 0 -100vmax)
+  // The top border, also full width: border-image's outset stretches it to both screen edges without widening the page.
+  border-top: 1px solid #D3D8D5
+  border-image: linear-gradient(#D3D8D5, #D3D8D5) 1 / 1px 0 0 0 / 0 100vmax
 // Step 1's card: a strong rule down each side, with room inside it.
 .wp-ob-card--framed
   border-left: 4px solid var(--q-primary)
@@ -2086,6 +2134,14 @@ body
   margin-right: auto
   padding-left: clamp(16px, 3vw, 56px)
   padding-right: clamp(16px, 3vw, 56px)
+  // A column at least the screen's height, so the footer always sits on the bottom edge: pushed down on a short step,
+  // and pinned there (sticky) while a long one scrolls. No padding below it, so it never lifts off the edge.
+  display: flex
+  flex-direction: column
+  min-height: calc(100vh - var(--wp-head-h, 0px))
+  padding-bottom: 0
+  > .wp-ob-footer
+    margin-top: auto
 // The stepper stays pinned just under the app header while the step's content scrolls beneath it.
 .wp-ob-sticky
   position: sticky
@@ -2094,89 +2150,112 @@ body
   margin: 0 0 20px
   padding-top: 8px
   background: var(--wp-bg)
-// The grade drawer: a tab on the right edge of the setup wizard, opening into a small panel.
-.wp-gd
-  --gd-tone: var(--q-primary)
-  position: fixed
-  right: 0
-  top: calc(var(--wp-head-h, 96px) + 140px)
-  z-index: 7
-  display: flex
-  align-items: flex-start
-  &.is-pass
-    --gd-tone: #2E9D5B
-  &.is-fail
-    --gd-tone: #C0392B
-.wp-gd-tab
+// The setup footer (pinned to the bottom of the screen): a small grade panel above the back / next buttons.
+.wp-ob-footer
+  flex-direction: column
+  align-items: stretch
+.wp-ob-nav
   display: flex
   align-items: center
-  gap: 6px
-  writing-mode: vertical-rl
-  transform: rotate(180deg)
-  padding: 12px 7px
-  border: 1px solid var(--wp-line-strong)
-  border-left: 0
-  border-right: 4px solid var(--gd-tone)
-  border-radius: 0 8px 8px 0
-  background: var(--wp-surface)
-  color: var(--wp-text)
-  font: 600 13px/1 inherit
-  cursor: pointer
-  box-shadow: 0 2px 10px rgba(0,0,0,.08)
-  .q-icon, .q-spinner
-    transform: rotate(180deg)
-    color: var(--gd-tone)
-.wp-gd-body
-  width: 260px
-  padding: 12px 14px
-  background: var(--wp-surface)
-  border: 1px solid var(--wp-line-strong)
-  border-right: 0
-  border-top: 4px solid var(--gd-tone)
-  border-radius: 0 0 0 10px
-  box-shadow: 0 6px 20px rgba(0,0,0,.12)
-  font-size: 13px
-.wp-gd-medal
+  gap: 8px
+// The footer's minimise / maximise button. Minimised, it carries the grade, tinted pass green or fail red.
+.wp-gf-toggle
+  font-weight: 600
+  padding: 4px 12px
+  border: 1px solid var(--wp-line)
+  border-radius: 8px
+  margin-left: 8px
+  &.is-pass
+    color: #0F7A52
+    background: rgba(15, 122, 82, 0.08)
+    border-color: rgba(15, 122, 82, 0.35)
+  &.is-fail
+    color: #B3261E
+    background: rgba(179, 38, 30, 0.07)
+    border-color: rgba(179, 38, 30, 0.35)
+.wp-gf
+  --gf-tone: var(--q-primary)
+  display: flex
+  align-items: center
+  gap: 16px
+  padding: 14px 16px
+  border-radius: 10px
+  border: 1px solid color-mix(in srgb, var(--gf-tone) 25%, transparent)
+  background: linear-gradient(135deg, color-mix(in srgb, var(--gf-tone) 9%, #fff) 0%, #fff 70%)
+  &.is-pass
+    --gf-tone: #0F7A52
+  &.is-fail
+    --gf-tone: #B3261E
+.wp-gf-medal
   flex: none
-  width: 40px
-  height: 40px
+  width: 56px
+  height: 56px
   border-radius: 50%
-  border: 2.5px solid var(--gd-tone)
   display: flex
   align-items: center
   justify-content: center
+  color: #fff
   font-weight: 800
-  font-size: 16px
-.wp-gd-name
+  font-size: 22px
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--gf-tone) 70%, #fff) 0%, var(--gf-tone) 55%, color-mix(in srgb, var(--gf-tone) 75%, #000) 100%)
+  box-shadow: 0 0 0 3px #fff, 0 0 0 4px color-mix(in srgb, var(--gf-tone) 40%, transparent)
+  .q-spinner
+    color: #fff
+.wp-gf-main
+  min-width: 0
+  flex: 1
+.wp-gf-name
   font-weight: 700
-  font-size: 14px
+  font-size: 16px
   white-space: nowrap
   overflow: hidden
   text-overflow: ellipsis
-.wp-gd-pass
-  color: var(--gd-tone)
-  font-weight: 600
-  font-size: 12px
-.wp-gd-lines
-  margin-top: 8px
-  display: grid
-  gap: 3px
+.wp-gf-sentence
+  margin-left: 8px
+  font-weight: 400
+  font-size: 13px
   color: var(--wp-muted)
-  div
-    display: flex
-    align-items: center
-    gap: 5px
-  .is-warn
-    color: #B45309
-.wp-gd-summary
-  margin-top: 6px
+.wp-gf-chips
+  display: flex
+  flex-wrap: wrap
+  gap: 4px
+  margin-top: 4px
+.wp-gf-chip
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  padding: 1px 8px
+  border-radius: 999px
+  font-size: 11.5px
+  font-weight: 600
+  background: var(--wp-surface-2)
+  border: 1px solid var(--wp-line)
   color: var(--wp-text)
-  line-height: 1.4
-  max-height: 7.2em
-  overflow: auto
-@media (max-width: 600px)
-  .wp-gd-body
-    width: min(260px, calc(100vw - 48px))
+  .q-icon
+    font-size: 13px
+  &.is-pass
+    background: #E7F5EC
+    border-color: #BFE3CD
+    color: #1E7A44
+  &.is-fail
+    background: #FBEAEA
+    border-color: #F0C7C3
+    color: #A93226
+  &.is-warn
+    background: #FEF5E1
+    border-color: #F3DDA8
+    color: #8A5A00
+  &.is-gold
+    background: #FBF3E2
+    border-color: #EBD6A8
+    color: #8A6516
+.wp-gf-ladder
+  flex: 0 0 min(420px, 38%)
+@media (max-width: 900px)
+  .wp-gf
+    flex-wrap: wrap
+  .wp-gf-ladder
+    flex-basis: 100%
 // Result page: the examiner's overrides (whole photo, and each feature's answer).
 .wp-override
   border: 1px solid var(--wp-line-strong)

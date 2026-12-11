@@ -38,7 +38,9 @@ const router = createRouter({
     { path: '/shirts/new', component: () => import('./pages/ShirtOnboardingPage.vue'), meta: { title: 'New Shirt' } },
     { path: '/shirts/:id/setup/:step?', component: () => import('./pages/ShirtOnboardingPage.vue'), props: true, meta: { title: 'Shirt Setup' } },
     { path: '/shirts/:id/report', component: () => import('./pages/ShirtReportPage.vue'), props: true, meta: { title: 'Authentication Report' } },
-    { path: '/shirts/:id', component: () => import('./pages/ShirtPage.vue'), props: true, meta: { title: 'Shirt' } },
+    // Opening a shirt goes straight into its setup flow; the old shirt page stays reachable at /overview.
+    { path: '/shirts/:id', redirect: (to) => `/shirts/${to.params.id}/setup` },
+    { path: '/shirts/:id/overview', component: () => import('./pages/ShirtPage.vue'), props: true, meta: { title: 'Shirt' } },
     { path: '/libraries', component: () => import('./pages/LibrariesPage.vue'), meta: { title: 'Photo Libraries' } },
     { path: '/results', component: () => import('./pages/RunsPage.vue'), meta: { title: 'Results' } },
     { path: '/accuracy', component: () => import('./pages/AccuracyPage.vue'), meta: { title: 'Accuracy' } },

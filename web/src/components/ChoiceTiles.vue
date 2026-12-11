@@ -39,6 +39,9 @@ function pick(v) {
 <style scoped>
 .wp-tiles { display: grid; gap: 8px; grid-template-columns: repeat(var(--cols, 0), minmax(0, 1fr)); }
 .wp-tiles[style*="--cols: 0"] { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+/* Narrower screens: at most 2 tiles a row, then 1, so labels never squash. */
+@media (max-width: 1100px) { .wp-tiles:not([style*="--cols: 0"]) { grid-template-columns: repeat(min(var(--cols), 2), minmax(0, 1fr)); } }
+@media (max-width: 600px) { .wp-tiles:not([style*="--cols: 0"]) { grid-template-columns: minmax(0, 1fr); } }
 .wp-tile { --tone: var(--wp-lime, #0F7A52); position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 4px; padding: 12px 8px 10px; min-height: 78px; border-radius: 12px; border: 1.5px solid var(--wp-line, rgba(0,0,0,.08));
   background: var(--wp-surface, #fff); color: var(--wp-text, #121614); font: inherit; cursor: pointer; text-align: center;
@@ -48,7 +51,8 @@ function pick(v) {
 .wp-tile.is-compact { min-height: 0; flex-direction: row; justify-content: flex-start; padding: 9px 12px; gap: 8px; text-align: left; }
 .wp-tile-icon { font-size: 26px; color: var(--tone); transition: color .15s; }
 .wp-tile.is-compact .wp-tile-icon { font-size: 20px; }
-.wp-tile-label { font-weight: 600; font-size: 13px; line-height: 1.2; }
+.wp-tile-label { font-weight: 600; font-size: 13px; line-height: 1.25; }
+.wp-tile.is-compact .wp-tile-label { font-size: 13.5px; }
 .wp-tile-hint { font-size: 11px; color: var(--wp-muted, #5E6B64); line-height: 1.25; }
 .wp-tile-tick { position: absolute; top: 6px; right: 6px; font-size: 16px; color: #fff; }
 .wp-tile.is-compact .wp-tile-tick { position: static; margin-left: auto; }
@@ -58,5 +62,5 @@ function pick(v) {
 .wp-tile--fail { --tone: #B3261E; }
 .wp-tile--warn { --tone: #B7791F; }
 .wp-tile--neutral { --tone: #5E6B64; }
-.wp-tile--gold { --tone: #A9842F; }
+.wp-tile--gold { --tone: var(--q-primary, #A9842F); }
 </style>

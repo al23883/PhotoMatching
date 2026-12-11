@@ -33,6 +33,8 @@ public sealed record GradingAnswers
 
     /// <summary>The documents supplied. None means "not documented", whatever the customer says.</summary>
     public List<ProvenanceDocument> ProvenanceDocuments { get; init; } = [];
+    /// <summary>The inspector confirmed no documents were supplied (so the provenance question is answered, not skipped). Cleared when any document is ticked.</summary>
+    public bool NoProvenanceDocuments { get; init; }
     /// <summary>The documents link the shirt to a specific game (needed for grade 6, Match issued).</summary>
     public bool ProvenanceLinksGame { get; init; }
     /// <summary>The game the documents link it to, as "Home v Away".</summary>
@@ -55,6 +57,8 @@ public sealed record GradingAnswers
 
     /// <summary>The game the customer says the shirt was worn in, if any, as the photo library labels it.</summary>
     public string? DeclaredGame { get; init; }
+    /// <summary>The date of that game, as yyyy-MM-dd (from the calendar on the questionnaire).</summary>
+    public string? DeclaredGameDate { get; init; }
 
     /// <summary>Full authentication (graded report) or the quick opinion (written opinion only: no grade, no COA, no paid photos).</summary>
     public ReportService Service { get; init; } = ReportService.Full;

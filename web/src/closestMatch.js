@@ -1,0 +1,130 @@
+// Closest match: ranks the games a shirt was checked against by how many of its attributes the AI found matching,
+// and builds the checklist behind it. This is a working ranking while the photo matching is developed, not the
+// grading rules: it never says "photo-matched", it only puts the games in order, closest first.
+import { UNKNOWN_GAME } from './reportDoc.js'
+
+// The attributes checked, in checklist order (the grading spec's comparison areas). Kit design and details outside
+// the list are the same on every shirt of the kit, so they say nothing about which shirt this is.
+export const CHECKLIST = [
+  { area: 'CrestPlacement', label: 'Crest placement' },
+  { area: 'FrontSponsorPlacement', label: 'Front sponsor' },
+  { area: 'BackSponsorPlacement', label: 'Back sponsor' },
+  { area: 'SleeveSponsorAndPatchPlacement', label: 'Sleeve patches' },
+  { area: 'NameAndNumberPrint', label: 'Name & number' },
+  { area: 'FabricPattern', label: 'Fabric pattern' },
+  { area: 'RipsPullsAndHoles', label: 'Rips & pulls' },
+  { area: 'DamagedOrPeelingPrint', label: 'Peeling prints' },
+  { area: 'MudAndStains', label: 'Mud & stains' },
+]
+
+const AI_CONF = { VeryLow: 1, Low: 2, Medium: 3, High: 4, VeryHigh: 5 }
+
+// A photo the scorer set aside because it isn't this shirt at all (another player, or a different sleeve length).
+// EvidenceScorer words these with a fixed "Not used:" line; their disagreements say nothing about this shirt.
+const notThisShirt = (c) => (c.scoringExplanation || '').includes('Not used:')
+
+/**
+ * One photo's grading evidence, counted the way the grading spec counts it (section 4), from the AI's clear
+ * readings. Evidence only: nothing here confirms the photo. A photo meets the photo rule when the caption gives the
+ * game and date, at least 2 different unique features match (at least one not mud), and no permanent unique feature
+ * clearly doesn't match.
+ */
+export function photoEvidence(c) {
+  const unique = (f) => !f.rejected && CHECKLIST.some((x) => x.area === f.area)
+  const matched = new Map()
+  const contradicted = new Map()
+  for (const f of c.findings || []) {
+    if (!unique(f)) continue
+    if (f.answer === 'Match') matched.set(f.shirtFeatureId, f)
+    else if (f.answer === 'NoMatch' && f.area !== 'MudAndStains') contradicted.set(f.shirtFeatureId, f)
+  }
+  const nonMud = [...matched.values()].filter((f) => f.area !== 'MudAndStains').length
+  const captionConfirmed = !!(c.image?.eventName && c.image?.eventDate)
+  return {
+    uniqueMatched: matched.size,
+    nonMud,
+    mud: matched.size - nonMud,
+    contradictions: contradicted.size,
+    captionConfirmed,
+    meetsPhotoRule: captionConfirmed && matched.size >= 2 && nonMud >= 1 && contradicted.size === 0,
+  }
+}
+
+/**
+ * The games, closest match first. For each game, every attribute on the checklist reads:
+ *   match     - matched in at least one photo and contradicted in none,
+ *   mixed     - matched in some photos, contradicted in others,
+ *   nomatch   - contradicted, never matched,
+ *   unseen    - never clearly seen (only "can't see" answers),
+ *   none      - the shirt has no recorded detail in this area.
+ * Only clear answers count (the AI's Medium or High certainty, or the examiner's own answer); photos the examiner
+ * rejected are left out. Ranking: attributes matching, then different details matching, then fewest attributes
+ * contradicted, then photos with a match, then the AI's own confidence.
+ */
+export function rankGames(comparisons) {
+  const groups = new Map()
+  for (const c of comparisons || []) {
+    if (c.review === 'Rejected' || notThisShirt(c)) continue
+    const g = c.image?.event || UNKNOWN_GAME
+    if (!groups.has(g)) groups.set(g, [])
+    groups.get(g).push(c)
+  }
+
+  // Which areas the shirt has details in at all (so "none" can be told apart from "couldn't see").
+  const shirtAreas = new Set()
+  for (const c of comparisons || []) for (const f of c.findings || []) if (f.area) shirtAreas.add(f.area)
+
+  const games = [...groups].map(([game, photos]) => {
+    const areas = Object.fromEntries(CHECKLIST.map((x) => [x.area, { matchIn: 0, noMatchIn: 0, seen: false }]))
+    const details = new Map() // feature id -> { description, area, photos, observation }
+    let photosWithMatch = 0
+    for (const c of photos) {
+      const matchedHere = new Set(), noMatchHere = new Set()
+      for (const f of c.findings || []) {
+        const a = areas[f.area]
+        if (!a || f.rejected) continue
+        if (f.answer === 'Match') {
+          matchedHere.add(f.area)
+          const d = details.get(f.shirtFeatureId) || { id: f.shirtFeatureId, area: f.area, description: f.featureDescription, observation: f.observation, photos: 0, best: f.certainty }
+          d.photos++
+          if (f.certainty === 'High') { d.best = 'High'; d.observation = f.observation }
+          details.set(f.shirtFeatureId, d)
+        } else if (f.answer === 'NoMatch') noMatchHere.add(f.area)
+      }
+      for (const a of matchedHere) areas[a].matchIn++
+      for (const a of noMatchHere) areas[a].noMatchIn++
+      if (matchedHere.size) photosWithMatch++
+    }
+
+    const checklist = CHECKLIST.map((x) => {
+      const a = areas[x.area]
+      const status = a.matchIn && a.noMatchIn ? 'mixed' : a.matchIn ? 'match' : a.noMatchIn ? 'nomatch'
+        : shirtAreas.has(x.area) ? 'unseen' : 'none'
+      return { ...x, status, matchIn: a.matchIn, noMatchIn: a.noMatchIn }
+    })
+    const confs = photos.map((c) => AI_CONF[c.modelConfidence]).filter(Boolean)
+    const first = photos[0]?.image
+    return {
+      game,
+      date: first?.eventDate || null,
+      photos,
+      photosChecked: photos.length,
+      photosWithMatch,
+      checklist,
+      attributesMatched: checklist.filter((x) => x.status === 'match').length,
+      attributesMixed: checklist.filter((x) => x.status === 'mixed').length,
+      attributesContradicted: checklist.filter((x) => x.status === 'nomatch').length,
+      attributesChecked: checklist.filter((x) => x.status !== 'none').length,
+      details: [...details.values()].sort((a, b) => b.photos - a.photos || CHECKLIST.findIndex((x) => x.area === a.area) - CHECKLIST.findIndex((x) => x.area === b.area)),
+      aiConfidence: confs.length ? confs.reduce((s, v) => s + v, 0) / confs.length : 0,
+    }
+  })
+
+  return games.sort((a, b) =>
+    b.attributesMatched - a.attributesMatched
+    || b.details.length - a.details.length
+    || a.attributesContradicted - b.attributesContradicted
+    || b.photosWithMatch - a.photosWithMatch
+    || b.aiConfidence - a.aiConfidence
+    || a.game.localeCompare(b.game))
+}

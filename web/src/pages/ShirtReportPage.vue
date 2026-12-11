@@ -3,22 +3,33 @@
     A shirt's authentication report (grading spec section 5). The draft is always rebuilt from the current grading
     answers and photos; signing off freezes it as the issued report, under a reference that never changes.
   -->
-  <div class="page" v-if="r">
-    <Breadcrumbs :items="[{ label: 'Shirts', to: '/' }, { label: r.shirtTitle, to: `/shirts/${id}` }, { label: 'Authentication Report' }]" />
-    <PageHeader :back="`/shirts/${id}`" eyebrow="Authentication report" icon="verified" :title="r.shirtTitle"
-      :tab-title="`Report · ${r.shirtTitle}`"
-      subtitle="Fixed layout and wording, filled only from the grade and its evidence. A named person signs it off before it is issued.">
-      <q-btn-toggle v-if="r.issued" v-model="show" class="q-mr-sm" unelevated toggle-color="primary"
+  <div :class="embedded ? 'wp-rep-embedded' : 'page'" v-if="r">
+    <template v-if="!embedded">
+      <Breadcrumbs :items="[{ label: 'Shirts', to: '/' }, { label: r.shirtTitle, to: `/shirts/${id}` }, { label: 'Authentication Report' }]" />
+      <PageHeader :back="`/shirts/${id}`" eyebrow="Authentication report" icon="verified" :title="r.shirtTitle"
+        :tab-title="`Report · ${r.shirtTitle}`"
+        subtitle="Fixed layout and wording, filled only from the grade and its evidence. A named person signs it off before it is issued.">
+        <q-btn-toggle v-if="r.issued" v-model="show" class="q-mr-sm" unelevated toggle-color="primary"
+          :options="[{ label: 'Issued', value: 'issued' }, { label: 'Current draft', value: 'draft' }]" />
+        <q-btn flat color="grey-8" icon="picture_as_pdf" label="Download PDF" class="q-mr-sm" :loading="busy" @click="download" />
+        <q-btn color="primary" unelevated icon="approval" :label="r.issued ? 'Re-issue' : 'Sign Off & Issue'"
+          :disable="r.blockers.length > 0" @click="openIssue" />
+      </PageHeader>
+    </template>
+    <!-- Inside the setup flow: the same actions in a bar above the report -->
+    <div v-else class="wp-rep-bar">
+      <q-btn-toggle v-if="r.issued" v-model="show" unelevated toggle-color="primary"
         :options="[{ label: 'Issued', value: 'issued' }, { label: 'Current draft', value: 'draft' }]" />
-      <q-btn flat color="grey-8" icon="picture_as_pdf" label="Download PDF" class="q-mr-sm" :loading="busy" @click="download" />
+      <q-space />
+      <q-btn flat color="grey-8" icon="picture_as_pdf" label="Download PDF" :loading="busy" @click="download" />
       <q-btn color="primary" unelevated icon="approval" :label="r.issued ? 'Re-issue' : 'Sign Off & Issue'"
         :disable="r.blockers.length > 0" @click="openIssue" />
-    </PageHeader>
+    </div>
 
     <q-banner v-if="r.blockers.length" rounded class="q-mb-md bg-orange-1 text-orange-10">
       <template #avatar><q-icon name="rule" /></template>
       <div v-for="(b, n) in r.blockers" :key="n">{{ b }}</div>
-      <template #action><q-btn flat color="primary" label="Open Grading" :to="`/shirts/${id}`" /></template>
+      <template v-if="!embedded" #action><q-btn flat color="primary" label="Open Grading" :to="`/shirts/${id}`" /></template>
     </q-banner>
     <q-banner v-if="r.reviewReasons.length" rounded class="q-mb-md bg-amber-1 text-amber-10">
       <template #avatar><q-icon name="flag" /></template>
@@ -46,10 +57,31 @@
       </q-list>
     </q-expansion-item>
 
-    <AuthenticationReport ref="doc" :report="shown" :shirt-title="r.shirtTitle" :company-name="r.companyName"
-      :logo-url="r.companyHasLogo ? `/api/companies/${r.companyId}/logo` : ''"
-      :signature-url="show === 'issued' && r.hasSignature ? `/api/shirts/${id}/report/signature?v=${r.issue}` : ''"
-      :signer-name="show === 'issued' ? r.signerName : ''" :signer-role="show === 'issued' ? r.signerRole : ''" />
+    <!-- The report itself: on its own page it's shown in full; inside the setup flow only when previewed (or while the
+         PDF is made, out of sight under the overlay) -->
+    <AuthenticationReport v-if="!embedded" ref="doc" v-bind="docProps" />
+    <template v-else>
+      <div class="wp-rep-card">
+        <div class="wp-rep-medal" :class="shown.passed === false ? 'is-fail' : ''">{{ shown.grade ?? '–' }}</div>
+        <div class="col" style="min-width: 0">
+          <div class="wp-rep-name">{{ shown.headline || shown.gradeName || 'Not graded yet' }}</div>
+          <div class="wp-rep-meta">{{ r.issued && show === 'issued' ? `Issued ${r.reference}` : 'Draft, not issued yet' }} · {{ shown.imagesAnalysed }} photos analysed</div>
+        </div>
+        <q-btn outline color="primary" no-caps icon="visibility" label="Preview Report" @click="previewOpen = true" />
+      </div>
+      <q-dialog v-model="previewOpen" maximized transition-show="slide-up" transition-hide="slide-down">
+        <q-card class="wp-rep-preview">
+          <q-bar class="wp-rep-preview-bar">
+            <q-icon name="verified" /><div class="q-ml-sm">Authentication report{{ r.issued && show === 'issued' ? ` · ${r.reference}` : ' · draft' }}</div>
+            <q-space />
+            <q-btn flat dense no-caps icon="picture_as_pdf" label="Download PDF" :loading="busy" @click="download" />
+            <q-btn flat dense round icon="close" v-close-popup />
+          </q-bar>
+          <q-card-section class="wp-rep-preview-body"><AuthenticationReport ref="doc" v-bind="docProps" /></q-card-section>
+        </q-card>
+      </q-dialog>
+      <div v-if="staging" class="wp-pdf-stage" aria-hidden="true"><AuthenticationReport ref="doc" v-bind="docProps" /></div>
+    </template>
 
     <q-dialog v-model="issueDialog">
       <q-card style="width: 520px; max-width: 92vw">
@@ -78,7 +110,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api, fmtDate } from '../lib.js'
 import Breadcrumbs from '../components/Breadcrumbs.vue'
@@ -86,7 +118,9 @@ import PageHeader from '../components/PageHeader.vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
 import AuthenticationReport from '../components/AuthenticationReport.vue'
 
-const props = defineProps({ id: { type: [String, Number], required: true } })
+// embedded: inside the setup flow (no breadcrumbs or page header; the actions sit in a bar). Emits loaded with the report.
+const props = defineProps({ id: { type: [String, Number], required: true }, embedded: Boolean })
+const emit = defineEmits(["loaded"])
 const $q = useQuasar()
 const r = ref(null)
 const show = ref('draft')
@@ -98,6 +132,12 @@ const signatures = ref([])
 const form = ref({ signatureId: null, reviewConfirmed: false, reviewNote: '' })
 
 const shown = computed(() => (show.value === 'issued' && r.value.issued) || r.value.draft)
+const docProps = computed(() => ({ report: shown.value, shirtTitle: r.value.shirtTitle, companyName: r.value.companyName,
+  logoUrl: r.value.companyHasLogo ? `/api/companies/${r.value.companyId}/logo` : '',
+  signatureUrl: show.value === 'issued' && r.value.hasSignature ? `/api/shirts/${props.id}/report/signature?v=${r.value.issue}` : '',
+  signerName: show.value === 'issued' ? r.value.signerName : '', signerRole: show.value === 'issued' ? r.value.signerRole : '' }))
+const previewOpen = ref(false)
+const staging = ref(false) // inside the setup flow, the report is rendered out of sight while its PDF is made
 const sigOptions = computed(() => signatures.value.map((s) => ({
   value: s.id, label: `${s.label}${s.signerName ? ` · ${s.signerName}` : ''}${s.signerRole ? `, ${s.signerRole}` : ''}`,
 })))
@@ -107,6 +147,7 @@ const canIssue = computed(() => form.value.signatureId != null
 async function load() {
   r.value = await api.get(`/api/shirts/${props.id}/report`)
   show.value = r.value.issued ? 'issued' : 'draft'
+  emit('loaded', r.value)
 }
 
 async function openIssue() {
@@ -120,6 +161,7 @@ async function issue() {
   try {
     r.value = await api.post(`/api/shirts/${props.id}/report/issue`, { ...form.value, baseUrl: window.location.origin })
     show.value = 'issued'
+    emit('loaded', r.value)
     issueDialog.value = false
     $q.notify({ type: 'positive', icon: 'verified', message: `Issued as ${r.value.reference}.` })
   } catch (e) {
@@ -131,6 +173,7 @@ async function download() {
   busy.value = true
   try {
     const { imagesReady, pagesPdf, fileName } = await import('../pdf.js')
+    if (props.embedded && !previewOpen.value) { staging.value = true; await nextTick() }
     const pages = doc.value.pages()
     for (const p of pages) await imagesReady(p)
     const ref = shown.value.summary.find((f) => f.label === 'Report reference')?.value
@@ -138,13 +181,24 @@ async function download() {
     pdf.save(`${fileName(r.value.shirtTitle)} - Authentication Report${show.value === 'issued' && ref ? ` ${ref}` : ' (draft)'}.pdf`)
   } catch (e) {
     $q.notify({ type: 'negative', message: `Couldn't make the PDF: ${e.message}` })
-  } finally { busy.value = false }
+  } finally { busy.value = false; staging.value = false }
 }
 
 onMounted(load)
 </script>
 
 <style scoped>
+.wp-rep-card { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border: 1px solid var(--wp-line); border-radius: 12px; background: var(--wp-surface); }
+.wp-rep-medal { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--q-primary); color: #fff;
+  font-family: var(--wp-display, inherit); font-weight: 800; font-size: 22px; }
+.wp-rep-medal.is-fail { background: #B3261E; }
+.wp-rep-name { font-size: 16px; font-weight: 700; }
+.wp-rep-meta { font-size: 12.5px; color: var(--wp-muted); }
+.wp-rep-preview { background: #E9E6DD; }
+.wp-rep-preview-bar { height: 48px; background: var(--wp-surface); border-bottom: 1px solid var(--wp-line); font-weight: 600; }
+.wp-rep-preview-body { height: calc(100% - 48px); overflow: auto; padding: 24px; }
+.wp-pdf-stage { position: absolute; left: 0; top: 0; width: 900px; pointer-events: none; z-index: 0; }
+.wp-rep-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .wp-pdf-overlay { position: fixed; inset: 0; z-index: 7000; background: var(--wp-bg, #F3EFE2); display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 14px; font-weight: 600; color: var(--q-primary); }
 </style>

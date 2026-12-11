@@ -6,13 +6,13 @@
           <span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon :name="part === 'questions' ? 'quiz' : 'workspace_premium'" /></span>{{ part === 'questions' ? 'Questionnaire' : 'Grading' }}
         </div>
         <div class="text-caption text-grey-6">
-          {{ part === 'questions' ? 'The physical inspection: what was bought, the pre-checks, condition, provenance and signature. Answers save as you go.'
+          {{ part === 'questions' ? 'The physical inspection: what was bought, the claim, condition, authenticity, provenance and signature. Answers save as you go.'
             : part === 'grading' ? 'The photo match from the results, and the grade it gives with the questionnaire answers.'
             : 'Answered by the person inspecting the shirt. The grade comes only from these answers and the photo-match rules.' }}
         </div>
       </div>
       <q-space />
-      <q-btn v-if="part === 'all'" flat color="primary" icon="verified" label="Authentication Report" class="q-mr-sm" :to="`/shirts/${shirtId}/report`" />
+      <q-btn v-if="part === 'all' && REPORT_ENABLED" flat color="primary" icon="verified" label="Authentication Report" class="q-mr-sm" :to="`/shirts/${shirtId}/report`" />
       <!-- Answers save themselves as you go; each save brings back the recalculated grade -->
       <div v-if="data" class="gp-autosave">
         <template v-if="saveError"><q-icon name="error" color="negative" />Not saved, retrying…</template>
@@ -31,16 +31,13 @@
         <ChoiceTiles v-model="form.answers.service" compact :cols="2" :options="SERVICES" />
       </q-card-section>
 
-      <!-- Questionnaire: how far through the questions -->
+      <!-- The Questionnaire step: one flow, top to bottom, with its own section list and progress -->
       <q-card-section v-if="part === 'questions'" class="q-pt-none">
-        <div class="gp-progress">
-          <div class="gp-progress-text"><span>{{ answered }} of {{ required }} answered</span></div>
-          <div class="gp-progress-bar"><div :style="{ width: `${Math.round((answered / required) * 100)}%` }" /></div>
-        </div>
+        <Questionnaire :form="form" :run-options="runOptions" :game-options="gameOptions" />
       </q-card-section>
 
-      <!-- The result -->
-      <q-card-section v-if="part !== 'questions'" class="q-pt-none">
+      <!-- The result (the shirt page only: on the setup's Grading step the grade sits in the footer) -->
+      <q-card-section v-if="part === 'all'" class="q-pt-none">
         <div class="gp-hero" :class="heroClass">
           <div class="gp-hero-row">
             <div class="gp-medal" :class="heroClass">
@@ -99,7 +96,7 @@
       </q-card-section>
 
       <!-- Quick opinion -->
-      <q-card-section v-if="isQuick && part !== 'grading'" class="row q-col-gutter-md">
+      <q-card-section v-if="isQuick && part === 'all'" class="row q-col-gutter-md">
         <div class="col-12 col-md-6">
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="rate_review" /><div><div class="gp-sect-title">Quick opinion</div>
@@ -108,7 +105,7 @@
             <ChoiceTiles v-model="form.answers.quickOpinion" clearable :cols="2" :options="QUICK" />
             <TextList v-if="form.answers.quickOpinion === 'ConcernsFound'" class="q-mt-md" v-model="form.answers.quickOpinionConcerns"
                       label="Concerns found" hint="One per line. Each becomes a line of the written opinion." />
-            <q-input class="q-mt-md" dense outlined v-model="form.answers.size" label="Size on label" maxlength="20" style="max-width: 200px" />
+            <q-select class="q-mt-md" dense outlined v-model="form.answers.size" :options="sizeOptions(form.answers.size)" clearable label="Size on label" style="max-width: 200px" />
           </div>
         </div>
         <div class="col-12 col-md-6">
@@ -121,9 +118,18 @@
       </q-card-section>
 
       <!-- Full authentication -->
-      <q-card-section v-if="!isQuick" class="row q-col-gutter-md">
-        <!-- Photo match -->
-        <div v-if="part !== 'questions'" :class="part === 'grading' ? 'col-12' : 'col-12 col-md-6'">
+      <q-card-section v-if="!isQuick && part !== 'questions'" class="row q-col-gutter-md">
+        <!-- Confirm the photo match: only photos confirmed here count towards the grade -->
+        <div v-if="part !== 'questions' && data.gradedRunId" class="col-12">
+          <div class="gp-sect">
+            <div class="gp-sect-head"><q-icon name="fact_check" /><div><div class="gp-sect-title">Confirm the photo match</div>
+              <div class="gp-sect-sub">Nothing is a match until you confirm it. Confirm the photos that show this shirt; the grade updates as you go.</div></div></div>
+            <PhotoConfirm :run-id="data.gradedRunId" :washed="form.answers.washed" />
+          </div>
+        </div>
+
+        <!-- Photo match (the Questionnaire step and the shirt page): which results are graded, the declared game, the pattern -->
+        <div v-if="part === 'all'" class="col-12 col-md-6">
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="photo_camera" /><div><div class="gp-sect-title">Photo match</div>
               <div class="gp-sect-sub">3 photos, 4 unique features (2 not mud) and nothing contradicting.</div></div></div>
@@ -132,7 +138,7 @@
             <q-select dense outlined class="q-mt-sm" v-model="form.answers.declaredGame" :options="gameOptions" emit-value map-options clearable
                       label="Game the customer declared (optional)" />
             <div class="row q-col-gutter-sm q-mt-none">
-              <q-input class="col-4" dense outlined v-model="form.answers.size" label="Size on label" maxlength="20" />
+              <q-select class="col-4" dense outlined v-model="form.answers.size" :options="sizeOptions(form.answers.size)" clearable label="Size on label" />
               <q-input class="col-8" dense outlined v-model="form.answers.competition" label="Competition (e.g. Premier League)" maxlength="100" />
             </div>
             <q-toggle class="q-mt-sm" v-model="form.patternVaries" label="The kit's pattern falls differently on every shirt">
@@ -146,7 +152,7 @@
         </div>
 
         <!-- Pre-checks -->
-        <div v-if="part !== 'grading'" class="col-12 col-md-6">
+        <div v-if="part === 'all'" class="col-12 col-md-6">
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="fact_check" /><div class="col"><div class="gp-sect-title">Pre-checks</div>
               <div class="gp-sect-sub">Any No goes to human review.</div></div>
@@ -165,7 +171,7 @@
         </div>
 
         <!-- Condition -->
-        <div v-if="part !== 'grading'" class="col-12 col-md-6">
+        <div v-if="part === 'all'" class="col-12 col-md-6">
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="checkroom" /><div><div class="gp-sect-title">Condition</div>
               <div class="gp-sect-sub">From the physical inspection, never from the AI.</div></div></div>
@@ -191,7 +197,7 @@
         </div>
 
         <!-- Provenance -->
-        <div v-if="part !== 'grading'" class="col-12 col-md-6">
+        <div v-if="part === 'all'" class="col-12 col-md-6">
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="history_edu" /><div><div class="gp-sect-title">Provenance</div>
               <div class="gp-sect-sub">A customer's word is not provenance. Tick every document supplied.</div></div></div>
@@ -208,7 +214,7 @@
         </div>
 
         <!-- Signature -->
-        <div v-if="part !== 'grading'" class="col-12">
+        <div v-if="part === 'all'" class="col-12">
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="draw" /><div><div class="gp-sect-title">Signature</div>
               <div class="gp-sect-sub">Its own result, shown beside the grade. It never raises or lowers the grade.</div></div></div>
@@ -233,52 +239,17 @@ import TextList from './TextList.vue'
 import { gradingProgress } from '../gradingProgress.js'
 import ChoiceTiles from './ChoiceTiles.vue'
 import GradeLadder from './GradeLadder.vue'
+import { YNC, PRE_CHECKS, SERVICES, QUICK, WASHED, WEAR, DOCUMENTS, sizeOptions } from '../gradingOptions.js'
+import Questionnaire from './Questionnaire.vue'
 import GameMeter from './GameMeter.vue'
+import PhotoConfirm from './PhotoConfirm.vue'
+import { REPORT_ENABLED } from '../features.js'
 import SignatureAnswers, { signatureLabelOf } from './SignatureAnswers.vue'
 
 // part: 'all' (the shirt page), 'questions' (the setup's Questionnaire step) or 'grading' (its Grading step).
 const props = defineProps({ shirtId: { type: Number, required: true }, part: { type: String, default: 'all' } })
 const $q = useQuasar()
 
-// Yes / No / Can't tell: a green tick, a red cross and a grey question mark; the chosen answer fills in its colour.
-const YNC = [
-  { label: 'Yes', value: 'Yes', icon: 'check', textColor: 'positive', toggleColor: 'positive', toggleTextColor: 'white' },
-  { label: 'No', value: 'No', icon: 'close', textColor: 'negative', toggleColor: 'negative', toggleTextColor: 'white' },
-  { label: 'Can’t tell', value: 'CantTell', icon: 'help_outline', textColor: 'grey-7', toggleColor: 'grey-7', toggleTextColor: 'white' },
-]
-const PRE_CHECKS = [
-  { value: 'ClubOrCountry', label: 'Matches the declared club or country', icon: 'shield' },
-  { value: 'SeasonAndKit', label: 'Matches the declared season and kit', icon: 'calendar_month' },
-  { value: 'ManufacturerAndDesign', label: 'Manufacturer and design correct for the season', icon: 'design_services' },
-  { value: 'SleeveLength', label: 'Sleeve length matches the declared game photos', icon: 'straighten' },
-  { value: 'NameAndNumber', label: 'Name and number match the declared player', icon: 'pin' },
-  { value: 'CompetitionPatches', label: 'Competition patches correct for competition and date', icon: 'military_tech' },
-  { value: 'OneOffPrints', label: 'One-off prints correct for the date', icon: 'auto_awesome' },
-]
-const SERVICES = [
-  { value: 'Full', label: 'Full authentication', icon: 'workspace_premium', hint: 'Photo match, grade and certificate' },
-  { value: 'QuickOpinion', label: 'Quick opinion', icon: 'bolt', tone: 'gold', hint: 'Written opinion only' },
-]
-const QUICK = [
-  { value: 'ConsistentWithPlayerSpec', label: 'Consistent with player spec', icon: 'thumb_up', tone: 'pass' },
-  { value: 'ConcernsFound', label: 'Concerns found', icon: 'report_problem', tone: 'fail' },
-]
-const WASHED = [
-  { value: false, label: 'Unwashed', icon: 'water_drop', tone: 'pass', hint: 'Match marks can count (10★ possible)' },
-  { value: true, label: 'Washed', icon: 'local_laundry_service', tone: 'neutral', hint: 'Highest possible grade is 10' },
-]
-const WEAR = [
-  { value: 'None', label: 'None', icon: 'do_not_disturb_on', tone: 'neutral' },
-  { value: 'SignsOfWear', label: 'Signs of wear', icon: 'texture', tone: 'gold' },
-  { value: 'ClearMatchWear', label: 'Clear match wear', icon: 'sports_soccer', tone: 'pass' },
-]
-const DOCUMENTS = [
-  { value: 'Letter', label: 'Letter', icon: 'mail' },
-  { value: 'SignedStatement', label: 'Signed statement', icon: 'gesture' },
-  { value: 'ClubOrKitStaffRecord', label: 'Club or kit-staff record', icon: 'badge' },
-  { value: 'AuctionRecordWithHistory', label: 'Auction record with history', icon: 'gavel' },
-  { value: 'PhotoOfPlayerWithShirt', label: 'Photo of the player with the shirt', icon: 'add_a_photo' },
-]
 
 const data = ref(null)
 const form = ref(null)
@@ -298,7 +269,7 @@ const runOptions = computed(() => [
   { label: 'Latest completed results', value: null },
   ...data.value.runs.map((r) => ({ label: `Results #${r.id} · ${r.libraryName} · ${fmtDate(r.createdUtc)}`, value: r.id })),
 ])
-const gameOptions = computed(() => data.value.games.map((g) => ({ label: g.game, value: g.game })))
+const gameOptions = computed(() => data.value.games.map((g) => ({ label: g.game, value: g.game, date: g.eventDate || null })))
 
 // The hero's colour: green passed, red not passed, gold for a quick opinion or 10★, grey until graded.
 const heroClass = computed(() => {
@@ -323,8 +294,12 @@ watch([dirty, saving, () => data.value?.result, () => form.value && answered.val
   emit('status', { loaded: !!r, dirty: !!dirty.value || saving.value, grade: r?.grade ?? null, gradeName: r?.gradeName ?? null, missing: r?.missing?.length ?? 0,
     passed: r?.passed ?? null, photoMatch: r?.photoMatch ?? '', summary: r?.summary ?? '',
     lastGrade: r?.lastGrade ?? null, lastGradeName: r?.lastGradeName ?? null, resultsPending: !!r?.resultsPending,
-    answered: form.value ? answered.value : 0, required: form.value ? required.value : 0 })
-}, { immediate: true })
+    answered: form.value ? answered.value : 0, required: form.value ? required.value : 0,
+    // For the setup footer's grade panel.
+    caps: r?.caps ?? [], steps: r?.steps ?? [], needsReview: !!r?.needsReview, reviewReasons: r?.reviewReasons ?? [],
+    washed: form.value?.answers.washed ?? null, documented: !!form.value?.answers.provenanceDocuments.length,
+    quick: isQuick.value, signature: signatureLabel.value })
+}, { immediate: true, deep: true })
 
 function fill(d) {
   data.value = d
@@ -336,6 +311,7 @@ function fill(d) {
       preChecks: { ...(a.preChecks || {}) },
       washed: a.washed ?? null,
       provenanceDocuments: [...(a.provenanceDocuments || [])],
+      noProvenanceDocuments: !!a.noProvenanceDocuments,
       provenanceLinksGame: !!a.provenanceLinksGame,
       provenanceGame: a.provenanceGame ?? '',
       provenanceFitsEvidence: a.provenanceFitsEvidence ?? null,
@@ -346,6 +322,7 @@ function fill(d) {
       genuine: a.genuine ?? null,
       inconsistencies: [...(a.inconsistencies || [])],
       declaredGame: a.declaredGame ?? null,
+      declaredGameDate: a.declaredGameDate ?? null,
       signed: !!a.signed,
       service: a.service || 'Full',
       signatureAddOn: !!a.signatureAddOn,

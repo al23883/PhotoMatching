@@ -33,7 +33,7 @@ const props = defineProps({
   // Circles can be dragged to a new spot; each drop emits "move" with the circle's key and its new centre [x, y]
   // in thousandths of the photo.
   movable: { type: Boolean, default: false },
-  // The colour of matching ("match") circles and boxes, e.g. "#16A34A". Empty keeps the default green.
+  // The colour of matching ("match") circles and boxes, e.g. "#0F7A52". Empty keeps the default green.
   ringColor: { type: String, default: '' },
 })
 const emit = defineEmits(['select', 'load', 'move'])
@@ -164,10 +164,10 @@ function tagPlace(b) {
   &:hover
     border-width: 3px
 .wp-box--match
-  border-color: #16A34A
-  background: rgba(22, 163, 74, 0.08)
+  border-color: #0F7A52
+  background: rgba(15, 122, 82, 0.08)
   .wp-box-tag
-    background: #16A34A
+    background: #0F7A52
 .wp-box--mismatch
   border-color: #E5484D
   background: rgba(229, 72, 77, 0.08)

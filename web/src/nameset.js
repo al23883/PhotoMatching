@@ -1,0 +1,41 @@
+// Works out the name printed on the back of a shirt (the nameset) from a player's full name.
+//   John Smith               -> Smith
+//   Trent Alexander-Arnold   -> Alexander-Arnold   (hyphenated double-barrelled names stay whole)
+//   Virgil van Dijk          -> van Dijk           (surname particles stay with the surname)
+//   Kevin De Bruyne          -> De Bruyne
+//   Emile Smith Rowe         -> Rowe, with "Smith Rowe" offered too (a spaced double-barrel can't be told apart
+//                               from a middle name, so both are suggested)
+//   Neymar Jr                -> Neymar Jr          (suffixes stay with the name before them)
+//   Richarlison              -> Richarlison        (one name is the nameset)
+
+// Words that belong to the surname that follows them (van Dijk, De Bruyne, dos Santos, Mac Allister, ...).
+const PARTICLES = new Set(['van', 'von', 'der', 'den', 'de', 'del', 'della', 'dei', 'di', 'da', 'das', 'do', 'dos', 'du',
+  'des', 'le', 'la', 'les', 'lo', 'ten', 'ter', 'te', 'het', 'al', 'el', 'bin', 'ben', 'ibn', 'abu', 'st', 'st.', 'saint',
+  'mac', 'mc', "o'", 'y', 'e', 'af', 'av', 'zu', 'vom', 'op'])
+// Words that follow a name rather than start one.
+const SUFFIXES = new Set(['jr', 'jr.', 'junior', 'júnior', 'jnr', 'sr', 'sr.', 'snr', 'senior', 'ii', 'iii', 'iv', 'neto', 'filho'])
+
+const words = (name) => String(name || '').trim().split(/\s+/).filter(Boolean)
+
+/** Nameset suggestions for a full name, best first (empty for a blank name). */
+export function namesetSuggestions(fullName) {
+  const w = words(fullName)
+  if (!w.length) return []
+  if (w.length === 1) return [w[0]]
+
+  // A suffix at the end goes with the word before it.
+  let end = w.length
+  const suffix = SUFFIXES.has(w[end - 1].toLowerCase()) ? w[--end] : null
+  if (end === 1) return [w.join(' ')] // "Neymar Jr"
+
+  // The surname: the last word, plus any particles right before it (but never the first name).
+  let start = end - 1
+  while (start > 1 && PARTICLES.has(w[start - 1].toLowerCase())) start--
+  const out = [[...w.slice(start, end), suffix].filter(Boolean).join(' ')]
+
+  // Three or more words with no particle: the middle word may be half of a spaced double-barrel (Smith Rowe).
+  if (start === end - 1 && end >= 3 && !PARTICLES.has(w[end - 2].toLowerCase()))
+    out.push([w[end - 2], w[end - 1], suffix].filter(Boolean).join(' '))
+
+  return [...new Set(out)]
+}

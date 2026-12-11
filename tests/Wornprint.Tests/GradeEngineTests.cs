@@ -140,13 +140,38 @@ public class GradeEngineTests
     public void Provenance_that_does_not_fit_goes_to_review() =>
         Assert.True(GradeEngine.Evaluate(Answers() with { ProvenanceFitsEvidence = YesNoCantTell.No }, []).NeedsReview);
 
+
+    [Fact]
+    public void Unconfirmed_caption_goes_to_review_unless_the_examiner_declares_the_game_and_its_date()
+    {
+        var game = Game(GameMatchLevel.Full, marks: true, confirmed: false);
+        Assert.Contains(GradeEngine.Evaluate(Answers(), [game]).ReviewReasons, r => r.Contains("can't be confirmed from the captions"));
+
+        var declared = GradeEngine.Evaluate(Answers() with { DeclaredGame = game.Game, DeclaredGameDate = "2024-05-19" }, [game]);
+        Assert.DoesNotContain(declared.ReviewReasons, r => r.Contains("can't be confirmed"));
+        Assert.Contains(declared.Steps, s => s.StartsWith("Game and date confirmed by the examiner"));
+
+        // A date without declaring that game (or a game without a date) doesn't confirm it.
+        Assert.Contains(GradeEngine.Evaluate(Answers() with { DeclaredGameDate = "2024-05-19" }, [game]).ReviewReasons, r => r.Contains("can't be confirmed"));
+        Assert.Contains(GradeEngine.Evaluate(Answers() with { DeclaredGame = game.Game }, [game]).ReviewReasons, r => r.Contains("can't be confirmed"));
+    }
     [Fact]
     public void Missing_answers_mean_no_grade()
     {
         var o = GradeEngine.Evaluate(new GradingAnswers(), [Game(GameMatchLevel.Full, marks: true)]);
         Assert.Null(o.Grade);
         Assert.Contains("Washed or unwashed", o.Missing);
-        Assert.Equal(11, o.Missing.Count); // 7 pre-checks + washed, genuine, player spec, wear
+        // Washed, genuine, player spec, wear; the 7 pre-checks only when they are required.
+        Assert.Equal(GradeEngine.PreChecksRequired ? 11 : 4, o.Missing.Count);
+    }
+
+    [Fact]
+    public void Unanswered_pre_checks_do_not_hold_the_grade_while_a_person_does_them()
+    {
+        if (GradeEngine.PreChecksRequired) return;
+        var o = GradeEngine.Evaluate(Answers() with { PreChecks = [] }, [Game(GameMatchLevel.Full, marks: true)]);
+        Assert.NotNull(o.Grade);
+        Assert.DoesNotContain(o.Missing, m => m.StartsWith("Pre-check"));
     }
 
     [Fact]

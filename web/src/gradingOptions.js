@@ -1,0 +1,46 @@
+// The fixed answer options of the grading questionnaire, shared by the questionnaire and the grading panel.
+
+// Yes / No / Can't tell: a green tick, a red cross and a grey question mark; the chosen answer fills in its colour.
+export const YNC = [
+  { label: 'Yes', value: 'Yes', icon: 'check', textColor: 'positive', toggleColor: 'positive', toggleTextColor: 'white' },
+  { label: 'No', value: 'No', icon: 'close', textColor: 'negative', toggleColor: 'negative', toggleTextColor: 'white' },
+  { label: 'Can’t tell', value: 'CantTell', icon: 'help_outline', textColor: 'grey-7', toggleColor: 'grey-7', toggleTextColor: 'white' },
+]
+export const PRE_CHECKS = [
+  { value: 'ClubOrCountry', label: 'Matches the declared club or country', icon: 'shield' },
+  { value: 'SeasonAndKit', label: 'Matches the declared season and kit', icon: 'calendar_month' },
+  { value: 'ManufacturerAndDesign', label: 'Manufacturer and design correct for the season', icon: 'design_services' },
+  { value: 'SleeveLength', label: 'Sleeve length matches the declared game photos', icon: 'straighten' },
+  { value: 'NameAndNumber', label: 'Name and number match the declared player', icon: 'pin' },
+  { value: 'CompetitionPatches', label: 'Competition patches correct for competition and date', icon: 'military_tech' },
+  { value: 'OneOffPrints', label: 'One-off prints correct for the date', icon: 'auto_awesome' },
+]
+export const SERVICES = [
+  { value: 'Full', label: 'Full authentication', icon: 'workspace_premium', hint: 'Photo match, grade and certificate' },
+  { value: 'QuickOpinion', label: 'Quick opinion', icon: 'bolt', tone: 'gold', hint: 'Written opinion only' },
+]
+export const QUICK = [
+  { value: 'ConsistentWithPlayerSpec', label: 'Consistent with player spec', icon: 'thumb_up', tone: 'gold' },
+  { value: 'ConcernsFound', label: 'Concerns found', icon: 'report_problem', tone: 'fail' },
+]
+export const WASHED = [
+  { value: false, label: 'Unwashed', icon: 'water_drop', tone: 'gold', hint: 'Match marks can count (10★ possible)' },
+  { value: true, label: 'Washed', icon: 'local_laundry_service', tone: 'neutral', hint: 'Highest possible grade is 10' },
+]
+export const WEAR = [
+  { value: 'None', label: 'None', icon: 'do_not_disturb_on', tone: 'neutral' },
+  { value: 'SignsOfWear', label: 'Signs of wear', icon: 'texture', tone: 'gold' },
+  { value: 'ClearMatchWear', label: 'Clear match wear', icon: 'sports_soccer', tone: 'gold' },
+]
+export const DOCUMENTS = [
+  { value: 'Letter', label: 'Letter', icon: 'mail', tone: 'gold' },
+  { value: 'SignedStatement', label: 'Signed statement', icon: 'gesture', tone: 'gold' },
+  { value: 'ClubOrKitStaffRecord', label: 'Club or kit-staff record', icon: 'badge', tone: 'gold' },
+  { value: 'AuctionRecordWithHistory', label: 'Auction record with history', icon: 'gavel', tone: 'gold' },
+  { value: 'PhotoOfPlayerWithShirt', label: 'Photo of the player with the shirt', icon: 'add_a_photo', tone: 'gold' },
+]
+
+// Sizes as printed on shirt labels. Stored as the label text, so older free-text sizes still load.
+export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
+/** The size options, plus a saved size that isn't one of them (typed in before this was a list), so it still shows. */
+export const sizeOptions = (current) => (current && !SIZES.includes(current) ? [current, ...SIZES] : SIZES)

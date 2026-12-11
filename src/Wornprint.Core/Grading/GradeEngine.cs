@@ -80,6 +80,13 @@ public sealed record GradeOutcome(
 /// </summary>
 public static class GradeEngine
 {
+    /// <summary>
+    /// Whether the seven pre-checks must all be answered before a shirt is graded. Off for now: a person does the
+    /// pre-checks at human review, outside the questionnaire. Any pre-check that is answered still counts (a No still
+    /// goes to human review and caps the grade).
+    /// </summary>
+    public const bool PreChecksRequired = false;
+
     public static GradeOutcome Evaluate(GradingAnswers a, IReadOnlyList<GameScore> games)
     {
         if (a.Service == ReportService.QuickOpinion)
@@ -87,8 +94,9 @@ public static class GradeEngine
                 ["Quick opinion: a written opinion only, so no grade is given."], []);
 
         var missing = new List<string>();
-        foreach (var check in Enum.GetValues<PreCheck>())
-            if (!a.PreChecks.ContainsKey(check)) missing.Add($"Pre-check: {PreCheckText(check)}");
+        if (PreChecksRequired)
+            foreach (var check in Enum.GetValues<PreCheck>())
+                if (!a.PreChecks.ContainsKey(check)) missing.Add($"Pre-check: {PreCheckText(check)}");
         if (a.Washed is null) missing.Add("Washed or unwashed");
         if (a.Genuine is null) missing.Add("Genuine shirt with correct details");
         if (a.PlayerSpec is null) missing.Add("Player spec confirmed");
@@ -106,8 +114,14 @@ public static class GradeEngine
         if (qualifying.Count > 1)
             review.Add($"More than one game qualifies for a photo match ({string.Join("; ", qualifying.Select(g => g.Game))}). A shirt can only be matched to one game.");
         var matched = qualifying.Count == 1 ? qualifying[0] : null;
-        if (matched is { Confirmed: false })
-            review.Add($"The game or date of {matched.Game} can't be confirmed from the captions.");
+        // The captions confirm the game when they name it and give its date. Failing that, the examiner confirms it by
+        // declaring this game and entering its date in the questionnaire.
+        var declaredDate = DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var dd) ? dd : (DateOnly?)null;
+        var examinerConfirmed = matched is not null && declaredDate is not null && a.DeclaredGame == matched.Game;
+        if (matched is { Confirmed: false } && !examinerConfirmed)
+            review.Add($"The game or date of {matched.Game} can't be confirmed from the captions. Declare this game and enter its date in the questionnaire to confirm it.");
+        if (matched is { Confirmed: false } && examinerConfirmed)
+            steps.Add($"Game and date confirmed by the examiner: {matched.Game}, {declaredDate:d MMMM yyyy}.");
 
         var photoMatch = matched?.Level switch
         {

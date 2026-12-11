@@ -194,7 +194,7 @@
           </q-table>
         </q-card>
       </div>
-      <div class="col-12">
+      <div v-if="GRADING_ENABLED" class="col-12">
         <GradingPanel :shirt-id="shirt.id" />
       </div>
 
@@ -343,6 +343,7 @@ import PhotoViewer from '../components/PhotoViewer.vue'
 import MatchPhotoPicker from '../components/MatchPhotoPicker.vue'
 import PhotoCropper from '../components/PhotoCropper.vue'
 import GradingPanel from '../components/GradingPanel.vue'
+import { GRADING_ENABLED } from '../features.js'
 import AiLogDialog from '../components/AiLogDialog.vue'
 import { canManageCompany } from '../auth.js'
 
