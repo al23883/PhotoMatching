@@ -51,7 +51,9 @@ public sealed record GradeOutcome(
 }
 
 /// <summary>
-/// Sets a shirt's grade from the examiner's fixed answers and the photo-match results, exactly as spec section 1 says:
+/// Sets a shirt's grade from the examiner's fixed answers and the photo-match results, exactly as spec section 1 says.
+/// The photo-match results come from the examiner's decisions on the results page (photos confirmed or rejected, feature
+/// answers, games excluded): the AI only suggests, and every decision changes the grade straight away. Then
 /// work down the table from 10★ and give the first grade whose conditions are all met. Grades 1-3 override everything
 /// above them. Borderline answers ("Can't tell", Low certainty) never satisfy a condition, so the lower grade is given.
 ///
@@ -59,7 +61,7 @@ public sealed record GradeOutcome(
 ///   2   Two or more details don't fit (pre-check No answers plus inconsistencies found), or the declared game's
 ///       photos contradict the shirt.
 ///   3   One detail doesn't fit.
-///   10★ Full photo match to one game, unwashed, a mud/stain mark lines up in a match photo, no alterations.
+///   10★ Full photo match to one game, unwashed, a mud/stain mark the examiner confirmed lines up in a match photo, no alterations.
 ///   10  Full photo match to one game, no alterations.
 ///   9   1 or 2 matching photos from one game (or a full match ruled out of 10/10★ by alterations), nothing contradicting.
 ///   8   No photo match; unwashed; clear match wear; documented provenance.
@@ -115,6 +117,10 @@ public static class GradeEngine
         };
 
         var declared = string.IsNullOrWhiteSpace(a.DeclaredGame) ? null : games.FirstOrDefault(g => g.Game == a.DeclaredGame);
+        // The examiner decides every photo. A photo the AI reads as contradicting the matched (or declared) game that
+        // hasn't been decided yet can't be ignored: it waits for a human (spec section 4, no contradictions in any clear photo).
+        foreach (var g in new[] { matched, declared }.OfType<GameScore>().Distinct().Where(g => g.AiContradictionsAwaiting > 0))
+            review.Add($"{g.AiContradictionsAwaiting} photo(s) from {g.Game} that the AI reads as contradicting the shirt are waiting for your decision (Match or Not a match).");
         var declaredContradicted = declared?.Level == GameMatchLevel.Contradicted;
         var doesNotFit = preCheckNo.Select(FitsWhat).Concat(a.Inconsistencies.Count > 0 ? ["season"] : [])
             .Concat(declaredContradicted ? ["game"] : []).Distinct().ToList();
@@ -171,6 +177,11 @@ public static class GradeEngine
             steps.Add("Not graded: genuineness couldn't be decided, which the rules don't cover.");
             review.Add("Genuineness couldn't be decided (answered Can't tell).");
         }
+
+        var suggested = games.Where(g => g.AiSuggestedMatches > 0).ToList();
+        if (suggested.Count > 0)
+            steps.Add("Not counted yet: the AI reads " + string.Join("; ", suggested.Select(g => $"{g.AiSuggestedMatches} more photo(s) from {g.Game}")) +
+                      " as a match. Confirm them on the results page to count them.");
 
         if (grade is Grade.G1 or Grade.G2) review.Add($"A grade of {Grades.Label(grade.Value)} is about to be given.");
 

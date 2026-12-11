@@ -23,6 +23,9 @@
       :tab-title="`Results #${run.id}${run.shirt?.title ? ' · ' + run.shirt.title : ''}`"
       :subtitle="run.shirt?.title">
       <q-btn v-if="finished" flat icon="delete" color="negative" label="Delete" @click="remove" />
+      <q-btn v-if="canManageCompany()" outline color="primary" icon="smart_toy" label="AI Log" @click="openAiLog()">
+        <q-tooltip max-width="260px">Every request sent to the AI for these results (scans, comparisons, fine checks, the summary) and what came back.</q-tooltip>
+      </q-btn>
       <q-btn v-if="finished" outline color="warning" icon="restart_alt" label="Run Again From Scratch" :loading="restarting" @click="runFromScratch">
         <q-tooltip max-width="280px">Start a new analysis of the same shirt and photo library, scanning and comparing every photo again. Nothing is reused, so it costs a full run.</q-tooltip>
       </q-btn>
@@ -282,6 +285,7 @@
             <q-space />
             <div class="wp-ev-actions no-print">
               <q-btn round flat size="sm" color="primary" icon="compare" @click="openCompare(c)"><q-tooltip>Compare side by side</q-tooltip></q-btn>
+              <q-btn v-if="canManageCompany()" round flat size="sm" color="grey-7" icon="smart_toy" @click="openAiLog(c)"><q-tooltip>AI log for this photo: its scan, comparison and fine check</q-tooltip></q-btn>
               <!-- Override the AI for the whole photo: count it as a match, or leave it out as not a match -->
               <q-btn-group flat class="wp-override">
                 <q-btn flat dense no-caps size="sm" icon="check_circle" label="Match" :class="{ 'is-on is-yes': c.review === 'Confirmed' }"
@@ -409,6 +413,7 @@
     <PhotoViewer :photos="candidatePhotos" v-model:index="candZoom" />
     <MatchCompare :comparison="compare.c" :initial-feature="compare.featureId" :reference-images="run.referenceImages || []"
                   @close="compare = { c: null, featureId: null }" />
+    <AiLogDialog class="no-print" :filter="aiLog.filter" :title="aiLog.title" @close="aiLog = { filter: null, title: '' }" />
   </div>
   <PageSkeleton v-else />
 </template>
@@ -423,6 +428,8 @@ import PhotoViewer from '../components/PhotoViewer.vue'
 import ZoomPane from '../components/ZoomPane.vue'
 import BoxOverlay from '../components/BoxOverlay.vue'
 import MatchCompare from '../components/MatchCompare.vue'
+import AiLogDialog from '../components/AiLogDialog.vue'
+import { canManageCompany } from '../auth.js'
 import CloseUpGallery from '../components/CloseUpGallery.vue'
 import { api, verdictColor, verdictLabel, resultColor, confidenceColor, eventResult, splitWords, fmtDate, dialogButtons, toPoints, featureNo, numberFeatures, runFeatureIds, areaLabel, isUniqueMatch, isStandardArea, answerLabel, answerColor } from '../lib.js'
 import PointList from '../components/PointList.vue'
@@ -437,6 +444,13 @@ const showAll = ref(false)
 // Side-by-side comparison: which evidence photo, and which feature to highlight first.
 const compare = ref({ c: null, featureId: null })
 function openCompare(c, featureId = null) { compare.value = { c, featureId } }
+// The AI log dialog: the whole run, or one photo of it (its scan, pre-screen, comparison and fine check).
+const aiLog = ref({ filter: null, title: '' })
+function openAiLog(c = null) {
+  aiLog.value = c
+    ? { filter: { runId: run.value.id, sourceImageId: c.image.id }, title: `Results #${run.value.id} · Image ${c.image.id}` }
+    : { filter: { runId: run.value.id }, title: `Results #${run.value.id}` }
+}
 // Matching features are circled on the evidence photo.
 const matchBoxes = (c) => c.findings.filter((f) => f.matchBox && isUniqueMatch(f)).map((f) => ({
   key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), box: f.matchBox,

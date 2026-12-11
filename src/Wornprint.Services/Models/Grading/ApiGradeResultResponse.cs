@@ -15,4 +15,9 @@ public sealed record ApiGradeResultResponse(
     List<string> Missing,
     List<string> ReviewReasons,
     List<string> Caps,
-    List<string> Steps);
+    List<string> Steps,
+    /// <summary>A newer results run is still going: the grade waits for it and will update when it finishes.</summary>
+    bool ResultsPending = false,
+    /// <summary>The latest grade this shirt has had: the current grade, or while it can't be graded (e.g. new results waiting for review) the last one given.</summary>
+    string? LastGrade = null,
+    string? LastGradeName = null);

@@ -39,6 +39,8 @@ public partial class InvestigationRunner(
             .FirstOrDefaultAsync(r => r.Id == runId, ct) ?? throw new KeyNotFoundException($"Run {runId} not found.");
         run.StartedUtc ??= DateTime.UtcNow;   // kept when a run interrupted by a restart is resumed
         run.Error = null;
+        // Every AI request made for this run is logged against it (stages below add the photo, sighting, comparison).
+        using var trace = AiTraceScope.Begin(new(CompanyId: run.CompanyId, ShirtId: run.ShirtId, RunId: run.Id));
 
         try
         {
@@ -206,6 +208,7 @@ public partial class InvestigationRunner(
         await WarmThenParallelAsync(toScan, ct,
             async (image, token) =>
             {
+                using var trace = AiTraceScope.Begin(new(SourceImageId: image.Id));
                 List<Sighting> rows = [];
                 long tin = 0, tout = 0;
                 decimal tcost = 0;
@@ -359,9 +362,9 @@ public partial class InvestigationRunner(
 
     public static ScoredFinding ToScored(FeatureFinding f, ShirtFeature feature) => f.ExaminerAnswer switch
     {
-        FeatureAnswer.Match => new ScoredFinding(feature, FindingResult.Consistent, "High", "Matched, set by the examiner. " + f.Observation),
-        FeatureAnswer.NoMatch => new ScoredFinding(feature, FindingResult.Inconsistent, "High", "Does not match, set by the examiner. " + f.Observation),
-        FeatureAnswer.CantSee => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Can't see, set by the examiner."),
+        FeatureAnswer.Match => new ScoredFinding(feature, FindingResult.Consistent, "High", "Matched, set by the examiner. " + f.Observation, ByExaminer: true),
+        FeatureAnswer.NoMatch => new ScoredFinding(feature, FindingResult.Inconsistent, "High", "Does not match, set by the examiner. " + f.Observation, ByExaminer: true),
+        FeatureAnswer.CantSee => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Can't see, set by the examiner.", ByExaminer: true),
         _ when f.Rejected => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Removed by the examiner."),
         _ => new ScoredFinding(feature, f.Result, f.Certainty, f.Observation),
     };
@@ -555,6 +558,7 @@ public partial class InvestigationRunner(
             {
                 // Over the run's cost cap: leave this candidate unchecked (the report says how many were left).
                 if (OverCap(run)) { run.CostCapReached = true; return; }
+                using var trace = AiTraceScope.Begin(new(SourceImageId: sighting.SourceImageId, SightingId: sighting.Id));
                 var matchPath = sighting.SourceImage!.FilePath;
                 var aligned = AlignSighting(plan, sighting, plan is null ? null : ImageLoader.AspectOf(matchPath));
                 var parts = new List<VisionPart>(prefix)
@@ -609,11 +613,12 @@ public partial class InvestigationRunner(
                 Comparison? comparison = null;
                 long tin = 0, tout = 0;
                 decimal tcost = 0;
+                var callId = Guid.Empty;
                 try
                 {
                     var result = await GatedAsync(() => vision.RequestAsync<CompareResult>("compare", Prompts.Compare, parts, Schemas.Compare, Opts.CompareEffort,
                         zoomable, aligned.Count > 0 ? Math.Min(Opts.CompareMaxZooms, Opts.CompareMaxZoomsAligned) : Opts.CompareMaxZooms, token), token);
-                    tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd;
+                    tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd; callId = result.CallId;
                     comparison = BuildComparison(sighting.Id, result.Value, byId, shirtSleeve);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -628,6 +633,10 @@ public partial class InvestigationRunner(
                     run.InputTokens += tin; run.OutputTokens += tout; run.CostUsd += tcost;
                     run.StatusMessage = Progress(run, scanning: run.Status == RunStatus.Scanning);
                     await db.SaveChangesAsync(CancellationToken.None);
+                    // The comparison only has an id once saved: point its AI log rows at it.
+                    if (comparison is not null && callId != default)
+                        await db.AiLogs.Where(l => l.CallId == callId)
+                            .ExecuteUpdateAsync(s => s.SetProperty(l => l.ComparisonId, (int?)comparison.Id), CancellationToken.None);
                 });
             });
     }
@@ -684,6 +693,7 @@ public partial class InvestigationRunner(
     {
         var run = await db.Runs.FirstOrDefaultAsync(r => r.Id == runId, ct) ?? throw new KeyNotFoundException($"Run {runId} not found.");
         if (run.Status != RunStatus.Completed) throw new InvalidOperationException("Only a finished report can be rewritten.");
+        using var trace = AiTraceScope.Begin(new(CompanyId: run.CompanyId, ShirtId: run.ShirtId, RunId: run.Id));
         vision = await keys.VisionForCompanyAsync(run.CompanyId, ct);
         var shirt = await db.Shirts.Include(s => s.Images).Include(s => s.Features)
             .AsNoTracking().FirstAsync(s => s.Id == run.ShirtId, ct);
@@ -778,7 +788,8 @@ public partial class InvestigationRunner(
         await SetStatus(run, RunStatus.Scanning, toScan.Count >= Opts.BatchMinItems ? $"Economy: {toScan.Count} photos sent for batch scanning (can take minutes to hours)..." : $"Economy: scanning {toScan.Count} photos...", ct);
         var errors = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
         var results = await vision.RequestManyAsync<ScanResult>("scan", Opts.EconomyScanModel, Prompts.Scan, items, Schemas.Scan,
-            Opts.EconomyScanEffort, (done, total) => SetStatus(run, RunStatus.Scanning, $"Economy: scanned {done}/{total} photos...", ct), ct, errors);
+            Opts.EconomyScanEffort, (done, total) => SetStatus(run, RunStatus.Scanning, $"Economy: scanned {done}/{total} photos...", ct), ct, errors,
+            itemTrace: id => new AiTrace(SourceImageId: int.Parse(id)));
 
         var failures = 0;
         await WithDb(async () =>
@@ -837,6 +848,7 @@ public partial class InvestigationRunner(
         var done = 0;
         await WarmThenParallelAsync(candidates, ct, async (c, token) =>
         {
+            using var trace = AiTraceScope.Begin(new(SourceImageId: c.SourceImageId, SightingId: c.Id));
             var path = c.SourceImage!.FilePath;
             var parts = new List<VisionPart>(prefix)
             {
@@ -883,7 +895,7 @@ public partial class InvestigationRunner(
     /// </summary>
     /// <param name="washed">The examiner's answer, once given: it decides whether mud counts and whether marks missing on the shirt contradict.</param>
     public static List<GameScore> ScoreGames(IEnumerable<Comparison> comparisons, IReadOnlyDictionary<int, ShirtFeature> features,
-        bool patternVaries = true, bool? washed = null) =>
+        bool patternVaries = true, bool? washed = null, bool humanDecisions = false) =>
         comparisons
             .GroupBy(c => EventLabel(c.Sighting!.SourceImage!))
             .Select(g =>
@@ -895,7 +907,7 @@ public partial class InvestigationRunner(
                         c.Sighting!.SourceImage!.PictureHash, c.SightingConfirmed,
                         EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength),
                         MarksMissingOnShirt(c.AdditionalObservationsJson))).ToList(),
-                    image.EventName, image.EventDate, patternVaries, washed);
+                    image.EventName, image.EventDate, patternVaries, washed, humanDecisions);
             })
             .ToList();
 

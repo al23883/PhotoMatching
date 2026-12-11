@@ -30,6 +30,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IComparisonService, ComparisonService>();
         services.AddScoped<ILookupService, LookupService>();
         services.AddScoped<IStatusService, StatusService>();
+        services.AddScoped<IAiLogService, AiLogService>();
         services.AddScoped<IAdminOverviewService, AdminOverviewService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IAdminCompanyService, AdminCompanyService>();

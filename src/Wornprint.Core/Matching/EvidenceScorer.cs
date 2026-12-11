@@ -2,7 +2,8 @@ using Wornprint.Core.Domain;
 
 namespace Wornprint.Core.Matching;
 
-public sealed record ScoredFinding(ShirtFeature Feature, FindingResult Result, string Certainty, string Observation)
+/// <param name="ByExaminer">The answer was set by the examiner on the results page, not read by the AI.</param>
+public sealed record ScoredFinding(ShirtFeature Feature, FindingResult Result, string Certainty, string Observation, bool ByExaminer = false)
 {
     public FeatureArea Area => FeatureAreas.Of(Feature);
     public FeatureAnswer Answer => FeatureAreas.Answer(Result, Certainty);

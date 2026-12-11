@@ -18,6 +18,7 @@ public class FingerprintService(
             .FirstOrDefaultAsync(s => s.Id == shirtId, ct) ?? throw new KeyNotFoundException($"Shirt {shirtId} not found.");
         if (shirt.Images.Count == 0)
             throw new InvalidOperationException("Upload at least one reference photo (ideally front, back and both sides) first.");
+        using var trace = AiTraceScope.Begin(new(CompanyId: shirt.CompanyId, ShirtId: shirt.Id));
         // The shirt's company pays for its AI requests, with its own key.
         var vision = await keys.VisionForCompanyAsync(shirt.CompanyId, ct);
 

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Anthropic;
 using Anthropic.Models.Beta.Messages;
 using Microsoft.Extensions.Logging;
@@ -19,7 +20,8 @@ public sealed record VisionPart(string? Text = null, string? ImagePath = null, b
         new(ImagePath: path, CacheAfter: cacheAfter, CropBox: box, Enhanced: enhanced, MinLongEdge: minLongEdge);
 }
 
-public sealed record VisionResult<T>(T Value, long InputTokens, long OutputTokens, int Zooms = 0, decimal CostUsd = 0);
+/// <param name="CallId">The AI log's id for this request (<see cref="AiCallEntry.CallId"/>), to link a saved result to it.</param>
+public sealed record VisionResult<T>(T Value, long InputTokens, long OutputTokens, int Zooms = 0, decimal CostUsd = 0, Guid CallId = default);
 
 public class VisionRefusedException(string message) : Exception(message);
 
@@ -49,12 +51,14 @@ public class ClaudeVisionClient
     private readonly ClaudeOptions _options;
     private readonly ImageLoader _images;
     private readonly ILogger<ClaudeVisionClient> _log;
+    private readonly IAiCallLog? _callLog;
 
-    public ClaudeVisionClient(IOptions<ClaudeOptions> options, ImageLoader images, ILogger<ClaudeVisionClient> log)
+    public ClaudeVisionClient(IOptions<ClaudeOptions> options, ImageLoader images, ILogger<ClaudeVisionClient> log, IAiCallLog? callLog = null)
     {
         _options = options.Value;
         _images = images;
         _log = log;
+        _callLog = callLog;
     }
 
     private ClaudeVisionClient(ClaudeVisionClient shared, AnthropicClient client)
@@ -62,6 +66,7 @@ public class ClaudeVisionClient
         _options = shared._options;
         _images = shared._images;
         _log = shared._log;
+        _callLog = shared._callLog;
         _client = client;
     }
 
@@ -89,18 +94,20 @@ public class ClaudeVisionClient
     /// <see cref="ClaudeOptions.BatchMinItems"/> go through the Batch API (half price, but queued for minutes to
     /// hours). The cheap model is most of the saving; the batch discount only pays for itself on large jobs.
     /// </summary>
+    /// <param name="itemTrace">What each item is about (by its id), for the AI log; laid over the current trace.</param>
     public async Task<Dictionary<string, VisionResult<T>?>> RequestManyAsync<T>(
         string stage, string model, string system, IReadOnlyList<(string Id, IReadOnlyList<VisionPart> Parts)> items,
         string schemaJson, string effort, Func<int, int, Task>? progress, CancellationToken ct,
-        System.Collections.Concurrent.ConcurrentDictionary<string, string>? errors = null)
+        System.Collections.Concurrent.ConcurrentDictionary<string, string>? errors = null, Func<string, AiTrace?>? itemTrace = null)
     {
         if (items.Count >= _options.BatchMinItems)
-            return await RequestBatchAsync<T>(stage, model, system, items, schemaJson, effort, progress, ct);
+            return await RequestBatchAsync<T>(stage, model, system, items, schemaJson, effort, progress, ct, itemTrace);
 
         var results = new System.Collections.Concurrent.ConcurrentDictionary<string, VisionResult<T>?>();
         var done = 0;
         async ValueTask One((string Id, IReadOnlyList<VisionPart> Parts) item, CancellationToken token)
         {
+            using var scope = itemTrace?.Invoke(item.Id) is { } trace ? AiTraceScope.Begin(trace) : null;
             try { results[item.Id] = await RequestAsync<T>(stage, system, item.Parts, schemaJson, effort, null, 0, token, model); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -126,7 +133,10 @@ public class ClaudeVisionClient
         model ??= _options.Model;
         // Fallbacks are only offered on Opus/Sonnet; Haiku has none.
         var fallbacks = !model.Contains("haiku", StringComparison.OrdinalIgnoreCase);
-        var messages = new List<BetaMessageParam> { new BetaUserMessageParam { Content = BuildContent(parts) } };
+        // Every turn of this request is logged under one id; images are logged as the file and crop they came from.
+        var callId = Guid.NewGuid();
+        var imageNotes = new Dictionary<string, string>();
+        var messages = new List<BetaMessageParam> { new BetaUserMessageParam { Content = BuildContent(parts, imageNotes) } };
         var tools = zoomable is { Count: > 0 } && maxZooms > 0 ? new List<BetaToolUnion> { ZoomTool(zoomable.Keys) } : null;
 
         long input = 0, output = 0;
@@ -159,7 +169,7 @@ public class ClaudeVisionClient
                     OutputConfig = output_, Tools = tools, CacheControl = tailCache, Messages = messages,
                 };
 
-            var response = await SendAsync(stage, request, ct);
+            var response = await SendAsync(stage, model, request, callId, turn, imageNotes, ct);
             var usage = response.Usage;
             input += usage.InputTokens + (usage.CacheReadInputTokens ?? 0) + (usage.CacheCreationInputTokens ?? 0);
             output += usage.OutputTokens;
@@ -187,7 +197,7 @@ public class ClaudeVisionClient
                     {
                         assistant.Add(new BetaToolUseBlockParam { ID = tu.ID, Name = tu.Name, Input = tu.Input });
                         zooms++;
-                        results.Add(Zoom(tu, zoomable!, zooms > maxZooms));
+                        results.Add(Zoom(tu, zoomable!, zooms > maxZooms, imageNotes));
                     }
                 }
                 messages.Add(new BetaAssistantMessageParam { Content = assistant });
@@ -201,32 +211,95 @@ public class ClaudeVisionClient
             var value = JsonSerializer.Deserialize<T>(text, Json)
                 ?? throw new InvalidOperationException($"{stage}: empty response.");
             if (zooms > 0) _log.LogInformation("Claude {Stage}: answered after {Zooms} zoom(s)", stage, zooms);
-            return new VisionResult<T>(value, input, output, zooms, cost);
+            return new VisionResult<T>(value, input, output, zooms, cost, callId);
         }
     }
 
-    private async Task<BetaMessage> SendAsync(string stage, MessageCreateParams request, CancellationToken ct)
+    private async Task<BetaMessage> SendAsync(string stage, string model, MessageCreateParams request, Guid callId, int turn,
+        IReadOnlyDictionary<string, string> imageNotes, CancellationToken ct)
     {
         var started = DateTime.UtcNow;
+        var trace = AiTraceScope.Current;
         BetaMessage response;
         try
         {
             response = await Client.Beta.Messages.Create(request, ct);
         }
-        catch (Anthropic.Exceptions.AnthropicUnauthorizedException)
+        catch (Exception ex)
         {
-            throw new InvalidOperationException(
-                "The company's Claude API key was refused. An owner or admin can check or replace it under Company Settings > AI.");
+            await WriteLogAsync(() => new AiCallEntry
+            {
+                CallId = callId, Turn = turn, Stage = stage, Model = model, Kind = "message", Trace = trace,
+                StartedUtc = started, DurationMs = (int)(DateTime.UtcNow - started).TotalMilliseconds,
+                RequestJson = RequestJson(request.RawBodyData, imageNotes),
+                Error = ex is OperationCanceledException ? "Cancelled." : ex.Message,
+            });
+            if (ex is Anthropic.Exceptions.AnthropicUnauthorizedException)
+                throw new InvalidOperationException(
+                    "The company's Claude API key was refused. An owner or admin can check or replace it under Company Settings > AI.");
+            throw;
         }
         var usage = response.Usage;
+        var ms = (int)(DateTime.UtcNow - started).TotalMilliseconds;
         _log.LogInformation(
             "Claude {Stage}: {Ms} ms, in {In} (cache read {CacheRead}, write {CacheWrite}), out {Out}, stop {Stop}",
-            stage, (int)(DateTime.UtcNow - started).TotalMilliseconds, usage.InputTokens,
+            stage, ms, usage.InputTokens,
             usage.CacheReadInputTokens, usage.CacheCreationInputTokens, usage.OutputTokens, response.StopReason);
+        await WriteLogAsync(() => new AiCallEntry
+        {
+            CallId = callId, Turn = turn, Stage = stage, Model = model, Kind = "message", Trace = trace,
+            MessageId = response.ID, StartedUtc = started, DurationMs = ms,
+            RequestJson = RequestJson(request.RawBodyData, imageNotes),
+            ResponseJson = JsonSerializer.Serialize(response),
+            StopReason = response.StopReason?.ToString()?.Trim('"'),
+            InputTokens = usage.InputTokens, CacheReadTokens = usage.CacheReadInputTokens ?? 0,
+            CacheWriteTokens = usage.CacheCreationInputTokens ?? 0, OutputTokens = usage.OutputTokens,
+            CostUsd = Pricing.Cost(model, usage.InputTokens, usage.CacheReadInputTokens ?? 0, usage.CacheCreationInputTokens ?? 0, usage.OutputTokens, batch: false),
+        });
         return response;
     }
 
-    private List<BetaContentBlockParam> BuildContent(IReadOnlyList<VisionPart> parts)
+    // ---- AI log ------------------------------------------------------------------------------------------
+
+    /// <summary>Records one round trip. The log is best-effort: a failure to write it never fails the request.</summary>
+    private async Task WriteLogAsync(Func<AiCallEntry> entry)
+    {
+        if (_callLog is null) return;
+        try { await _callLog.WriteAsync(entry(), CancellationToken.None); }
+        catch (Exception ex) { _log.LogWarning(ex, "Could not write the AI log entry"); }
+    }
+
+    /// <summary>
+    /// A request body as JSON, with each image's base64 bytes replaced by a note of the file and crop it was made
+    /// from (<paramref name="imageNotes"/>, keyed by the base64 data), so a log row stays small but says what was shown.
+    /// </summary>
+    internal static string RequestJson(object body, IReadOnlyDictionary<string, string> imageNotes)
+    {
+        var node = JsonSerializer.SerializeToNode(body);
+        StripImages(node, imageNotes);
+        return node?.ToJsonString() ?? "null";
+    }
+
+    private static void StripImages(JsonNode? node, IReadOnlyDictionary<string, string> imageNotes)
+    {
+        switch (node)
+        {
+            case JsonObject o:
+                if (o["type"] is JsonValue t && t.TryGetValue<string>(out var type) && type == "base64"
+                    && o["data"] is JsonValue d && d.TryGetValue<string>(out var data))
+                    o["data"] = imageNotes.TryGetValue(data, out var note) ? $"[image: {note}]" : $"[image omitted: {data.Length} base64 chars]";
+                foreach (var (_, child) in o.ToList()) StripImages(child, imageNotes);
+                break;
+            case JsonArray a:
+                foreach (var child in a) StripImages(child, imageNotes);
+                break;
+        }
+    }
+
+    private static string ImageNote(string path, IReadOnlyList<int>? box, bool enhanced, PreparedImage img) =>
+        (box is null ? path : $"{path} crop [{string.Join(", ", box)}]{(enhanced ? " pattern-enhanced" : "")}") + $" ({img.Width}x{img.Height})";
+
+    private List<BetaContentBlockParam> BuildContent(IReadOnlyList<VisionPart> parts, Dictionary<string, string>? imageNotes = null)
     {
         var content = new List<BetaContentBlockParam>();
         foreach (var part in parts)
@@ -235,6 +308,7 @@ public class ClaudeVisionClient
             if (part.ImagePath is not null)
             {
                 var img = part.CropBox is { } box ? _images.Crop(part.ImagePath, box, part.Enhanced, part.MinLongEdge) : _images.Load(part.ImagePath, part.MaxLongEdge);
+                if (imageNotes is not null) imageNotes[img.Base64] = ImageNote(part.ImagePath, part.CropBox, part.Enhanced, img);
                 content.Add(new BetaImageBlockParam
                 {
                     Source = new BetaBase64ImageSource { Data = img.Base64, MediaType = img.MediaType },
@@ -258,48 +332,54 @@ public class ClaudeVisionClient
     /// </summary>
     public async Task<Dictionary<string, VisionResult<T>?>> RequestBatchAsync<T>(
         string stage, string model, string system, IReadOnlyList<(string Id, IReadOnlyList<VisionPart> Parts)> items,
-        string schemaJson, string effort, Func<int, int, Task>? progress, CancellationToken ct)
+        string schemaJson, string effort, Func<int, int, Task>? progress, CancellationToken ct, Func<string, AiTrace?>? itemTrace = null)
     {
         var results = new Dictionary<string, VisionResult<T>?>();
         const long maxBatchBytes = 150_000_000;   // API limit is 256 MB per batch; leave headroom
         var chunk = new List<Anthropic.Models.Beta.Messages.Batches.Request>();
+        var logs = new Dictionary<string, BatchItemLog>();
         long chunkBytes = 0;
 
         foreach (var (id, parts) in items)
         {
-            var content = BuildContent(parts);
+            var imageNotes = new Dictionary<string, string>();
+            var content = BuildContent(parts, imageNotes);
             var size = parts.Count * 400_000L;   // rough upper bound per image part, base64
             if (chunk.Count > 0 && chunkBytes + size > maxBatchBytes)
             {
-                await RunBatchAsync(stage, model, chunk, results, items.Count, progress, ct);
-                chunk = []; chunkBytes = 0;
+                await RunBatchAsync(stage, model, chunk, results, items.Count, progress, ct, logs);
+                chunk = []; chunkBytes = 0; logs = [];
             }
-            chunk.Add(new Anthropic.Models.Beta.Messages.Batches.Request
+            var batchParams = new Anthropic.Models.Beta.Messages.Batches.Params
             {
-                CustomID = id,
-                Params = new Anthropic.Models.Beta.Messages.Batches.Params
+                Model = model,
+                MaxTokens = 16000,
+                System = new List<BetaTextBlockParam> { new() { Text = system, CacheControl = new BetaCacheControlEphemeral() } },
+                Thinking = new BetaThinkingConfigAdaptive(),
+                OutputConfig = new BetaOutputConfig
                 {
-                    Model = model,
-                    MaxTokens = 16000,
-                    System = new List<BetaTextBlockParam> { new() { Text = system, CacheControl = new BetaCacheControlEphemeral() } },
-                    Thinking = new BetaThinkingConfigAdaptive(),
-                    OutputConfig = new BetaOutputConfig
-                    {
-                        Effort = ParseEffort(effort),
-                        Format = new BetaJsonOutputFormat { Schema = ParseSchema(schemaJson) },
-                    },
-                    Messages = [new BetaUserMessageParam { Content = content }],
+                    Effort = ParseEffort(effort),
+                    Format = new BetaJsonOutputFormat { Schema = ParseSchema(schemaJson) },
                 },
-            });
+                Messages = [new BetaUserMessageParam { Content = content }],
+            };
+            chunk.Add(new Anthropic.Models.Beta.Messages.Batches.Request { CustomID = id, Params = batchParams });
+            if (_callLog is not null)
+                logs[id] = new BatchItemLog(Guid.NewGuid(), AiTraceScope.Current.With(itemTrace?.Invoke(id)), RequestJson(batchParams, imageNotes));
             chunkBytes += size;
         }
-        if (chunk.Count > 0) await RunBatchAsync(stage, model, chunk, results, items.Count, progress, ct);
+        if (chunk.Count > 0) await RunBatchAsync(stage, model, chunk, results, items.Count, progress, ct, logs);
         return results;
     }
 
+    /// <summary>What the AI log needs to record a batch item once its result is in.</summary>
+    private sealed record BatchItemLog(Guid CallId, AiTrace Trace, string RequestJson);
+
     private async Task RunBatchAsync<T>(string stage, string model, List<Anthropic.Models.Beta.Messages.Batches.Request> requests,
-        Dictionary<string, VisionResult<T>?> results, int total, Func<int, int, Task>? progress, CancellationToken ct)
+        Dictionary<string, VisionResult<T>?> results, int total, Func<int, int, Task>? progress, CancellationToken ct,
+        IReadOnlyDictionary<string, BatchItemLog> logs)
     {
+        var started = DateTime.UtcNow;
         var batch = await Client.Beta.Messages.Batches.Create(
             new Anthropic.Models.Beta.Messages.Batches.BatchCreateParams { Requests = requests }, ct);
         _log.LogInformation("Claude {Stage}: batch {Batch} submitted with {Count} requests on {Model}", stage, batch.ID, requests.Count, model);
@@ -311,32 +391,53 @@ public class ClaudeVisionClient
             if (progress is not null) await progress(results.Count, total);
         }
 
+        var duration = (int)(DateTime.UtcNow - started).TotalMilliseconds;
         await foreach (var item in Client.Beta.Messages.Batches.ResultsStreaming(batch.ID, cancellationToken: ct))
         {
+            logs.TryGetValue(item.CustomID, out var itemLog);
             if (item.Result.TryPickSucceeded(out var ok))
             {
                 var msg = ok.Message;
                 var stop = msg.StopReason?.ToString()?.Trim('"');
                 var text = string.Concat(msg.Content.Select(b => b.TryPickText(out var t) ? t.Text : ""));
                 var u = msg.Usage;
+                var cost = Pricing.Cost(model, u.InputTokens, u.CacheReadInputTokens ?? 0, u.CacheCreationInputTokens ?? 0, u.OutputTokens, batch: true);
+                string? error = null;
                 try
                 {
                     if (stop is "refusal" or "max_tokens") throw new InvalidOperationException(stop);
                     var value = JsonSerializer.Deserialize<T>(text, Json) ?? throw new InvalidOperationException("empty");
                     results[item.CustomID] = new VisionResult<T>(value,
                         u.InputTokens + (u.CacheReadInputTokens ?? 0) + (u.CacheCreationInputTokens ?? 0), u.OutputTokens, 0,
-                        Pricing.Cost(model, u.InputTokens, u.CacheReadInputTokens ?? 0, u.CacheCreationInputTokens ?? 0, u.OutputTokens, batch: true));
+                        cost, itemLog?.CallId ?? default);
                 }
                 catch (Exception ex) when (ex is JsonException or InvalidOperationException)
                 {
                     _log.LogWarning("Claude {Stage}: batch item {Id} unusable ({Reason})", stage, item.CustomID, ex.Message);
                     results[item.CustomID] = null;
+                    error = "Unusable answer: " + ex.Message;
                 }
+                if (itemLog is not null)
+                    await WriteLogAsync(() => new AiCallEntry
+                    {
+                        CallId = itemLog.CallId, Stage = stage, Model = model, Kind = "batch", ItemId = item.CustomID, BatchId = batch.ID,
+                        MessageId = msg.ID, Trace = itemLog.Trace, StartedUtc = started, DurationMs = duration,
+                        RequestJson = itemLog.RequestJson, ResponseJson = JsonSerializer.Serialize(msg), StopReason = stop,
+                        InputTokens = u.InputTokens, CacheReadTokens = u.CacheReadInputTokens ?? 0,
+                        CacheWriteTokens = u.CacheCreationInputTokens ?? 0, OutputTokens = u.OutputTokens, CostUsd = cost, Error = error,
+                    });
             }
             else
             {
                 _log.LogWarning("Claude {Stage}: batch item {Id} did not succeed", stage, item.CustomID);
                 results[item.CustomID] = null;
+                if (itemLog is not null)
+                    await WriteLogAsync(() => new AiCallEntry
+                    {
+                        CallId = itemLog.CallId, Stage = stage, Model = model, Kind = "batch", ItemId = item.CustomID, BatchId = batch.ID,
+                        Trace = itemLog.Trace, StartedUtc = started, DurationMs = duration, RequestJson = itemLog.RequestJson,
+                        ResponseJson = JsonSerializer.Serialize(item.Result), Error = "The batch item did not succeed.",
+                    });
             }
         }
         if (progress is not null) await progress(results.Count, total);
@@ -372,7 +473,8 @@ public class ClaudeVisionClient
         },
     };
 
-    private BetaToolResultBlockParam Zoom(BetaToolUseBlock call, IReadOnlyDictionary<string, string> zoomable, bool overLimit)
+    private BetaToolResultBlockParam Zoom(BetaToolUseBlock call, IReadOnlyDictionary<string, string> zoomable, bool overLimit,
+        Dictionary<string, string> imageNotes)
     {
         BetaToolResultBlockParam Error(string message) => new() { ToolUseID = call.ID, Content = message, IsError = true };
 
@@ -399,12 +501,14 @@ public class ClaudeVisionClient
             if (natural)
             {
                 var img = _images.Crop(path, box, enhance: false);
+                imageNotes[img.Base64] = ImageNote(path, box, false, img);
                 content.Add(new BetaTextBlockParam { Text = $"{where} ({img.Width}x{img.Height} px). Natural colour:" });
                 content.Add(new BetaImageBlockParam { Source = new BetaBase64ImageSource { Data = img.Base64, MediaType = img.MediaType } });
             }
             if (enhancedView)
             {
                 var enhanced = _images.Crop(path, box, enhance: true);
+                imageNotes[enhanced.Base64] = ImageNote(path, box, true, enhanced);
                 content.Add(new BetaTextBlockParam { Text = natural
                     ? "Same region, pattern-enhanced (greyscale, fine detail amplified, broad shading removed):"
                     : $"{where} ({enhanced.Width}x{enhanced.Height} px), pattern-enhanced (greyscale, fine detail amplified, broad shading removed):" });

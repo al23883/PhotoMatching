@@ -49,6 +49,7 @@ builder.Services.ConfigureApplicationCookie(o =>
 builder.Services.AddAuthorization();
 
 builder.Services.AddSingleton<ImageLoader>();
+builder.Services.AddSingleton<IAiCallLog, DbAiCallLog>();   // every AI request and response, in the AiLogs table
 builder.Services.AddSingleton<ClaudeVisionClient>();
 builder.Services.AddSingleton<IImageSourceProvider, FolderImageSourceProvider>();
 builder.Services.AddSingleton<IImageSourceProvider, GettyImagesSourceProvider>();

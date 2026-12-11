@@ -30,13 +30,13 @@
       <button class="wp-gd-tab" :aria-expanded="gradeOpen" @click="gradeOpen = !gradeOpen">
         <q-spinner v-if="gradeNow.dirty" size="14px" />
         <q-icon v-else name="workspace_premium" size="16px" />
-        <span>Grade {{ gradeNow.grade ?? '–' }}</span>
+        <span>Grade {{ shownGrade ?? '–' }}</span>
       </button>
       <div v-if="gradeOpen" class="wp-gd-body">
         <div class="row items-center no-wrap" style="gap: 10px">
-          <div class="wp-gd-medal">{{ gradeNow.grade ?? '–' }}</div>
+          <div class="wp-gd-medal">{{ shownGrade ?? '–' }}</div>
           <div style="min-width: 0">
-            <div class="wp-gd-name">{{ gradeNow.gradeName || 'Not graded yet' }}</div>
+            <div class="wp-gd-name">{{ gradeNow.gradeName || gradeNow.lastGradeName || 'Not graded yet' }}</div>
             <div class="wp-gd-pass">{{ gradeNow.passed === true ? 'Passed' : gradeNow.passed === false ? 'Not passed' : 'Not confirmed yet' }}</div>
           </div>
           <q-space />
@@ -46,6 +46,7 @@
           <div v-if="gradeNow.photoMatch"><q-icon name="photo_camera" />Photo match: {{ gradeNow.photoMatch }}</div>
           <div v-if="gradeNow.missing" class="is-warn"><q-icon name="error_outline" />{{ plural(gradeNow.missing, 'question') }} to answer</div>
           <div v-if="latestRun && !runFinished"><q-icon name="hourglass_top" />Updates when the analysis finishes</div>
+          <div v-else-if="!gradeNow.grade && gradeNow.lastGrade && !gradeNow.missing" class="is-warn"><q-icon name="rate_review" />Last grade shown: the new results need review</div>
         </div>
         <div v-if="gradeNow.summary" class="wp-gd-summary">{{ gradeNow.summary }}</div>
         <q-btn v-if="step !== 'questions' && !steps[ORDER.indexOf('questions')].locked" flat dense no-caps color="primary" icon="quiz" label="Open the questionnaire" class="q-mt-xs" @click="go('questions')" />
@@ -109,7 +110,10 @@ watch(() => props.step, (s, old) => {
 })
 
 // The side drawer's grade: live from the Grading step while it's open, otherwise the saved one.
-const gradeNow = computed(() => live.grading ?? grading.value)
+// A panel still loading (nothing to show yet) never blanks the drawer: the last saved grade stays until a new one comes.
+const gradeNow = computed(() => (live.grading?.loaded ? live.grading : grading.value ?? live.grading))
+// The grade to show: the current one, or while it can't be given for now (new results to review) the latest one.
+const shownGrade = computed(() => gradeNow.value?.grade ?? gradeNow.value?.lastGrade ?? null)
 const gradeTone = computed(() => (gradeNow.value?.passed === true ? 'is-pass' : gradeNow.value?.passed === false ? 'is-fail' : ''))
 const gradeOpen = ref(localStorage.getItem('wp-grade-drawer') !== 'closed')
 watch(gradeOpen, (v) => localStorage.setItem('wp-grade-drawer', v ? 'open' : 'closed'))
@@ -123,7 +127,7 @@ const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 const steps = computed(() => {
   const ran = !!latestRun.value
   const run = latestRun.value
-  const g = live.grading ?? grading.value
+  const g = gradeNow.value
   const d = live.details
   const missing = d ? d.missing : savedMissing.value
   const photos = shirt.value?.images?.length ?? 0
@@ -145,11 +149,15 @@ const steps = computed(() => {
     : g.answered >= g.required ? { done: true, hint: 'All answered' }
     : { done: false, attention: true, hint: `${g.answered} of ${g.required} answered` }
 
-  const gradeStep = !g?.loaded ? { done: false, hint: shirt.value ? 'Not started' : '' }
+  // Grading works from the Result step's photo match, so it can't be done while that run is still going or failed.
+  const gradeStep = run && run.status !== 'Completed' && run.status !== 'Failed'
+      ? { done: false, busy: true, hint: g?.lastGrade ? `Grade ${g.lastGrade} · waiting for results` : 'Waiting for results' }
+    : run?.status === 'Failed' ? { done: false, attention: true, hint: 'Results failed' }
+    : !g?.loaded ? { done: false, hint: shirt.value ? 'Not started' : '' }
     : g.dirty ? { done: !!g.grade, busy: true, hint: 'Saving…' }
     : g.missing ? { done: false, attention: true, hint: `${plural(g.missing, 'question')} to answer` }
     : g.grade ? { done: true, hint: `Grade ${g.grade}` }
-    : { done: false, attention: true, hint: 'Needs review' }
+    : { done: false, attention: true, hint: g.lastGrade ? `Grade ${g.lastGrade} · needs review` : 'Needs review' }
 
   const imageStep = chosen && step.value === 'images' ? { done: ran, hint: `${plural(chosen, 'photo')} chosen` }
     : ran ? { done: true, hint: `Results #${run.id}` }
@@ -262,7 +270,8 @@ async function loadGrading() {
     const d = await api.get(`/api/shirts/${props.id}/grading`)
     const r = d.result
     grading.value = { loaded: !!r, ...gradingProgress(d.answers), dirty: false, grade: r?.grade ?? null, gradeName: r?.gradeName ?? null, missing: r?.missing?.length ?? 0,
-      passed: r?.passed ?? null, photoMatch: r?.photoMatch ?? '', summary: r?.summary ?? '' }
+      passed: r?.passed ?? null, photoMatch: r?.photoMatch ?? '', summary: r?.summary ?? '',
+      lastGrade: r?.lastGrade ?? null, lastGradeName: r?.lastGradeName ?? null, resultsPending: !!r?.resultsPending }
   } catch { grading.value = null }
 }
 // Whether the report has been issued, for the Report step's line.
@@ -285,10 +294,16 @@ const runsLoaded = ref(false)
 async function loadRuns() {
   clearTimeout(runTimer)
   if (!props.id) { runs.value = []; return }
+  const wasRunning = !!latestRun.value && !runFinished.value
   try { runs.value = await api.get(`/api/runs?shirtId=${props.id}`) } catch { runs.value = [] }
   runsLoaded.value = true
   if (latestRun.value && !runFinished.value) runTimer = setTimeout(loadRuns, 5000)
-  else { if (!report.value) loadReport(); loadGrading() }
+  else {
+    if (!report.value) loadReport()
+    loadGrading()
+    // The run just finished: the open grading panel picks up its photo match too (never over unsaved answers).
+    if (wasRunning && (step.value === 'grading' || step.value === 'questions') && !stepRef.value?.dirty) stepRef.value?.reload?.()
+  }
 }
 onBeforeUnmount(() => clearTimeout(runTimer))
 

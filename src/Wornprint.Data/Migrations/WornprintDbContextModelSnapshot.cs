@@ -155,6 +155,121 @@ namespace Wornprint.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Wornprint.Core.Domain.AiLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("BatchId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("CacheReadTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CacheWriteTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("CallId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ComparisonId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("decimal(12,6)");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ItemId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("MessageId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RequestJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ResponseJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("RunId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ShirtId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SightingId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SourceImageId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("StopReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("Turn")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CallId");
+
+                    b.HasIndex("ComparisonId");
+
+                    b.HasIndex("ShirtId");
+
+                    b.HasIndex("SightingId");
+
+                    b.HasIndex("SourceImageId");
+
+                    b.HasIndex("StartedUtc");
+
+                    b.HasIndex("RunId", "Stage");
+
+                    b.ToTable("AiLogs");
+                });
+
             modelBuilder.Entity("Wornprint.Core.Domain.Comparison", b =>
                 {
                     b.Property<int>("Id")
@@ -409,9 +524,6 @@ namespace Wornprint.Data.Migrations
                     b.Property<bool>("Economy")
                         .HasColumnType("bit");
 
-                    b.Property<bool>("FromScratch")
-                        .HasColumnType("bit");
-
                     b.Property<string>("Error")
                         .HasColumnType("nvarchar(max)");
 
@@ -420,6 +532,9 @@ namespace Wornprint.Data.Migrations
 
                     b.Property<DateTime?>("FinishedUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("FromScratch")
+                        .HasColumnType("bit");
 
                     b.Property<long>("InputTokens")
                         .HasColumnType("bigint");

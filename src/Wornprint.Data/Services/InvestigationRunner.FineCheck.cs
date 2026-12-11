@@ -59,6 +59,7 @@ public partial class InvestigationRunner
             await WarmThenParallelAsync(shortlist, ct, async (c, token) =>
             {
                 if (OverCap(run)) { run.CostCapReached = true; return; }
+                using var trace = AiTraceScope.Begin(new(SourceImageId: c.Sighting!.SourceImageId, SightingId: c.SightingId, ComparisonId: c.Id));
                 long tin = 0, tout = 0;
                 decimal tcost = 0;
                 try

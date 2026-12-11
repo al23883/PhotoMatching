@@ -26,8 +26,19 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
     {
         var shirt = await MyShirtAsync(shirtId);
         if (shirt is null) return ServiceError.NotFound();
-        var saved = await db.ShirtGradings.AsNoTracking().FirstOrDefaultAsync(g => g.ShirtId == shirtId);
-        return await BuildAsync(shirt, saved, Parse(saved?.AnswersJson));
+        var saved = await db.ShirtGradings.FirstOrDefaultAsync(g => g.ShirtId == shirtId);
+        var lastGrade = saved?.Grade;
+        var response = await BuildAsync(shirt, saved, Parse(saved?.AnswersJson), lastGrade);
+        // The grade moves with the examiner's decisions on the results (photos confirmed or rejected, games excluded),
+        // not only with saved answers: remember the latest one, so it stays shown while a later change needs review.
+        if (saved is not null && response.Result.Grade is { } label && GradeFromLabel(label) is { } now
+            && (now != saved.Grade || response.Result.NeedsReview != saved.NeedsReview))
+        {
+            saved.Grade = now;
+            saved.NeedsReview = response.Result.NeedsReview;
+            await db.SaveChangesAsync();
+        }
+        return response;
     }
 
     public async Task<ServiceResult<ApiGradingResponse>> SaveAsync(int shirtId, ApiGradingRequest request)
@@ -49,8 +60,10 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
         var me = await db.Users.AsNoTracking().Where(u => u.Id == currentUser.Id).Select(u => new { u.DisplayName, u.Email }).FirstOrDefaultAsync();
         grading.UpdatedBy = me is null ? currentUser.Id : string.IsNullOrWhiteSpace(me.DisplayName) ? me.Email : $"{me.DisplayName} ({me.Email})";
 
-        var response = await BuildAsync(shirt, grading, answers);
-        grading.Grade = response.Result.Grade is null ? null : GradeFromLabel(response.Result.Grade);
+        var response = await BuildAsync(shirt, grading, answers, grading.Grade);
+        // Keep the last grade given while the shirt can't be graded for now (e.g. results waiting for review).
+        if (response.Result.Grade is { } label) grading.Grade = GradeFromLabel(label);
+        else if (response.Result.Missing.Count > 0) grading.Grade = null;
         grading.NeedsReview = response.Result.NeedsReview;
         await db.SaveChangesAsync();
         return response;
@@ -91,7 +104,8 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
                     .Include(c => c.Findings)
                     .Where(c => c.Sighting!.RunId == id).ToListAsync())
                 .Where(c => !excluded.Contains(InvestigationRunner.EventLabel(c.Sighting!.SourceImage!))).ToList();
-            games = InvestigationRunner.ScoreGames(comparisons, features, shirt.PatternVaries, answers.Washed)
+            // The grade follows the examiner's decisions on the results page; the AI's readings are only suggestions.
+            games = InvestigationRunner.ScoreGames(comparisons, features, shirt.PatternVaries, answers.Washed, humanDecisions: true)
                 .OrderByDescending(g => g.Level).ThenByDescending(g => g.PhotosCombined).ToList();
         }
         return new GradingContext(shirt, saved, answers, runs, run, games, comparisons, features, GradeEngine.Evaluate(answers, games));
@@ -100,10 +114,15 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
     /// <summary>The player as the report and its sentences name them: the full name, spelled as on the shirt.</summary>
     internal static string? PlayerOf(Shirt s) => s.PlayerName ?? s.NameOnBack;
 
-    private async Task<ApiGradingResponse> BuildAsync(Shirt shirt, ShirtGrading? saved, GradingAnswers answers)
+    private async Task<ApiGradingResponse> BuildAsync(Shirt shirt, ShirtGrading? saved, GradingAnswers answers, Grade? lastGrade)
     {
         var ctx = await LoadAsync(shirt, saved, answers);
         var outcome = ctx.Outcome;
+        // Grading uses a completed run's results: while a newer run is still going, the grade waits for it.
+        var gradedRunId = ctx.Run?.Id ?? 0;
+        var resultsPending = await db.Runs.AnyAsync(r => r.ShirtId == shirt.Id && r.Id > gradedRunId
+            && r.Status != RunStatus.Completed && r.Status != RunStatus.Failed);
+        var latest = outcome.Grade ?? (outcome.Missing.Count > 0 ? null : lastGrade);
         var result = new ApiGradeResultResponse(
             outcome.Grade is { } g ? Grades.Label(g) : null,
             outcome.Grade is { } n ? Grades.Name(n) : null,
@@ -113,7 +132,8 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
             answers.Service == ReportService.QuickOpinion ? GradingReportBuilder.QuickOpinionSentence(answers, shirt)
                 : GradeWording.Summary(outcome, answers, PlayerOf(shirt), shirt.Season),
             outcome.NeedsReview,
-            [.. outcome.Missing], [.. outcome.ReviewReasons], [.. outcome.Caps], [.. outcome.Steps]);
+            [.. outcome.Missing], [.. outcome.ReviewReasons], [.. outcome.Caps], [.. outcome.Steps],
+            resultsPending, latest is { } l ? Grades.Label(l) : null, latest is { } ln ? Grades.Name(ln) : null);
 
         return new ApiGradingResponse(shirt.Id, answers, saved?.RunId, ctx.Run?.Id, shirt.PatternVaries, ctx.Runs, ctx.Games, result,
             saved?.UpdatedUtc, saved?.UpdatedBy);

@@ -4,6 +4,9 @@
     <PageHeader back="/" eyebrow="Shirt" icon="checkroom" :title="shirt.title || `Shirt #${shirt.id}`"
       :subtitle="[shirt.club, shirt.season, shirt.kitType, shirt.playerName, shirt.squadNumber && `#${shirt.squadNumber}`].filter(Boolean).join(' · ') || 'Add the shirt’s details and photos, then search for the games it was worn in.'">
       <q-btn flat color="negative" icon="delete" label="Delete" @click="remove" />
+      <q-btn v-if="canManageCompany()" outline color="primary" icon="smart_toy" label="AI Log" @click="aiLog = { shirtId: shirt.id }">
+        <q-tooltip max-width="260px">Every request sent to the AI for this shirt (its fingerprint and all its results) and what came back.</q-tooltip>
+      </q-btn>
       <q-btn color="primary" unelevated icon="photo_library" label="Goto Library" @click="runDialog = true" :disable="!shirt.images.length">
         <q-tooltip v-if="!shirt.images.length">Add photos of the shirt first</q-tooltip>
       </q-btn>
@@ -324,6 +327,7 @@
     </q-dialog>
 
     <PhotoViewer :photos="viewerPhotos" v-model:index="viewerIndex" />
+    <AiLogDialog :filter="aiLog" :title="shirt.title || `Shirt #${shirt.id}`" @close="aiLog = null" />
   </div>
   <PageSkeleton v-else />
 </template>
@@ -339,6 +343,8 @@ import PhotoViewer from '../components/PhotoViewer.vue'
 import MatchPhotoPicker from '../components/MatchPhotoPicker.vue'
 import PhotoCropper from '../components/PhotoCropper.vue'
 import GradingPanel from '../components/GradingPanel.vue'
+import AiLogDialog from '../components/AiLogDialog.vue'
+import { canManageCompany } from '../auth.js'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -346,6 +352,7 @@ const route = useRoute()
 const $q = useQuasar()
 
 const shirt = ref(null)
+const aiLog = ref(null) // the AI log dialog's filter, or null when closed
 const form = ref({})
 const clubOptions = ref([])
 function filterClubs(val, update) {

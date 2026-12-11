@@ -46,13 +46,13 @@
             <div class="gp-medal" :class="heroClass">
               <div class="gp-medal-ring">
                 <q-icon v-if="isQuick" :name="quickIcon" size="40px" />
-                <span v-else class="gp-medal-grade">{{ result.grade ?? '–' }}</span>
+                <span v-else class="gp-medal-grade">{{ result.grade ?? result.lastGrade ?? '–' }}</span>
               </div>
               <div class="gp-medal-cap">{{ isQuick ? 'Opinion' : 'Grade' }}</div>
             </div>
             <div class="col" style="min-width: 0">
               <div class="gp-hero-title">
-                {{ isQuick ? quickLabel : result.grade ? result.gradeName : 'Not graded yet' }}
+                {{ isQuick ? quickLabel : result.grade ? result.gradeName : result.lastGrade ? `${result.lastGradeName} (last grade)` : 'Not graded yet' }}
               </div>
               <div class="gp-hero-sentence" :class="{ 'is-stale': serviceChanged }">{{ serviceChanged ? 'Updating the wording for this service…' : result.summary }}</div>
               <div class="gp-chips">
@@ -81,6 +81,7 @@
             <div class="gp-progress-bar"><div :style="{ width: `${Math.round((answered / required) * 100)}%` }" /></div>
           </div>
 
+          <div v-if="result.resultsPending" class="gp-callout is-warn"><q-icon name="hourglass_top" />New results are still running: the grade updates from their photo match when they finish.</div>
           <div v-for="(r, i) in result.reviewReasons" :key="'r' + i" class="gp-callout is-warn"><q-icon name="flag" />{{ r }}</div>
           <div v-if="result.missing.length" class="gp-missing">
             <span class="gp-missing-label">Still to answer</span>
@@ -321,6 +322,7 @@ watch([dirty, saving, () => data.value?.result, () => form.value && answered.val
   const r = data.value?.result
   emit('status', { loaded: !!r, dirty: !!dirty.value || saving.value, grade: r?.grade ?? null, gradeName: r?.gradeName ?? null, missing: r?.missing?.length ?? 0,
     passed: r?.passed ?? null, photoMatch: r?.photoMatch ?? '', summary: r?.summary ?? '',
+    lastGrade: r?.lastGrade ?? null, lastGradeName: r?.lastGradeName ?? null, resultsPending: !!r?.resultsPending,
     answered: form.value ? answered.value : 0, required: form.value ? required.value : 0 })
 }, { immediate: true })
 

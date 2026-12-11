@@ -23,6 +23,7 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
     public DbSet<UserSignature> Signatures => Set<UserSignature>();
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<CompanyMember> CompanyMembers => Set<CompanyMember>();
+    public DbSet<AiLog> AiLogs => Set<AiLog>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -239,6 +240,28 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.Property(x => x.ExaminerAnswer).HasConversion<string>().HasMaxLength(10);
             e.HasOne(x => x.Comparison).WithMany(x => x.Findings).HasForeignKey(x => x.ComparisonId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.ShirtFeature).WithMany().HasForeignKey(x => x.ShirtFeatureId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // Every AI request and response. The trace ids are indexed but are not foreign keys, so the log is kept
+        // when a shirt or run is deleted (and writing a row never waits on, or fails because of, the rows it names).
+        b.Entity<AiLog>(e =>
+        {
+            e.Property(x => x.Stage).HasMaxLength(30);
+            e.Property(x => x.Model).HasMaxLength(100);
+            e.Property(x => x.Kind).HasMaxLength(10);
+            e.Property(x => x.ItemId).HasMaxLength(100);
+            e.Property(x => x.BatchId).HasMaxLength(100);
+            e.Property(x => x.MessageId).HasMaxLength(100);
+            e.Property(x => x.StopReason).HasMaxLength(30);
+            e.Property(x => x.Error).HasMaxLength(2000);
+            e.Property(x => x.CostUsd).HasPrecision(12, 6);
+            e.HasIndex(x => x.CallId);
+            e.HasIndex(x => x.StartedUtc);
+            e.HasIndex(x => x.ShirtId);
+            e.HasIndex(x => new { x.RunId, x.Stage });
+            e.HasIndex(x => x.SourceImageId);
+            e.HasIndex(x => x.SightingId);
+            e.HasIndex(x => x.ComparisonId);
         });
     }
 }
