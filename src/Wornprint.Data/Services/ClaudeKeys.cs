@@ -33,7 +33,17 @@ public class ClaudeKeys(WornprintDbContext db, IDataProtectionProvider protectio
     public async Task<bool> HasKeyAsync(int companyId, CancellationToken ct = default) =>
         !string.IsNullOrEmpty(await ForCompanyAsync(companyId, ct));
 
-    /// <summary>The vision client, sending requests with the company's key. Throws with a clear message when it has none.</summary>
-    public async Task<ClaudeVisionClient> VisionForCompanyAsync(int companyId, CancellationToken ct = default) =>
-        vision.WithApiKey(await ForCompanyAsync(companyId, ct) ?? throw new InvalidOperationException(ClaudeVisionClient.NoKeyMessage));
+    /// <summary>The vision client, sending requests with the company's key. Throws with a clear message when it has none,
+    /// or when a key is saved but can't be decrypted here (it was saved under different encryption keys).</summary>
+    public async Task<ClaudeVisionClient> VisionForCompanyAsync(int companyId, CancellationToken ct = default)
+    {
+        var key = await ForCompanyAsync(companyId, ct);
+        if (key is not null) return vision.WithApiKey(key);
+        var saved = await db.Companies.AnyAsync(c => c.Id == companyId && c.ClaudeApiKeyProtected != null, ct);
+        throw new InvalidOperationException(saved ? UnreadableKeyMessage : ClaudeVisionClient.NoKeyMessage);
+    }
+
+    public const string UnreadableKeyMessage =
+        "This company's Claude API key is saved but can't be read by this server (it was saved under different encryption keys). " +
+        "An owner or admin can enter it again under Company Settings > AI.";
 }

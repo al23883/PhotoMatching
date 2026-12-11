@@ -50,9 +50,13 @@
           <header class="wp-qn-head"><span class="wp-qn-num">{{ num('claim') }}</span><div><h3>The claim</h3>
             <p>What the customer says about the shirt, and which search results are graded.</p></div></header>
           <div class="wp-qn-q">
-            <div class="wp-qn-label"><q-icon name="stadium" class="wp-qn-icon" />Game the customer declared<small>Optional. If its photos contradict the shirt, the grade is capped.</small></div>
+            <div class="wp-qn-label"><q-icon name="stadium" class="wp-qn-icon" />Game the customer declared<small>Optional. Pick a game from the results, or type the one the customer named. If its photos contradict the shirt, the grade is capped.</small></div>
+            <!-- Pick from the games in the results, or type one: the customer's claim can come before any analysis has run -->
             <q-select dense outlined v-model="a.declaredGame" :options="gameOptions" emit-value map-options clearable class="wp-qn-input"
-                      :placeholder="gameOptions.length ? 'Choose a game' : 'No games in the results yet'" @update:model-value="gamePicked" />
+                      use-input fill-input hide-selected input-debounce="0" new-value-mode="add-unique" @input-value="typedGame"
+                      :placeholder="a.declaredGame ? '' : gameOptions.length ? 'Choose or type a game' : 'Type the game, e.g. Wolves v Everton'" @update:model-value="gamePicked">
+              <template #no-option><q-item dense><q-item-section class="text-grey-7">Press Enter to use what you typed</q-item-section></q-item></template>
+            </q-select>
           </div>
           <div class="wp-qn-q">
             <div class="wp-qn-label"><q-icon name="event" class="wp-qn-icon" />Date of the game<small>Optional. Filled in from the captions when you pick a game they date.</small></div>
@@ -221,6 +225,8 @@ const anchor = (key) => `qn-${key}`
 function jump(key) { document.getElementById(anchor(key))?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
 // The game's date: shown as 21/08/2022, saved as 2022-08-21. Picking a game the captions date fills it in when empty.
 function ukDate(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
+// What's typed is kept as the declared game as you go, so it's saved even without pressing Enter.
+function typedGame(v) { if (v && v !== a.value.declaredGame) a.value.declaredGame = v }
 function gamePicked(game) {
   const d = props.gameOptions.find((o) => o.value === game)?.date
   if (d && !a.value.declaredGameDate && /^\d{4}-\d{2}-\d{2}/.test(d)) a.value.declaredGameDate = d.slice(0, 10)

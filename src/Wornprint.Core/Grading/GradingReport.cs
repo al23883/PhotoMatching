@@ -121,9 +121,9 @@ public static class GradingReportBuilder
             new("Size", Or(a.Size)),
             new("Name and number on back", Or(string.Join(" ", new[] { s.NameOnBack, s.SquadNumber }.Where(x => !string.IsNullOrWhiteSpace(x))))),
             new("Competition", Or(a.Competition)),
-            new("Matched game", o.MatchedGame?.EventName is { Length: > 0 } game ? game : o.MatchedGame is { } mg && a.DeclaredGame == mg.Game ? mg.Game : "None"),
+            new("Matched game", o.MatchedGame?.EventName is { Length: > 0 } game ? game : o.MatchedGame is { } mg && GradeEngine.SameGame(a.DeclaredGame, mg.Game) ? mg.Game : "None"),
             new("Match date", o.MatchedGame?.EventDate is { } d ? d.ToString("d MMMM yyyy")
-                : o.MatchedGame is { } md && a.DeclaredGame == md.Game && DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var dd) ? dd.ToString("d MMMM yyyy") : "None"),
+                : o.MatchedGame is { } md && GradeEngine.SameGame(a.DeclaredGame, md.Game) && DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var dd) ? dd.ToString("d MMMM yyyy") : "None"),
             new("Games checked", $"{games} game{(games == 1 ? "" : "s")}, {i.ImagesAnalysed} photo{(i.ImagesAnalysed == 1 ? "" : "s")}"),
             new("Report reference", Or(i.Reference, "Assigned when issued")),
             new("Verify online", Or(i.VerifyUrl, "Available once issued")),
@@ -282,7 +282,7 @@ public static class GradingReportBuilder
         if (o.Passed == false)
         {
             // The claimed game first; failing that, any game whose photos contradict the shirt.
-            var game = i.Games.FirstOrDefault(g => g.Game == i.Answers.DeclaredGame && g.Level == GameMatchLevel.Contradicted)
+            var game = i.Games.FirstOrDefault(g => GradeEngine.SameGame(g.Game, i.Answers.DeclaredGame) && g.Level == GameMatchLevel.Contradicted)
                        ?? i.Games.FirstOrDefault(g => g.Level == GameMatchLevel.Contradicted);
             if (game is { ContradictingComparisonIds: { Count: > 0 } bad })
             {

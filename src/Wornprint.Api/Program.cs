@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.DataProtection;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Formatters;
@@ -19,6 +20,10 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
 
 builder.Services.Configure<ClaudeOptions>(builder.Configuration.GetSection(ClaudeOptions.Section));
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.Section));
+// Encryption of stored secrets (each company's Claude API key). A fixed application name, so a key saved while the
+// API runs one way (dotnet run, Visual Studio, a published build) can still be read when it runs another: by default
+// the name comes from the folder the API starts in, and a key saved under one folder can't be read under another.
+builder.Services.AddDataProtection().SetApplicationName("Wornprint");
 
 builder.Services.AddDbContext<WornprintDbContext>(o =>
     o.UseSqlServer(builder.Configuration.GetConnectionString("Default")));

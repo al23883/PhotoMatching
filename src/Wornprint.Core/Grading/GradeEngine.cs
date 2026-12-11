@@ -87,6 +87,13 @@ public static class GradeEngine
     /// </summary>
     public const bool PreChecksRequired = false;
 
+    /// <summary>Whether the customer's declared game is this game: the same words, ignoring capitals and extra spaces
+    /// (the declared game can be picked from the results or typed in).</summary>
+    public static bool SameGame(string? declared, string? game) =>
+        !string.IsNullOrWhiteSpace(declared) && !string.IsNullOrWhiteSpace(game) &&
+        string.Equals(string.Join(' ', declared.Split(' ', StringSplitOptions.RemoveEmptyEntries)),
+                      string.Join(' ', game.Split(' ', StringSplitOptions.RemoveEmptyEntries)), StringComparison.OrdinalIgnoreCase);
+
     public static GradeOutcome Evaluate(GradingAnswers a, IReadOnlyList<GameScore> games)
     {
         if (a.Service == ReportService.QuickOpinion)
@@ -117,7 +124,7 @@ public static class GradeEngine
         // The captions confirm the game when they name it and give its date. Failing that, the examiner confirms it by
         // declaring this game and entering its date in the questionnaire.
         var declaredDate = DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var dd) ? dd : (DateOnly?)null;
-        var examinerConfirmed = matched is not null && declaredDate is not null && a.DeclaredGame == matched.Game;
+        var examinerConfirmed = matched is not null && declaredDate is not null && SameGame(a.DeclaredGame, matched.Game);
         if (matched is { Confirmed: false } && !examinerConfirmed)
             review.Add($"The game or date of {matched.Game} can't be confirmed from the captions. Declare this game and enter its date in the questionnaire to confirm it.");
         if (matched is { Confirmed: false } && examinerConfirmed)
@@ -130,7 +137,7 @@ public static class GradeEngine
             _ => PhotoMatchResult.No,
         };
 
-        var declared = string.IsNullOrWhiteSpace(a.DeclaredGame) ? null : games.FirstOrDefault(g => g.Game == a.DeclaredGame);
+        var declared = string.IsNullOrWhiteSpace(a.DeclaredGame) ? null : games.FirstOrDefault(g => SameGame(g.Game, a.DeclaredGame));
         // The examiner decides every photo. A photo the AI reads as contradicting the matched (or declared) game that
         // hasn't been decided yet can't be ignored: it waits for a human (spec section 4, no contradictions in any clear photo).
         foreach (var g in new[] { matched, declared }.OfType<GameScore>().Distinct().Where(g => g.AiContradictionsAwaiting > 0))
