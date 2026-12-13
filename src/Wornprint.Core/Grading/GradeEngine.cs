@@ -16,7 +16,7 @@ public static class Grades
     {
         Grade.G10Star => "Photo-matched, unwashed",
         Grade.G10 => "Photo-matched",
-        Grade.G9 => "Photo-matched, single photo",
+        Grade.G9 => "Photo-matched, 1–2 photos",
         Grade.G8 => "Match worn, unwashed",
         Grade.G7 => "Match worn, washed",
         Grade.G6 => "Match issued",

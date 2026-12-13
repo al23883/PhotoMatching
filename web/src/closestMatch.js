@@ -51,6 +51,25 @@ export function photoEvidence(c) {
 }
 
 /**
+ * Why a photo doesn't fit the shirt, as plain sentences ([] when nothing contradicts). Mirrors the grading rules: a
+ * permanent unique detail clearly not matching, or (on an unwashed shirt) a mud or stain mark in the photo that isn't
+ * on the shirt. A photo of someone else (set aside) never contradicts, and a photo the examiner confirmed or rejected
+ * has been decided, so it doesn't either.
+ */
+export function photoInconsistencies(c, washed) {
+  if (notThisShirt(c) || c.review === 'Confirmed' || c.review === 'Rejected') return []
+  const out = []
+  for (const f of c.findings || []) {
+    if (f.rejected || f.area === 'MudAndStains' || !CHECKLIST.some((x) => x.area === f.area)) continue
+    if (f.answer === 'NoMatch') out.push(`${CHECKLIST.find((x) => x.area === f.area).label} doesn't match${f.featureDescription ? `: ${f.featureDescription}` : ''}`)
+  }
+  if (washed === false)
+    for (const o of c.additionalObservations || [])
+      if (o.category === 'MudOrStain') out.push(`A mark in the photo that isn't on the shirt (${[o.region, o.description].filter(Boolean).join(': ')})`)
+  return out
+}
+
+/**
  * The games, closest match first. For each game, every attribute on the checklist reads:
  *   match     - matched in at least one photo and contradicted in none,
  *   mixed     - matched in some photos, contradicted in others,

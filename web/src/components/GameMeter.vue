@@ -32,7 +32,7 @@ const props = defineProps({ game: { type: Object, required: true } })
 
 const LEVELS = {
   Full: { label: 'Photo-matched', tone: 'pass', icon: 'verified' },
-  SinglePhoto: { label: 'Single photo', tone: 'part', icon: 'photo_camera' },
+  SinglePhoto: { label: '1–2 photos', tone: 'part', icon: 'photo_camera' },
   Contradicted: { label: 'Contradicted', tone: 'fail', icon: 'gpp_bad' },
   None: { label: 'No match', tone: 'none', icon: 'image_search' },
 }

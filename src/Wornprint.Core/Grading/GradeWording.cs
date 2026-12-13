@@ -55,7 +55,7 @@ public static class GradeWording
     public static string PhotoMatchLabel(PhotoMatchResult p) => p switch
     {
         PhotoMatchResult.ThreePhotos => "Yes (3 photos)",
-        PhotoMatchResult.SinglePhoto => "Yes (single photo)",
+        PhotoMatchResult.SinglePhoto => "Yes (1–2 photos)",
         _ => "No",
     };
 

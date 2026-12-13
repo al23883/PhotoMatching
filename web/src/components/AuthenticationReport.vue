@@ -48,35 +48,37 @@
       <h2>Photo evidence<span v-if="evidencePages.length > 1" class="wp-ar-cont"> · {{ pi + 1 }} of {{ evidencePages.length }}</span></h2>
       <p v-if="pi === 0" class="wp-ar-intro">{{ report.evidenceIntro }}</p>
       <template v-if="report.photosAsLinks">
-        <div v-for="(e, k) in pg.items" :key="e.comparisonId" class="wp-ar-linkitem">
-          <template v-for="n in [pg.start + k]" :key="n">
-          <div class="wp-ar-linkhead"><span class="wp-ar-linkno">{{ n + 1 }}</span>{{ e.game }}{{ e.credit ? ` · Photo: ${e.credit}` : '' }}<span v-if="e.result" class="wp-ar-result" :class="resultTone(e.result)">{{ e.result }}</span></div>
-          <a v-if="e.url" :href="e.url" target="_blank" rel="noopener noreferrer" class="wp-ar-linkurl">{{ e.url }}</a>
-          <div v-else class="wp-ar-linknone">No link entered for this photo.</div>
-          <ul class="wp-ar-captions" :aria-label="`Photo ${n + 1}`">
-            <li v-for="m in e.marks" :key="m.number" :class="[m.matches ? 'ok' : 'bad', { 'is-confirmed': m.confirmed }]">{{ m.caption.replace(/^\d+\.\s*/, '') }}</li>
-          </ul>
-          </template>
-        </div>
+        <template v-for="{ e, no, header, continued } in pg.items" :key="e.comparisonId">
+          <div v-if="header" class="wp-ar-gamehead">{{ header }}<span v-if="continued" class="wp-ar-cont"> · continued</span></div>
+          <div class="wp-ar-linkitem">
+            <div class="wp-ar-linkhead"><span class="wp-ar-linkno">{{ no + 1 }}</span>Photo {{ no + 1 }}<template v-if="!multiGame"> · {{ e.game }}</template>{{ e.credit ? ` · Photo: ${e.credit}` : '' }}<span v-if="e.result" class="wp-ar-result" :class="resultTone(e.result)">{{ e.result }}</span></div>
+            <a v-if="e.url" :href="e.url" target="_blank" rel="noopener noreferrer" class="wp-ar-linkurl">{{ e.url }}</a>
+            <div v-else class="wp-ar-linknone">No link entered for this photo.</div>
+            <ul class="wp-ar-captions" :aria-label="`Photo ${no + 1}`">
+              <li v-for="m in e.marks" :key="m.number" :class="[m.matches ? 'ok' : 'bad', { 'is-confirmed': m.confirmed }]">{{ m.caption.replace(/^\d+\.\s*/, '') }}</li>
+            </ul>
+          </div>
+        </template>
       </template>
       <template v-else>
-      <div v-for="(e, k) in pg.items" :key="e.comparisonId" class="wp-ar-photo">
-        <template v-for="n in [pg.start + k]" :key="n">
-        <div class="wp-ar-pair">
-          <figure v-if="e.shirtImageId">
-            <BoxOverlay :src="photo(n, 'shirt', e)" :boxes="circles(e, 'refBox')" :ring-color="ring" />
-            <figcaption>Your shirt</figcaption>
-          </figure>
-          <figure>
-            <BoxOverlay :src="photo(n, 'match', e)" :boxes="circles(e, 'matchBox')" :ring-color="ring" />
-            <figcaption>{{ e.game }}{{ e.credit ? ` · Photo: ${e.credit}` : '' }}<span v-if="e.result" class="wp-ar-result" :class="resultTone(e.result)">{{ e.result }}</span></figcaption>
-          </figure>
-        </div>
-        <ol class="wp-ar-captions" :aria-label="`Photo ${n + 1}`">
-          <li v-for="m in e.marks" :key="m.number" :class="[m.matches ? 'ok' : 'bad', { 'is-confirmed': m.confirmed }]">{{ m.caption }}</li>
-        </ol>
+        <template v-for="{ e, src, no, header, continued } in pg.items" :key="e.comparisonId">
+          <div v-if="header" class="wp-ar-gamehead">{{ header }}<span v-if="continued" class="wp-ar-cont"> · continued</span></div>
+          <div class="wp-ar-photo">
+            <div class="wp-ar-pair">
+              <figure v-if="e.shirtImageId">
+                <BoxOverlay :src="photo(src, 'shirt', e)" :boxes="circles(e, 'refBox')" :ring-color="ring" />
+                <figcaption>Your shirt</figcaption>
+              </figure>
+              <figure>
+                <BoxOverlay :src="photo(src, 'match', e)" :boxes="circles(e, 'matchBox')" :ring-color="ring" />
+                <figcaption>{{ e.game }}{{ e.credit ? ` · Photo: ${e.credit}` : '' }}<span v-if="e.result" class="wp-ar-result" :class="resultTone(e.result)">{{ e.result }}</span></figcaption>
+              </figure>
+            </div>
+            <ol class="wp-ar-captions" :aria-label="`Photo ${no + 1}`">
+              <li v-for="m in e.marks" :key="m.number" :class="[m.matches ? 'ok' : 'bad', { 'is-confirmed': m.confirmed }]">{{ m.caption }}</li>
+            </ol>
+          </div>
         </template>
-      </div>
       </template>
     </section>
     </template>
@@ -135,13 +137,29 @@ const root = ref(null)
 // Every page in order (each becomes one PDF page).
 defineExpose({ pages: () => [...(root.value?.querySelectorAll(':scope > .wp-ar-page') || [])] })
 const quick = computed(() => props.report.kind === 'QuickOpinion')
-// The photo evidence split into A4 pages: 3 side-by-side pairs to a page, or 6 links. Always at least one page.
+// The photo evidence grouped by game (games in the order they first appear), then split into A4 pages: 3 side-by-side
+// pairs to a page, or 6 links. Always at least one page. Each item keeps its place in report.evidence (src, which the
+// PDF's photo lookup goes by) and gets its number as shown (no). With more than one game, a game's name heads its
+// first photo, and again at the top of a page it carries on to.
+const multiGame = computed(() => new Set((props.report.evidence || []).map((e) => e.game)).size > 1)
 const evidencePages = computed(() => {
-  const list = props.report.evidence || []
+  const groups = new Map()
+  ;(props.report.evidence || []).forEach((e, src) => {
+    if (!groups.has(e.game)) groups.set(e.game, [])
+    groups.get(e.game).push({ e, src })
+  })
+  const list = [...groups.values()].flat().map((x, no) => ({ ...x, no }))
   const per = props.report.photosAsLinks ? 6 : 3
   const out = []
-  for (let i = 0; i < list.length; i += per) out.push({ start: i, items: list.slice(i, i + per) })
-  return out.length ? out : [{ start: 0, items: [] }]
+  for (let i = 0; i < list.length; i += per) {
+    const items = list.slice(i, i + per).map((x, k, page) => {
+      const prev = k > 0 ? page[k - 1] : list[i - 1]
+      const starts = !prev || prev.e.game !== x.e.game
+      return { ...x, header: multiGame.value && (starts || k === 0) ? x.e.game : null, continued: !starts }
+    })
+    out.push({ items })
+  }
+  return out.length ? out : [{ items: [] }]
 })
 
 const ring = '#0F7A52'
@@ -212,6 +230,9 @@ h2 { font-size: 15px; line-height: 1.3; margin: 18px 0 8px; font-weight: 700; pa
 .wp-ar-bullets { margin: 0; padding-left: 18px; } .wp-ar-bullets li { margin-bottom: 3px; }
 .wp-ar-intro { color: #444; }
 .wp-ar-photo { margin-bottom: 12px; }
+/* A game's name over its photos, when the report covers more than one game */
+.wp-ar-gamehead { margin: 14px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--ar-tint-35); font-size: 13px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .06em; color: var(--q-primary); }
 .wp-ar-pair { display: flex; gap: 10px; }
 /* Each photo keeps its own shape: sized by max-width / max-height only (the PDF renderer ignores object-fit, so a
    fixed width plus a height cap stretched it), with the circles' frame shrinking to the photo. */

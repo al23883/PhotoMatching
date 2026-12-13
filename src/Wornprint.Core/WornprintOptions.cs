@@ -5,7 +5,7 @@ public class ClaudeOptions
     public const string Section = "Claude";
 
     // The API key is not configured here: each company keeps its own, set under Company Settings > AI.
-    public string Model { get; set; } = "claude-opus-5-5";
+    public string Model { get; set; } = "claude-sonnet-5-5";
 
     // Effort per stage. Fingerprinting and comparison are the accuracy-critical steps.
     public string FingerprintEffort { get; set; } = "high";

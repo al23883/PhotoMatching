@@ -8,19 +8,33 @@
     <div v-if="loading" class="text-grey-6"><q-spinner-dots color="primary" /> Loading the photos…</div>
     <div v-else-if="!games.length" class="gp-empty"><q-icon name="image_search" />No checked photos in these results to confirm.</div>
     <template v-else>
-      <div v-for="(g, gi) in shownGames" :key="g.game" class="wp-pc-game" :class="{ 'is-candidate': g.game === candidateGame }">
+      <!-- The confirmed match, up top where it can't be missed -->
+      <div v-if="confirmedGames.length" class="wp-pc-summary">
+        <q-icon name="verified" size="28px" />
+        <div class="wp-pc-summary-text">
+          <div class="wp-pc-summary-label">Confirmed match</div>
+          <div v-for="g in confirmedGames" :key="g.game" class="wp-pc-summary-game">
+            {{ g.game }} <span>· {{ count(g, 'Confirmed') }} photo{{ count(g, 'Confirmed') === 1 ? '' : 's' }} confirmed</span>
+          </div>
+        </div>
+      </div>
+
+      <div v-for="(g, gi) in shownGames" :key="g.game" class="wp-pc-game"
+           :class="{ 'is-candidate': g.game === candidateGame, 'is-confirmed': gameConfirmed(g) }">
         <div class="wp-pc-head" @click="toggle(g.game)">
           <q-icon name="stadium" size="20px" color="primary" />
           <div style="min-width: 0; flex: 1">
             <div class="wp-pc-name">
               {{ g.game }}
-              <span v-if="g.game === candidateGame" class="wp-pc-badge">Candidate match</span>
+              <span v-if="gameConfirmed(g)" class="wp-pc-badge is-confirmed"><q-icon name="check_circle" size="14px" />Confirmed match</span>
+              <span v-else-if="g.game === candidateGame" class="wp-pc-badge">Candidate match</span>
             </div>
             <div class="wp-pc-meta">
               {{ g.photos.length }} photo{{ g.photos.length === 1 ? '' : 's' }}
               · <b class="text-positive">{{ count(g, 'Confirmed') }} confirmed</b>
               · {{ count(g, 'Rejected') }} not a match
               · {{ count(g, 'Unreviewed') }} to decide
+              <b v-if="issueCount(g)" class="text-orange-9"> · {{ issueCount(g) }} don't fit</b>
               <span v-if="g.rank"> · {{ g.rank.attributesMatched }} of {{ g.rank.attributesChecked }} features match</span>
             </div>
             <div v-if="starHint(g)" class="wp-pc-star"><q-icon name="star" size="14px" />{{ starHint(g) }}</div>
@@ -42,6 +56,14 @@
           <div v-for="c in g.photos" :key="c.id" class="wp-pc-photo" :class="`is-${c.review.toLowerCase()}`">
             <img :src="`/api/source-images/${c.image.id}/file`" class="wp-pc-img" @click="compare = c">
             <div class="wp-pc-body">
+              <div v-if="c.review === 'Confirmed'" class="wp-pc-confirmed"><q-icon name="check_circle" size="16px" />Confirmed match</div>
+              <!-- Why this photo counts against the shirt, until you decide it -->
+              <div v-if="issues(c).length" class="wp-pc-issue">
+                <q-icon name="report_problem" size="16px" />
+                <div><b>Doesn't fit the shirt:</b> {{ issues(c).join('; ') }}.
+                  <span class="wp-pc-issue-how">Turn Confirm match on if the AI is wrong, or </span>
+                  <a href="#" class="wp-pc-issue-link" @click.prevent="setMatch(c, false)">mark it not a match</a>.</div>
+              </div>
               <div class="wp-pc-facts">
                 <span><b>{{ ev(c).uniqueMatched }}</b> unique matching (2 needed)</span>
                 <span :class="ev(c).contradictions ? 'text-negative' : ''">{{ ev(c).contradictions }} not matching</span>
@@ -68,14 +90,13 @@
             </div>
             <div class="wp-pc-actions">
                 <q-btn flat dense no-caps size="sm" icon="compare" color="primary" label="Compare" @click="compare = c" />
-                <q-btn-group flat class="wp-override">
-                  <q-btn flat dense no-caps size="sm" icon="check_circle" label="Confirm match" :class="{ 'is-on is-yes': c.review === 'Confirmed' }"
-                         @click="decide(c, c.review === 'Confirmed' ? 'Unreviewed' : 'Confirmed')">
-                    <q-tooltip>{{ c.review === 'Confirmed' ? 'Undo: back to undecided' : 'This photo shows this shirt: it counts towards the photo match' }}</q-tooltip></q-btn>
-                  <q-btn flat dense no-caps size="sm" icon="cancel" label="Not a match" :class="{ 'is-on is-no': c.review === 'Rejected' }"
-                         @click="decide(c, c.review === 'Rejected' ? 'Unreviewed' : 'Rejected')">
-                    <q-tooltip>{{ c.review === 'Rejected' ? 'Undo: back to undecided' : 'Not this shirt: left out of its game' }}</q-tooltip></q-btn>
-                </q-btn-group>
+                <!-- One toggle: on = a confirmed match (counts towards the photo match); off = not a match (left out) -->
+                <q-toggle :model-value="c.review === 'Confirmed'" color="positive" checked-icon="check" unchecked-icon="clear"
+                          :label="c.review === 'Confirmed' ? 'Confirmed match' : c.review === 'Rejected' ? 'Not a match' : 'Confirm match'"
+                          class="wp-pc-toggle" :class="`is-${c.review.toLowerCase()}`" :disable="busy === c.id" @update:model-value="setMatch(c, $event)">
+                  <q-tooltip max-width="260px">{{ c.review === 'Confirmed' ? 'Turn off: not this shirt, left out of its game'
+                    : 'Turn on: this photo shows this shirt, it counts towards the photo match' }}</q-tooltip>
+                </q-toggle>
             </div>
           </div>
         </div>
@@ -103,7 +124,7 @@
 import { ref, computed, watch, inject, unref } from 'vue'
 import { useQuasar } from 'quasar'
 import { api, dialogButtons, numberFeatures, runFeatureIds } from '../lib.js'
-import { rankGames, photoEvidence, CHECKLIST } from '../closestMatch.js'
+import { rankGames, photoEvidence, photoInconsistencies, CHECKLIST } from '../closestMatch.js'
 import { UNKNOWN_GAME } from '../reportDoc.js'
 import MatchCompare from './MatchCompare.vue'
 
@@ -153,6 +174,7 @@ const open = ref(new Set())
 watch(candidateGame, (g) => { if (g && !open.value.size) open.value = new Set([g]) }, { immediate: true })
 // A game is confirmed when any of its photos is confirmed as a match.
 const gameConfirmed = (g) => g.photos.some((c) => c.review === 'Confirmed')
+const confirmedGames = computed(() => games.value.filter(gameConfirmed))
 const deciding = ref(null)
 // Confirm: every photo of the game not set aside becomes a confirmed match (all of them, if every one was set aside).
 // Unconfirm: its confirmed photos go back to undecided.
@@ -170,6 +192,8 @@ const noMatch = computed(() => unref(noMatchRef))
 function toggle(game) { const s = new Set(open.value); s.has(game) ? s.delete(game) : s.add(game); open.value = s }
 
 const ev = (c) => photoEvidence(c)
+const issues = (c) => photoInconsistencies(c, props.washed)
+const issueCount = (g) => g.photos.filter((c) => issues(c).length).length
 const count = (g, status) => g.photos.filter((c) => c.review === status).length
 const matchedAreas = (c) => [...new Set((c.findings || []).filter((f) => !f.rejected && f.answer === 'Match')
   .map((f) => CHECKLIST.find((x) => x.area === f.area)?.label).filter(Boolean))]
@@ -207,14 +231,11 @@ async function save(c, status, note) {
   c.review = status
   c.reviewNote = note
 }
-function decide(c, status) {
-  if (status === 'Unreviewed') return save(c, status, null)
-  $q.dialog({
-    title: status === 'Confirmed' ? 'Confirm This Photo As A Match' : 'Mark This Photo Not A Match',
-    message: (status === 'Confirmed' ? 'It counts towards the photo match of its game.' : 'It is left out of its game.') + ' Note (optional):',
-    prompt: { model: c.reviewNote || '' },
-    ...(status === 'Confirmed' ? dialogButtons('Confirm', 'check_circle', 'positive') : dialogButtons('Not a match', 'cancel', 'negative')),
-  }).onOk((note) => save(c, status, note))
+// The photo's toggle: on confirms it as a match, off marks it not a match. Saves straight away.
+const busy = ref(null)
+async function setMatch(c, on) {
+  busy.value = c.id
+  try { await save(c, on ? 'Confirmed' : 'Rejected', null) } finally { busy.value = null }
 }
 function confirmAll(g) {
   const list = readyToConfirm(g)
@@ -242,7 +263,27 @@ function confirmAll(g) {
 /* One photo per row, spread across the whole card: photo | evidence | actions on the right. */
 .wp-pc-photos { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .wp-pc-photo { display: flex; align-items: center; gap: 14px; padding: 8px 12px 8px 8px; border-radius: 8px; border: 1px solid var(--wp-line); background: var(--wp-surface-2); }
-.wp-pc-photo.is-confirmed { border-color: #0F7A52; box-shadow: 0 0 0 1px #0F7A52 inset; }
+.wp-pc-photo.is-confirmed { border-color: #0F7A52; box-shadow: 0 0 0 1px #0F7A52 inset; background: #EAF6EF; }
+.wp-pc-photo.is-confirmed .wp-pc-img { outline: 3px solid #0F7A52; outline-offset: -3px; }
+.wp-pc-toggle { font-size: 13px; font-weight: 600; color: var(--wp-muted); white-space: nowrap; }
+.wp-pc-toggle.is-confirmed { color: #0F7A52; }
+.wp-pc-toggle.is-rejected { color: #B3261E; }
+.wp-pc-issue { display: flex; gap: 6px; align-items: flex-start; padding: 6px 10px; border-radius: 8px; font-size: 12.5px;
+  background: #FFF6E0; border: 1px solid #F0D79A; color: #5E3F08; }
+.wp-pc-issue .q-icon { color: #C98A12; margin-top: 1px; flex: none; }
+.wp-pc-issue-how { color: #7A5A1A; }
+.wp-pc-issue-link { color: #B3261E; font-weight: 600; }
+.wp-pc-confirmed { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
+  background: #0F7A52; color: #fff; font-size: 12.5px; font-weight: 700; }
+/* A confirmed game: green all round, with the badge in green. */
+.wp-pc-game.is-confirmed { border: 2px solid #0F7A52; background: #F4FBF7; }
+.wp-pc-badge.is-confirmed { background: #0F7A52; display: inline-flex; align-items: center; gap: 4px; }
+/* The confirmed match summary at the top */
+.wp-pc-summary { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 12px; border-radius: 12px;
+  background: linear-gradient(135deg, #0F7A52, #15995F); color: #fff; box-shadow: 0 6px 18px rgba(15, 122, 82, .25); }
+.wp-pc-summary-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; opacity: .85; }
+.wp-pc-summary-game { font-size: 18px; font-weight: 700; line-height: 1.25; }
+.wp-pc-summary-game span { font-size: 13.5px; font-weight: 500; opacity: .9; }
 .wp-pc-photo.is-rejected { opacity: 0.6; }
 .wp-pc-img { width: 120px; height: 90px; object-fit: cover; border-radius: 6px; cursor: zoom-in; flex: none; }
 .wp-pc-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; }

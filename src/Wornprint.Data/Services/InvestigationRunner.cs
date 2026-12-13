@@ -943,7 +943,7 @@ public partial class InvestigationRunner(
     private static string VerdictText(MatchVerdict v) => v switch
     {
         MatchVerdict.Match => "Match",
-        MatchVerdict.ProbableMatch => "Photo-matched (single photo)",
+        MatchVerdict.ProbableMatch => "Photo-matched (1–2 photos)",
         MatchVerdict.Inconclusive => "Inconclusive",
         _ => "Not a match",
     };

@@ -16,7 +16,10 @@
               :class="{ 'is-done': ticked[i], 'is-next': s.key === nextKey }" @click="jump(s.key)">
         <span class="wp-qn-num"><q-icon v-if="ticked[i]" name="check" size="14px" /><template v-else>{{ i + 1 }}</template></span>
         <q-icon :name="s.icon" class="wp-qn-link-icon" />
-        <span class="wp-qn-link-title">{{ s.title }}</span>
+        <span class="wp-qn-link-text">
+          <span class="wp-qn-link-title">{{ s.title }}</span>
+          <span v-if="s.status" class="wp-qn-link-status">{{ s.status }}</span>
+        </span>
       </button>
       <q-btn v-if="nextKey" unelevated no-caps color="primary" size="sm" icon-right="arrow_downward" label="Next unanswered"
              class="q-mt-sm full-width" @click="jump(nextKey)" />
@@ -64,7 +67,11 @@
         <section :id="anchor('claim')" class="wp-qn-sect">
           <header class="wp-qn-head"><span class="wp-qn-num">{{ num('claim') }}</span><div><h3>Game Details</h3>
             <p>What the customer says about the shirt, and which search results are graded.</p></div></header>
-          <div class="wp-qn-q">
+          <div class="wp-qn-q" :class="{ 'is-yes': a.gameKnown === true, 'is-unsure': a.gameKnown === false }">
+            <div class="wp-qn-label"><q-icon name="help_outline" class="wp-qn-icon" />Do you know which game the shirt was worn in?<small>If not, the shirt is still checked against every game in the results.</small></div>
+            <q-btn-toggle no-caps unelevated v-model="a.gameKnown" :options="GAME_KNOWN" class="wp-qn-ync" @update:model-value="gameKnownChanged" />
+          </div>
+          <div v-if="a.gameKnown" class="wp-qn-q">
             <div class="wp-qn-label"><q-icon name="stadium" class="wp-qn-icon" />Game the customer declared<small>Optional. Pick a game from the results, or type the one the customer named. If its photos contradict the shirt, the grade is capped.</small></div>
             <!-- Pick from the games in the results, or type one: the customer's claim can come before any analysis has run -->
             <q-select dense outlined v-model="a.declaredGame" :options="gameOptions" emit-value map-options clearable class="wp-qn-input"
@@ -73,7 +80,7 @@
               <template #no-option><q-item dense><q-item-section class="text-grey-7">Press Enter to use what you typed</q-item-section></q-item></template>
             </q-select>
           </div>
-          <div class="wp-qn-q">
+          <div v-if="a.gameKnown" class="wp-qn-q">
             <div class="wp-qn-label"><q-icon name="event" class="wp-qn-icon" />Date of the game<small>Optional. Filled in from the captions when you pick a game they date.</small></div>
             <q-input dense outlined readonly :model-value="ukDate(a.declaredGameDate)" placeholder="Choose a date" class="wp-qn-input wp-qn-date">
               <template #append>
@@ -217,7 +224,11 @@ const count = (vals) => vals.filter((v) => v != null && v !== '').length
 const sections = computed(() => {
   const x = a.value
   const shirt = hasDetails.value ? [{ key: 'shirt', title: 'Shirt Details', icon: 'checkroom', done: !!props.detailsStatus?.done, status: props.detailsStatus?.status || '' }] : []
-  const sig = { key: 'signature', title: 'Signature', icon: 'draw', done: !x.signed || !!signatureLabelOf(x), status: x.signed ? signatureLabelOf(x) || 'To answer' : 'Not signed' }
+  // Signature: answered when unsigned, signed without the add-on, or the authenticator's result and name are in.
+  const sigDone = !x.signed || !x.signatureAddOn || (!!x.signatureResult && !!x.signatureAuthenticator?.trim())
+  const sig = { key: 'signature', title: 'Signature', icon: 'draw', done: sigDone,
+    status: !x.signed ? 'Not signed' : !x.signatureAddOn ? 'Signed, not checked'
+      : !x.signatureResult ? 'Result to record' : !x.signatureAuthenticator?.trim() ? 'Authenticator to add' : signatureLabelOf(x) }
   if (quick.value) return [
     ...shirt,
     { key: 'opinion', title: 'Quick opinion', icon: 'rate_review', done: !!x.quickOpinion, status: x.quickOpinion ? 'Answered' : 'To answer' },
@@ -228,7 +239,9 @@ const sections = computed(() => {
   const auth = count([x.genuine, x.playerSpec])
   return [
     ...shirt,
-    { key: 'claim', title: 'Game Details', icon: 'assignment', optional: true, done: !!x.declaredGame || !!x.competition, status: x.declaredGame || 'Optional' },
+    { key: 'claim', title: 'Game Details', icon: 'assignment', optional: true,
+      done: x.gameKnown === false || (x.gameKnown === true && !!x.declaredGame),
+      status: x.gameKnown === false ? 'Game not known' : x.gameKnown ? x.declaredGame || 'Enter the game' : 'Game known?' },
     ...(PRE_CHECKS_REQUIRED ? [{ key: 'prechecks', title: 'Pre-checks', icon: 'fact_check', done: pre === PRE_CHECKS.length, status: `${pre} of ${PRE_CHECKS.length}` }] : []),
     { key: 'condition', title: 'Condition', icon: 'local_laundry_service', done: cond === 2, status: `${cond} of 2` },
     { key: 'authenticity', title: 'Authenticity', icon: 'verified_user', done: auth === 2, status: `${auth} of 2` },
@@ -239,16 +252,8 @@ const sections = computed(() => {
 })
 // The first section with a required answer missing.
 const REQUIRED = ['shirt', 'opinion', 'prechecks', 'condition', 'authenticity']
-// Ticks go in order, top to bottom: a section is ticked only once it and every section above it are done. An optional
-// section left empty (Game Details) doesn't hold back the ones below it.
-const ticked = computed(() => {
-  let clear = true
-  return sections.value.map((s) => {
-    const tick = clear && s.done
-    clear = clear && (s.done || !!s.optional)
-    return tick
-  })
-})
+// Each section ticks as soon as it is answered, whatever order the sections are filled in.
+const ticked = computed(() => sections.value.map((s) => !!s.done))
 const nextKey = computed(() => sections.value.find((s) => REQUIRED.includes(s.key) && !s.done)?.key ?? null)
 
 // A section's number, from its place in the list (so hiding one renumbers the rest).
@@ -263,6 +268,9 @@ function gamePicked(game) {
   const d = props.gameOptions.find((o) => o.value === game)?.date
   if (d && !a.value.declaredGameDate && /^\d{4}-\d{2}-\d{2}/.test(d)) a.value.declaredGameDate = d.slice(0, 10)
 }
+const GAME_KNOWN = [{ label: 'Yes', value: true, icon: 'check' }, { label: 'No', value: false, icon: 'close' }]
+// Not known: the declared game and its date go (the server clears them too).
+function gameKnownChanged(v) { if (v === false) { a.value.declaredGame = null; a.value.declaredGameDate = null } }
 const tone = (v) => ({ Yes: 'is-yes', No: 'is-no', CantTell: 'is-unsure' }[v] || '')
 
 // Documents supplied, with "None supplied" as its own tile: picking it clears the documents, and ticking a document
@@ -296,6 +304,8 @@ const docs = computed({
 .wp-qn-link-icon { flex: none; font-size: 18px; color: var(--q-primary); }
 .wp-qn-link.is-done .wp-qn-link-icon { color: #0F7A52; }
 .wp-qn-link-text { display: flex; flex-direction: column; min-width: 0; }
+.wp-qn-link-status { font-size: 11.5px; color: var(--wp-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp-qn-link.is-done .wp-qn-link-status { color: #0F7A52; }
 .wp-qn-link-title { font-weight: 600; font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wp-qn-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px;
   border: 2px solid var(--q-primary); color: var(--q-primary); background: var(--wp-surface); }

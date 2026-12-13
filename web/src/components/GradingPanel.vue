@@ -325,6 +325,8 @@ function fill(d) {
       playerSpec: a.playerSpec ?? null,
       genuine: a.genuine ?? null,
       inconsistencies: [...(a.inconsistencies || [])],
+      // Answers saved before the question existed: a declared game means the game is known.
+      gameKnown: a.gameKnown ?? (a.declaredGame ? true : null),
       declaredGame: a.declaredGame ?? null,
       declaredGameDate: a.declaredGameDate ?? null,
       signed: !!a.signed,

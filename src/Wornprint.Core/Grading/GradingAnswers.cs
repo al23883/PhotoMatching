@@ -61,6 +61,12 @@ public sealed record GradingAnswers
     /// <summary>Details found that don't fit the claimed season, game or player, beyond the pre-checks (e.g. wrong patch).</summary>
     public List<string> Inconsistencies { get; init; } = [];
 
+    /// <summary>
+    /// Whether the game the shirt was worn in is known (Game Details). Null = not answered yet. No = no declared game
+    /// (its name and date are cleared); the shirt is still photo-matched against every game in the results.
+    /// </summary>
+    public bool? GameKnown { get; init; }
+
     /// <summary>The game the customer says the shirt was worn in, if any, as the photo library labels it.</summary>
     public string? DeclaredGame { get; init; }
     /// <summary>The date of that game, as yyyy-MM-dd (from the calendar on the questionnaire).</summary>

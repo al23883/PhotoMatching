@@ -165,8 +165,9 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
             ProvenanceNotes = Text.Clean(a.ProvenanceNotes, 4000),
             Alterations = Lines(a.Alterations),
             Inconsistencies = Lines(a.Inconsistencies),
-            DeclaredGame = Text.Clean(a.DeclaredGame, 300),
-            DeclaredGameDate = DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var gameDate) ? gameDate.ToString("yyyy-MM-dd") : null,
+            // "Game not known" clears the declared game and its date.
+            DeclaredGame = a.GameKnown == false ? null : Text.Clean(a.DeclaredGame, 300),
+            DeclaredGameDate = a.GameKnown != false && DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var gameDate) ? gameDate.ToString("yyyy-MM-dd") : null,
             Size = Text.Clean(a.Size, 20),
             Competition = Text.Clean(a.Competition, 100),
             Service = Enum.IsDefined(a.Service) ? a.Service : ReportService.Full,

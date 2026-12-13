@@ -41,6 +41,9 @@
       <q-btn v-if="run.status === 'Completed'" color="primary" unelevated icon="print" label="Print / Save As PDF" @click="print" />
     </PageHeader>
 
+    <!-- Why the shirt doesn't fit, when the grade or the photos say so, and how to override it -->
+    <InconsistencyBanner v-if="run.status === 'Completed' && run.shirt?.id" :shirt-id="Number(run.shirt.id)" :comparisons="run.comparisons || []" />
+
     <!-- Print-only header: brand, ref, title, shirt facts (the hero below is screen-only) -->
     <div v-if="run.report" class="wp-report-head print-only-block q-mb-md" style="padding: 16px 18px">
       <div class="row items-center no-wrap q-mb-md">
@@ -342,6 +345,7 @@ import AiLogDialog from '../components/AiLogDialog.vue'
 import { canManageCompany } from '../auth.js'
 import CloseUpGallery from '../components/CloseUpGallery.vue'
 import ClosestMatch from '../components/ClosestMatch.vue'
+import InconsistencyBanner from '../components/InconsistencyBanner.vue'
 import { rankGames, photoEvidence } from '../closestMatch.js'
 import GradingEvidence from '../components/GradingEvidence.vue'
 import { REPORT_ENABLED } from '../features.js'

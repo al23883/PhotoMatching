@@ -339,11 +339,11 @@ public static class Prompts
           COMBINED RESULT, were calculated by fixed rules from the feature findings and the examiner's checks, and
           they are final. Never upgrade, downgrade or re-judge them, and never give any score or percentage. Your job is
           only to explain them in words: the headline, summary and conclusion must state each game's combined
-          verdict as given (Match, Photo-matched (single photo), Inconclusive or Not a match).
-        - events[].confidence must follow the game's combined verdict: Match = Confirmed, Photo-matched (single photo) = Strong,
+          verdict as given (Match, Photo-matched (1–2 photos), Inconclusive or Not a match).
+        - events[].confidence must follow the game's combined verdict: Match = Confirmed, Photo-matched (1–2 photos) = Strong,
           Inconclusive = Weak, Not a match = Excluded. (It is replaced by the calculated verdict when shown.)
         - The report is about where the shirt WAS worn. Only list events whose combined verdict is Match, Photo-matched
-          (single photo) or Inconclusive and that have supporting photos. Do not list excluded photos or events in events,
+          (1–2 photos) or Inconclusive and that have supporting photos. Do not list excluded photos or events in events,
           and in conclusion mention them only as a count
           (e.g. "8 other photos were ruled out on pattern placement").
         - Cite image ids for every claim. Do not invent events: if the event is unknown, describe what the

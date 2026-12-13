@@ -154,7 +154,7 @@ export const matchTargets = [
 ].sort((a, b) => a.label.localeCompare(b.label))
 
 export const verdictColor = (v) => ({ Match: 'primary', ProbableMatch: 'positive', Inconclusive: 'grey-7', NotMatch: 'negative' }[v] || 'grey')
-export const verdictLabel = (v) => ({ Match: 'Match', ProbableMatch: 'Single photo match', Inconclusive: 'Inconclusive', NotMatch: 'Not a match' }[v] || v)
+export const verdictLabel = (v) => ({ Match: 'Match', ProbableMatch: 'Photo-matched, 1–2 photos', Inconclusive: 'Inconclusive', NotMatch: 'Not a match' }[v] || v)
 export const resultColor = (r) => ({ Consistent: 'positive', Inconsistent: 'negative', NotVisible: 'grey-6' }[r] || 'grey')
 export const confidenceColor = (c) => ({ Confirmed: 'primary', Strong: 'positive', Moderate: 'teal-7', Weak: 'grey-7', Excluded: 'negative' }[c] || 'grey')
 /** The game (as named in run.games) a report event or builder event item is about, or null. */
@@ -210,7 +210,7 @@ export const AI_MODELS = [
   { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', caption: 'Good balance, about half the cost', price: 0.5 },
   { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', caption: 'Fastest and cheapest, least reliable on fine detail', price: 0.025 },
 ]
-export const DEFAULT_AI_MODEL = AI_MODELS[0].value
+export const DEFAULT_AI_MODEL = 'claude-sonnet-5-5'
 
 /** { low, high } in US dollars for analysing `photos` photos, or null when there's nothing to estimate. */
 export function estimateRunCost(photos, economy, model = DEFAULT_AI_MODEL) {

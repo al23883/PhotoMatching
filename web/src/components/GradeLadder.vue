@@ -66,7 +66,7 @@ import { computed, ref } from 'vue'
 const props = defineProps({ grade: { type: String, default: null }, caps: { type: Array, default: () => [] }, steps: { type: Array, default: () => [] }, compact: Boolean, explain: Boolean })
 
 const NAMES = ['Not genuine', 'Major inconsistencies', 'Inconsistencies found', 'Authentic, unconfirmed use', 'Player spec', 'Match issued',
-  'Match worn, washed', 'Match worn, unwashed', 'Photo-matched, single photo', 'Photo-matched', 'Photo-matched, unwashed']
+  'Match worn, washed', 'Match worn, unwashed', 'Photo-matched, 1–2 photos', 'Photo-matched', 'Photo-matched, unwashed']
 const RUNGS = NAMES.map((name, i) => ({ n: i + 1, label: i === 10 ? '10★' : String(i + 1), name }))
 
 const current = computed(() => (props.grade === '10★' ? 11 : props.grade ? Number(props.grade) : null))

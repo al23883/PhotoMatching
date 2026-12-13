@@ -140,8 +140,8 @@ public static class GameScorer
                 $"Photo-matched: {confirmedLooks} separate photos confirmed as a match by the examiner, and nothing contradicts.",
             GameMatchLevel.Full => "Photo-matched: 3 separate matching photos, enough different features, and nothing contradicts.",
             GameMatchLevel.SinglePhoto when looks >= FullMatchPhotos =>
-                $"Single photo match: {looks} photos match, but the 3-photo rule also needs {FullMatchFeatures} different unique features ({FullMatchNonMudFeatures} not mud).",
-            GameMatchLevel.SinglePhoto => $"Single photo match: {looks} matching photo(s), fewer than the {FullMatchPhotos} needed for a full photo match.",
+                $"Partial photo match: {looks} photos match, but the 3-photo rule also needs {FullMatchFeatures} different unique features ({FullMatchNonMudFeatures} not mud).",
+            GameMatchLevel.SinglePhoto => $"Photo-matched, 1–2 photos: {looks} matching photo(s), fewer than the {FullMatchPhotos} needed for a full photo match.",
             GameMatchLevel.Contradicted => $"Contradicted: {contradicting.Count} clear photo(s) from this game do not match your shirt.",
             _ => "No photo from this game counts as a match.",
         });

@@ -55,7 +55,7 @@
         <div v-for="(e, n) in r.draft.evidence" :key="e.comparisonId" class="wp-rep-link">
           <img :src="thumb(e)" class="wp-rep-link-thumb" alt="" />
           <div class="col" style="min-width: 0">
-            <div class="text-weight-medium q-mb-xs">{{ n + 1 }}. {{ e.game }}{{ e.credit ? ` · ${e.credit}` : '' }}</div>
+            <div class="text-weight-medium q-mb-xs">Photo {{ n + 1 }} · {{ e.game }}{{ e.credit ? ` · ${e.credit}` : '' }}</div>
             <q-input v-model="opts.urls[e.sourceImageId]" dense outlined type="url" placeholder="http:// or https://… where this photo can be seen"
               :rules="[(v) => isUrl(v) || 'Enter a web address, e.g. https://… or http://…']" lazy-rules
               @blur="saveOptions" @keyup.enter="saveOptions">
