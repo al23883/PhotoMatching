@@ -33,7 +33,9 @@
 
       <!-- The Questionnaire step: one flow, top to bottom, with its own section list and progress -->
       <q-card-section v-if="part === 'questions'" class="q-pt-none">
-        <Questionnaire :form="form" :run-options="runOptions" :game-options="gameOptions" />
+        <Questionnaire :form="form" :run-options="runOptions" :game-options="gameOptions" :details-status="detailsStatus">
+          <template v-if="$slots.details" #details><slot name="details" /></template>
+        </Questionnaire>
       </q-card-section>
 
       <!-- The result (the shirt page only: on the setup's Grading step the grade sits in the footer) -->
@@ -123,7 +125,7 @@
         <div v-if="part !== 'questions' && data.gradedRunId" class="col-12">
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="fact_check" /><div><div class="gp-sect-title">Confirm the photo match</div>
-              <div class="gp-sect-sub">Nothing is a match until you confirm it. Confirm the photos that show this shirt; the grade updates as you go.</div></div></div>
+              <div class="gp-sect-sub">Only confirmed photos count. Confirm the game on the Results page, or confirm or reject photos one by one here; the grade updates as you go. With no game confirmed the shirt is graded on its wear and provenance.</div></div></div>
             <PhotoConfirm :run-id="data.gradedRunId" :washed="form.answers.washed" />
           </div>
         </div>
@@ -247,7 +249,8 @@ import { REPORT_ENABLED } from '../features.js'
 import SignatureAnswers, { signatureLabelOf } from './SignatureAnswers.vue'
 
 // part: 'all' (the shirt page), 'questions' (the setup's Questionnaire step) or 'grading' (its Grading step).
-const props = defineProps({ shirtId: { type: Number, required: true }, part: { type: String, default: 'all' } })
+// detailsStatus and the details slot: the setup's Shirt Details, shown as the questionnaire's first section.
+const props = defineProps({ shirtId: { type: Number, required: true }, part: { type: String, default: 'all' }, detailsStatus: { type: Object, default: null } })
 const $q = useQuasar()
 
 

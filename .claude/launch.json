@@ -4,8 +4,29 @@
     {
       "name": "api",
       "runtimeExecutable": "dotnet",
-      "runtimeArgs": ["run", "--project", "src/Wornprint.Api", "-c", "Debug", "--no-build", "--launch-profile", "Wornprint.Api"],
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "src/Wornprint.Api",
+        "-c",
+        "Debug",
+        "--no-build",
+        "--launch-profile",
+        "Wornprint.Api"
+      ],
       "port": 5090
+    },
+    {
+      "name": "web-verify",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5174",
+        "--strictPort"
+      ],
+      "cwd": "web",
+      "port": 5174
     }
   ]
 }

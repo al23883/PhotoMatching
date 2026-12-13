@@ -48,6 +48,11 @@ public class Shirt
     /// Only then do fabric-pattern features count as unique (grading spec section 3).
     /// </summary>
     public bool PatternVaries { get; set; } = true;
+    /// <summary>
+    /// How the authentication report shows its matched photos: false shows the photos themselves, true lists the link
+    /// entered for each photo (<see cref="SourceImage.Url"/>) instead, so no photo is reproduced in the report.
+    /// </summary>
+    public bool ReportPhotosAsLinks { get; set; }
 
     public List<ShirtImage> Images { get; set; } = [];
     public List<ShirtFeature> Features { get; set; } = [];
@@ -172,6 +177,9 @@ public class SourceImage
     public string? EventName { get; set; }
     public DateOnly? EventDate { get; set; }
     public string? Credit { get; set; }
+    /// <summary>Where the photo can be seen online (e.g. the agency's page), entered on the report. Reports that show
+    /// links instead of photos list this.</summary>
+    public string? Url { get; set; }
     public DateTime IndexedUtc { get; set; } = DateTime.UtcNow;
     public bool Missing { get; set; }
     /// <summary>

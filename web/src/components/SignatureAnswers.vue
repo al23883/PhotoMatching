@@ -50,7 +50,7 @@ import ChoiceTiles from './ChoiceTiles.vue'
 const props = defineProps({ modelValue: { type: Object, required: true } })
 const emit = defineEmits(['update:modelValue'])
 const SIGNED = [
-  { value: false, label: 'Not signed', icon: 'do_not_disturb_on', tone: 'neutral' },
+  { value: false, label: 'Not signed', icon: 'do_not_disturb_on', tone: 'gold' },
   { value: true, label: 'Signed', icon: 'draw', tone: 'gold' },
 ]
 const ADDON = [

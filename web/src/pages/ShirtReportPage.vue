@@ -36,11 +36,41 @@
       <div class="text-weight-bold">Needs human review before it is issued:</div>
       <div v-for="(x, n) in r.reviewReasons" :key="n">• {{ x }}</div>
     </q-banner>
+    <!-- How the draft shows its matched photos: the photos themselves, or a link to each (entered here) instead -->
+    <div v-if="r.draft.kind !== 'QuickOpinion' && shown === r.draft" class="wp-rep-opts q-mb-md">
+      <div class="wp-rep-opts-head">
+        <q-icon name="photo_library" size="22px" color="primary" />
+        <div class="col" style="min-width: 0">
+          <div class="text-weight-bold">Matched photos in the report</div>
+          <div class="text-caption text-grey-7">{{ opts.links
+            ? 'A link to each matched photo is listed instead of the photo, so no photo is reproduced (or needs a licence).'
+            : 'The matched photos are shown beside your shirt, with the matching details circled.' }}</div>
+        </div>
+        <q-btn-toggle v-model="opts.links" no-caps unelevated toggle-color="primary" :disable="savingOpts"
+          :options="[{ label: 'Show Photos', value: false, icon: 'image' }, { label: 'Show Links', value: true, icon: 'link' }]"
+          @update:model-value="saveOptions" />
+      </div>
+      <div v-if="opts.links" class="wp-rep-links">
+        <div v-if="!r.draft.evidence.length" class="text-caption text-grey-7">This report has no matched photos to link to.</div>
+        <div v-for="(e, n) in r.draft.evidence" :key="e.comparisonId" class="wp-rep-link">
+          <img :src="thumb(e)" class="wp-rep-link-thumb" alt="" />
+          <div class="col" style="min-width: 0">
+            <div class="text-weight-medium q-mb-xs">{{ n + 1 }}. {{ e.game }}{{ e.credit ? ` · ${e.credit}` : '' }}</div>
+            <q-input v-model="opts.urls[e.sourceImageId]" dense outlined type="url" placeholder="http:// or https://… where this photo can be seen"
+              :rules="[(v) => isUrl(v) || 'Enter a web address, e.g. https://… or http://…']" lazy-rules
+              @blur="saveOptions" @keyup.enter="saveOptions">
+              <template #prepend><q-icon name="link" /></template>
+            </q-input>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <q-banner v-if="r.issued" rounded class="q-mb-md bg-green-1 text-green-10">
       <template #avatar><q-icon name="verified" /></template>
       Issued as {{ r.reference }}{{ r.issue > 1 ? ` (issue ${r.issue})` : '' }} on {{ fmtDate(r.issuedUtc) }} by {{ r.signerName }}, {{ r.signerRole }}.
       Photos analysed: {{ r.issued.imagesAnalysed }} · photos shown (to license): {{ r.issued.imagesLicensed }}.
-      <span v-if="r.draftDiffersFromIssued" class="text-weight-bold"> The current draft differs from the issued report.</span>
+      <span v-if="r.draftDiffersFromIssued" class="text-weight-bold"> The current draft has changed since it was issued (photos or confirmed details): it is shown below. Re-issue to update the issued report.</span>
       <div v-if="r.reviewNote" class="q-mt-xs">Review decision: {{ r.reviewNote }}</div>
       <div class="q-mt-xs">Verify online: <router-link :to="`/verify/${r.reference}`" target="_blank">/verify/{{ r.reference }}</router-link></div>
     </q-banner>
@@ -146,8 +176,38 @@ const canIssue = computed(() => form.value.signatureId != null
 
 async function load() {
   r.value = await api.get(`/api/shirts/${props.id}/report`)
-  show.value = r.value.issued ? 'issued' : 'draft'
+  // The latest details (every photo, every confirmed detail) show by default; the issued copy only when nothing has changed.
+  show.value = r.value.issued && !r.value.draftDiffersFromIssued ? 'issued' : 'draft'
+  readOptions()
   emit('loaded', r.value)
+}
+
+// The report's photo setting: show the matched photos, or list a link to each instead (the links entered here).
+const opts = ref({ links: false, urls: {} })
+const savingOpts = ref(false)
+// A link: http:// or https://. One typed without either (www.example.com/photo) is taken as https://.
+const withScheme = (v) => { const t = String(v || '').trim(); return !t || /^https?:\/\//i.test(t) ? t : `https://${t.replace(/^\/+/, '')}` }
+const isUrl = (v) => { const t = withScheme(v); return !t || /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(t) }
+const thumb = (e) => `/api/crop?kind=source&id=${e.sourceImageId}&box=${(e.matchCrop || [0, 0, 1000, 1000]).join(',')}`
+function readOptions() {
+  const d = r.value.draft
+  opts.value = { links: !!d.photosAsLinks, urls: Object.fromEntries((d.evidence || []).map((e) => [e.sourceImageId, e.url || ''])) }
+}
+async function saveOptions() {
+  const d = r.value.draft
+  const links = (d.evidence || []).map((e) => ({ sourceImageId: e.sourceImageId, url: withScheme(opts.value.urls[e.sourceImageId]) }))
+  if (links.some((l) => !isUrl(l.url))) return
+  for (const l of links) opts.value.urls[l.sourceImageId] = l.url
+  const same = opts.value.links === !!d.photosAsLinks && links.every((l) => l.url === ((d.evidence.find((e) => e.sourceImageId === l.sourceImageId)?.url) || ''))
+  if (same) return
+  savingOpts.value = true
+  try {
+    r.value = await api.put(`/api/shirts/${props.id}/report/options`, { photosAsLinks: opts.value.links, links })
+    emit('loaded', r.value)
+  } catch (e) {
+    $q.notify({ type: 'negative', message: e.message })
+    readOptions()
+  } finally { savingOpts.value = false }
 }
 
 async function openIssue() {
@@ -198,6 +258,11 @@ onMounted(load)
 .wp-rep-preview-bar { height: 48px; background: var(--wp-surface); border-bottom: 1px solid var(--wp-line); font-weight: 600; }
 .wp-rep-preview-body { height: calc(100% - 48px); overflow: auto; padding: 24px; }
 .wp-pdf-stage { position: absolute; left: 0; top: 0; width: 900px; pointer-events: none; z-index: 0; }
+.wp-rep-opts { border: 1px solid var(--wp-line); border-radius: 12px; background: var(--wp-surface); padding: 12px 16px; }
+.wp-rep-opts-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wp-rep-links { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.wp-rep-link { display: flex; align-items: flex-start; gap: 12px; }
+.wp-rep-link-thumb { flex: none; width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: var(--wp-surface-2); }
 .wp-rep-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .wp-pdf-overlay { position: fixed; inset: 0; z-index: 7000; background: var(--wp-bg, #F3EFE2); display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 14px; font-weight: 600; color: var(--q-primary); }

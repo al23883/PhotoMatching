@@ -14,6 +14,9 @@ public interface IShirtReportService
     /// <summary>Signs off and issues the current draft. A re-issue keeps the same reference and adds to the history.</summary>
     Task<ServiceResult<ApiShirtReportResponse>> IssueAsync(int shirtId, ApiIssueReportRequest request);
 
+    /// <summary>How the report shows its matched photos (the photos, or a link to each) and the links entered for them.</summary>
+    Task<ServiceResult<ApiShirtReportResponse>> SetOptionsAsync(int shirtId, ApiReportOptionsRequest request);
+
     /// <summary>The signature image as it was signed on the issued report.</summary>
     Task<ServiceResult<ApiFileResponse>> GetSignatureAsync(int shirtId);
 

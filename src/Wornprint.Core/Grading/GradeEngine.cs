@@ -33,7 +33,7 @@ public enum PhotoMatchResult { No, SinglePhoto, ThreePhotos }
 
 /// <summary>
 /// The result of grading. <see cref="Grade"/> is null when the shirt can't be graded yet: answers are missing, or the
-/// rules don't decide it (more than one game qualifies, genuineness undecided) and it waits for human review.
+/// rules don't decide it (genuineness undecided) and it waits for human review.
 /// </summary>
 public sealed record GradeOutcome(
     Grade? Grade,
@@ -44,7 +44,9 @@ public sealed record GradeOutcome(
     IReadOnlyList<string> Caps,
     IReadOnlyList<string> Steps,
     /// <summary>For grade 3: what didn't fit ("season", "game", "player").</summary>
-    IReadOnlyList<string> DoesNotFit)
+    IReadOnlyList<string> DoesNotFit,
+    /// <summary>Other games the shirt is photo-matched to as well (a shirt can be worn in more than one game).</summary>
+    IReadOnlyList<GameScore>? AlsoMatched = null)
 {
     public bool? Passed => Grade is { } g ? Grades.Passed(g) : null;
     public bool NeedsReview => ReviewReasons.Count > 0;
@@ -117,10 +119,16 @@ public static class GradeEngine
         foreach (var p in preCheckNo) review.Add($"Pre-check answered No: {PreCheckText(p)}.");
         if (a.ProvenanceFitsEvidence == YesNoCantTell.No) review.Add("The customer's provenance doesn't fit the evidence.");
 
-        var qualifying = games.Where(g => g.Level is GameMatchLevel.Full or GameMatchLevel.SinglePhoto).ToList();
+        // A shirt can be worn in more than one game, so it can be photo-matched to each of them. The grade is set by one:
+        // the declared game if it is one of them, otherwise the strongest (highest level, then most photos, then most
+        // unique features matching). The others are matched too, and listed with it.
+        var qualifying = games.Where(g => g.Level is GameMatchLevel.Full or GameMatchLevel.SinglePhoto)
+            .OrderByDescending(g => SameGame(a.DeclaredGame, g.Game) || SameGame(a.DeclaredGame, g.EventName))
+            .ThenByDescending(g => g.Level).ThenByDescending(g => g.PhotosCombined).ThenByDescending(g => g.DistinctiveAgreements)
+            .ToList();
+        var matched = qualifying.FirstOrDefault();
         if (qualifying.Count > 1)
-            review.Add($"More than one game qualifies for a photo match ({string.Join("; ", qualifying.Select(g => g.Game))}). A shirt can only be matched to one game.");
-        var matched = qualifying.Count == 1 ? qualifying[0] : null;
+            steps.Add($"Also photo-matched: {string.Join("; ", qualifying.Skip(1).Select(g => g.Game))}. The grade is set by {matched!.Game}.");
         // The captions confirm the game when they name it and give its date. Failing that, the examiner confirms it by
         // declaring this game and entering its date in the questionnaire.
         var declaredDate = DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var dd) ? dd : (DateOnly?)null;
@@ -169,8 +177,6 @@ public static class GradeEngine
                 : $"Grade 2: {inconsistencies} details don't fit the claimed season, game or player.");
         else if (inconsistencies == 1)
             Give(Grade.G3, "Grade 3: one detail doesn't fit the claimed season, game or player.");
-        else if (qualifying.Count > 1)
-            steps.Add("Not graded: more than one game qualifies, so it waits for human review.");
         else if (matched is { Level: GameMatchLevel.Full } && !alterations && a.Washed == false && matched.MarksLineUp)
             Give(Grade.G10Star, "Grade 10★: full photo match, unwashed, with match marks lining up in a match photo, and no alterations.");
         else if (matched is { Level: GameMatchLevel.Full } && !alterations)
@@ -199,14 +205,9 @@ public static class GradeEngine
             review.Add("Genuineness couldn't be decided (answered Can't tell).");
         }
 
-        var suggested = games.Where(g => g.AiSuggestedMatches > 0).ToList();
-        if (suggested.Count > 0)
-            steps.Add("Not counted yet: the AI reads " + string.Join("; ", suggested.Select(g => $"{g.AiSuggestedMatches} more photo(s) from {g.Game}")) +
-                      " as a match. Confirm them on the results page to count them.");
-
         if (grade is Grade.G1 or Grade.G2) review.Add($"A grade of {Grades.Label(grade.Value)} is about to be given.");
 
-        return new GradeOutcome(grade, photoMatch, matched, missing, review, caps, steps, doesNotFit);
+        return new GradeOutcome(grade, photoMatch, matched, missing, review, caps, steps, doesNotFit, [.. qualifying.Skip(1)]);
     }
 
     /// <summary>Which part of the customer's claim a failed pre-check is about, for the grade 3 sentence.</summary>

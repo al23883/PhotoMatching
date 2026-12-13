@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Wornprint.Core.Vision;
 
 namespace Wornprint.Data.Services;
@@ -9,9 +11,10 @@ namespace Wornprint.Data.Services;
 /// Each company's Claude API key. Keys are stored encrypted (ASP.NET Core Data Protection) on the company, never
 /// in the app's configuration, and every AI request for a company's shirts and reports is sent with that company's key.
 /// </summary>
-public class ClaudeKeys(WornprintDbContext db, IDataProtectionProvider protection, ClaudeVisionClient vision)
+public class ClaudeKeys(WornprintDbContext db, IDataProtectionProvider protection, ClaudeVisionClient vision, IHostEnvironment env)
 {
-    private readonly IDataProtector _protector = protection.CreateProtector("Wornprint.Company.ClaudeApiKey.v1");
+    private const string Purpose = "Wornprint.Company.ClaudeApiKey.v1";
+    private readonly IDataProtector _protector = protection.CreateProtector(Purpose);
 
     /// <summary>Encrypts a key for storing, and the short hint shown in Company Settings (e.g. "…xAAA").</summary>
     public (string Protected, string Hint) Protect(string apiKey)
@@ -26,7 +29,16 @@ public class ClaudeKeys(WornprintDbContext db, IDataProtectionProvider protectio
         var stored = await db.Companies.Where(c => c.Id == companyId).Select(c => c.ClaudeApiKeyProtected).FirstOrDefaultAsync(ct);
         if (string.IsNullOrEmpty(stored)) return null;
         try { return _protector.Unprotect(stored); }
-        catch (CryptographicException) { return null; }
+        catch (CryptographicException) { }
+
+        // Saved before the app name was fixed to "Wornprint" (Program.cs)? Then it was encrypted under the old default
+        // name - the folder the API ran from. Read it that way and re-save it under the current name, once.
+        var key = UnprotectLegacy(stored);
+        if (key is null) return null;
+        var company = await db.Companies.FirstAsync(c => c.Id == companyId, ct);
+        company.ClaudeApiKeyProtected = _protector.Protect(key);
+        await db.SaveChangesAsync(ct);
+        return key;
     }
 
     /// <summary>True if the company has a usable key.</summary>
@@ -46,4 +58,40 @@ public class ClaudeKeys(WornprintDbContext db, IDataProtectionProvider protectio
     public const string UnreadableKeyMessage =
         "This company's Claude API key is saved but can't be read by this server (it was saved under different encryption keys). " +
         "An owner or admin can enter it again under Company Settings > AI.";
+
+    // ---- Keys saved under the old default application name ----
+
+    private static readonly ConcurrentDictionary<string, IDataProtector?> Legacy = new(StringComparer.OrdinalIgnoreCase);
+
+    private string? UnprotectLegacy(string stored)
+    {
+        foreach (var name in LegacyNames())
+        {
+            var protector = Legacy.GetOrAdd(name, CreateLegacyProtector);
+            if (protector is null) continue;
+            try { return protector.Unprotect(stored); }
+            catch (CryptographicException) { }
+        }
+        return null;
+    }
+
+    /// <summary>The default application names the key may have been saved under: the folder the API started in
+    /// (its content root, or its build output), with and without a trailing separator.</summary>
+    private IEnumerable<string> LegacyNames() =>
+        new[] { env.ContentRootPath, AppContext.BaseDirectory }
+            .Where(p => !string.IsNullOrEmpty(p))
+            .SelectMany(p => new[] { Path.TrimEndingDirectorySeparator(p), Path.TrimEndingDirectorySeparator(p) + Path.DirectorySeparatorChar })
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A protector on the same key ring (the per-user default folder) under an old application name. Never
+    /// generates keys of its own.</summary>
+    private static IDataProtector? CreateLegacyProtector(string applicationName)
+    {
+        var dir = new DirectoryInfo(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ASP.NET", "DataProtection-Keys"));
+        if (!dir.Exists) return null;
+        return DataProtectionProvider
+            .Create(dir, b => b.SetApplicationName(applicationName).DisableAutomaticKeyGeneration())
+            .CreateProtector(Purpose);
+    }
 }

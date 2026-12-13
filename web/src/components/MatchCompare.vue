@@ -9,7 +9,8 @@
         </div>
         <q-space />
         <q-toggle v-model="autoZoom" dense size="sm" color="primary" label="Zoom To Selected Feature" class="q-mr-md text-caption" />
-        <q-badge :color="verdictColor(comparison.verdict)" class="q-mr-sm">{{ verdictLabel(comparison.verdict) }}</q-badge>
+        <!-- What you have set in this photo, counted as you go (not the AI's overall verdict for the photo). -->
+        <span class="wp-compare-tally q-mr-sm"><b class="text-positive">{{ tally.match }}</b> of {{ tally.total }} match</span>
         <q-btn flat round dense icon="close" @click="$emit('close')" />
       </q-card-section>
       <q-separator />
@@ -56,15 +57,21 @@
         <div v-for="f in ordered" :key="f.shirtFeatureId" class="wp-compare-row"
              :class="{ active: f.shirtFeatureId === selected, 'wp-compare-row--faint': !comparable(f) }"
              @click="toggle(f.shirtFeatureId)">
-          <q-badge :color="resultColor(f.result)" class="q-mr-sm">{{ featureNo(f.shirtFeatureId) }} {{ splitWords(f.result) }}</q-badge>
+          <q-badge :color="ANSWER[answerOf(f)].color" class="q-mr-sm">{{ featureNo(f.shirtFeatureId) }} {{ ANSWER[answerOf(f)].label }}</q-badge>
           <div class="col">
-            <div class="text-weight-medium">{{ splitWords(f.category) }} <span class="text-caption text-grey-5">· {{ f.certainty }} certainty</span></div>
+            <div class="text-weight-medium">{{ splitWords(f.category) }}
+              <span class="text-caption text-grey-5">· <template v-if="changed(f)">you changed it (AI read: {{ ANSWER[aiAnswer(f)].label.toLowerCase() }})</template><template v-else>{{ f.certainty }} certainty</template></span></div>
             <div class="text-caption text-grey-5">{{ f.featureDescription }}</div>
             <div class="text-body2 q-mt-xs">{{ f.observation }}</div>
           </div>
-          <div class="text-caption text-grey-5 q-ml-sm" style="white-space: nowrap">
-            <q-icon :name="f.matchBox ? 'crop_free' : 'block'" /> match
-            <q-icon :name="f.refBox ? 'crop_free' : 'block'" class="q-ml-xs" /> ref
+          <!-- Set whether this detail matches; click the lit one again to count it neither way. -->
+          <div class="wp-compare-answer no-print" @click.stop>
+            <q-btn unelevated dense no-caps size="sm" icon="check" label="Match" :loading="busy === `${f.shirtFeatureId}:Match`"
+                   :class="['wp-ca-btn', { 'is-on is-yes': answerOf(f) === 'Match' }]" @click="answer(f, 'Match')">
+              <q-tooltip>{{ answerOf(f) === 'Match' ? 'Click again to count it neither way' : 'This detail matches your shirt' }}</q-tooltip></q-btn>
+            <q-btn unelevated dense no-caps size="sm" icon="close" label="No match" :loading="busy === `${f.shirtFeatureId}:NoMatch`"
+                   :class="['wp-ca-btn', { 'is-on is-no': answerOf(f) === 'NoMatch' }]" @click="answer(f, 'NoMatch')">
+              <q-tooltip>{{ answerOf(f) === 'NoMatch' ? 'Click again to count it neither way' : 'This detail does not match your shirt' }}</q-tooltip></q-btn>
           </div>
         </div>
       </div>
@@ -76,7 +83,8 @@
 import { ref, computed, watch } from 'vue'
 import BoxOverlay from './BoxOverlay.vue'
 import ZoomPane from './ZoomPane.vue'
-import { viewLabel, verdictColor, verdictLabel, resultColor, splitWords, featureNo } from '../lib.js'
+import { viewLabel, splitWords, featureNo } from '../lib.js'
+import { aiAnswer, answerOf, setAnswer, photoDetails, tallyOf } from '../findingAnswer.js'
 
 const props = defineProps({
   comparison: { type: Object, default: null },
@@ -96,7 +104,19 @@ const selectedFinding = computed(() => visible.value.find((f) => f.shirtFeatureI
 const matchFocus = computed(() => (autoZoom.value ? selectedFinding.value?.matchBox ?? null : null))
 const refFocus = computed(() => (autoZoom.value && selectedFinding.value?.refImageId === refId.value ? selectedFinding.value?.refBox ?? null : null))
 
-const visible = computed(() => (props.comparison?.findings ?? []).filter((f) => f.result !== 'NotVisible'))
+// Every detail checked in the photo, the same list (and order) as its cards on the results page.
+const visible = computed(() => photoDetails(props.comparison))
+
+const ANSWER = { Match: { label: 'Match', color: 'positive' }, NoMatch: { label: 'No match', color: 'negative' }, CantSee: { label: 'Not seen clearly', color: 'grey-6' } }
+// The details set to Match and to No match in this photo.
+const tally = computed(() => tallyOf([props.comparison]))
+const changed = (f) => answerOf(f) !== aiAnswer(f)
+// Match / No match: your answer counts everywhere a match does (the candidate, the photo rule, the grade, the report).
+const busy = ref(null)
+async function answer(f, want) {
+  busy.value = `${f.shirtFeatureId}:${want}`
+  try { await setAnswer(props.comparison, f, answerOf(f) === want ? null : want) } catch { /* already shown */ } finally { busy.value = null }
+}
 const located = computed(() => visible.value.filter((f) => f.matchBox || f.refBox))
 // Comparable = located on both photos, so it can be shown side by side. Others are listed last, very faint.
 const comparable = (f) => !!(f.matchBox && f.refBox && f.refImageId)
@@ -115,18 +135,19 @@ const refOptions = computed(() => {
   }).filter((o) => onBoth(o.value) > 0)
     .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
 })
-const ordered = computed(() => [...visible.value.filter(comparable), ...visible.value.filter((f) => !comparable(f))])
-const tone = (r) => (r === 'Consistent' ? 'match' : 'mismatch')
+const ordered = visible
+// The circles follow the answer that counts (yours, or the AI's): green circle = match, red box = no match.
+const tone = (f) => ({ Match: 'match', NoMatch: 'mismatch' }[answerOf(f)] || 'neutral')
 
 const matchBoxes = computed(() => visible.value.filter((f) => f.matchBox).map((f) => ({
-  key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), box: f.matchBox, tone: tone(f.result),
-  shape: f.result === 'Consistent' ? 'circle' : 'box',
+  key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), box: f.matchBox, tone: tone(f),
+  shape: answerOf(f) === 'Match' ? 'circle' : 'box',
   active: f.shirtFeatureId === selected.value, tooltip: `${splitWords(f.category)}: ${f.observation}`,
 })))
 const refBoxes = computed(() => visible.value.filter((f) => f.refBox && f.refImageId === refId.value).map((f) => ({
   key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), box: f.refBox,
   // A matching feature is circled in green on both photos, so the pair reads at a glance.
-  tone: f.result === 'Consistent' ? 'match' : 'ref', shape: f.result === 'Consistent' ? 'circle' : 'box',
+  tone: answerOf(f) === 'Match' ? 'match' : 'ref', shape: answerOf(f) === 'Match' ? 'circle' : 'box',
   active: f.shirtFeatureId === selected.value, tooltip: f.featureDescription,
 })))
 
@@ -192,6 +213,30 @@ watch(() => props.comparison, (c) => {
     background: var(--wp-surface-2)
   &.active
     background: var(--wp-tint)
+.wp-compare-tally
+  font-size: 13px
+  color: var(--wp-muted)
+  white-space: nowrap
+.wp-compare-answer
+  display: flex
+  gap: 4px
+  margin-left: 12px
+  align-self: center
+  flex: none
+.wp-ca-btn
+  background: var(--wp-surface-2) !important
+  color: var(--wp-muted) !important
+  border: 1px solid var(--wp-line)
+  border-radius: 8px
+  padding: 2px 10px
+  &.is-yes
+    background: #0F7A52 !important
+    color: #fff !important
+    border-color: #0F7A52
+  &.is-no
+    background: #B3261E !important
+    color: #fff !important
+    border-color: #B3261E
 // Not located on both photos: nothing to compare side by side, so it recedes.
 .wp-compare-row--faint
   opacity: 0.22

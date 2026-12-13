@@ -21,7 +21,7 @@
               · <b class="text-positive">{{ count(g, 'Confirmed') }} confirmed</b>
               · {{ count(g, 'Rejected') }} not a match
               · {{ count(g, 'Unreviewed') }} to decide
-              <span v-if="g.rank"> · {{ g.rank.attributesMatched }} of {{ g.rank.attributesChecked }} attributes match</span>
+              <span v-if="g.rank"> · {{ g.rank.attributesMatched }} of {{ g.rank.attributesChecked }} features match</span>
             </div>
             <div v-if="starHint(g)" class="wp-pc-star"><q-icon name="star" size="14px" />{{ starHint(g) }}</div>
           </div>
@@ -52,7 +52,7 @@
                 <span class="wp-pc-mark-text">{{ f.featureDescription }}<q-tooltip v-if="f.observation" max-width="320px">{{ f.observation }}</q-tooltip></span>
                 <q-btn flat dense no-caps size="sm" :icon="f.examinerAnswer === 'Match' ? 'check_circle' : 'radio_button_unchecked'"
                        :color="f.examinerAnswer === 'Match' ? 'positive' : 'grey-8'"
-                       :label="f.examinerAnswer === 'Match' ? 'Mark lines up: confirmed' : 'Confirm mark lines up'"
+                       :label="f.examinerAnswer === 'Match' ? 'Match' : 'Mark as a match'"
                        :loading="busyMark === `${c.id}-${f.shirtFeatureId}`" @click="confirmMark(c, f)">
                   <q-tooltip max-width="280px">{{ f.examinerAnswer === 'Match' ? 'Undo: back to the AI\'s reading'
                     : 'This mark is in the same place, with the same shape, in this match photo. Needed for 10★ on an unwashed shirt, in a confirmed photo.' }}</q-tooltip>

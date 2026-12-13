@@ -11,19 +11,22 @@ public sealed record ReportField(string Label, string Value);
 /// <summary>A numbered circle on an evidence photo and its one-line caption ("Crest placement: matches").</summary>
 /// <param name="MatchBox">The circle on the match-photo crop, in thousandths of the crop.</param>
 /// <param name="RefBox">The circle on the customer's-shirt crop, in thousandths of the crop (null when the feature isn't on that photo).</param>
-public sealed record EvidenceMark(int Number, FeatureArea Area, bool Matches, string Caption, int[]? MatchBox, int[]? RefBox);
+/// <param name="Confirmed">A confirmed detail (see <see cref="FeatureAreas.IsConfirmed"/>): always shown on the report.</param>
+public sealed record EvidenceMark(int Number, FeatureArea Area, bool Matches, string Caption, int[]? MatchBox, int[]? RefBox, bool Confirmed = false);
 
 /// <summary>
 /// One evidence image: a side-by-side crop of the customer's shirt and the match photo, with numbered circles.
-/// Crops are boxes in thousandths of each original photo (served by /api/crop).
+/// Crops are boxes in thousandths of each original photo (served by /api/crop). Url: the link entered for the match
+/// photo, listed instead of the photos when the report shows links (<see cref="GradingReport.PhotosAsLinks"/>).
+/// Result: the photo's comparison result as printed ("Match", "Probable match", "Inconclusive", "Not a match").
 /// </summary>
 public sealed record EvidencePhoto(
     int ComparisonId, int SourceImageId, int[] MatchCrop, int? ShirtImageId, int[]? ShirtCrop,
-    string Game, string? Credit, IReadOnlyList<EvidenceMark> Marks);
+    string Game, string? Credit, IReadOnlyList<EvidenceMark> Marks, string? Url = null, string? Result = null);
 
 public enum EvidenceKind
 {
-    /// <summary>Passed and photo-matched: up to 3 matching photos.</summary>
+    /// <summary>Passed and photo-matched: every matching photo.</summary>
     Matches,
     /// <summary>Not passed: up to 3 photos from the claimed game showing why it doesn't match.</summary>
     Contradictions,
@@ -58,7 +61,9 @@ public sealed record GradingReport(
     // The kind of report, and the line shown in the grade box: "Grade 10★ · Signature: Authentic", kept separate.
     ReportService Kind = ReportService.Full,
     string? Headline = null,
-    string? Signature = null);
+    string? Signature = null,
+    // Page 2 lists each photo's link instead of showing the photos (the shirt's report setting).
+    bool PhotosAsLinks = false);
 
 /// <summary>Everything a report is built from. Comparisons must include their findings and their sighting's photo.</summary>
 public sealed record GradingReportInput(
@@ -78,6 +83,7 @@ public sealed record GradingReportInput(
 public static class GradingReportBuilder
 {
     public const string NotConfirmed = "Not confirmed";
+    /// <summary>The most photos shown from a game that contradicts the shirt (matching photos are all shown).</summary>
     public const int MaxEvidencePhotos = 3;
     public const int MaxKeyEvidence = 3;
 
@@ -98,7 +104,9 @@ public static class GradingReportBuilder
         if (a.Service == ReportService.QuickOpinion) return BuildQuickOpinion(i);
         var signature = SignatureCheck.Of(a);
 
+        // The photos the result rests on (they drive the key evidence), then every other photo compared: all are shown.
         var evidence = SelectEvidence(i, out var kind);
+        var shown = AllPhotos(i, evidence);
         var games = i.Comparisons.Select(c => c.Sighting?.SourceImage).Where(x => x is not null)
             .Select(x => GameKey(x!)).Distinct().Count();
 
@@ -121,7 +129,8 @@ public static class GradingReportBuilder
             new("Size", Or(a.Size)),
             new("Name and number on back", Or(string.Join(" ", new[] { s.NameOnBack, s.SquadNumber }.Where(x => !string.IsNullOrWhiteSpace(x))))),
             new("Competition", Or(a.Competition)),
-            new("Matched game", o.MatchedGame?.EventName is { Length: > 0 } game ? game : o.MatchedGame is { } mg && GradeEngine.SameGame(a.DeclaredGame, mg.Game) ? mg.Game : "None"),
+            new("Matched game", (o.MatchedGame?.EventName is { Length: > 0 } game ? game : o.MatchedGame is { } mg && GradeEngine.SameGame(a.DeclaredGame, mg.Game) ? mg.Game : "None")
+                + (o.AlsoMatched is { Count: > 0 } also ? $" (also {Join(also.Select(g => g.EventName ?? g.Game).ToList())})" : "")),
             new("Match date", o.MatchedGame?.EventDate is { } d ? d.ToString("d MMMM yyyy")
                 : o.MatchedGame is { } md && GradeEngine.SameGame(a.DeclaredGame, md.Game) && DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var dd) ? dd.ToString("d MMMM yyyy") : "None"),
             new("Games checked", $"{games} game{(games == 1 ? "" : "s")}, {i.ImagesAnalysed} photo{(i.ImagesAnalysed == 1 ? "" : "s")}"),
@@ -154,22 +163,18 @@ public static class GradingReportBuilder
             GradeWording.SignatureLine(signature, Clean(a.SignatureAuthenticator)),
             KeyEvidence(i, evidence).Take(MaxKeyEvidence).ToList(),
             kind,
-            kind switch
-            {
-                EvidenceKind.Matches => "Your shirt beside the match photos. The numbered circles mark the features that match.",
-                EvidenceKind.Contradictions => "Photos from the claimed game showing why your shirt does not match. The circled feature is the one that differs.",
-                _ when o.Passed == false => "No match photos are shown. The details that don't fit are listed in the notes.",
-                _ => "No match photo has been found for your shirt yet.",
-            },
-            evidence,
+            EvidenceIntro(kind, o.Passed, shown.Count, s.ReportPhotosAsLinks),
+            shown,
             notes,
             differences,
             HowItWorks,
             i.ImagesAnalysed,
-            evidence.Count,
+            // Photos listed as links aren't reproduced, so there is nothing to license.
+            s.ReportPhotosAsLinks ? 0 : shown.Count,
             ReportService.Full,
             Headline(o.Grade is { } hg ? $"Grade {Grades.Label(hg)}" : "Not graded", signature),
-            GradeWording.SignatureLabel(signature));
+            GradeWording.SignatureLabel(signature),
+            s.ReportPhotosAsLinks);
     }
 
     /// <summary>"Grade 10★ · Signature: Authentic": the signature result beside the grade, never part of it.</summary>
@@ -276,7 +281,8 @@ public static class GradingReportBuilder
                 .Select(c => (C: c, Marks: Marks(c, i, matches: true)))
                 .OrderByDescending(x => x.Marks.Count).ThenBy(x => x.C.Id)
                 .ToList();
-            return Distinct(photos).Take(MaxEvidencePhotos).Select(x => Photo(x.C, x.Marks, i)).ToList();
+            // Every matching photo, the one with the most matching features first, with any detail confirmed not to match.
+            return photos.Select(x => Photo(x.C, [.. x.Marks, .. Marks(x.C, i, matches: false).Where(m => m.Confirmed)], i)).ToList();
         }
 
         if (o.Passed == false)
@@ -294,7 +300,8 @@ public static class GradingReportBuilder
                     .ToList();
                 // One photo when one clear (High certainty) contradiction is enough; otherwise up to 3.
                 var take = photos.Count > 0 && photos[0].Marks.Any(m => Certainty(photos[0].C, m) == "High") ? 1 : MaxEvidencePhotos;
-                return Distinct(photos).Take(take).Select(x => Photo(x.C, x.Marks, i)).ToList();
+                return Distinct(photos).Take(take)
+                    .Select(x => Photo(x.C, [.. x.Marks, .. Marks(x.C, i, matches: true).Where(m => m.Confirmed)], i)).ToList();
             }
         }
 
@@ -333,15 +340,62 @@ public static class GradingReportBuilder
             if (f.ShirtFeatureId is not { } fid || !i.Features.TryGetValue(fid, out var feature)) continue;
             var area = FeatureAreas.Of(feature);
             var answer = FeatureAreas.AnswerOf(f);
-            if (matches && answer == FeatureAnswer.Match && FeatureAreas.IsUnique(area, i.Shirt.PatternVaries, i.Answers.Washed))
-                list.Add(new EvidenceMark(fid, area, true, GradeWording.Caption(area, true), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox)));
-            else if (!matches && answer == FeatureAnswer.NoMatch && area is not FeatureArea.NotCompared && !FeatureAreas.IsMud(area))
-                list.Add(new EvidenceMark(fid, area, false, GradeWording.Caption(area, false, Reason(f.Observation)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox)));
+            // Every confirmed detail is shown (details are confirmed by default; the examiner can untick one).
+            var confirmed = FeatureAreas.IsConfirmed(f, area);
+            if (matches && answer == FeatureAnswer.Match && (confirmed || FeatureAreas.IsUnique(area, i.Shirt.PatternVaries, i.Answers.Washed)))
+                list.Add(new EvidenceMark(fid, area, true, GradeWording.Caption(area, true), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed));
+            else if (!matches && answer == FeatureAnswer.NoMatch && (confirmed || (area is not FeatureArea.NotCompared && !FeatureAreas.IsMud(area))))
+                list.Add(new EvidenceMark(fid, area, false, GradeWording.Caption(area, false, Reason(f.Observation)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed));
         }
         return list;
     }
 
     /// <summary>Lays out one evidence photo: crops around the marked features, and the circles moved into crop space.</summary>
+    /// <summary>
+    /// The photos shown: the chosen evidence first (as chosen), then every other photo the examiner confirmed as a
+    /// match, by result and the most features found. A photo not confirmed is never shown, nor one set aside.
+    /// Each lists what was found in it: the features that match and the permanent ones that clearly don't.
+    /// </summary>
+    private static List<EvidencePhoto> AllPhotos(GradingReportInput i, List<EvidencePhoto> chosen)
+    {
+        var taken = chosen.Select(e => e.ComparisonId).ToHashSet();
+        var rest = i.Comparisons
+            .Where(c => !taken.Contains(c.Id) && c.SightingConfirmed && c.Sighting?.SourceImage is not null && IsConfirmedMatch(c, i))
+            .Select(c => (C: c, Marks: Marks(c, i, matches: true).Concat(Marks(c, i, matches: false)).ToList()))
+            .OrderBy(x => (int)x.C.Verdict).ThenByDescending(x => x.Marks.Count).ThenBy(x => x.C.Id)
+            .Select(x => Photo(x.C, x.Marks, i));
+        var byId = i.Comparisons.ToDictionary(c => c.Id);
+        return [.. chosen.Select(e => e with { Result = ResultLabel(byId[e.ComparisonId].Verdict) }), .. rest];
+    }
+
+    /// <summary>A photo the examiner confirmed as a match (on the results page, by confirming its game).</summary>
+    private static bool IsConfirmedMatch(Comparison c, GradingReportInput i) => c.Review == ReviewStatus.Confirmed;
+
+    private static string ResultLabel(MatchVerdict v) => v switch
+    {
+        MatchVerdict.Match => "Match",
+        MatchVerdict.ProbableMatch => "Probable match",
+        MatchVerdict.Inconclusive => "Inconclusive",
+        _ => "Not a match",
+    };
+
+    /// <summary>The line above the photo evidence.</summary>
+    private static string EvidenceIntro(EvidenceKind kind, bool? passed, int photos, bool links)
+    {
+        if (photos == 0)
+            return passed == false ? "No match photos are shown. The details that don't fit are listed in the notes."
+                : "No match photo has been found for your shirt yet.";
+        var lead = kind switch
+        {
+            EvidenceKind.Matches => "Every photo confirmed as a match with your shirt.",
+            EvidenceKind.Contradictions => "Photos from the claimed game that show why your shirt does not match, then any photo confirmed as a match.",
+            _ => "Every photo confirmed as a match with your shirt.",
+        };
+        return links
+            ? $"{lead} Each is listed with its link, its result and the features found in it."
+            : $"{lead} Each shows its result; the numbered circles mark the features found: green matches your shirt, red does not.";
+    }
+
     private static EvidencePhoto Photo(Comparison c, List<EvidenceMark> marks, GradingReportInput i)
     {
         var image = c.Sighting!.SourceImage!;
@@ -362,7 +416,7 @@ public static class GradingReportBuilder
             RefBox = m.RefBox is { } rb && shirtCrop is not null && i.Features[m.Number].RefImageId == refImage ? Within(rb, shirtCrop) : null,
         }).ToList();
 
-        return new EvidencePhoto(c.Id, image.Id, matchCrop, refImage, shirtCrop, image.EventName ?? "Unknown game", image.Credit, numbered);
+        return new EvidencePhoto(c.Id, image.Id, matchCrop, refImage, shirtCrop, image.EventName ?? "Unknown game", image.Credit, numbered, image.Url, ResultLabel(c.Verdict));
     }
 
     /// <summary>A crop around the given boxes with some margin, or around the fallback (the player's shirt), or the whole photo.</summary>
@@ -407,7 +461,7 @@ public static class GradingReportBuilder
             foreach (var pc in a.PreChecks.Where(p => p.Value == YesNoCantTell.No).OrderBy(p => p.Key))
                 yield return $"Not met: {GradeEngine.PreCheckText(pc.Key)}.";
             foreach (var x in a.Inconsistencies) yield return $"Does not fit the claim: {Clean(x)}.";
-            var contradicted = evidence.SelectMany(e => e.Marks).Select(m => FeatureAreas.Label(m.Area).ToLowerInvariant()).Distinct().ToList();
+            var contradicted = evidence.SelectMany(e => e.Marks).Where(m => !m.Matches).Select(m => FeatureAreas.Label(m.Area).ToLowerInvariant()).Distinct().ToList();
             if (contradicted.Count > 0)
                 yield return $"Match photos from {evidence[0].Game} do not match your shirt: {Join(contradicted)}.";
             if (a.Genuine == YesNoCantTell.No) yield return "Your shirt does not appear to be genuine.";
@@ -418,6 +472,10 @@ public static class GradingReportBuilder
         {
             var date = game.EventDate is { } d ? $", {d:d MMMM yyyy}" : "";
             yield return $"Found in {game.PhotosCombined} match photo{(game.PhotosCombined == 1 ? "" : "s")} from {game.EventName ?? game.Game}{date}, with nothing contradicting it.";
+            // Every other game it is matched to, straight after (a shirt can be worn in more than one game).
+            foreach (var other in o.AlsoMatched ?? [])
+                yield return $"Also found in {other.PhotosCombined} match photo{(other.PhotosCombined == 1 ? "" : "s")} from {other.EventName ?? other.Game}" +
+                    (other.EventDate is { } od ? $", {od:d MMMM yyyy}." : ".");
             var areas = game.AgreeingFeatureIds.Where(i.Features.ContainsKey)
                 .Select(id => FeatureAreas.Label(FeatureAreas.Of(i.Features[id])).ToLowerInvariant()).Distinct().ToList();
             if (areas.Count > 0)

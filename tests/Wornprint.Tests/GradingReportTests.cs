@@ -93,14 +93,14 @@ public class GradingReportTests
     }
 
     [Fact]
-    public void A_photo_matched_shirt_shows_at_most_3_matching_photos_with_numbered_captions()
+    public void A_photo_matched_shirt_shows_every_matching_photo_with_numbered_captions()
     {
         var (c, f) = FullMatch();
         var r = Build(Shirt(), Answers(), c, f);
         Assert.Equal("10★", r.Grade);
         Assert.Equal(EvidenceKind.Matches, r.EvidenceKind);
-        Assert.Equal(3, r.Evidence.Count);
-        Assert.Equal(3, r.ImagesLicensed);
+        Assert.Equal(4, r.Evidence.Count);
+        Assert.Equal(4, r.ImagesLicensed);
         Assert.Equal(240, r.ImagesAnalysed);
         var first = r.Evidence[0];
         Assert.Equal(1, first.ComparisonId); // the photo with the most matching features comes first
@@ -113,17 +113,65 @@ public class GradingReportTests
     }
 
     [Fact]
-    public void Near_identical_burst_shots_are_shown_once()
+    public void Details_are_confirmed_by_default_and_every_confirmed_detail_is_shown()
+    {
+        var (c, f) = FullMatch();
+        var design = Feature(FeatureArea.KitDesign); // not unique: left off the report unless confirmed
+        f.Add(design);
+        c[0].Findings.Add(new FeatureFinding { ShirtFeatureId = design.Id, Result = FindingResult.Consistent, Certainty = "High", ExaminerAnswer = FeatureAnswer.Match });
+        c[0].Findings.Single(x => x.ShirtFeatureId == f[0].Id).ExaminerAnswer = FeatureAnswer.Match; // the crest, confirmed
+        var r = Build(Shirt(), Answers(), c, f);
+        var photo = r.Evidence.Single(e => e.ComparisonId == 1);
+        Assert.Contains(photo.Marks, m => m.Area == FeatureArea.KitDesign && m.Confirmed);
+        Assert.Contains(photo.Marks, m => m.Area == FeatureArea.CrestPlacement && m.Confirmed);
+        Assert.Contains(photo.Marks, m => m.Area == FeatureArea.FrontSponsorPlacement && m.Confirmed); // by default
+        // A detail the examiner unticked is left off.
+        c[2].Findings.Single(x => x.ShirtFeatureId == f[3].Id).Rejected = true;
+        Assert.DoesNotContain(Build(Shirt(), Answers(), c, f).Evidence.Single(e => e.ComparisonId == 3).Marks, m => m.Area == FeatureArea.SleeveSponsorAndPatchPlacement);
+    }
+
+    [Fact]
+    public void A_photo_is_only_shown_once_it_is_confirmed()
+    {
+        var (c, f) = FullMatch();
+        var crest = f[0];
+        var unclear = Photo(9, "Arsenal v Everton", null, (crest, FindingResult.Consistent, "Low", ""));
+        c.Add(unclear);
+        Assert.DoesNotContain(Build(Shirt(), Answers(), c, f).Evidence, e => e.ComparisonId == 9);
+
+        // A detail marked Match isn't enough: only a confirmed photo is shown.
+        unclear.Findings[0].ExaminerAnswer = FeatureAnswer.Match;
+        Assert.DoesNotContain(Build(Shirt(), Answers(), c, f).Evidence, e => e.ComparisonId == 9);
+        unclear.Review = ReviewStatus.Confirmed;
+        Assert.Contains(Build(Shirt(), Answers(), c, f).Evidence, e => e.ComparisonId == 9);
+    }
+
+    [Fact]
+    public void A_shirt_matched_to_two_games_lists_both_and_shows_their_photos()
+    {
+        var (c, f) = FullMatch();
+        var ok = FindingResult.Consistent;
+        c.Add(Photo(20, "Chelsea v Arsenal", null, (f[0], ok, "High", ""), (f[1], ok, "High", "")));
+        c[^1].Review = ReviewStatus.Confirmed;
+        var r = Build(Shirt(), Answers(), c, f);
+        Assert.Equal("Arsenal v Everton (also Chelsea v Arsenal)", r.Summary.Single(x => x.Label == "Matched game").Value);
+        Assert.Contains(r.KeyEvidence, k => k.StartsWith("Also found in 1 match photo from Chelsea v Arsenal"));
+        Assert.Contains(r.Evidence, e => e.ComparisonId == 20);
+    }
+
+    [Fact]
+    public void Near_identical_burst_shots_are_all_shown()
     {
         var (c, f) = FullMatch();
         c[0].Sighting!.SourceImage!.PictureHash = 0b1111;
         c[3].Sighting!.SourceImage!.PictureHash = 0b1110;
         var r = Build(Shirt(), Answers(), c, f);
-        Assert.DoesNotContain(r.Evidence, e => e.ComparisonId == 4);
+        Assert.Contains(r.Evidence, e => e.ComparisonId == 1);
+        Assert.Contains(r.Evidence, e => e.ComparisonId == 4);
     }
 
     [Fact]
-    public void A_shirt_that_did_not_pass_shows_why_with_one_photo_when_one_clear_contradiction_is_enough()
+    public void A_shirt_that_did_not_pass_shows_why_and_no_photo_without_a_confirmed_match()
     {
         var crest = Feature(FeatureArea.CrestPlacement);
         var name = Feature(FeatureArea.NameAndNumberPrint);
@@ -137,8 +185,11 @@ public class GradingReportTests
         var r = Build(Shirt(), answers, comparisons, [crest, name]);
         Assert.Equal("2", r.Grade);
         Assert.Equal(EvidenceKind.Contradictions, r.EvidenceKind);
-        var photo = Assert.Single(r.Evidence);
-        Assert.Equal("1. Name and number print: does not match – your shirt's 7 sits 2 cm lower", photo.Marks.Single().Caption);
+        // The one clear contradiction; the other photo has no detail marked Match, so it is never shown.
+        Assert.Equal([1], r.Evidence.Select(e => e.ComparisonId));
+        var photo = r.Evidence[0];
+        Assert.Equal("1. Name and number print: does not match – your shirt's 7 sits 2 cm lower", photo.Marks.Single(m => !m.Matches).Caption);
+        Assert.All(r.Evidence, e => Assert.False(string.IsNullOrEmpty(e.Result)));
         Assert.Contains(r.KeyEvidence, k => k.Contains("do not match your shirt: name and number print"));
     }
 

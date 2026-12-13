@@ -716,6 +716,9 @@ namespace Wornprint.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<bool>("ReportPhotosAsLinks")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Season")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -1172,6 +1175,10 @@ namespace Wornprint.Data.Migrations
 
                     b.Property<long?>("PictureHash")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.HasKey("Id");
 

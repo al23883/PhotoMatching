@@ -1,10 +1,11 @@
 // Works out the name printed on the back of a shirt (the nameset) from a player's full name.
 //   John Smith               -> Smith
-//   Trent Alexander-Arnold   -> Alexander-Arnold   (hyphenated double-barrelled names stay whole)
+//   Trent Alexander-Arnold   -> Alexander-Arnold   (hyphenated double-barrelled names stay whole, however the hyphen
+//                               was typed: "Alexander - Arnold" and "Alexander–Arnold" too)
 //   Virgil van Dijk          -> van Dijk           (surname particles stay with the surname)
 //   Kevin De Bruyne          -> De Bruyne
-//   Emile Smith Rowe         -> Rowe, with "Smith Rowe" offered too (a spaced double-barrel can't be told apart
-//                               from a middle name, so both are suggested)
+//   Emile Smith Rowe         -> Smith Rowe, with "Rowe" offered too (three names are taken as a spaced
+//                               double-barrel; it can't be told apart from a middle name, so both are suggested)
 //   Neymar Jr                -> Neymar Jr          (suffixes stay with the name before them)
 //   Richarlison              -> Richarlison        (one name is the nameset)
 
@@ -15,7 +16,8 @@ const PARTICLES = new Set(['van', 'von', 'der', 'den', 'de', 'del', 'della', 'de
 // Words that follow a name rather than start one.
 const SUFFIXES = new Set(['jr', 'jr.', 'junior', 'júnior', 'jnr', 'sr', 'sr.', 'snr', 'senior', 'ii', 'iii', 'iv', 'neto', 'filho'])
 
-const words = (name) => String(name || '').trim().split(/\s+/).filter(Boolean)
+// Any dash between two names, with or without spaces round it, is the hyphen of a double-barrelled name.
+const words = (name) => String(name || '').trim().replace(/\s*[-‐‑‒–—]\s*/g, '-').replace(/^-+|-+$/g, '').split(/\s+/).filter(Boolean)
 
 /** Nameset suggestions for a full name, best first (empty for a blank name). */
 export function namesetSuggestions(fullName) {
@@ -33,9 +35,13 @@ export function namesetSuggestions(fullName) {
   while (start > 1 && PARTICLES.has(w[start - 1].toLowerCase())) start--
   const out = [[...w.slice(start, end), suffix].filter(Boolean).join(' ')]
 
-  // Three or more words with no particle: the middle word may be half of a spaced double-barrel (Smith Rowe).
-  if (start === end - 1 && end >= 3 && !PARTICLES.has(w[end - 2].toLowerCase()))
-    out.push([w[end - 2], w[end - 1], suffix].filter(Boolean).join(' '))
+  // Three or more words with no particle: the middle word may be half of a spaced double-barrel (Smith Rowe). With
+  // exactly three (first name and two more) the double-barrel comes first; with more, a middle name is likelier.
+  if (start === end - 1 && end >= 3 && !PARTICLES.has(w[end - 2].toLowerCase())) {
+    const both = [w[end - 2], w[end - 1], suffix].filter(Boolean).join(' ')
+    if (end === 3) out.unshift(both)
+    else out.push(both)
+  }
 
   return [...new Set(out)]
 }

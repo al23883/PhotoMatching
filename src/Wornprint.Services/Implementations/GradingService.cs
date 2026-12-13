@@ -106,7 +106,8 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
                 .Where(c => !excluded.Contains(InvestigationRunner.EventLabel(c.Sighting!.SourceImage!))).ToList();
             // The grade follows the examiner's decisions on the results page; the AI's readings are only suggestions.
             games = InvestigationRunner.ScoreGames(comparisons, features, shirt.PatternVaries, answers.Washed, humanDecisions: true)
-                .OrderByDescending(g => g.Level).ThenByDescending(g => g.PhotosCombined).ToList();
+                // The closest game first, as the results page ranks it: level, photos, then unique details matching.
+                .OrderByDescending(g => g.Level).ThenByDescending(g => g.PhotosCombined).ThenByDescending(g => g.DistinctiveAgreements).ToList();
         }
         return new GradingContext(shirt, saved, answers, runs, run, games, comparisons, features, GradeEngine.Evaluate(answers, games));
     }
@@ -133,7 +134,9 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
                 : GradeWording.Summary(outcome, answers, PlayerOf(shirt), shirt.Season),
             outcome.NeedsReview,
             [.. outcome.Missing], [.. outcome.ReviewReasons], [.. outcome.Caps], [.. outcome.Steps],
-            resultsPending, latest is { } l ? Grades.Label(l) : null, latest is { } ln ? Grades.Name(ln) : null);
+            resultsPending, latest is { } l ? Grades.Label(l) : null, latest is { } ln ? Grades.Name(ln) : null,
+            [.. new[] { outcome.MatchedGame }.Concat(outcome.AlsoMatched ?? []).OfType<GameScore>()
+                .Select((x, k) => new ApiMatchedGameResponse(x.EventName ?? x.Game, x.PhotosCombined, k == 0))]);
 
         return new ApiGradingResponse(shirt.Id, answers, saved?.RunId, ctx.Run?.Id, shirt.PatternVaries, ctx.Runs, ctx.Games, result,
             saved?.UpdatedUtc, saved?.UpdatedBy);

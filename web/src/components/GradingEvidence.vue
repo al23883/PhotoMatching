@@ -4,7 +4,7 @@
     Evidence only: it shows how far the game gets against each requirement, and never confirms anything.
   -->
   <div class="wp-ge">
-    <div class="wp-ge-title"><q-icon name="checklist" size="16px" />Grading evidence · awaiting confirmation</div>
+    <div class="wp-ge-title"><q-icon name="checklist" size="16px" />Grading evidence</div>
     <div class="wp-ge-grid">
       <div v-for="r in rows" :key="r.label" class="wp-ge-row" :class="`is-${r.state}`">
         <q-icon :name="ICON[r.state]" size="18px" />

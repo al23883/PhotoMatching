@@ -1,6 +1,7 @@
 <template>
-  <q-card class="wp-ob-card wp-ob-card--framed">
-    <q-card-section class="wp-ob-head">
+  <!-- bare: inside the questionnaire's Shirt Details section, which gives it its heading and frame -->
+  <q-card :flat="bare" :class="bare ? 'wp-sd-bare' : 'wp-ob-card wp-ob-card--framed'">
+    <q-card-section v-if="!bare" class="wp-ob-head">
       <span class="wp-sec-icon q-mr-md"><q-icon name="checkroom" /></span>
       <div>
         <div class="wp-ob-title">Shirt Details</div>
@@ -8,7 +9,7 @@
       </div>
     </q-card-section>
 
-    <q-card-section class="q-pt-none">
+    <q-card-section :class="bare ? '' : 'q-pt-none'">
       <!-- Club or national team: drives which list the dropdown below offers -->
       <q-checkbox v-model="form.isCountry" color="primary" class="q-mb-sm"
         label="This is a national team (country) shirt" @update:model-value="clubOrCountryChanged" />
@@ -70,7 +71,7 @@ import { lookups, clubOrCountryOptions } from '../../lookups.js'
 import ClubSwatch from '../ClubSwatch.vue'
 
 // shirt: the saved shirt when coming back to this step, or null for a brand-new one.
-const props = defineProps({ shirt: { type: Object, default: null } })
+const props = defineProps({ shirt: { type: Object, default: null }, bare: Boolean })
 
 const blank = () => ({ title: '', club: '', isCountry: false, season: '', kitType: '', manufacturer: '', playerName: '',
   squadNumber: '', nameOnBack: '', notes: '', matchOn: [], sleeveLength: null })
@@ -128,8 +129,10 @@ const autoTitle = computed(() => {
 async function submit() {
   const payload = { ...form.value, title: form.value.title?.trim() || autoTitle.value || 'Untitled Shirt' }
   if (props.shirt) {
-    if (JSON.stringify(form.value) !== savedJson) await api.put(`/api/shirts/${props.shirt.id}`, payload)
-    savedJson = JSON.stringify(form.value)
+    const sent = JSON.stringify(form.value)
+    if (sent !== savedJson) await api.put(`/api/shirts/${props.shirt.id}`, payload)
+    savedJson = sent
+    report(form.value)
     return props.shirt.id
   }
   const { id } = await api.post('/api/shirts', payload)
@@ -139,13 +142,15 @@ async function submit() {
 // The fields the grading pre-checks need; the stepper shows how many are filled in, live.
 const REQUIRED = [['club', 'club or country'], ['season', 'season'], ['kitType', 'kit'], ['playerName', 'player']]
 const emit = defineEmits(['status'])
-watch(form, (f) => {
+function report(f) {
   const missing = REQUIRED.filter(([k]) => !String(f[k] ?? '').trim()).map(([, label]) => label)
   emit('status', { missing, required: REQUIRED.length, dirty: JSON.stringify(f) !== savedJson })
-}, { deep: true, immediate: true })
+}
+watch(form, report, { deep: true, immediate: true })
 defineExpose({ submit })
 </script>
 
 <style scoped>
+.wp-sd-bare { background: transparent; }
 .wp-ns-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin-top: 4px; }
 </style>

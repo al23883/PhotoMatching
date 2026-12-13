@@ -1,11 +1,12 @@
 <template>
   <!--
-    The authentication report of the grading spec (section 5): three fixed A4 pages (two for a quick opinion), plus the customer grading guide on the back. Every word comes from the server's
+    The authentication report of the grading spec (section 5): fixed A4 pages (the photo evidence runs over as many as
+    its photos need; a quick opinion has none), plus the customer grading guide on the back. Every word comes from the server's
     fixed template (GradingReportBuilder); this component only lays it out. Each .wp-ar-page becomes one PDF page.
   -->
-  <div class="wp-ar" :style="tints">
+  <div ref="root" class="wp-ar" :style="tints">
     <!-- Page 1: summary box, the grade sentence, key evidence -->
-    <section ref="p1" class="wp-ar-page">
+    <section class="wp-ar-page">
       <header class="wp-ar-head">
         <img v-if="logoUrl" :src="logoUrl" class="wp-ar-logo" alt="" />
         <div class="wp-ar-company">{{ companyName }}</div>
@@ -41,11 +42,26 @@
       </template>
     </section>
 
-    <!-- Page 2: evidence photos -->
-    <section v-if="!quick" ref="p2" class="wp-ar-page">
-      <h2>Photo evidence</h2>
-      <p class="wp-ar-intro">{{ report.evidenceIntro }}</p>
-      <div v-for="(e, n) in report.evidence" :key="e.comparisonId" class="wp-ar-photo">
+    <!-- Photo evidence: every matching photo (or, when the report is set to links, a link to each), a few to a page -->
+    <template v-if="!quick">
+    <section v-for="(pg, pi) in evidencePages" :key="`ev${pi}`" class="wp-ar-page">
+      <h2>Photo evidence<span v-if="evidencePages.length > 1" class="wp-ar-cont"> · {{ pi + 1 }} of {{ evidencePages.length }}</span></h2>
+      <p v-if="pi === 0" class="wp-ar-intro">{{ report.evidenceIntro }}</p>
+      <template v-if="report.photosAsLinks">
+        <div v-for="(e, k) in pg.items" :key="e.comparisonId" class="wp-ar-linkitem">
+          <template v-for="n in [pg.start + k]" :key="n">
+          <div class="wp-ar-linkhead"><span class="wp-ar-linkno">{{ n + 1 }}</span>{{ e.game }}{{ e.credit ? ` · Photo: ${e.credit}` : '' }}<span v-if="e.result" class="wp-ar-result" :class="resultTone(e.result)">{{ e.result }}</span></div>
+          <a v-if="e.url" :href="e.url" target="_blank" rel="noopener noreferrer" class="wp-ar-linkurl">{{ e.url }}</a>
+          <div v-else class="wp-ar-linknone">No link entered for this photo.</div>
+          <ul class="wp-ar-captions" :aria-label="`Photo ${n + 1}`">
+            <li v-for="m in e.marks" :key="m.number" :class="[m.matches ? 'ok' : 'bad', { 'is-confirmed': m.confirmed }]">{{ m.caption.replace(/^\d+\.\s*/, '') }}</li>
+          </ul>
+          </template>
+        </div>
+      </template>
+      <template v-else>
+      <div v-for="(e, k) in pg.items" :key="e.comparisonId" class="wp-ar-photo">
+        <template v-for="n in [pg.start + k]" :key="n">
         <div class="wp-ar-pair">
           <figure v-if="e.shirtImageId">
             <BoxOverlay :src="photo(n, 'shirt', e)" :boxes="circles(e, 'refBox')" :ring-color="ring" />
@@ -53,17 +69,20 @@
           </figure>
           <figure>
             <BoxOverlay :src="photo(n, 'match', e)" :boxes="circles(e, 'matchBox')" :ring-color="ring" />
-            <figcaption>{{ e.game }}{{ e.credit ? ` · Photo: ${e.credit}` : '' }}</figcaption>
+            <figcaption>{{ e.game }}{{ e.credit ? ` · Photo: ${e.credit}` : '' }}<span v-if="e.result" class="wp-ar-result" :class="resultTone(e.result)">{{ e.result }}</span></figcaption>
           </figure>
         </div>
         <ol class="wp-ar-captions" :aria-label="`Photo ${n + 1}`">
-          <li v-for="m in e.marks" :key="m.number" :class="m.matches ? 'ok' : 'bad'">{{ m.caption }}</li>
+          <li v-for="m in e.marks" :key="m.number" :class="[m.matches ? 'ok' : 'bad', { 'is-confirmed': m.confirmed }]">{{ m.caption }}</li>
         </ol>
+        </template>
       </div>
+      </template>
     </section>
+    </template>
 
     <!-- Page 3: notes, how it works, signature -->
-    <section ref="p3" class="wp-ar-page">
+    <section class="wp-ar-page">
       <h2>Provenance</h2>
       <ul class="wp-ar-bullets"><li v-for="(x, n) in report.provenanceNotes" :key="n">{{ x }}</li></ul>
       <h2>Known differences</h2>
@@ -83,7 +102,7 @@
     </section>
 
     <!-- Back page: the customer grading guide, the same on every report -->
-    <section ref="p4" class="wp-ar-page">
+    <section class="wp-ar-page">
       <h1 class="wp-ar-title wp-ar-title--guide">How grading works</h1>
       <GradingGuide compact />
     </section>
@@ -97,6 +116,9 @@ import { ref, computed } from 'vue'
 import BoxOverlay from './BoxOverlay.vue'
 import GradingGuide from './GradingGuide.vue'
 
+// The colour of a photo's result: a match green, not a match red, anything else grey.
+const resultTone = (r) => (/^(Match|Probable)/.test(r) ? 'ok' : r === 'Not a match' ? 'bad' : 'neutral')
+
 const props = defineProps({
   report: { type: Object, required: true },
   shirtTitle: { type: String, default: '' },
@@ -109,9 +131,18 @@ const props = defineProps({
   photoSrc: { type: Function, default: null },
 })
 
-const p1 = ref(null), p2 = ref(null), p3 = ref(null), p4 = ref(null)
-defineExpose({ pages: () => [p1.value, p2.value, p3.value, p4.value].filter(Boolean) })
+const root = ref(null)
+// Every page in order (each becomes one PDF page).
+defineExpose({ pages: () => [...(root.value?.querySelectorAll(':scope > .wp-ar-page') || [])] })
 const quick = computed(() => props.report.kind === 'QuickOpinion')
+// The photo evidence split into A4 pages: 3 side-by-side pairs to a page, or 6 links. Always at least one page.
+const evidencePages = computed(() => {
+  const list = props.report.evidence || []
+  const per = props.report.photosAsLinks ? 6 : 3
+  const out = []
+  for (let i = 0; i < list.length; i += per) out.push({ start: i, items: list.slice(i, i + per) })
+  return out.length ? out : [{ start: 0, items: [] }]
+})
 
 const ring = '#0F7A52'
 // Brand tints as plain rgb() colours: the PDF capture (html2canvas) can't read color-mix(), so they're worked out here
@@ -189,7 +220,19 @@ h2 { font-size: 15px; line-height: 1.3; margin: 18px 0 8px; font-weight: 700; pa
 .wp-ar-pair :deep(img) { width: auto !important; height: auto !important; max-width: 100%; max-height: 205px; }
 .wp-ar-pair figcaption { font-size: 11px; color: #555; margin-top: 2px; }
 .wp-ar-captions { margin: 4px 0 0; padding-left: 0; list-style: none; font-size: 12px; }
+.wp-ar-result { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px; font-size: 0.85em; font-weight: 700; }
+.wp-ar-result.ok { background: #DCFCE7; color: #166534; }
+.wp-ar-result.bad { background: #FEE2E2; color: #991B1B; }
+.wp-ar-result.neutral { background: #F1F5F9; color: #475569; }
 .wp-ar-captions .ok { color: #166534; } .wp-ar-captions .bad { color: #991B1B; }
+.wp-ar-cont { font-weight: 500; color: #777; font-size: 12px; }
+.wp-ar-linkitem { margin-bottom: 14px; padding: 10px 14px; border: 1px solid #ECEAE3; border-radius: 8px; background: var(--ar-tint-4); }
+.wp-ar-linkhead { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
+.wp-ar-linkno { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px;
+  background: var(--q-primary); color: #fff; }
+.wp-ar-linkurl { display: block; margin: 4px 0 2px 28px; color: var(--q-primary); word-break: break-all; font-size: 12px; }
+.wp-ar-linknone { margin: 4px 0 2px 28px; color: #888; font-style: italic; font-size: 12px; }
+.wp-ar-linkitem .wp-ar-captions { margin-left: 28px; list-style: disc; padding-left: 16px; }
 .wp-ar-sign { margin-top: 28px; }
 .wp-ar-sigimg { height: 60px; max-width: 240px; object-fit: contain; display: block; }
 .wp-ar-sigblank { height: 60px; width: 240px; border-bottom: 1px dashed #999; color: #999; display: flex; align-items: flex-end; }

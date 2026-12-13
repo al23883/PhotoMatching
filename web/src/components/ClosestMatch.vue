@@ -10,27 +10,37 @@
         <div class="wp-eyebrow">Closest Match</div>
       </div>
       <div class="text-caption text-grey-6 q-mb-md">
-        The games ranked by how many of your shirt's attributes match in their photos, closest first. Only clear readings count
+        The games ranked by how many of your shirt's features match in their photos, closest first. Only clear readings count
         (the AI at medium or high certainty, or your own answer); photos you marked not a match are left out.
       </div>
 
-      <div v-if="!ranked.length" class="text-grey-6">No photo has been checked against your shirt yet.</div>
+      <div v-if="!allGames.length" class="text-grey-6">No photo has been checked against your shirt yet.</div>
 
-      <div v-for="(g, i) in shownGames" :key="g.game" class="wp-cm-game" :class="{ 'is-top': i === 0 && g.attributesMatched > 0 }">
+      <!-- The games slide into their new places when the ranking changes (a detail unticked, a photo rejected). -->
+      <TransitionGroup name="wp-cm-move" tag="div" class="wp-cm-games">
+      <div v-for="(g, i) in shownGames" :key="g.game" class="wp-cm-game" :class="{ 'is-top': i === 0 && !g.rejected && g.attributesMatched > 0, 'is-rejected': g.rejected }">
         <div class="wp-cm-head" @click="toggle(g.game)">
           <span class="wp-cm-rank">{{ i + 1 }}</span>
           <div style="min-width: 0; flex: 1">
             <div class="wp-cm-name">
               {{ g.game }}
-              <span v-if="i === 0 && g.attributesMatched > 0" class="wp-cm-badge"><q-icon name="emoji_events" size="13px" />Candidate match · awaiting confirmation</span>
+              <span v-if="i === 0 && !g.rejected && g.attributesMatched > 0" class="wp-cm-badge"><q-icon name="emoji_events" size="13px" />Candidate match</span>
             </div>
             <div class="wp-cm-meta">
-              <b>{{ g.attributesMatched }}</b> of {{ g.attributesChecked }} attribute{{ g.attributesChecked === 1 ? '' : 's' }} match
-              · {{ g.details.length }} detail{{ g.details.length === 1 ? '' : 's' }}
-              · {{ g.photosWithMatch }} of {{ g.photosChecked }} photo{{ g.photosChecked === 1 ? '' : 's' }} with a match
-              <span v-if="g.attributesContradicted" class="text-negative"> · {{ g.attributesContradicted }} don't match</span>
-              <span v-if="g.attributesMixed" class="text-orange-9"> · {{ g.attributesMixed }} mixed</span>
+              <b>{{ g.attributesMatched }} of {{ g.attributesChecked }}</b> features match {{ inPhotos(g) }}
+              · <b>{{ tallyOf(g.photos).match }} of {{ tallyOf(g.photos).total }}</b> image matches
+              <span v-if="g.attributesContradicted" class="text-negative"> · {{ g.attributesContradicted }} {{ g.attributesContradicted === 1 ? 'doesn’t' : 'don’t' }} match</span>
+              <span v-if="g.attributesMixed" class="text-orange-9"> · {{ g.attributesMixed }} match in some photos but not others</span>
             </div>
+          </div>
+          <!-- Confirm the game: this shirt was worn in it. Grading needs at least one confirmed game. -->
+          <div class="wp-cm-decide no-print" @click.stop>
+            <q-btn no-caps dense :icon="gameState(g) === 'confirmed' ? 'check_circle' : 'radio_button_unchecked'"
+                   :label="gameState(g) === 'confirmed' ? 'Confirmed' : 'Confirm'"
+                   class="wp-cm-dbtn" :class="{ 'is-on is-yes': gameState(g) === 'confirmed' }" :loading="deciding === g.game"
+                   @click="toggleGame(g)">
+              <q-tooltip>{{ gameState(g) === 'confirmed' ? 'Confirmed: this shirt was worn in this game. Click to unconfirm' : 'Confirm this shirt was worn in this game: its photos count as match photos in the grading and the report' }}</q-tooltip>
+            </q-btn>
           </div>
           <q-btn outline no-caps color="primary" icon="info" label="More info" class="no-print wp-cm-more" @click.stop="info = g">
             <q-tooltip>The details of your shirt that matched in this game's photos, and what the AI saw</q-tooltip>
@@ -47,27 +57,26 @@
         </div>
         <!-- The game's photos: click one to see it full size -->
         <div v-if="open.has(g.game) && g.photos.length" class="wp-cm-photos">
-          <!-- One photo: the match photo with its circles, beside the close-ups of each matching detail next to your shirt -->
-          <div v-for="c in g.photos" :key="c.id" class="wp-cm-row" :class="{ 'is-solo': !hasCloseups(c) }">
+          <!-- One photo: the match photo with its circles, beside its details (each to confirm) next to your shirt -->
+          <div v-for="c in g.photos" :key="c.id" class="wp-cm-row">
             <div class="wp-cm-photo" role="button" tabindex="0" @click="compare ??= { c, featureId: null }" @keydown.enter="compare = { c, featureId: null }">
-              <BoxOverlay block :src="`/api/source-images/${c.image.id}/file`" :boxes="circles(c)" @select="(id) => (compare = { c, featureId: id })" />
+              <BoxOverlay :src="`/api/source-images/${c.image.id}/file`" :boxes="circles(c)" @select="(id) => (compare = { c, featureId: id })" />
               <q-btn unelevated dense no-caps size="sm" color="primary" icon="compare" label="Compare with my shirt" class="wp-cm-compare"
                      @click.stop="compare = { c, featureId: null }" />
               <span class="wp-cm-photo-tag" :class="{ 'is-met': photoEvidence(c).meetsPhotoRule }">{{ photoEvidence(c).uniqueMatched }} unique</span>
               <q-tooltip max-width="260px">{{ photoEvidence(c).uniqueMatched }} unique feature{{ photoEvidence(c).uniqueMatched === 1 ? '' : 's' }} matching
                 · {{ photoEvidence(c).contradictions }} not matching<span v-if="photoEvidence(c).meetsPhotoRule"> · meets the photo rule</span></q-tooltip>
             </div>
-            <div v-if="hasCloseups(c)" class="wp-cm-closeups">
-              <CloseUpGallery compact zoomable :image-id="c.image.id" :landmark-regions="c.landmarkRegions || []" :shirt-landmarks="shirtLandmarks" :findings="c.findings" />
-            </div>
+            <PhotoDetails :comparison="c" :shirt-landmarks="shirtLandmarks" @open="(id) => (compare = { c, featureId: id })" />
           </div>
         </div>
 
       </div>
+      </TransitionGroup>
 
-      <div v-if="ranked.length > LIMIT" class="q-mt-sm no-print">
+      <div v-if="allGames.length > LIMIT" class="q-mt-sm no-print">
         <q-btn flat dense no-caps size="sm" color="primary" :icon="all ? 'expand_less' : 'expand_more'"
-               :label="all ? 'Show fewer games' : `Show all ${ranked.length} games`" @click="all = !all" />
+               :label="all ? 'Show fewer games' : `Show all ${allGames.length} games`" @click="all = !all" />
       </div>
     </q-card-section>
 
@@ -82,8 +91,7 @@
           <div class="col" style="min-width: 0">
             <div class="wp-cm-info-title">{{ info.game }}</div>
             <div class="wp-cm-meta">
-              {{ info.attributesMatched }} of {{ info.attributesChecked }} attributes match · {{ info.details.length }} detail{{ info.details.length === 1 ? '' : 's' }}
-              · {{ info.photosWithMatch }} of {{ info.photosChecked }} photos with a match
+              {{ info.attributesMatched }} of {{ info.attributesChecked }} features match {{ inPhotos(info) }}
             </div>
           </div>
           <q-btn flat round dense icon="close" v-close-popup />
@@ -107,12 +115,14 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { rankGames, CHECKLIST, photoEvidence } from '../closestMatch.js'
 import PhotoViewer from './PhotoViewer.vue'
 import BoxOverlay from './BoxOverlay.vue'
 import MatchCompare from './MatchCompare.vue'
-import CloseUpGallery from './CloseUpGallery.vue'
+import PhotoDetails from './PhotoDetails.vue'
+import { tallyOf } from '../findingAnswer.js'
+import { api } from '../lib.js'
 import { featureNo, splitWords, isUniqueMatch } from '../lib.js'
 
 // comparisons: the run's checked photos (with findings).
@@ -126,9 +136,6 @@ const ranked = computed(() => rankGames(props.comparisons))
 const all = ref(false)
 const info = ref(null) // the game whose details are open in the More info window
 const compare = ref(null) // { c, featureId }: the photo open side by side with your shirt
-// A photo has close-ups when a matching detail is placed on both shirts, or landmark regions were found on both.
-const hasCloseups = (c) => (c.findings || []).some((f) => isUniqueMatch(f) && f.matchBox && f.refBox && f.refImageId)
-  || !!(c.landmarkRegions?.length && props.shirtLandmarks)
 // The photo viewer, opened from a game's photos.
 const viewing = ref([])
 const viewIndex = ref(null)
@@ -143,16 +150,47 @@ function view(g, i) {
     subtitle: [c.image.event, c.image.externalKey].filter(Boolean).join(' · '), boxes: circles(c) }))
   viewIndex.value = i
 }
-const shownGames = computed(() => (all.value ? ranked.value : ranked.value.slice(0, LIMIT)))
+// Games marked not a match stay on screen, after the others: ranked as if undecided, so they can be looked at again.
+// Each photo keeps a link to the real one (`orig`), which is what gets saved.
+const rejectedGames = computed(() => {
+  const live = new Set(ranked.value.map((g) => g.game))
+  const out = (props.comparisons || []).filter((c) => c.review === 'Rejected')
+    .map((c) => ({ ...c, review: 'Unreviewed', orig: c }))
+  return rankGames(out).filter((g) => !live.has(g.game)).map((g) => ({ ...g, rejected: true }))
+})
+const allGames = computed(() => [...ranked.value, ...rejectedGames.value])
+const shownGames = computed(() => (all.value ? allGames.value : allGames.value.slice(0, LIMIT)))
 
-// The closest game opens with its matched details showing.
+// Every game starts closed: open one to see its photos.
 const open = ref(new Set())
-watch(() => ranked.value[0]?.game, (g) => { if (g && !open.value.size) open.value = new Set([g]) }, { immediate: true })
+// A game is confirmed when any of its photos is confirmed as a match.
+function gameState(g) {
+  return g.photos.some((c) => (c.orig ?? c).review === 'Confirmed') ? 'confirmed' : 'open'
+}
+const deciding = ref(null)
+// Confirm: every photo of the game not set aside becomes a confirmed match (all of them, if every one was set aside).
+// Unconfirm: its confirmed photos go back to undecided. Each save rescores, and the page reloads the grade.
+async function toggleGame(g) {
+  const photos = g.photos.map((p) => p.orig ?? p)
+  const confirmed = gameState(g) === 'confirmed'
+  const kept = photos.filter((c) => c.review !== 'Rejected')
+  const change = confirmed ? photos.filter((c) => c.review === 'Confirmed') : (kept.length ? kept : photos)
+  deciding.value = g.game
+  try {
+    for (const c of change) {
+      const target = confirmed ? 'Unreviewed' : 'Confirmed'
+      await api.put(`/api/comparisons/${c.id}/review`, { review: target, note: c.reviewNote ?? null })
+      c.review = target
+    }
+  } finally { deciding.value = null }
+}
 function toggle(game) { const s = new Set(open.value); s.has(game) ? s.delete(game) : s.add(game); open.value = s }
 
 const ICON = { match: 'check', mixed: 'rule', nomatch: 'close', unseen: 'visibility_off', none: 'remove' }
 const areaName = (a) => CHECKLIST.find((x) => x.area === a)?.label || a
 const photos = (n) => `${n} photo${n === 1 ? '' : 's'}`
+// Where the features match: "in 1 photo" when every photo of the game shows a match, else "in 1 of 3 photos".
+const inPhotos = (g) => (g.photosWithMatch === g.photosChecked ? `in ${photos(g.photosChecked)}` : `in ${g.photosWithMatch} of ${photos(g.photosChecked)}`)
 function tip(x) {
   return {
     match: `${x.label}: matches in ${photos(x.matchIn)}`,
@@ -165,7 +203,18 @@ function tip(x) {
 </script>
 
 <style scoped>
-.wp-cm-game { border: 1px solid var(--wp-line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.wp-cm-game { border: 1px solid var(--wp-line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
+  transition: border-color .4s ease, box-shadow .4s ease; }
+.wp-cm-games { position: relative; }
+/* Reordering: each game glides to its new place; one arriving at the top glows once. */
+.wp-cm-move-move { transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.wp-cm-move-enter-active, .wp-cm-move-leave-active { transition: opacity .3s ease, transform .3s ease; }
+.wp-cm-move-enter-from, .wp-cm-move-leave-to { opacity: 0; transform: translateY(-6px); }
+.wp-cm-move-leave-active { position: absolute; left: 0; right: 0; }
+.wp-cm-game.is-top { animation: wp-cm-glow 1.2s ease 1; }
+@keyframes wp-cm-glow { 0% { box-shadow: 0 0 0 1px var(--wp-lime) inset, 0 0 0 0 color-mix(in srgb, var(--wp-lime) 45%, transparent); }
+  60% { box-shadow: 0 0 0 1px var(--wp-lime) inset, 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 1px var(--wp-lime) inset; } }
+.wp-cm-rank { transition: background .4s ease, color .4s ease, border-color .4s ease; }
 .wp-cm-game.is-top { border-color: var(--wp-lime); box-shadow: 0 0 0 1px var(--wp-lime) inset; }
 .wp-cm-head { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .wp-cm-rank { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
@@ -175,6 +224,12 @@ function tip(x) {
 .wp-cm-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px;
   border-radius: 999px; background: var(--wp-tint); color: var(--wp-lime); }
 .wp-cm-meta { font-size: 12.5px; color: var(--wp-muted); }
+.wp-cm-decide { display: flex; gap: 6px; flex-shrink: 0; }
+.wp-cm-dbtn { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--wp-line); background: #fff; color: var(--wp-muted); font-size: 12.5px; }
+.wp-cm-dbtn.is-yes { background: #E7F6EC; border-color: #2E9E5B; color: #1F7A43; font-weight: 700; }
+.wp-cm-game.is-rejected { background: #FAFAFA; }
+.wp-cm-game.is-rejected .wp-cm-name, .wp-cm-game.is-rejected .wp-cm-meta, .wp-cm-game.is-rejected .wp-cm-rank { opacity: .55; }
+.wp-cm-dbtn.is-no { background: #FDECEC; border-color: #D64545; color: #B23131; font-weight: 700; }
 .wp-cm-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .wp-cm-item { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px;
   font-weight: 600; border: 1px solid var(--wp-line); background: var(--wp-surface-2); color: var(--wp-muted); }
@@ -185,11 +240,14 @@ function tip(x) {
 .wp-cm-compare { position: absolute; top: 6px; right: 6px; z-index: 3; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .wp-cm-more { font-weight: 600; padding: 4px 14px; border-radius: 8px; }
 .wp-cm-photos { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
-.wp-cm-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; align-items: start; padding: 10px; border: 1px solid var(--wp-line); border-radius: 10px; background: var(--wp-surface); }
-.wp-cm-row.is-solo { grid-template-columns: minmax(0, 520px); }
-.wp-cm-closeups { max-height: 520px; overflow: auto; }
+/* One photo per row: the match photo in a fixed frame on the left, its details in an even grid on the right. */
+.wp-cm-row { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 14px; align-items: start; padding: 12px; border: 1px solid var(--wp-line); border-radius: 10px; background: var(--wp-surface); }
 @media (max-width: 900px) { .wp-cm-row { grid-template-columns: 1fr; } }
-.wp-cm-photo { position: relative; padding: 0; border: 1px solid var(--wp-line); border-radius: 8px; overflow: hidden; cursor: zoom-in; background: var(--wp-surface-2); }
+/* The photo sits whole inside a fixed 4:3 frame, centred, whatever its shape. */
+.wp-cm-photo { position: relative; aspect-ratio: 4 / 3; display: grid; place-items: center; container-type: size; border: 1px solid var(--wp-line);
+  border-radius: 8px; overflow: hidden; cursor: zoom-in; background: var(--wp-surface-2); }
+.wp-cm-photo :deep(.wp-boxes) { max-width: 100cqw; max-height: 100cqh; }
+.wp-cm-photo :deep(.wp-boxes img) { display: block; max-width: 100cqw; max-height: 100cqh; width: auto; height: auto; }
 .wp-cm-photo-tag { position: absolute; left: 6px; bottom: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(0,0,0,.6); color: #fff; }
 .wp-cm-photo-tag.is-met { background: #0F7A52; }
 .wp-cm-details { margin-top: 10px; border-top: 1px dashed var(--wp-line); padding-top: 8px; }

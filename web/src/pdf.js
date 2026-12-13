@@ -94,6 +94,12 @@ export async function pagesPdf(pages, footer = '') {
     if (i) pdf.addPage('a4', 'portrait')
     const c = await capture(el, '#ffffff')
     pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, A4.w, A4.h)
+    // The page is a picture, so web links on it are laid over it as clickable areas.
+    const mm = A4.w / el.offsetWidth, box = el.getBoundingClientRect()
+    for (const a of el.querySelectorAll('a[href^="http"]')) {
+      const r = a.getBoundingClientRect()
+      pdf.link((r.left - box.left) * mm, (r.top - box.top) * mm, r.width * mm, r.height * mm, { url: a.href })
+    }
     pdf.setFontSize(8)
     pdf.setTextColor(120)
     if (footer) pdf.text(footer, MARGIN, A4.h - 6)

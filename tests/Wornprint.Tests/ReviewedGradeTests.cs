@@ -137,10 +137,10 @@ public class ReviewedGradeTests
         var f = Features();
         var photos = Enumerable.Range(0, 3).Select(_ => Photo(f, ReviewStatus.Confirmed))
             .Append(Photo(f, ReviewStatus.Confirmed, game: "Chelsea v Spurs")).ToList();
-        // Two games qualify: a shirt can only be matched to one, so it waits for review.
+        // Two games qualify: both are matched, and the stronger (3 confirmed photos) sets the grade.
         var both = Grade(photos, f);
-        Assert.Null(both.Grade);
-        Assert.True(both.NeedsReview);
+        Assert.Equal(Core.Grading.Grade.G10, both.Grade);
+        Assert.Equal(Game, both.MatchedGame!.EventName);
 
         var other = InvestigationRunner.EventLabel(photos[^1].Sighting!.SourceImage!);
         Assert.Equal(Core.Grading.Grade.G10, Grade(photos, f, true, other).Grade);
@@ -184,24 +184,31 @@ public class ReviewedGradeTests
         var o = Grade(photos, f, washed: false);
         Assert.Equal(PhotoMatchResult.No, o.PhotoMatch);
         Assert.Equal(Core.Grading.Grade.G5, o.Grade);
-        Assert.Contains(o.Steps, s => s.Contains("Confirm them on the results page"));
 
         photos[0].Review = ReviewStatus.Confirmed;
         Assert.Equal(Core.Grading.Grade.G9, Grade(photos, f, washed: false).Grade);
     }
 
     [Fact]
-    public void A_contradiction_only_the_ai_reads_waits_for_the_examiner_and_does_not_lower_the_grade()
+    public void An_AI_contradiction_in_a_photo_not_confirmed_does_not_count()
     {
         var f = Features();
         var photos = Enumerable.Range(0, 3).Select(_ => Photo(f, ReviewStatus.Confirmed)).Append(Clear(f, FindingResult.Inconsistent)).ToList();
-        var o = Grade(photos, f);
-        Assert.Equal(Core.Grading.Grade.G10, o.Grade);
-        Assert.Contains(o.ReviewReasons, r => r.Contains("waiting for your decision"));
+        // Only confirmed photos count: the AI's clear mismatch in a photo nobody confirmed doesn't rule the game out.
+        Assert.Equal(Core.Grading.Grade.G10, Grade(photos, f).Grade);
+    }
 
-        // The examiner rejects it (not this shirt in the photo): nothing left to decide.
-        photos[^1].Review = ReviewStatus.Rejected;
-        Assert.Empty(Grade(photos, f).ReviewReasons);
+    [Fact]
+    public void Only_confirmed_photos_count_towards_the_photo_match()
+    {
+        var f = Features();
+        f.Add(++_id, new ShirtFeature { Id = _id, Area = FeatureArea.CrestPlacement, Permanence = Permanence.Permanent });
+        var photo = Clear(f, FindingResult.Consistent);
+        // Clear matching details, but nobody has confirmed the game: no photo match.
+        Assert.Equal(PhotoMatchResult.No, Grade([photo], f).PhotoMatch);
+        // Confirmed on the results page: it counts.
+        photo.Review = ReviewStatus.Confirmed;
+        Assert.Equal(Core.Grading.Grade.G9, Grade([photo], f).Grade);
     }
 
     [Fact]

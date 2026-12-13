@@ -362,11 +362,12 @@ public partial class InvestigationRunner(
 
     public static ScoredFinding ToScored(FeatureFinding f, ShirtFeature feature) => f.ExaminerAnswer switch
     {
-        FeatureAnswer.Match => new ScoredFinding(feature, FindingResult.Consistent, "High", "Matched, set by the examiner. " + f.Observation, ByExaminer: true),
-        FeatureAnswer.NoMatch => new ScoredFinding(feature, FindingResult.Inconsistent, "High", "Does not match, set by the examiner. " + f.Observation, ByExaminer: true),
-        FeatureAnswer.CantSee => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Can't see, set by the examiner.", ByExaminer: true),
+        FeatureAnswer.Match => new ScoredFinding(feature, FindingResult.Consistent, "High", "Matched, set by the examiner. " + f.Observation, ByExaminer: true, SetByExaminer: true),
+        FeatureAnswer.NoMatch => new ScoredFinding(feature, FindingResult.Inconsistent, "High", "Does not match, set by the examiner. " + f.Observation, ByExaminer: true, SetByExaminer: true),
+        FeatureAnswer.CantSee => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Can't see, set by the examiner.", ByExaminer: true, SetByExaminer: true),
         _ when f.Rejected => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Removed by the examiner."),
-        _ => new ScoredFinding(feature, f.Result, f.Certainty, f.Observation),
+        // A clear reading stands as confirmed until the examiner unticks it on the results page (confirmed by default).
+        _ => new ScoredFinding(feature, f.Result, f.Certainty, f.Observation, ByExaminer: FeatureAreas.IsConfirmed(f, FeatureAreas.Of(feature))),
     };
 
     private static Sighting CopySighting(Sighting old, int runId, int sourceImageId, bool withComparison) => new()

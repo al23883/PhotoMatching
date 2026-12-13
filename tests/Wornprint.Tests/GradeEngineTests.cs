@@ -121,11 +121,21 @@ public class GradeEngineTests
             Game(GameMatchLevel.Full, marks: true), Game(GameMatchLevel.Contradicted, name: "Spurs v Arsenal")));
 
     [Fact]
-    public void More_than_one_qualifying_game_is_not_graded_until_reviewed()
+    public void A_shirt_can_be_photo_matched_to_more_than_one_game()
     {
-        var o = GradeEngine.Evaluate(Answers(), [Game(GameMatchLevel.Full), Game(GameMatchLevel.SinglePhoto, name: "Spurs v Arsenal")]);
-        Assert.Null(o.Grade);
-        Assert.Contains(o.ReviewReasons, r => r.StartsWith("More than one game"));
+        // Both games are matched; the strongest (a full match) sets the grade, and nothing waits for review.
+        var o = GradeEngine.Evaluate(Answers(), [Game(GameMatchLevel.SinglePhoto, name: "Spurs v Arsenal"), Game(GameMatchLevel.Full, marks: true)]);
+        Assert.Equal(Grade.G10Star, o.Grade);
+        Assert.Equal("Arsenal v Everton", o.MatchedGame!.EventName);
+        Assert.DoesNotContain(o.ReviewReasons, r => r.Contains("More than one game"));
+        Assert.Equal("Spurs v Arsenal", Assert.Single(o.AlsoMatched!).EventName);
+        Assert.Contains(o.Steps, s => s.Contains("Also photo-matched: Spurs v Arsenal"));
+
+        // The declared game is used when it is one of them.
+        var d = GradeEngine.Evaluate(Answers() with { DeclaredGame = "Spurs v Arsenal" },
+            [Game(GameMatchLevel.Full, marks: true), Game(GameMatchLevel.SinglePhoto, name: "Spurs v Arsenal")]);
+        Assert.Equal("Spurs v Arsenal", d.MatchedGame!.EventName);
+        Assert.Equal(Grade.G9, d.Grade);
     }
 
     [Fact]

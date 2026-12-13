@@ -68,12 +68,12 @@
     <q-card v-if="run.status === 'Completed'" class="wp-hero-report no-print q-mb-md">
       <div class="wp-hero-main">
         <div class="wp-hero-top">
-          <span class="wp-pill wp-pill--probable">{{ candidate ? 'Candidate match · awaiting confirmation' : 'No candidate match' }}</span>
+          <span class="wp-pill wp-pill--probable">{{ candidate ? 'Candidate match' : 'No candidate match' }}</span>
           <span class="wp-ref">Results #{{ run.id }}</span>
           <span>·</span>
           <span>{{ fmtDate(run.finishedUtc || run.createdUtc) }}</span>
         </div>
-        <div class="wp-hero-headline">{{ candidateHeadline }}</div>
+        <Transition name="wp-swap" mode="out-in"><div :key="candidate?.game || 'none'" class="wp-hero-headline">{{ candidateHeadline }}</div></Transition>
         <div class="wp-hero-shirt">{{ shirtLine }}</div>
         <div class="wp-stats">
           <div class="wp-stat">
@@ -154,12 +154,18 @@
         <div class="row q-col-gutter-sm">
           <div v-for="c in grp.items" :key="c.sightingId" class="col-6 col-sm-4 col-md-3 col-lg-2">
             <div class="wp-cand" :class="{ 'wp-cand--done': c.compared }">
-              <img :src="`/api/source-images/${c.image.id}/file`" class="wp-cand-img cursor-pointer" @click="openCandidate(run.candidates.indexOf(c))">
+              <div class="wp-cand-media">
+                <img :src="`/api/source-images/${c.image.id}/file`" class="wp-cand-img cursor-pointer" @click="openCandidate(run.candidates.indexOf(c))">
+                <!-- Being compared: a spinner over the photo until its result comes in -->
+                <div v-if="!c.compared && run.status === 'Comparing'" class="wp-cand-busy"><q-spinner color="white" size="26px" /></div>
+              </div>
               <q-tooltip>Click to view full size</q-tooltip>
               <div class="wp-cand-foot">
                 <template v-if="c.compared">
                   <span class="text-caption text-grey-6">Compared</span>
-                  <q-space /><span class="text-caption font-mono">{{ c.score ?? 0 }} unique matching</span>
+                  <q-space />
+                  <q-icon :name="(c.score ?? 0) >= 2 ? 'verified' : 'fingerprint'" :color="(c.score ?? 0) >= 2 ? 'positive' : 'grey-6'" size="16px" />
+                  <span class="text-caption text-grey-6">{{ c.score ?? 0 }} unique matching</span>
                 </template>
                 <template v-else>
                   <q-spinner-dots color="primary" size="18px" /><span class="text-caption text-grey-5 q-ml-xs">Queued</span>
@@ -195,7 +201,7 @@
         <div style="min-width: 0">
           <div class="wp-game-name">{{ g.game }}</div>
           <div v-if="gameOff(g.game)" class="wp-game-meta">Excluded from the report · {{ g.items.length }} photo{{ g.items.length === 1 ? '' : 's' }} hidden</div>
-          <div v-else class="wp-game-meta">{{ g.items.length }} photo{{ g.items.length === 1 ? '' : 's' }} checked<span v-if="g.game === candidate?.game"> · candidate match, awaiting confirmation</span></div>
+          <div v-else class="wp-game-meta">{{ g.items.length }} photo{{ g.items.length === 1 ? '' : 's' }} checked<span v-if="g.game === candidate?.game"> · candidate match</span></div>
         </div>
         <q-btn v-if="REPORT_ENABLED && builder && g.game !== UNKNOWN_GAME" class="no-print q-ml-sm" flat dense no-caps size="sm"
                :color="gameOff(g.game) ? 'primary' : 'negative'" :icon="gameOff(g.game) ? 'undo' : 'block'"
@@ -218,7 +224,7 @@
             <span class="wp-ev-fact" :class="photoEvidence(c).contradictions ? 'is-bad' : ''"><q-icon :name="photoEvidence(c).contradictions ? 'cancel' : 'check'" />{{ photoEvidence(c).contradictions }} not matching</span>
             <span class="wp-ev-fact"><q-icon name="landscape" />{{ photoEvidence(c).mud }} mud/stain</span>
             <span class="wp-ev-fact" :class="photoEvidence(c).captionConfirmed ? '' : 'is-short'"><q-icon :name="photoEvidence(c).captionConfirmed ? 'event_available' : 'event_busy'" />{{ photoEvidence(c).captionConfirmed ? 'Game & date in caption' : 'Game or date not in caption' }}</span>
-            <span v-if="photoEvidence(c).meetsPhotoRule" class="wp-pill wp-pill--probable">Meets the photo rule · awaiting confirmation</span>
+            <span v-if="photoEvidence(c).meetsPhotoRule" class="wp-pill wp-pill--probable">Meets the photo rule</span>
             <q-badge v-if="c.review !== 'Unreviewed'" color="grey-7" outline>
               <q-icon name="person" size="12px" class="q-mr-xs" />{{ c.review === 'Confirmed' ? 'Marked a match earlier' : 'Marked not a match earlier' }}
             </q-badge>
@@ -323,7 +329,8 @@
 
 <script setup>
 import { PRODUCT, PRODUCT_WORD } from '../product.js'
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { noteCandidate } from '../candidate.js'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import WornsightMark from '../components/WornsightMark.vue'
@@ -592,6 +599,10 @@ async function load() {
 
 // ---- Choosing photos and close-ups for the final report (saved to the report builder) ----
 const builder = ref(null)
+// Tell the user when the candidate changes (a detail unticked, a photo or game left out). Only once the results and
+// the games left out of the report are both loaded, so opening the page never counts as a change.
+watch(() => [candidate.value?.game ?? null, run.value?.status === 'Completed' && (!REPORT_ENABLED || !!builder.value)],
+  ([game, ready]) => { if (ready) noteCandidate(run.value.id, game) }, { immediate: true })
 const inReport = (c) => builder.value?.photos?.find((p) => p.comparisonId === c.id)
 // A close-up comparison (your shirt next to the match photo) picked for the report. Picking one puts its photo in too.
 function toggleCloseup(c, key, on) {

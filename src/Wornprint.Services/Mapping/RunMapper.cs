@@ -46,7 +46,8 @@ public static class RunMapper
             c.Review, c.ReviewNote,
             JsonSerializer.Deserialize<List<AdditionalObservation>>(c.AdditionalObservationsJson, CaseInsensitive) ?? [],
             new ApiComparisonImageResponse(img.Id, img.ExternalKey, img.Caption, img.EventName, img.EventDate, img.Credit, InvestigationRunner.EventLabel(img)),
-            new ApiComparisonSightingResponse(c.Sighting.PositionInFrame, c.Sighting.ViewAngle, c.Sighting.SquadNumber, c.Sighting.NameOnBack, c.Sighting.ContextClues),
+            new ApiComparisonSightingResponse(c.Sighting.PositionInFrame, c.Sighting.ViewAngle, c.Sighting.SquadNumber, c.Sighting.NameOnBack, c.Sighting.ContextClues,
+                Boxes.Parse(c.Sighting.ShirtBox)),
             // Landmark areas on the match shirt, paired with the same areas on the reference shirt.
             LandmarkSet.Parse(c.Sighting.LandmarksJson)?.ToRegions(),
             c.Findings.OrderByDescending(f => Math.Abs(f.Weight)).Select(f => f.ToResponse(features)).ToList(),

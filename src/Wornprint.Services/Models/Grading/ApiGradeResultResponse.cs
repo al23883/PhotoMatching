@@ -20,4 +20,9 @@ public sealed record ApiGradeResultResponse(
     bool ResultsPending = false,
     /// <summary>The latest grade this shirt has had: the current grade, or while it can't be graded (e.g. new results waiting for review) the last one given.</summary>
     string? LastGrade = null,
-    string? LastGradeName = null);
+    string? LastGradeName = null,
+    /// <summary>Every game the shirt is photo-matched to, the one that sets the grade first.</summary>
+    List<ApiMatchedGameResponse>? MatchedGames = null);
+
+/// <summary>A game the shirt is photo-matched to: its name, its match photos, and whether it sets the grade.</summary>
+public sealed record ApiMatchedGameResponse(string Game, int Photos, bool SetsGrade);

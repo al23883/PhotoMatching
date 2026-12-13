@@ -17,6 +17,10 @@ public sealed class ShirtReportController(IShirtReportService reports) : ApiCont
     public async Task<ActionResult<ApiShirtReportResponse>> Issue(int shirtId, ApiIssueReportRequest request) =>
         FromResult(await reports.IssueAsync(shirtId, request));
 
+    [HttpPut("options")]
+    public async Task<ActionResult<ApiShirtReportResponse>> SetOptions(int shirtId, ApiReportOptionsRequest request) =>
+        FromResult(await reports.SetOptionsAsync(shirtId, request));
+
     [HttpGet("signature")]
     public async Task<ActionResult> Signature(int shirtId) => FromFile(await reports.GetSignatureAsync(shirtId));
 }

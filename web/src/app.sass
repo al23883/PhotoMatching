@@ -304,6 +304,15 @@ body
 .wp-cand--done
   opacity: 1
   border-color: var(--wp-line-strong)
+.wp-cand-media
+  position: relative
+.wp-cand-busy
+  position: absolute
+  inset: 0
+  display: grid
+  place-items: center
+  background: rgba(10, 20, 16, 0.45)
+  pointer-events: none
 .wp-cand-img
   width: 100%
   height: 92px
@@ -604,6 +613,15 @@ body
   white-space: pre-wrap
 
 // ---- Motion ------------------------------------------------------------------
+// A value swapping for another (the candidate match): the old one fades up and out, the new one in from below.
+.wp-swap-enter-active, .wp-swap-leave-active
+  transition: opacity 0.28s var(--wp-ease), transform 0.28s var(--wp-ease)
+.wp-swap-enter-from
+  opacity: 0
+  transform: translateY(6px)
+.wp-swap-leave-to
+  opacity: 0
+  transform: translateY(-6px)
 .wp-fade-enter-active, .wp-fade-leave-active
   transition: opacity 0.22s var(--wp-ease), transform 0.22s var(--wp-ease)
 .wp-fade-enter-from
@@ -2175,10 +2193,11 @@ body
     border-color: rgba(179, 38, 30, 0.35)
 .wp-gf
   --gf-tone: var(--q-primary)
+  position: relative
   display: flex
   align-items: center
   gap: 16px
-  padding: 14px 16px
+  padding: 14px 40px 14px 16px
   border-radius: 10px
   border: 1px solid color-mix(in srgb, var(--gf-tone) 25%, transparent)
   background: linear-gradient(135deg, color-mix(in srgb, var(--gf-tone) 9%, #fff) 0%, #fff 70%)
@@ -2186,6 +2205,12 @@ body
     --gf-tone: #0F7A52
   &.is-fail
     --gf-tone: #B3261E
+// The grade panel's close cross, top right
+.wp-gf-close
+  position: absolute
+  top: 4px
+  right: 4px
+  color: var(--wp-muted)
 .wp-gf-medal
   flex: none
   width: 56px
@@ -2249,6 +2274,20 @@ body
     background: #FBF3E2
     border-color: #EBD6A8
     color: #8A6516
+.wp-gf-cand
+  font: inherit
+  font-size: 11.5px
+  font-weight: 600
+  cursor: pointer
+  b
+    font-weight: 800
+  &:hover
+    filter: brightness(0.97)
+    border-color: currentColor
+.wp-gf-cand-n
+  margin-left: 4px
+  font-weight: 500
+  opacity: 0.8
 .wp-gf-ladder
   flex: 0 0 min(420px, 38%)
 @media (max-width: 900px)

@@ -68,6 +68,17 @@ public static class FeatureAreas
     /// a soft, blurred or blocked view is "Can't see", never "No match", and by the no-rounding-up rule a borderline
     /// agreement is "Can't see" too, never "Match". A finding the examiner removed is "Can't see".
     /// </summary>
+    /// <summary>
+    /// Whether a detail counts as confirmed by the examiner. Details are confirmed by default: every clear reading
+    /// (matches or doesn't) of a specific detail stands as confirmed until the examiner unticks it on the results page
+    /// (which removes it). An answer the examiner set is always confirmed. Kit-design details prove nothing, and mud or
+    /// stain marks are confirmed one by one (they decide 10★), so neither is confirmed by default.
+    /// </summary>
+    public static bool IsConfirmed(FeatureFinding f, FeatureArea area) =>
+        !f.Rejected && (f.ExaminerAnswer is FeatureAnswer.Match or FeatureAnswer.NoMatch
+            || (area is not (FeatureArea.KitDesign or FeatureArea.NotCompared or FeatureArea.MudAndStains)
+                && AnswerOf(f) is FeatureAnswer.Match or FeatureAnswer.NoMatch));
+
     /// <summary>A stored finding's answer: the examiner's own when they set one, otherwise as <see cref="Answer"/> reads it.</summary>
     public static FeatureAnswer AnswerOf(FeatureFinding f) => f.ExaminerAnswer ?? Answer(f.Result, f.Certainty, f.Rejected);
 

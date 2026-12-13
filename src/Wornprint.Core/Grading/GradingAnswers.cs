@@ -28,6 +28,12 @@ public sealed record GradingAnswers
     /// <summary>The seven pre-checks (spec section 2). Every one must be answered.</summary>
     public Dictionary<PreCheck, YesNoCantTell> PreChecks { get; init; } = [];
 
+    /// <summary>
+    /// The examiner found no game that matches on the results page and goes on without a photo match: the shirt is
+    /// graded on its wear and provenance (8 and below). Confirming a game later still counts.
+    /// </summary>
+    public bool NoPhotoMatch { get; init; }
+
     /// <summary>Decided by the inspector, never by the AI.</summary>
     public bool? Washed { get; init; }
 

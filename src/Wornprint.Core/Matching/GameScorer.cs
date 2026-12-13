@@ -82,9 +82,11 @@ public static class GameScorer
             .Select(j => j.Photo.Review == ReviewStatus.Confirmed
                 ? (j.Photo, Outcome: j.Outcome with { Verdict = MatchVerdict.Match, Contradicted = false })
                 : humanDecisions
-                    // Only the examiner's own feature answers can rule a photo out, and only confirmed photos match.
-                    ? (j.Photo, Outcome: EvidenceScorer.Score(j.Photo.Findings.Where(f => f.ByExaminer).ToList(), j.Photo.SightingConfirmed,
-                        j.Photo.SleeveMismatch, patternVaries, washed) with { Verdict = MatchVerdict.Inconclusive })
+                    // Only confirmed photos count as matches on the grade (the examiner confirms the game on the
+                    // results page). A photo not confirmed contradicts only where the examiner set a detail to No match.
+                    ? (j.Photo, Outcome: j.Outcome with { Verdict = MatchVerdict.Inconclusive,
+                        Contradicted = EvidenceScorer.Score(j.Photo.Findings.Where(f => f.SetByExaminer).ToList(), j.Photo.SightingConfirmed,
+                            j.Photo.SleeveMismatch, patternVaries, washed, j.Photo.MarksMissingOnShirt).Contradicted })
                     : j)
             .ToList();
         var confirmedByExaminer = used.Count(p => p.Review == ReviewStatus.Confirmed);
@@ -99,7 +101,7 @@ public static class GameScorer
         var confirmedLooks = confirmedByExaminer;
         var looks = confirmedLooks + Bursts(matching.Where(m => m.Photo.Review != ReviewStatus.Confirmed).Select(m => m.Photo).ToList()).Count;
 
-        var matchedFindings = matching.SelectMany(m => m.Photo.Findings.Where(f =>
+        var matchedFindings = matching.SelectMany(m => m.Photo.Findings.Where(f => (!humanDecisions || f.ByExaminer) &&
                 f.Answer == FeatureAnswer.Match && FeatureAreas.IsUnique(f.Area, patternVaries, washed)))
             .GroupBy(f => f.Feature.Id).Select(g => g.First()).ToList();
         var featureIds = matchedFindings.Select(f => f.Feature.Id).ToList();
@@ -111,7 +113,7 @@ public static class GameScorer
         if (contradicting.Count > 0) level = GameMatchLevel.Contradicted;
         // The examiner's decisions win over the AI: 3 photos the examiner confirmed are a full photo match on their own.
         else if (confirmedLooks >= FullMatchPhotos) level = GameMatchLevel.Full;
-        else if (!humanDecisions && looks >= FullMatchPhotos && featureIds.Count >= FullMatchFeatures && nonMud >= FullMatchNonMudFeatures) level = GameMatchLevel.Full;
+        else if (looks >= FullMatchPhotos && featureIds.Count >= FullMatchFeatures && nonMud >= FullMatchNonMudFeatures) level = GameMatchLevel.Full;
         else if (looks >= 1) level = GameMatchLevel.SinglePhoto;
         else level = GameMatchLevel.None;
 

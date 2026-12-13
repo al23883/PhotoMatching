@@ -88,6 +88,32 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         return await BuildResponseAsync(shirt, request.BaseUrl);
     }
 
+    public async Task<ServiceResult<ApiShirtReportResponse>> SetOptionsAsync(int shirtId, ApiReportOptionsRequest request)
+    {
+        var shirt = await grading.MyShirtAsync(shirtId, tracked: true);
+        if (shirt is null) return ServiceError.NotFound();
+
+        var links = request.Links ?? [];
+        var urls = new Dictionary<int, string?>();
+        foreach (var l in links)
+        {
+            var url = Text.Clean(l.Url, 1000);
+            // http:// and https:// both accepted; a link typed without either is taken as https://.
+            if (url is not null && !url.Contains("://")) url = $"https://{url.TrimStart('/')}";
+            if (url is not null && !(Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)))
+                return ServiceError.BadRequest($"\"{url}\" isn't a web address: links start with http:// or https://.");
+            urls[l.SourceImageId] = url;
+        }
+        // Only photos from the shirt company's own libraries.
+        var ids = urls.Keys.ToList();
+        var photos = await db.SourceImages.Where(i => ids.Contains(i.Id) && i.Library!.CompanyId == shirt.CompanyId).ToListAsync();
+        if (photos.Count != ids.Count) return ServiceError.NotFound();
+        foreach (var p in photos) p.Url = urls[p.Id];
+        shirt.ReportPhotosAsLinks = request.PhotosAsLinks;
+        await db.SaveChangesAsync();
+        return await BuildResponseAsync(shirt, baseUrl: null);
+    }
+
     public async Task<ServiceResult<ApiFileResponse>> GetSignatureAsync(int shirtId)
     {
         var shirt = await grading.MyShirtAsync(shirtId);
@@ -186,7 +212,9 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         var draft = Build(ctx, isIssued ? issued!.Reference : null, null, null, isIssued ? VerifyUrl(baseUrl, issued!.Reference) : null);
         var differs = issuedReport is not null && (issuedReport.Kind != draft.Kind || issuedReport.Headline != draft.Headline
             || issuedReport.Sentence != draft.Sentence || !issuedReport.KeyEvidence.SequenceEqual(draft.KeyEvidence)
-            || issuedReport.Evidence.Count != draft.Evidence.Count);
+            || issuedReport.PhotosAsLinks != draft.PhotosAsLinks
+            // Any change to the photos or their details (a detail confirmed, a link entered) since it was issued.
+            || JsonSerializer.Serialize(issuedReport.Evidence, Json) != JsonSerializer.Serialize(draft.Evidence, Json));
 
         return new ApiShirtReportResponse(
             shirt.Id, shirt.Title, shirt.CompanyId, company.Name, company.HasLogo,

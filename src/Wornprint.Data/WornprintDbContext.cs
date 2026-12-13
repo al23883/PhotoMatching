@@ -173,6 +173,7 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.Property(x => x.ContentHash).HasMaxLength(64);
             e.Property(x => x.EventName).HasMaxLength(300);
             e.Property(x => x.Credit).HasMaxLength(200);
+            e.Property(x => x.Url).HasMaxLength(1000);
             e.HasIndex(x => new { x.LibraryId, x.ExternalKey }).IsUnique();
             e.HasIndex(x => x.ContentHash);
             e.HasOne(x => x.Library).WithMany(x => x.Images).HasForeignKey(x => x.LibraryId).OnDelete(DeleteBehavior.Cascade);

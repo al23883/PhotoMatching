@@ -2,7 +2,8 @@
   <!--
     The inspection questionnaire as one flow, top to bottom: a numbered list of sections on the left (each ticks off
     as it is answered; click to jump), and the sections themselves on the right, one question per row. The answers
-    are the grading panel's form, edited in place, so they save and regrade exactly as before.
+    are the grading panel's form, edited in place, so they save and regrade exactly as before. In the setup, the
+    shirt's details come first, as their own section (the details slot).
   -->
   <div class="wp-qn">
     <!-- Section list -->
@@ -12,12 +13,10 @@
         <div class="wp-qn-bar"><div :style="{ width: `${required ? Math.round((answered / required) * 100) : 0}%` }" /></div>
       </div>
       <button v-for="(s, i) in sections" :key="s.key" type="button" class="wp-qn-link"
-              :class="{ 'is-done': s.done, 'is-next': s.key === nextKey }" @click="jump(s.key)">
-        <span class="wp-qn-num"><q-icon v-if="s.done" name="check" size="14px" /><template v-else>{{ i + 1 }}</template></span>
-        <span class="wp-qn-link-text">
-          <span class="wp-qn-link-title">{{ s.title }}</span>
-          <span class="wp-qn-link-status">{{ s.status }}</span>
-        </span>
+              :class="{ 'is-done': ticked[i], 'is-next': s.key === nextKey }" @click="jump(s.key)">
+        <span class="wp-qn-num"><q-icon v-if="ticked[i]" name="check" size="14px" /><template v-else>{{ i + 1 }}</template></span>
+        <q-icon :name="s.icon" class="wp-qn-link-icon" />
+        <span class="wp-qn-link-title">{{ s.title }}</span>
       </button>
       <q-btn v-if="nextKey" unelevated no-caps color="primary" size="sm" icon-right="arrow_downward" label="Next unanswered"
              class="q-mt-sm full-width" @click="jump(nextKey)" />
@@ -25,6 +24,22 @@
 
     <!-- Sections -->
     <div class="wp-qn-body">
+      <!-- The shirt's details (setup only) -->
+      <section v-if="hasDetails" :id="anchor('shirt')" class="wp-qn-sect">
+        <header class="wp-qn-head"><span class="wp-qn-num">{{ num('shirt') }}</span><div><h3>Shirt Details</h3>
+          <p>Pick what you know — the rest is read from the photos. You can change any of it later.</p></div></header>
+        <slot name="details" />
+        <!-- About the shirt itself, so with its details (answers saved with the questionnaire) -->
+        <div class="wp-qn-q wp-qn-q--first">
+          <div class="wp-qn-label"><q-icon name="straighten" class="wp-qn-icon" />Size on the label<small>As printed on the shirt's size label. Shown on the report.</small></div>
+          <q-select dense outlined v-model="a.size" :options="sizeOptions(a.size)" clearable placeholder="Choose a size" class="wp-qn-input" />
+        </div>
+        <div v-if="!quick" class="wp-qn-q">
+          <div class="wp-qn-label"><q-icon name="texture" class="wp-qn-icon" />The kit's pattern falls differently on every shirt<small>Camouflage or sublimated designs. Only then do pattern details count as unique.</small></div>
+          <q-toggle v-model="form.patternVaries" />
+        </div>
+      </section>
+
       <!-- Quick opinion -->
       <template v-if="quick">
         <section :id="anchor('opinion')" class="wp-qn-sect">
@@ -37,7 +52,7 @@
           <div v-if="a.quickOpinion === 'ConcernsFound'" class="wp-qn-q is-stacked">
             <TextList v-model="a.quickOpinionConcerns" label="Concerns found" hint="One per line. Each becomes a line of the written opinion." />
           </div>
-          <div class="wp-qn-q">
+          <div v-if="!hasDetails" class="wp-qn-q">
             <div class="wp-qn-label"><q-icon name="straighten" class="wp-qn-icon" />Size on the label<small>As printed on the shirt's size label. Shown on the report.</small></div>
             <q-select dense outlined v-model="a.size" :options="sizeOptions(a.size)" clearable placeholder="Choose a size" class="wp-qn-input" />
           </div>
@@ -45,9 +60,9 @@
       </template>
 
       <template v-else>
-        <!-- 1. The claim -->
+        <!-- Game details: the claim -->
         <section :id="anchor('claim')" class="wp-qn-sect">
-          <header class="wp-qn-head"><span class="wp-qn-num">{{ num('claim') }}</span><div><h3>The claim</h3>
+          <header class="wp-qn-head"><span class="wp-qn-num">{{ num('claim') }}</span><div><h3>Game Details</h3>
             <p>What the customer says about the shirt, and which search results are graded.</p></div></header>
           <div class="wp-qn-q">
             <div class="wp-qn-label"><q-icon name="stadium" class="wp-qn-icon" />Game the customer declared<small>Optional. Pick a game from the results, or type the one the customer named. If its photos contradict the shirt, the grade is capped.</small></div>
@@ -76,7 +91,7 @@
             <div class="wp-qn-label"><q-icon name="emoji_events" class="wp-qn-icon" />Competition<small>The competition the shirt was declared for. Shown on the report.</small></div>
             <q-input dense outlined v-model="a.competition" maxlength="100" placeholder="e.g. Premier League" class="wp-qn-input" />
           </div>
-          <div class="wp-qn-q">
+          <div v-if="!hasDetails" class="wp-qn-q">
             <div class="wp-qn-label"><q-icon name="straighten" class="wp-qn-icon" />Size on the label<small>As printed on the shirt's size label. Shown on the report.</small></div>
             <q-select dense outlined v-model="a.size" :options="sizeOptions(a.size)" clearable placeholder="Choose a size" class="wp-qn-input" />
           </div>
@@ -84,7 +99,7 @@
             <div class="wp-qn-label"><q-icon name="image_search" class="wp-qn-icon" />Results whose photos are graded<small>Which analysis the photo match comes from. Usually the latest.</small></div>
             <q-select dense outlined v-model="form.runId" :options="runOptions" emit-value map-options class="wp-qn-input" />
           </div>
-          <div class="wp-qn-q">
+          <div v-if="!hasDetails" class="wp-qn-q">
             <div class="wp-qn-label"><q-icon name="texture" class="wp-qn-icon" />The kit's pattern falls differently on every shirt<small>Camouflage or sublimated designs. Only then do pattern details count as unique.</small></div>
             <q-toggle v-model="form.patternVaries" />
           </div>
@@ -174,7 +189,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, useSlots } from 'vue'
 import ChoiceTiles from './ChoiceTiles.vue'
 import TextList from './TextList.vue'
 import SignatureAnswers, { signatureLabelOf } from './SignatureAnswers.vue'
@@ -186,7 +201,11 @@ const props = defineProps({
   form: { type: Object, required: true },
   runOptions: { type: Array, default: () => [] },
   gameOptions: { type: Array, default: () => [] },
+  // The Shirt Details section's line in the list ({ done, status }), when the details slot is given.
+  detailsStatus: { type: Object, default: null },
 })
+const slots = useSlots()
+const hasDetails = computed(() => !!slots.details)
 
 const a = computed(() => props.form.answers)
 const quick = computed(() => a.value.service === 'QuickOpinion')
@@ -197,26 +216,39 @@ const required = computed(() => progress.value.required)
 const count = (vals) => vals.filter((v) => v != null && v !== '').length
 const sections = computed(() => {
   const x = a.value
-  const sig = { key: 'signature', title: 'Signature', done: !x.signed || !!signatureLabelOf(x), status: x.signed ? signatureLabelOf(x) || 'To answer' : 'Not signed' }
+  const shirt = hasDetails.value ? [{ key: 'shirt', title: 'Shirt Details', icon: 'checkroom', done: !!props.detailsStatus?.done, status: props.detailsStatus?.status || '' }] : []
+  const sig = { key: 'signature', title: 'Signature', icon: 'draw', done: !x.signed || !!signatureLabelOf(x), status: x.signed ? signatureLabelOf(x) || 'To answer' : 'Not signed' }
   if (quick.value) return [
-    { key: 'opinion', title: 'Quick opinion', done: !!x.quickOpinion, status: x.quickOpinion ? 'Answered' : 'To answer' },
+    ...shirt,
+    { key: 'opinion', title: 'Quick opinion', icon: 'rate_review', done: !!x.quickOpinion, status: x.quickOpinion ? 'Answered' : 'To answer' },
     sig,
   ]
   const pre = count(PRE_CHECKS.map((p) => x.preChecks[p.value]))
   const cond = count([x.washed, x.wear])
   const auth = count([x.genuine, x.playerSpec])
   return [
-    { key: 'claim', title: 'The claim', done: !!x.declaredGame || !!x.competition, status: x.declaredGame || 'Optional' },
-    ...(PRE_CHECKS_REQUIRED ? [{ key: 'prechecks', title: 'Pre-checks', done: pre === PRE_CHECKS.length, status: `${pre} of ${PRE_CHECKS.length}` }] : []),
-    { key: 'condition', title: 'Condition', done: cond === 2, status: `${cond} of 2` },
-    { key: 'authenticity', title: 'Authenticity', done: auth === 2, status: `${auth} of 2` },
-    { key: 'provenance', title: 'Provenance', done: x.provenanceDocuments.length > 0 || x.noProvenanceDocuments,
+    ...shirt,
+    { key: 'claim', title: 'Game Details', icon: 'assignment', optional: true, done: !!x.declaredGame || !!x.competition, status: x.declaredGame || 'Optional' },
+    ...(PRE_CHECKS_REQUIRED ? [{ key: 'prechecks', title: 'Pre-checks', icon: 'fact_check', done: pre === PRE_CHECKS.length, status: `${pre} of ${PRE_CHECKS.length}` }] : []),
+    { key: 'condition', title: 'Condition', icon: 'local_laundry_service', done: cond === 2, status: `${cond} of 2` },
+    { key: 'authenticity', title: 'Authenticity', icon: 'verified_user', done: auth === 2, status: `${auth} of 2` },
+    { key: 'provenance', title: 'Provenance', icon: 'history_edu', done: x.provenanceDocuments.length > 0 || x.noProvenanceDocuments,
       status: x.provenanceDocuments.length ? `${x.provenanceDocuments.length} document${x.provenanceDocuments.length === 1 ? '' : 's'}` : x.noProvenanceDocuments ? 'None supplied' : 'To answer' },
     sig,
   ]
 })
 // The first section with a required answer missing.
-const REQUIRED = ['opinion', 'prechecks', 'condition', 'authenticity']
+const REQUIRED = ['shirt', 'opinion', 'prechecks', 'condition', 'authenticity']
+// Ticks go in order, top to bottom: a section is ticked only once it and every section above it are done. An optional
+// section left empty (Game Details) doesn't hold back the ones below it.
+const ticked = computed(() => {
+  let clear = true
+  return sections.value.map((s) => {
+    const tick = clear && s.done
+    clear = clear && (s.done || !!s.optional)
+    return tick
+  })
+})
 const nextKey = computed(() => sections.value.find((s) => REQUIRED.includes(s.key) && !s.done)?.key ?? null)
 
 // A section's number, from its place in the list (so hiding one renumbers the rest).
@@ -261,9 +293,10 @@ const docs = computed({
   background: none; text-align: left; cursor: pointer; color: var(--wp-text); font: inherit; transition: background .15s; }
 .wp-qn-link:hover { background: var(--wp-surface-2); }
 .wp-qn-link.is-next { border-color: var(--q-primary); background: color-mix(in srgb, var(--q-primary) 6%, transparent); }
+.wp-qn-link-icon { flex: none; font-size: 18px; color: var(--q-primary); }
+.wp-qn-link.is-done .wp-qn-link-icon { color: #0F7A52; }
 .wp-qn-link-text { display: flex; flex-direction: column; min-width: 0; }
-.wp-qn-link-title { font-weight: 600; font-size: 13.5px; }
-.wp-qn-link-status { font-size: 12px; color: var(--wp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wp-qn-link-title { font-weight: 600; font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wp-qn-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px;
   border: 2px solid var(--q-primary); color: var(--q-primary); background: var(--wp-surface); }
 .is-done .wp-qn-num { background: #0F7A52; border-color: #0F7A52; color: #fff; }
@@ -279,7 +312,7 @@ const docs = computed({
 
 /* One question per row: the question on the left, the answer on the right; tiles and lists sit underneath. */
 .wp-qn-q { display: flex; align-items: center; gap: 16px; padding: 12px 18px; border-left: 3px solid transparent; }
-.wp-qn-q + .wp-qn-q { border-top: 1px solid var(--wp-line); }
+.wp-qn-q + .wp-qn-q, .wp-qn-q--first { border-top: 1px solid var(--wp-line); }
 .wp-qn-q.is-stacked { flex-direction: column; align-items: stretch; gap: 8px; }
 .wp-qn-label { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wp-qn-label small { flex-basis: 100%; font-size: 12px; font-weight: 400; color: var(--wp-muted); }

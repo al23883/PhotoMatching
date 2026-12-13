@@ -6,7 +6,7 @@
   -->
   <div ref="container" class="wp-zoom" :class="{ 'wp-zoom--zoomed': scale > 1.01, 'wp-zoom--dragging': dragging, 'wp-zoom--fluid': fluid }"
        @wheel="onWheel" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp"
-       @dblclick="onDouble" @click.capture="onClickCapture">
+       @dblclick="onDouble" @click.capture="onClickCapture" @dragstart.prevent>
     <div ref="inner" class="wp-zoom-inner" :style="{ transform: `translate(${tx}px, ${ty}px) scale(${scale})`, '--wp-zoom': scale }">
       <slot />
     </div>
@@ -154,6 +154,10 @@ defineExpose({ reset, focusOn })
   height: 100%
   touch-action: none
   user-select: none
+  // The browser's own image drag (the ghost picture) would cancel the pan, so pictures here can't be dragged out.
+  img
+    -webkit-user-drag: none
+    user-drag: none
 .wp-zoom--zoomed
   cursor: grab
 .wp-zoom--dragging
