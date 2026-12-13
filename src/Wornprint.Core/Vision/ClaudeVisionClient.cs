@@ -61,14 +61,22 @@ public class ClaudeVisionClient
         _callLog = callLog;
     }
 
-    private ClaudeVisionClient(ClaudeVisionClient shared, AnthropicClient client)
+    private ClaudeVisionClient(ClaudeVisionClient shared, AnthropicClient? client, string? model = null)
     {
         _options = shared._options;
         _images = shared._images;
         _log = shared._log;
         _callLog = shared._callLog;
         _client = client;
+        _model = model ?? shared._model;
     }
+
+    // The main model for this client's requests when a call doesn't name one; null = the configured Claude:Model.
+    private readonly string? _model;
+
+    /// <summary>This client, using the given main model (the one chosen for a run) wherever no model is named.</summary>
+    public ClaudeVisionClient WithModel(string? model) =>
+        string.IsNullOrWhiteSpace(model) ? this : new ClaudeVisionClient(this, _client, model);
 
     /// <summary>
     /// This client, sending its requests with the given API key (a company's own key). The client registered in DI
@@ -130,7 +138,7 @@ public class ClaudeVisionClient
         string stage, string system, IReadOnlyList<VisionPart> parts, string schemaJson, string effort,
         IReadOnlyDictionary<string, string>? zoomable, int maxZooms, CancellationToken ct, string? model = null)
     {
-        model ??= _options.Model;
+        model ??= _model ?? _options.Model;
         // Fallbacks are only offered on Opus/Sonnet; Haiku has none.
         var fallbacks = !model.Contains("haiku", StringComparison.OrdinalIgnoreCase);
         // Every turn of this request is logged under one id; images are logged as the file and crop they came from.

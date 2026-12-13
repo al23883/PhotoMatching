@@ -44,13 +44,16 @@ public partial class InvestigationRunner(
 
         try
         {
-            vision = await keys.VisionForCompanyAsync(run.CompanyId, ct);
+            // The main model chosen when the run was started (fingerprint, compare, report); the cheap economy
+            // scan and pre-screen keep their own models.
+            var model = run.Model ?? Opts.Model;
+            vision = (await keys.VisionForCompanyAsync(run.CompanyId, ct)).WithModel(model);
 
             // 1. Fingerprint
             if (run.Shirt!.FingerprintStatus != FingerprintStatus.Ready)
             {
                 await SetStatus(run, RunStatus.Fingerprinting, "Studying the reference photos of the shirt...", ct);
-                var (i, o) = await fingerprints.BuildAsync(run.ShirtId, ct);
+                var (i, o) = await fingerprints.BuildAsync(run.ShirtId, ct, model);
                 run.InputTokens += i; run.OutputTokens += o;
             }
 
@@ -68,8 +71,8 @@ public partial class InvestigationRunner(
             // Economy runs scan with a different model, so their scans are kept apart from full-price ones.
             run.ScanKey = run.Economy
                 ? Key("scan", "economy-no-landmarks", Opts.EconomyScanModel, Opts.EconomyScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge))
-                : Key("scan", Opts.Model, Opts.ScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge));
-            run.CompareKey = Key("compare", Opts.Model, Opts.CompareEffort, Prompts.Compare, Schemas.Compare, Describe(comparePrefix), Edge(Opts.CompareMatchImageEdge),
+                : Key("scan", model, Opts.ScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge));
+            run.CompareKey = Key("compare", model, Opts.CompareEffort, Prompts.Compare, Schemas.Compare, Describe(comparePrefix), Edge(Opts.CompareMatchImageEdge),
                 alignPlan is null ? "" : $"aligned edge {Opts.AlignedCropEdge} zooms {Opts.CompareMaxZoomsAligned}",
                 Opts.FineCheck ? $"finecheck {Opts.FineCheckMaxPhotos} {Opts.FineCheckMaxFeatures} {Opts.FineCheckEffort}" : "");
 
@@ -642,6 +645,8 @@ public partial class InvestigationRunner(
             });
     }
 
+    public const string NoUniqueMatchNote = "Not a match automatically: no unique feature matched.";
+
     internal static Comparison BuildComparison(int sightingId, CompareResult r, IReadOnlyDictionary<int, ShirtFeature> features, string? shirtSleeve = null)
     {
         var reported = r.Findings.Where(f => features.ContainsKey(f.FeatureNumber))
@@ -659,8 +664,14 @@ public partial class InvestigationRunner(
         var referenceSleeve = Sleeves.ShirtSleeve(shirtSleeve) ?? r.ReferenceSleeveLength;
         var sleeveMismatch = EvidenceScorer.SleeveLengthMismatch(referenceSleeve, r.ObservedSleeveLength);
         var outcome = EvidenceScorer.Score(scored, r.SightingConfirmed != "No", sleeveMismatch);
+        // A photo where no unique feature matches can't count towards a photo match: it starts as Not a match on the
+        // grading page (the examiner can still confirm it).
+        var anyUniqueMatch = scored.Any(f => FeatureAreas.IsUnique(FeatureAreas.Of(f.Feature))
+            && FeatureAreas.Answer(f.Result, f.Certainty) == FeatureAnswer.Match);
         return new Comparison
         {
+            Review = anyUniqueMatch ? ReviewStatus.Unreviewed : ReviewStatus.Rejected,
+            ReviewNote = anyUniqueMatch ? null : NoUniqueMatchNote,
             SightingId = sightingId,
             SightingConfirmed = r.SightingConfirmed != "No",
             ReferenceSleeveLength = referenceSleeve,
@@ -695,7 +706,7 @@ public partial class InvestigationRunner(
         var run = await db.Runs.FirstOrDefaultAsync(r => r.Id == runId, ct) ?? throw new KeyNotFoundException($"Run {runId} not found.");
         if (run.Status != RunStatus.Completed) throw new InvalidOperationException("Only a finished report can be rewritten.");
         using var trace = AiTraceScope.Begin(new(CompanyId: run.CompanyId, ShirtId: run.ShirtId, RunId: run.Id));
-        vision = await keys.VisionForCompanyAsync(run.CompanyId, ct);
+        vision = (await keys.VisionForCompanyAsync(run.CompanyId, ct)).WithModel(run.Model);
         var shirt = await db.Shirts.Include(s => s.Images).Include(s => s.Features)
             .AsNoTracking().FirstAsync(s => s.Id == run.ShirtId, ct);
         await ReportAsync(run, shirt, ct);

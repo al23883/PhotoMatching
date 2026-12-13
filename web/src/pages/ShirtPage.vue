@@ -293,6 +293,18 @@
             </div>
           </div>
 
+          <q-select class="wp-field q-mt-md" outlined v-model="model" :options="AI_MODELS" emit-value map-options label="AI Model"
+                    hint="Used to study the shirt, check each candidate in detail and write the report.">
+            <template #option="scope">
+              <q-item v-bind="scope.itemProps">
+                <q-item-section>
+                  <q-item-label>{{ scope.opt.label }}</q-item-label>
+                  <q-item-label caption>{{ scope.opt.caption }}</q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
+
           <q-expansion-item dense dense-toggle icon="tune" label="Advanced" class="q-mt-md wp-panel rounded-borders">
             <div class="q-pa-sm">
               <q-toggle v-model="economy" color="primary" label="Economy Mode (On By Default)" />
@@ -336,7 +348,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
-import { api, categories, permanences, views, angles, viewLabel, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars, featureNo, numberFeatures, FEATURE_AREAS, areaLabel } from '../lib.js'
+import { api, categories, permanences, views, angles, viewLabel, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars, AI_MODELS, DEFAULT_AI_MODEL, featureNo, numberFeatures, FEATURE_AREAS, areaLabel } from '../lib.js'
 import { lookups, clubOrCountryOptions } from '../lookups.js'
 import ClubSwatch from '../components/ClubSwatch.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
@@ -402,11 +414,12 @@ const runDialog = ref(false)
 const libraries = ref([])
 const libraryId = ref(null)
 const economy = ref(true) // economy mode is on by default
+const model = ref(DEFAULT_AI_MODEL)
 const costCap = ref(null) // optional: stop the run once it has spent this much (US $)
 // The cost estimate in the run dialog: photos chosen to upload, or the saved set's photo count.
 const estimatePhotos = computed(() => (source.value === 'upload' ? matchFiles.value.length
   : libraries.value.find((l) => l.id === libraryId.value)?.imageCount ?? 0))
-const estimate = computed(() => estimateRunCost(estimatePhotos.value, economy.value))
+const estimate = computed(() => estimateRunCost(estimatePhotos.value, economy.value, model.value))
 const source = ref('upload')
 const matchFiles = ref([]) // [{ file, path, top, event }] from MatchPhotoPicker
 const starting = ref(false)
@@ -628,7 +641,7 @@ async function startRun() {
   try {
     let libId = libraryId.value
     if (source.value === 'upload') libId = await uploadMatchPhotos()
-    const { id } = await api.post('/api/runs', { shirtId: Number(props.id), libraryId: libId, economy: economy.value,
+    const { id } = await api.post('/api/runs', { shirtId: Number(props.id), libraryId: libId, economy: economy.value, model: model.value,
       costCapUsd: Number(costCap.value) > 0 ? Number(costCap.value) : null })
     runDialog.value = false
     router.push(`/results/${id}`)

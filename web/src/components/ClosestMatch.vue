@@ -33,15 +33,6 @@
               <span v-if="g.attributesMixed" class="text-orange-9"> · {{ g.attributesMixed }} match in some photos but not others</span>
             </div>
           </div>
-          <!-- Confirm the game: this shirt was worn in it. Grading needs at least one confirmed game. -->
-          <div class="wp-cm-decide no-print" @click.stop>
-            <q-btn no-caps dense :icon="gameState(g) === 'confirmed' ? 'check_circle' : 'radio_button_unchecked'"
-                   :label="gameState(g) === 'confirmed' ? 'Confirmed' : 'Confirm'"
-                   class="wp-cm-dbtn" :class="{ 'is-on is-yes': gameState(g) === 'confirmed' }" :loading="deciding === g.game"
-                   @click="toggleGame(g)">
-              <q-tooltip>{{ gameState(g) === 'confirmed' ? 'Confirmed: this shirt was worn in this game. Click to unconfirm' : 'Confirm this shirt was worn in this game: its photos count as match photos in the grading and the report' }}</q-tooltip>
-            </q-btn>
-          </div>
           <q-btn outline no-caps color="primary" icon="info" label="More info" class="no-print wp-cm-more" @click.stop="info = g">
             <q-tooltip>The details of your shirt that matched in this game's photos, and what the AI saw</q-tooltip>
           </q-btn>
@@ -78,6 +69,7 @@
         <q-btn flat dense no-caps size="sm" color="primary" :icon="all ? 'expand_less' : 'expand_more'"
                :label="all ? 'Show fewer games' : `Show all ${allGames.length} games`" @click="all = !all" />
       </div>
+
     </q-card-section>
 
     <PhotoViewer :photos="viewing" v-model:index="viewIndex" />
@@ -122,7 +114,6 @@ import BoxOverlay from './BoxOverlay.vue'
 import MatchCompare from './MatchCompare.vue'
 import PhotoDetails from './PhotoDetails.vue'
 import { tallyOf } from '../findingAnswer.js'
-import { api } from '../lib.js'
 import { featureNo, splitWords, isUniqueMatch } from '../lib.js'
 
 // comparisons: the run's checked photos (with findings).
@@ -163,27 +154,6 @@ const shownGames = computed(() => (all.value ? allGames.value : allGames.value.s
 
 // Every game starts closed: open one to see its photos.
 const open = ref(new Set())
-// A game is confirmed when any of its photos is confirmed as a match.
-function gameState(g) {
-  return g.photos.some((c) => (c.orig ?? c).review === 'Confirmed') ? 'confirmed' : 'open'
-}
-const deciding = ref(null)
-// Confirm: every photo of the game not set aside becomes a confirmed match (all of them, if every one was set aside).
-// Unconfirm: its confirmed photos go back to undecided. Each save rescores, and the page reloads the grade.
-async function toggleGame(g) {
-  const photos = g.photos.map((p) => p.orig ?? p)
-  const confirmed = gameState(g) === 'confirmed'
-  const kept = photos.filter((c) => c.review !== 'Rejected')
-  const change = confirmed ? photos.filter((c) => c.review === 'Confirmed') : (kept.length ? kept : photos)
-  deciding.value = g.game
-  try {
-    for (const c of change) {
-      const target = confirmed ? 'Unreviewed' : 'Confirmed'
-      await api.put(`/api/comparisons/${c.id}/review`, { review: target, note: c.reviewNote ?? null })
-      c.review = target
-    }
-  } finally { deciding.value = null }
-}
 function toggle(game) { const s = new Set(open.value); s.has(game) ? s.delete(game) : s.add(game); open.value = s }
 
 const ICON = { match: 'check', mixed: 'rule', nomatch: 'close', unseen: 'visibility_off', none: 'remove' }
@@ -224,12 +194,6 @@ function tip(x) {
 .wp-cm-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px;
   border-radius: 999px; background: var(--wp-tint); color: var(--wp-lime); }
 .wp-cm-meta { font-size: 12.5px; color: var(--wp-muted); }
-.wp-cm-decide { display: flex; gap: 6px; flex-shrink: 0; }
-.wp-cm-dbtn { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--wp-line); background: #fff; color: var(--wp-muted); font-size: 12.5px; }
-.wp-cm-dbtn.is-yes { background: #E7F6EC; border-color: #2E9E5B; color: #1F7A43; font-weight: 700; }
-.wp-cm-game.is-rejected { background: #FAFAFA; }
-.wp-cm-game.is-rejected .wp-cm-name, .wp-cm-game.is-rejected .wp-cm-meta, .wp-cm-game.is-rejected .wp-cm-rank { opacity: .55; }
-.wp-cm-dbtn.is-no { background: #FDECEC; border-color: #D64545; color: #B23131; font-weight: 700; }
 .wp-cm-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .wp-cm-item { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px;
   font-weight: 600; border: 1px solid var(--wp-line); background: var(--wp-surface-2); color: var(--wp-muted); }

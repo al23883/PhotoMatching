@@ -542,6 +542,10 @@ namespace Wornprint.Data.Migrations
                     b.Property<int>("LibraryId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Model")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<long>("OutputTokens")
                         .HasColumnType("bigint");
 

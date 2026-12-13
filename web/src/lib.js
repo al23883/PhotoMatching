@@ -203,15 +203,26 @@ const COST = {
   economyKeeps: [0.3, 0.4], // share of candidates the economy pre-check passes on to the detailed check
   fixed: 1.1, // studying the shirt (when it hasn't been yet) and writing the report
 }
+// The main AI model a run can use (studying the shirt, the detailed checks and the report). The prices above are for
+// Opus; `price` scales them for the others (Claude's per-token rates relative to Opus).
+export const AI_MODELS = [
+  { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', caption: 'Most accurate, highest cost', price: 1 },
+  { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', caption: 'Good balance, about half the cost', price: 0.5 },
+  { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', caption: 'Fastest and cheapest, least reliable on fine detail', price: 0.025 },
+]
+export const DEFAULT_AI_MODEL = AI_MODELS[0].value
+
 /** { low, high } in US dollars for analysing `photos` photos, or null when there's nothing to estimate. */
-export function estimateRunCost(photos, economy) {
+export function estimateRunCost(photos, economy, model = DEFAULT_AI_MODEL) {
   if (!photos) return null
+  const m = AI_MODELS.find((x) => x.value === model)?.price ?? 1
   const cands = [photos * 0.1, photos * 0.25]
-  const scan = photos * (economy ? COST.scan.economy : COST.scan.standard)
+  // Economy scans and pre-screens use their own small models, whichever main model is chosen.
+  const scan = photos * (economy ? COST.scan.economy : COST.scan.standard * m)
   const [low, high] = [0, 1].map((i) => {
     const compared = economy ? cands[i] * COST.economyKeeps[i] : cands[i]
     const pre = economy ? cands[i] * COST.prescreen[i] : 0
-    return COST.fixed + scan + pre + compared * COST.compare[i]
+    return COST.fixed * m + scan + pre + compared * COST.compare[i] * m
   })
   return { low, high }
 }

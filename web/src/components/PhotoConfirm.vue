@@ -25,6 +25,12 @@
             </div>
             <div v-if="starHint(g)" class="wp-pc-star"><q-icon name="star" size="14px" />{{ starHint(g) }}</div>
           </div>
+          <!-- Confirm the game: this shirt was worn in it. Its photos count as match photos in the grade and the report. -->
+          <q-btn no-caps dense :icon="gameConfirmed(g) ? 'check_circle' : 'radio_button_unchecked'" :label="gameConfirmed(g) ? 'Confirmed' : 'Confirm'"
+                 class="wp-pc-gbtn" :class="{ 'is-on': gameConfirmed(g) }" :loading="deciding === g.game" @click.stop="toggleGame(g)">
+            <q-tooltip max-width="280px">{{ gameConfirmed(g) ? 'Confirmed: this shirt was worn in this game. Click to unconfirm'
+              : 'Confirm this shirt was worn in this game: its photos count as match photos in the grade and the report' }}</q-tooltip>
+          </q-btn>
           <q-btn v-if="open.has(g.game) && readyToConfirm(g).length" flat dense no-caps size="sm" color="positive" icon="done_all"
                  :label="`Confirm ${readyToConfirm(g).length} meeting the photo rule`" @click.stop="confirmAll(g)">
             <q-tooltip max-width="280px">Confirms every photo of this game that is still to decide and meets the photo rule (2+ unique features matching, nothing contradicting, game and date in the caption).</q-tooltip>
@@ -76,6 +82,17 @@
       </div>
       <q-btn v-if="games.length > LIMIT" flat dense no-caps size="sm" color="primary" :icon="all ? 'expand_less' : 'expand_more'"
              :label="all ? 'Show fewer games' : `Show all ${games.length} games`" @click="all = !all" />
+
+      <!-- No game matches: go on without a photo match, graded on wear and provenance (8, 7, 6 and below). -->
+      <div v-if="noMatch?.show" class="wp-nomatch" :class="{ 'is-on': noMatch.on }">
+        <q-icon :name="noMatch.on ? 'task_alt' : 'help_outline'" size="22px" />
+        <div class="wp-nomatch-text">
+          <template v-if="noMatch.on"><b>Continuing without a photo match.</b> The shirt is graded on its wear and provenance (8 and below). Confirm a game above if one does match.</template>
+          <template v-else><b>None of these games match?</b> Confirm the game the shirt was worn in, or continue without a photo match: it can still be graded 8, 7, 6 or below on its wear and provenance.</template>
+        </div>
+        <q-btn v-if="noMatch.on" flat no-caps color="primary" icon="undo" label="Undo" :loading="noMatch.saving" @click="noMatch.set(false)" />
+        <q-btn v-else unelevated no-caps color="primary" icon="block" label="No Game Matches" :loading="noMatch.saving" @click="noMatch.set(true)" />
+      </div>
     </template>
 
     <MatchCompare :comparison="compare" :reference-images="run?.referenceImages || []" @close="compare = null" />
@@ -83,7 +100,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, inject, unref } from 'vue'
 import { useQuasar } from 'quasar'
 import { api, dialogButtons, numberFeatures, runFeatureIds } from '../lib.js'
 import { rankGames, photoEvidence, CHECKLIST } from '../closestMatch.js'
@@ -134,6 +151,22 @@ const shownGames = computed(() => (all.value ? games.value : games.value.slice(0
 // The candidate match opens straight away.
 const open = ref(new Set())
 watch(candidateGame, (g) => { if (g && !open.value.size) open.value = new Set([g]) }, { immediate: true })
+// A game is confirmed when any of its photos is confirmed as a match.
+const gameConfirmed = (g) => g.photos.some((c) => c.review === 'Confirmed')
+const deciding = ref(null)
+// Confirm: every photo of the game not set aside becomes a confirmed match (all of them, if every one was set aside).
+// Unconfirm: its confirmed photos go back to undecided.
+async function toggleGame(g) {
+  const on = gameConfirmed(g)
+  const kept = g.photos.filter((c) => c.review !== 'Rejected')
+  const change = on ? g.photos.filter((c) => c.review === 'Confirmed') : (kept.length ? kept : g.photos)
+  deciding.value = g.game
+  try { for (const c of change) await save(c, on ? 'Unreviewed' : 'Confirmed', c.reviewNote ?? null) }
+  finally { deciding.value = null }
+}
+// The "No game matches" choice, from the shirt setup page.
+const noMatchRef = inject('noGameMatch', null)
+const noMatch = computed(() => unref(noMatchRef))
 function toggle(game) { const s = new Set(open.value); s.has(game) ? s.delete(game) : s.add(game); open.value = s }
 
 const ev = (c) => photoEvidence(c)
@@ -197,6 +230,12 @@ function confirmAll(g) {
 .wp-pc-game { border: 1px solid var(--wp-line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
 .wp-pc-game.is-candidate { border-color: var(--q-primary); }
 .wp-pc-head { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.wp-pc-gbtn { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--wp-line); background: #fff; color: var(--wp-muted); font-size: 12.5px; flex-shrink: 0; }
+.wp-pc-gbtn.is-on { background: #E7F6EC; border-color: #2E9E5B; color: #1F7A43; font-weight: 700; }
+.wp-nomatch { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-top: 14px; border: 1px dashed var(--wp-line); border-radius: 12px; background: #FAFAF7; color: var(--wp-muted); }
+.wp-nomatch b { color: var(--wp-text); }
+.wp-nomatch.is-on { border-style: solid; border-color: #2E9E5B; background: #F1FAF4; color: #1F7A43; }
+.wp-nomatch-text { flex: 1; font-size: 13.5px; }
 .wp-pc-name { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wp-pc-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--q-primary); color: #fff; }
 .wp-pc-meta { font-size: 12.5px; color: var(--wp-muted); }

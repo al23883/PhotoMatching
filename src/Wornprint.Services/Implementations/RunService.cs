@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
+using Wornprint.Core;
 using Wornprint.Core.Domain;
 using Wornprint.Core.Matching;
 using Wornprint.Core.Vision;
@@ -42,9 +43,12 @@ public sealed class RunService(
         if (!await db.Libraries.AnyAsync(l => l.Id == request.LibraryId && l.CompanyId == cid))
             return ServiceError.BadRequest("Unknown library. The shirt and the photo library must belong to the same company.");
         if (!await db.ShirtImages.AnyAsync(i => i.ShirtId == request.ShirtId)) return ServiceError.BadRequest("Upload reference photos of the shirt first.");
+        var model = string.IsNullOrWhiteSpace(request.Model) ? null : request.Model.Trim();
+        if (model is not null && !Pricing.Models.Contains(model))
+            return ServiceError.BadRequest($"Unknown AI model. Choose one of: {string.Join(", ", Pricing.Models)}.");
         var run = new InvestigationRun
         {
-            ShirtId = request.ShirtId, LibraryId = request.LibraryId, Economy = request.Economy, FromScratch = request.FromScratch,
+            ShirtId = request.ShirtId, LibraryId = request.LibraryId, Economy = request.Economy, FromScratch = request.FromScratch, Model = model,
             CostCapUsd = request.CostCapUsd is > 0 ? request.CostCapUsd : null,
             OwnerId = uid, CompanyId = cid, StatusMessage = "Waiting to start...",
         };
@@ -103,7 +107,8 @@ public sealed class RunService(
             candidates,
             run.CostCapUsd,
             run.CostCapReached,
-            run.SleeveExcluded);
+            run.SleeveExcluded,
+            run.Model);
     }
 
     public async Task<ServiceResult<string>> GetBuilderAsync(int id)

@@ -186,6 +186,7 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.HasIndex(x => x.CompanyId);
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.StatusMessage).HasMaxLength(500);
+            e.Property(x => x.Model).HasMaxLength(100);
             e.HasOne(x => x.Shirt).WithMany().HasForeignKey(x => x.ShirtId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Library).WithMany().HasForeignKey(x => x.LibraryId).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.ScanKey).HasMaxLength(64);

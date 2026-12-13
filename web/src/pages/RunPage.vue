@@ -726,7 +726,7 @@ function runFromScratch() {
   }).onOk(async () => {
     restarting.value = true
     try {
-      const { id } = await api.post('/api/runs', { shirtId: run.value.shirt.id, libraryId: run.value.library.id, economy: run.value.economy, fromScratch: true })
+      const { id } = await api.post('/api/runs', { shirtId: run.value.shirt.id, libraryId: run.value.library.id, economy: run.value.economy, model: run.value.model, fromScratch: true })
       $q.notify({ color: 'primary', textColor: 'white', icon: 'restart_alt', message: `Started Results #${id} from scratch.` })
       if (props.embedded) emit('restarted', id)
       else router.push(`/results/${id}`)

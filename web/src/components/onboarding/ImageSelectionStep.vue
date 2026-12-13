@@ -35,6 +35,18 @@
         </div>
       </div>
 
+      <q-select class="wp-field q-mt-md" outlined v-model="model" :options="AI_MODELS" emit-value map-options label="AI Model"
+        hint="Used to study the shirt, check each candidate in detail and write the report.">
+        <template #option="scope">
+          <q-item v-bind="scope.itemProps">
+            <q-item-section>
+              <q-item-label>{{ scope.opt.label }}</q-item-label>
+              <q-item-label caption>{{ scope.opt.caption }}</q-item-label>
+            </q-item-section>
+          </q-item>
+        </template>
+      </q-select>
+
       <q-expansion-item dense dense-toggle icon="tune" label="Advanced" class="q-mt-md wp-panel rounded-borders">
         <div class="q-pa-sm">
           <q-toggle v-model="economy" color="primary" label="Economy Mode (On By Default)" />
@@ -64,7 +76,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { api, uploadPhotoSet, photoSetLabel, estimateRunCost, dollars } from '../../lib.js'
+import { api, uploadPhotoSet, photoSetLabel, estimateRunCost, dollars, AI_MODELS, DEFAULT_AI_MODEL } from '../../lib.js'
 import MatchPhotoPicker from '../MatchPhotoPicker.vue'
 
 const props = defineProps({ shirt: { type: Object, required: true }, latestRun: { type: Object, default: null } })
@@ -74,13 +86,14 @@ const libraryId = ref(null)
 const source = ref('upload')
 const matchFiles = ref([]) // [{ file, path, top, event }] from MatchPhotoPicker
 const economy = ref(true)
+const model = ref(DEFAULT_AI_MODEL)
 const costCap = ref(null)
 const uploadProgress = ref(null)
 const uploadStage = ref('')
 
 const estimatePhotos = computed(() => (source.value === 'upload' ? matchFiles.value.length
   : libraries.value.find((l) => l.id === libraryId.value)?.imageCount ?? 0))
-const estimate = computed(() => estimateRunCost(estimatePhotos.value, economy.value))
+const estimate = computed(() => estimateRunCost(estimatePhotos.value, economy.value, model.value))
 const ready = computed(() => (source.value === 'upload' ? matchFiles.value.length > 0 : !!libraryId.value))
 
 onMounted(async () => {
@@ -97,7 +110,7 @@ async function submit() {
         (p, msg) => { uploadProgress.value = p; uploadStage.value = msg }))
     } finally { uploadProgress.value = null }
   }
-  const { id } = await api.post('/api/runs', { shirtId: Number(props.shirt.id), libraryId: libId, economy: economy.value,
+  const { id } = await api.post('/api/runs', { shirtId: Number(props.shirt.id), libraryId: libId, economy: economy.value, model: model.value,
     costCapUsd: Number(costCap.value) > 0 ? Number(costCap.value) : null })
   return id
 }

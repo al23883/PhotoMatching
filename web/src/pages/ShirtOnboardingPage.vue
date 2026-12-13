@@ -31,17 +31,6 @@
       <ShirtPhotosStep v-else-if="step === 'photos'" ref="stepRef" :shirt="shirt" @changed="loadShirt" @status="(v) => (live.photos = v)" />
       <GradingPanel v-else-if="step === 'grading'" key="grading" ref="stepRef" part="grading" :shirt-id="Number(shirt.id)" @status="(v) => (live.grading = v)" @questions="go('details')" />
       <ImageSelectionStep v-else-if="step === 'images'" ref="stepRef" :shirt="shirt" :latest-run="latestRun" @status="(v) => (live.images = v)" />
-      <!-- No game matches: go on without a photo match, graded on wear and provenance (8, 7, 6 and below). -->
-      <div v-if="step === 'result' && candidateLoaded && candidate && !matchedGames.length" class="wp-nomatch no-print"
-           :class="{ 'is-on': noPhotoMatch }">
-        <q-icon :name="noPhotoMatch ? 'task_alt' : 'help_outline'" size="22px" />
-        <div class="wp-nomatch-text">
-          <template v-if="noPhotoMatch"><b>Continuing without a photo match.</b> The shirt is graded on its wear and provenance (8 and below). Confirm a game below if one does match.</template>
-          <template v-else><b>None of these games match?</b> Confirm the game the shirt was worn in, or continue without a photo match: it can still be graded 8, 7, 6 or below on its wear and provenance.</template>
-        </div>
-        <q-btn v-if="noPhotoMatch" flat no-caps color="primary" icon="undo" label="Undo" :loading="savingNoMatch" @click="setNoPhotoMatch(false)" />
-        <q-btn v-else unelevated no-caps color="primary" icon="block" label="No Game Matches, Continue" :loading="savingNoMatch" @click="setNoPhotoMatch(true)" />
-      </div>
       <RunPage v-if="step === 'result'" :key="`run-${latestRun.id}`" :id="String(latestRun.id)" embedded @restarted="loadRuns" />
       <ShirtDocumentsStep v-else-if="step === 'documents'" :shirt-id="Number(shirt.id)" :shirt="shirt" @changed="(r) => (report = { issued: !!r.issued, reference: r.reference, blockers: r.blockers })" />
       <template v-else-if="step === 'report'">
@@ -103,37 +92,11 @@
     </div>
     <AiLogDialog v-if="shirt" :filter="aiLog" :title="shirt.title || `Shirt #${shirt.id}`" @close="aiLog = null" />
 
-    <!-- On the way into Grading: the games confirmed as matches, from the grading itself. -->
-    <q-dialog v-model="matchesOpen" persistent>
-      <q-card class="wp-md">
-        <q-card-section class="wp-md-head">
-          <div class="wp-md-title">Confirmed Matches</div>
-          <q-space />
-          <q-btn flat round dense icon="close" aria-label="Close" v-close-popup />
-        </q-card-section>
-        <q-card-section class="q-pt-none">
-          <div v-if="!matchedGames.length" class="wp-md-none"><q-icon name="info" size="18px" />No game confirmed: the shirt is graded without a photo match, on its wear and provenance (8 and below).</div>
-          <template v-else>
-            <div class="wp-md-count"><b>{{ matchedGames.length }}</b> {{ matchedGames.length === 1 ? 'game' : 'games' }} confirmed as a match</div>
-            <div v-for="m in matchedGames" :key="m.game" class="wp-md-game">
-              <q-icon name="stadium" size="20px" color="primary" />
-              <span class="wp-md-name">{{ m.game }}</span>
-              <span v-if="m.photos != null" class="wp-md-photos">{{ m.photos }} match photo{{ m.photos === 1 ? '' : 's' }}</span>
-              
-            </div>
-          </template>
-        </q-card-section>
-        <q-card-actions align="right" class="q-px-md q-pb-md">
-          <q-btn flat no-caps color="primary" icon="fact_check" label="Review The Matches" v-close-popup @click="reviewMatches" />
-          <q-btn unelevated no-caps color="primary" icon="grading" label="Go To Grading" v-close-popup @click="router.push(`/shirts/${shirt.id}/setup/grading`)" />
-        </q-card-actions>
-      </q-card>
-    </q-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, provide } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api, dialogButtons } from '../lib.js'
@@ -291,11 +254,13 @@ const steps = computed(() => {
       blurb: 'Pick the match photos to search for the games this shirt was worn in.' },
     { key: 'result', label: 'Results', locked: !ran, lockedHint: 'Start an analysis first', ...resultStep,
       blurb: 'Where the shirt was worn, and the evidence behind it.' },
-    { key: 'grading', label: 'Grading', locked: !ran || noConfirmedGame.value, lockedHint: !ran ? 'Start an analysis first' : 'Confirm a game on the Results page first', ...gradeStep,
+    { key: 'grading', label: 'Grading', locked: !ran, lockedHint: 'Start an analysis first', ...gradeStep,
       blurb: 'Check the photo match from the results and the grade it gives with your answers.' },
-    { key: 'documents', label: 'Documents', locked: run?.status !== 'Completed', lockedHint: 'Available once the analysis is complete', ...reportStep,
+    { key: 'documents', label: 'Documents', locked: run?.status !== 'Completed' || noConfirmedGame.value,
+      lockedHint: run?.status !== 'Completed' ? 'Available once the analysis is complete' : 'Confirm a game, or choose No Game Matches, on the Grading page', ...reportStep,
       blurb: 'Sign off and issue the authentication report, then download it and the certificate of authenticity.' },
-    { key: 'report', label: 'Report', locked: run?.status !== 'Completed', lockedHint: 'Available once the analysis is complete', ...reportStep,
+    { key: 'report', label: 'Report', locked: run?.status !== 'Completed' || noConfirmedGame.value,
+      lockedHint: run?.status !== 'Completed' ? 'Available once the analysis is complete' : 'Confirm a game, or choose No Game Matches, on the Grading page', ...reportStep,
       blurb: 'Check the grade and the final report, sign it and generate the documents.' },
   ].filter((s) => ORDER.includes(s.key))
 })
@@ -339,21 +304,8 @@ function removeShirt() {
 }
 function go(key, shirtId = shirt.value?.id) {
   if (!shirtId) return
-  // On the way into Grading (from the stepper, Next or anywhere else), check the matches have been looked at first:
-  // the grade comes from the details marked Match on the results page.
-  if (key === 'grading' && step.value !== 'grading') {
-    if (noConfirmedGame.value) {
-      $q.notify({ type: 'warning', message: 'Confirm a game first', caption: 'On the Results page, click Confirm on the game this shirt was worn in, or No Game Matches to go on without a photo match.' })
-      if (step.value !== 'result') router.push(`/shirts/${shirtId}/setup/result`)
-      return
-    }
-    return askMatchesConfirmed()
-  }
   router.push(`/shirts/${shirtId}/setup/${key}`)
 }
-function askMatchesConfirmed() { matchesOpen.value = true }
-function reviewMatches() { if (step.value !== 'result') go('result') }
-const matchesOpen = ref(false)
 const matchedGames = computed(() => candidate.value?.confirmedGames ?? [])
 // Known only once the results have loaded, so a page opened straight on Grading isn't sent back while it loads.
 const candidateLoaded = ref(false)
@@ -361,13 +313,17 @@ const candidateLoaded = ref(false)
 const noPhotoMatch = computed(() => !!grading.value?.noPhotoMatch)
 const noConfirmedGame = computed(() => candidateLoaded.value && !matchedGames.value.length && !noPhotoMatch.value)
 const savingNoMatch = ref(false)
+// The Closest match section (inside the results) shows the "No game matches" choice from here.
+provide('noGameMatch', computed(() => ({
+  show: candidateLoaded.value && !!candidate.value && !matchedGames.value.length,
+  on: noPhotoMatch.value, saving: savingNoMatch.value, set: setNoPhotoMatch,
+})))
 async function setNoPhotoMatch(on) {
   savingNoMatch.value = true
   try {
     const d = await api.get(`/api/shirts/${props.id}/grading`)
-    await api.put(`/api/shirts/${props.id}/grading`, { ...(d.answers || {}), noPhotoMatch: on })
+    await api.put(`/api/shirts/${props.id}/grading`, { runId: d.runId, patternVaries: d.patternVaries, answers: { ...(d.answers || {}), noPhotoMatch: on } })
     await loadGrading()
-    if (on) go('grading')
   } finally { savingNoMatch.value = false }
 }
 async function next() {
@@ -522,18 +478,4 @@ onBeforeUnmount(() => { window.removeEventListener('resize', measureHeader); sto
 </script>
 
 <style scoped>
-.wp-md { width: 440px; max-width: 94vw; border-radius: 14px; }
-.wp-md-head { display: flex; align-items: center; padding-bottom: 6px; }
-.wp-md-title { font-size: 18px; font-weight: 700; }
-.wp-md-count { font-size: 13.5px; color: var(--wp-muted); margin-bottom: 8px; }
-.wp-md-count b { color: var(--wp-text); font-size: 15px; }
-.wp-md-game { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--wp-line); border-radius: 10px; margin-bottom: 6px; }
-.wp-md-name { font-weight: 600; flex: 1; min-width: 0; }
-.wp-md-photos { font-size: 12.5px; color: var(--wp-muted); white-space: nowrap; }
-.wp-md-sets { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: #FBF3E2; color: #8A6516; white-space: nowrap; }
-.wp-nomatch { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 14px; border: 1px dashed var(--wp-line); border-radius: 12px; background: #FAFAF7; color: var(--wp-muted); }
-.wp-nomatch b { color: var(--wp-text); }
-.wp-nomatch.is-on { border-style: solid; border-color: #2E9E5B; background: #F1FAF4; color: #1F7A43; }
-.wp-nomatch-text { flex: 1; font-size: 13.5px; }
-.wp-md-none { display: flex; align-items: center; gap: 8px; color: var(--wp-muted); }
 </style>

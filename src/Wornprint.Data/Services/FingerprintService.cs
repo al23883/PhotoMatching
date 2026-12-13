@@ -12,7 +12,8 @@ namespace Wornprint.Data.Services;
 public class FingerprintService(
     WornprintDbContext db, ClaudeKeys keys, IOptions<ClaudeOptions> options, ILogger<FingerprintService> log)
 {
-    public async Task<(long In, long Out)> BuildAsync(int shirtId, CancellationToken ct)
+    /// <param name="model">The main model chosen for the run that needs the fingerprint; null = the configured default.</param>
+    public async Task<(long In, long Out)> BuildAsync(int shirtId, CancellationToken ct, string? model = null)
     {
         var shirt = await db.Shirts.Include(s => s.Images).Include(s => s.Features)
             .FirstOrDefaultAsync(s => s.Id == shirtId, ct) ?? throw new KeyNotFoundException($"Shirt {shirtId} not found.");
@@ -20,7 +21,7 @@ public class FingerprintService(
             throw new InvalidOperationException("Upload at least one reference photo (ideally front, back and both sides) first.");
         using var trace = AiTraceScope.Begin(new(CompanyId: shirt.CompanyId, ShirtId: shirt.Id));
         // The shirt's company pays for its AI requests, with its own key.
-        var vision = await keys.VisionForCompanyAsync(shirt.CompanyId, ct);
+        var vision = (await keys.VisionForCompanyAsync(shirt.CompanyId, ct)).WithModel(model);
 
         shirt.FingerprintStatus = FingerprintStatus.Building;
         shirt.FingerprintError = null;

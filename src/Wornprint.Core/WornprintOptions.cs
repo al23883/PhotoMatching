@@ -102,6 +102,9 @@ public static class Pricing
         ["claude-haiku-5-5"] = (0.10m, 0.50m, 0.01m),
     };
 
+    /// <summary>The models a run can be started with (the main model: fingerprint, compare, report).</summary>
+    public static IReadOnlyCollection<string> Models => Rates.Keys;
+
     public static decimal Cost(string model, long input, long cacheRead, long cacheWrite, long output, bool batch)
     {
         var r = Rates.TryGetValue(model, out var v) ? v : Rates["claude-opus-5-5"];

@@ -37,4 +37,5 @@ public sealed record ApiRunDetailResponse(
     List<ApiCandidateResponse> Candidates,
     decimal? CostCapUsd = null,
     bool CostCapReached = false,
-    int SleeveExcluded = 0);
+    int SleeveExcluded = 0,
+    string? Model = null);

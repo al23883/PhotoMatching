@@ -125,7 +125,7 @@
         <div v-if="part !== 'questions' && data.gradedRunId" class="col-12">
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="fact_check" /><div><div class="gp-sect-title">Confirm the photo match</div>
-              <div class="gp-sect-sub">Only confirmed photos count. Confirm the game on the Results page, or confirm or reject photos one by one here; the grade updates as you go. With no game confirmed the shirt is graded on its wear and provenance.</div></div></div>
+              <div class="gp-sect-sub">Only confirmed photos count. Confirm the game this shirt was worn in, or photos one by one; or choose No Game Matches to grade it on its wear and provenance. The grade updates as you go.</div></div></div>
             <PhotoConfirm :run-id="data.gradedRunId" :washed="form.answers.washed" />
           </div>
         </div>
@@ -312,6 +312,7 @@ function fill(d) {
     patternVaries: d.patternVaries,
     answers: {
       preChecks: { ...(a.preChecks || {}) },
+      noPhotoMatch: !!a.noPhotoMatch,
       washed: a.washed ?? null,
       provenanceDocuments: [...(a.provenanceDocuments || [])],
       noProvenanceDocuments: !!a.noProvenanceDocuments,

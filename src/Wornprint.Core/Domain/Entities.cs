@@ -235,6 +235,8 @@ public class InvestigationRun
     public int ReusedComparisons { get; set; }
     /// <summary>Economy mode: small-model batch scan and pre-screen, full comparison only for what survives.</summary>
     public bool Economy { get; set; }
+    /// <summary>The main AI model chosen when the run was started (fingerprint, compare, report). Null = the configured default.</summary>
+    public string? Model { get; set; }
     /// <summary>Started from scratch: nothing is reused from earlier runs; every photo is scanned and compared again.</summary>
     public bool FromScratch { get; set; }
     public int PrescreenedOut { get; set; }
