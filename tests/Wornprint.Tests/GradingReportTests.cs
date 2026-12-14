@@ -9,7 +9,7 @@ public class GradingReportTests
 {
     private static readonly string[] FieldOrder =
     [
-        "Grade", "Signature", "Result", "Photo match", "Match worn", "Washed", "Provenance", "Alterations", "Player",
+        "Grade", "Signature", "Result", "Photo match", "Match worn", "Washed", "Provenance", "Alterations", "Physically inspected in person", "Player",
         "Club or country", "Season", "Kit", "Sleeve", "Manufacturer", "Size", "Name and number on back", "Competition",
         "Matched game", "Match date", "Games checked", "Report reference", "Verify online", "Authenticated by", "Date issued",
     ];
@@ -90,6 +90,51 @@ public class GradingReportTests
         var unknown = Build(bare, new GradingAnswers(), [], []);
         Assert.Equal(GradingReportBuilder.NotConfirmed, unknown.Summary.Single(x => x.Label == "Player").Value);
         Assert.Equal(GradingReportBuilder.NotConfirmed, unknown.Summary.Single(x => x.Label == "Grade").Value);
+    }
+
+    [Fact]
+    public void A_feature_found_on_another_customer_photo_is_shown_on_that_photo()
+    {
+        var crest = Feature(FeatureArea.CrestPlacement, refImage: 1, refBox: "400,300,60,60");
+        var badge = Feature(FeatureArea.NameAndNumberPrint, refImage: 1, refBox: "500,320,60,60");
+        var sponsor = Feature(FeatureArea.FrontSponsorPlacement, refImage: 2, refBox: "200,400,300,120"); // on a sponsor close-up
+        var photo = Photo(1, "Arsenal v Everton", 11,
+            (crest, FindingResult.Consistent, "High", "Same crest."),
+            (badge, FindingResult.Consistent, "High", "Same badge."),
+            (sponsor, FindingResult.Consistent, "High", "Same sponsor print."));
+        var r = Build(Shirt(), Answers(), [photo], [crest, badge, sponsor]);
+
+        var e = Assert.Single(r.Evidence);
+        Assert.Equal(1, e.ShirtImageId); // the photo with most of the features
+        var onMain = e.Marks.Where(m => m.FeatureId != sponsor.Id).ToList();
+        Assert.All(onMain, m => { Assert.Null(m.ShirtImageId); Assert.NotNull(m.RefBox); });
+        var own = Assert.Single(e.Marks, m => m.FeatureId == sponsor.Id);
+        Assert.Equal(2, own.ShirtImageId);
+        Assert.NotNull(own.ShirtCrop);
+        Assert.NotNull(own.RefBox);
+        // The circle sits inside its own crop.
+        Assert.InRange(own.RefBox![0], 0, 1000);
+        Assert.InRange(own.RefBox[0] + own.RefBox[2], 0, 1000);
+    }
+
+    [Fact]
+    public void Features_are_named_by_location_no_caption_repeats_and_the_key_evidence_count_matches_the_list()
+    {
+        var (c, f) = FullMatch();
+        foreach (var x in f) x.Region = "Wearer's left chest, beside the crest";
+        f[0].Region = "Everton crest, right chest";
+        var r = Build(Shirt(), Answers(), c, f);
+        foreach (var e in r.Evidence)
+            Assert.Equal(e.Marks.Count, e.Marks.Select(m => m.Caption[(m.Caption.IndexOf(' ') + 1)..]).Distinct().Count());
+        Assert.Contains(r.Evidence.SelectMany(e => e.Marks), m => m.Caption.Contains("Crest placement, Everton crest, right chest: matches"));
+        Assert.Contains(r.Evidence.SelectMany(e => e.Marks), m => m.Caption.Contains(", left chest"));
+        var line = Assert.Single(r.KeyEvidence, k => k.Contains("unique feature"));
+        var count = int.Parse(line[..line.IndexOf(' ')]);
+        var listed = line[(line.IndexOf(": ") + 2)..].TrimEnd('.').Split("; ");
+        Assert.Equal(count, listed.Length);
+        Assert.Equal("Physically inspected by Iconic", GradingReportBuilder.InspectedLabel("Iconic"));
+        // Every circle knows its feature, so a person can move or resize it.
+        Assert.All(r.Evidence.SelectMany(e => e.Marks), m => Assert.Contains(f, x => x.Id == m.FeatureId));
     }
 
     [Fact]

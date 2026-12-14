@@ -16,8 +16,10 @@ public sealed class VerifyController(IShirtReportService reports) : ApiControlle
     [HttpGet]
     public async Task<ActionResult<ApiVerifyResponse>> Get(string reference) => FromResult(await reports.VerifyAsync(reference));
 
+    /// <summary>An evidence crop as issued; with mark, the crop of the customer's photo that one feature was found on.</summary>
     [HttpGet("photos/{n:int}/{side}")]
-    public async Task<ActionResult> Photo(string reference, int n, string side) => FromFile(await reports.VerifyPhotoAsync(reference, n, side));
+    public async Task<ActionResult> Photo(string reference, int n, string side, [FromQuery] int? mark = null) =>
+        FromFile(await reports.VerifyPhotoAsync(reference, n, side, mark));
 
     [HttpGet("logo")]
     public async Task<ActionResult> Logo(string reference) => FromFile(await reports.VerifyLogoAsync(reference));

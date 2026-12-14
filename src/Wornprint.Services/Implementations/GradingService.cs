@@ -126,9 +126,9 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
         var latest = outcome.Grade ?? (outcome.Missing.Count > 0 ? null : lastGrade);
         var result = new ApiGradeResultResponse(
             outcome.Grade is { } g ? Grades.Label(g) : null,
-            outcome.Grade is { } n ? Grades.Name(n) : null,
+            outcome.Grade is { } n ? Grades.Name(n, outcome.MatchedGame?.PhotosCombined) : null,
             outcome.Passed,
-            GradeWording.PhotoMatchLabel(outcome.PhotoMatch),
+            GradeWording.PhotoMatchLabel(outcome.PhotoMatch, outcome.MatchedGame?.PhotosCombined),
             outcome.MatchedGame?.Game,
             answers.Service == ReportService.QuickOpinion ? GradingReportBuilder.QuickOpinionSentence(answers, shirt)
                 : GradeWording.Summary(outcome, answers, PlayerOf(shirt), shirt.Season),

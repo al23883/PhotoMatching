@@ -68,7 +68,7 @@
                 <span><b>{{ ev(c).uniqueMatched }}</b> unique matching (2 needed)</span>
                 <span :class="ev(c).contradictions ? 'text-negative' : ''">{{ ev(c).contradictions }} not matching</span>
                 <span>{{ ev(c).mud }} mud/stain</span>
-                <span :class="ev(c).captionConfirmed ? '' : 'text-orange-9'">{{ ev(c).captionConfirmed ? 'Game & date in caption' : 'Game or date not in caption' }}</span>
+                <span :class="ev(c).captionConfirmed ? '' : 'text-orange-9'">{{ ev(c).captionText }}<q-tooltip max-width="300px">{{ ev(c).captionHelp }}</q-tooltip></span>
               </div>
               <div class="wp-pc-areas">
                 <span v-for="a in matchedAreas(c)" :key="a" class="wp-pc-area"><q-icon name="check" size="12px" />{{ a }}</span>

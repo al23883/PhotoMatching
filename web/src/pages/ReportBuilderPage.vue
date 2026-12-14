@@ -29,7 +29,6 @@
           </div>
           <div class="wp-grade-sentence">{{ gr.sentence }}</div>
           <div v-for="(x, n) in sr.blockers" :key="'b' + n" class="wp-grade-flag"><q-icon name="error_outline" size="16px" />{{ x }}</div>
-          <div v-for="(x, n) in sr.reviewReasons" :key="'r' + n" class="wp-grade-flag"><q-icon name="flag" size="16px" />Needs human review: {{ x }}</div>
         </div>
         <div class="column" style="gap: 6px">
           <q-btn outline color="primary" no-caps icon="workspace_premium" label="Edit Grading Answers" :to="`/shirts/${run.shirt.id}/setup/grading`" />
@@ -238,9 +237,10 @@
         </div>
         <q-space />
         <q-btn flat icon="restart_alt" label="Start Over" color="grey-8" @click="startOver" />
-        <q-btn color="primary" unelevated icon="picture_as_pdf" label="Generate Documents" :disable="issues.length > 0" :loading="generating" @click="generate">
+        <q-btn color="primary" unelevated icon="picture_as_pdf" label="Generate Documents" :disable="issues.length > 0 || !showIssued" :loading="generating" @click="generate">
           <template #loading><q-spinner size="16px" class="q-mr-sm" />{{ generatingWhat }}</template>
           <q-tooltip v-if="issues.length">Fix the {{ issues.length }} item{{ issues.length === 1 ? '' : 's' }} listed above first</q-tooltip>
+          <q-tooltip v-else-if="!showIssued">{{ sr?.issued ? 'The report has changed since it was issued. Re-issue it first.' : 'Sign off and issue the report first.' }}</q-tooltip>
         </q-btn>
       </div>
     </div>
@@ -340,6 +340,7 @@ const reportProps = computed(() => {
     signatureUrl: issuedSig ? `/api/shirts/${run.value.shirt.id}/report/signature?v=${sr.value.issue}` : (sig.include ? sig.image || '' : ''),
     signerName: showIssued.value ? sr.value.signerName : (sig.include ? sig.name || '' : ''),
     signerRole: showIssued.value ? sr.value.signerRole : (sig.include ? sig.role || '' : ''),
+    branding: b.value?.branding || null,
   }
 })
 async function loadGrade() {
@@ -448,7 +449,8 @@ const generatingWhat = ref('')
 const paperReport = ref(null)
 const paperCert = ref(null)
 async function generate() {
-  if (issues.value.length) return
+  // Documents are only made from the signed-off (issued) report, never a draft.
+  if (issues.value.length || !showIssued.value) return
   generating.value = true
   try {
     // The PDF libraries are big, so they are only loaded when needed.

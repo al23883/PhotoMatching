@@ -41,7 +41,7 @@
       <div class="q-mt-lg wp-verify-doc">
         <AuthenticationReport :report="v.report" :company-name="v.companyName" shirt-title=""
           :logo-url="v.companyHasLogo ? `${base}/logo` : ''" :signature-url="`${base}/signature`"
-          :signer-name="signer.name" :signer-role="signer.role" :photo-src="(n, side) => `${base}/photos/${n}/${side}`" />
+          :signer-name="signer.name" :signer-role="signer.role" :photo-src="(n, side, e, m) => `${base}/photos/${n}/${side}${m ? `?mark=${m.number}` : ''}`" :branding="reportBranding(v)" />
       </div>
     </template>
   </div>
@@ -51,6 +51,7 @@
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AuthenticationReport from '../components/AuthenticationReport.vue'
+import { reportBranding } from '../branding.js'
 import { setTabTitle } from '../lib.js'
 
 const props = defineProps({ reference: { type: String, default: '' } })

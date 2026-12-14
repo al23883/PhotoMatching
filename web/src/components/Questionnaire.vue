@@ -18,7 +18,6 @@
         <q-icon :name="s.icon" class="wp-qn-link-icon" />
         <span class="wp-qn-link-text">
           <span class="wp-qn-link-title">{{ s.title }}</span>
-          <span v-if="s.status" class="wp-qn-link-status">{{ s.status }}</span>
         </span>
       </button>
       <q-btn v-if="nextKey" unelevated no-caps color="primary" size="sm" icon-right="arrow_downward" label="Next unanswered"

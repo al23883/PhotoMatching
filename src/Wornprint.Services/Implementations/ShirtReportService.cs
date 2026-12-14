@@ -32,8 +32,6 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         var ctx = await LoadAsync(shirt);
         var blockers = Blockers(ctx);
         if (blockers.Count > 0) return ServiceError.BadRequest(blockers[0]);
-        if (ctx.Outcome.NeedsReview && (!request.ReviewConfirmed || string.IsNullOrWhiteSpace(request.ReviewNote)))
-            return ServiceError.BadRequest("This grade is flagged for human review. Confirm it has been reviewed and say what was decided.");
 
         var uid = currentUser.Id;
         var signature = await db.Signatures.AsNoTracking()
@@ -57,7 +55,8 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         }
 
         var issuedUtc = DateTime.UtcNow;
-        var built = Build(ctx, report.Reference, $"{signerName}, {signerRole}", issuedUtc, VerifyUrl(request.BaseUrl, report.Reference));
+        var companyName = await db.Companies.AsNoTracking().Where(c => c.Id == shirt.CompanyId).Select(c => c.Name).FirstAsync();
+        var built = Build(ctx, report.Reference, $"{signerName}, {signerRole}", issuedUtc, VerifyUrl(request.BaseUrl, report.Reference), companyName);
         var snapshot = JsonSerializer.Serialize(built, Json);
         var signatureResult = SignatureCheck.Of(ctx.Answers);
         var reviewNote = ctx.Outcome.NeedsReview ? Text.Clean(request.ReviewNote, 2000) : null;
@@ -129,12 +128,13 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         var r = await IssuedAsync(reference);
         if (r is null) return ServiceError.NotFound();
         var company = await db.Companies.AsNoTracking().Where(c => c.Id == r.CompanyId)
-            .Select(c => new { c.Name, HasLogo = c.LogoImage != null }).FirstAsync();
+            .Select(c => new { c.Name, HasLogo = c.LogoImage != null, c.PrimaryColor, c.SecondaryColor, c.ReportTemplateJson }).FirstAsync();
         var report = JsonSerializer.Deserialize<GradingReport>(r.SnapshotJson, Json)!;
-        return new ApiVerifyResponse(r.Reference, company.Name, company.HasLogo, report, r.IssuedUtc, r.Issue, await HistoryAsync(r.Id));
+        return new ApiVerifyResponse(r.Reference, company.Name, company.HasLogo, report, r.IssuedUtc, r.Issue, await HistoryAsync(r.Id),
+            company.PrimaryColor, company.SecondaryColor, company.ReportTemplateJson);
     }
 
-    public async Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side)
+    public async Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side, int? mark = null)
     {
         var r = await IssuedAsync(reference);
         if (r is null) return ServiceError.NotFound();
@@ -149,6 +149,17 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
             path = await db.SourceImages.AsNoTracking().Where(i => i.Id == e.SourceImageId && i.Library!.CompanyId == r.CompanyId)
                 .Select(i => i.FilePath).FirstOrDefaultAsync();
             box = e.MatchCrop;
+        }
+        else if (side == "shirt" && mark is { } k)
+        {
+            // A feature shown on another of the customer's photos: only that mark's photo and crop, as issued.
+            var m = e.Marks.FirstOrDefault(x => x.Number == k);
+            if (m?.ShirtImageId is { } mid && m.ShirtCrop is { } mc)
+            {
+                path = await db.ShirtImages.AsNoTracking().Where(i => i.Id == mid && i.ShirtId == r.ShirtId)
+                    .Select(i => i.FilePath).FirstOrDefaultAsync();
+                box = mc;
+            }
         }
         else if (side == "shirt" && e.ShirtImageId is { } sid)
         {
@@ -204,17 +215,17 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         var ctx = await LoadAsync(shirt);
         var issued = await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(r => r.ShirtId == shirt.Id);
         var company = await db.Companies.AsNoTracking().Where(c => c.Id == shirt.CompanyId)
-            .Select(c => new { c.Name, HasLogo = c.LogoImage != null }).FirstAsync();
+            .Select(c => new { c.Name, HasLogo = c.LogoImage != null, c.PrimaryColor, c.SecondaryColor, c.ReportTemplateJson }).FirstAsync();
         var isIssued = issued is { Issue: > 0 };
 
         var issuedReport = isIssued ? JsonSerializer.Deserialize<GradingReport>(issued!.SnapshotJson, Json) : null;
         // The draft carries the issued reference (a re-issue keeps it) but no signer or date until it is signed.
-        var draft = Build(ctx, isIssued ? issued!.Reference : null, null, null, isIssued ? VerifyUrl(baseUrl, issued!.Reference) : null);
+        var draft = Build(ctx, isIssued ? issued!.Reference : null, null, null, isIssued ? VerifyUrl(baseUrl, issued!.Reference) : null, company.Name);
         var differs = issuedReport is not null && (issuedReport.Kind != draft.Kind || issuedReport.Headline != draft.Headline
             || issuedReport.Sentence != draft.Sentence || !issuedReport.KeyEvidence.SequenceEqual(draft.KeyEvidence)
             || issuedReport.PhotosAsLinks != draft.PhotosAsLinks
             // Any change to the photos or their details (a detail confirmed, a link entered) since it was issued.
-            || JsonSerializer.Serialize(issuedReport.Evidence, Json) != JsonSerializer.Serialize(draft.Evidence, Json));
+            || JsonSerializer.Serialize(Comparable(issuedReport.Evidence), Json) != JsonSerializer.Serialize(Comparable(draft.Evidence), Json));
 
         return new ApiShirtReportResponse(
             shirt.Id, shirt.Title, shirt.CompanyId, company.Name, company.HasLogo,
@@ -226,13 +237,18 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
             differs,
             Blockers(ctx),
             [.. ctx.Outcome.ReviewReasons],
-            isIssued ? await HistoryAsync(issued!.Id) : []);
+            isIssued ? await HistoryAsync(issued!.Id) : [],
+            company.PrimaryColor, company.SecondaryColor, company.ReportTemplateJson);
     }
 
-    private static GradingReport Build(GradingService.GradingContext ctx, string? reference, string? authenticatedBy, DateTime? issuedUtc, string? verifyUrl) =>
+    // The evidence as printed: the feature ids behind the circles (kept for adjusting them) are not part of it.
+    private static List<EvidencePhoto> Comparable(IReadOnlyList<EvidencePhoto> evidence) =>
+        [.. evidence.Select(e => e with { Marks = [.. e.Marks.Select(m => m with { FeatureId = null })] })];
+
+    private static GradingReport Build(GradingService.GradingContext ctx, string? reference, string? authenticatedBy, DateTime? issuedUtc, string? verifyUrl, string? companyName) =>
         GradingReportBuilder.Build(new GradingReportInput(
             ctx.Shirt, ctx.Answers, ctx.Outcome, ctx.Games, ctx.Comparisons, ctx.Features,
-            ctx.Run?.ScannedImages ?? 0, reference, authenticatedBy, issuedUtc, verifyUrl));
+            ctx.Run?.ScannedImages ?? 0, reference, authenticatedBy, issuedUtc, verifyUrl, companyName));
 
     /// <summary>Why the report can't be issued yet (empty when it can).</summary>
     internal static List<string> Blockers(GradingService.GradingContext ctx)

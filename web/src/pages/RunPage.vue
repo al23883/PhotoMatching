@@ -184,6 +184,35 @@
     <!-- Closest match: the games ranked by matching attributes, with the checklist behind each -->
     <ClosestMatch v-if="finished && run.comparisons.length" :comparisons="run.comparisons" :reference-images="run.referenceImages || []" :shirt-landmarks="run.shirtLandmarks" />
 
+    <!-- Photos the run scanned but never compared, and why, so none silently disappear -->
+    <q-card v-if="finished && notComparedGroups.length" class="q-mb-md no-print">
+      <q-expansion-item dense-toggle header-class="wp-nc-head">
+        <template #header>
+          <q-item-section avatar><q-icon name="block" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <div class="text-subtitle1 text-weight-medium">Photos not compared ({{ run.notCompared.length }})</div>
+            <div class="text-caption text-grey-6">{{ notComparedGroups.map((g) => `${g.game} (${g.items.length})`).join(' · ') }}</div>
+          </q-item-section>
+        </template>
+        <q-card-section class="q-pt-none">
+          <div v-for="g in notComparedGroups" :key="g.game" class="q-mb-md">
+            <div class="wp-live-game">
+              <q-icon name="stadium" size="18px" color="grey-6" />
+              <span class="text-weight-medium">{{ g.game }}</span>
+              <span class="text-caption text-grey-6">· {{ g.items.length }} photo{{ g.items.length === 1 ? '' : 's' }}</span>
+            </div>
+            <div v-for="p in g.items" :key="p.imageId" class="wp-nc-row">
+              <a :href="`/api/source-images/${p.imageId}/file`" target="_blank" rel="noopener">
+                <img :src="`/api/source-images/${p.imageId}/file`" class="wp-nc-img" loading="lazy">
+                <q-tooltip>Open full size</q-tooltip>
+              </a>
+              <div class="wp-nc-reason">{{ p.reason }}</div>
+            </div>
+          </div>
+        </q-card-section>
+      </q-expansion-item>
+    </q-card>
+
 
 
     <!-- Evidence: each game's photos in full. Hidden for now: the games list above, with More info, is the results. -->
@@ -226,7 +255,7 @@
             <span class="wp-ev-score">{{ photoEvidence(c).uniqueMatched }}<small> unique feature{{ photoEvidence(c).uniqueMatched === 1 ? '' : 's' }} matching (2 needed)</small></span>
             <span class="wp-ev-fact" :class="photoEvidence(c).contradictions ? 'is-bad' : ''"><q-icon :name="photoEvidence(c).contradictions ? 'cancel' : 'check'" />{{ photoEvidence(c).contradictions }} not matching</span>
             <span class="wp-ev-fact"><q-icon name="landscape" />{{ photoEvidence(c).mud }} mud/stain</span>
-            <span class="wp-ev-fact" :class="photoEvidence(c).captionConfirmed ? '' : 'is-short'"><q-icon :name="photoEvidence(c).captionConfirmed ? 'event_available' : 'event_busy'" />{{ photoEvidence(c).captionConfirmed ? 'Game & date in caption' : 'Game or date not in caption' }}</span>
+            <span class="wp-ev-fact" :class="photoEvidence(c).captionConfirmed ? '' : 'is-short'"><q-icon :name="photoEvidence(c).captionConfirmed ? 'event_available' : 'event_busy'" />{{ photoEvidence(c).captionText }}<q-tooltip max-width="300px">{{ photoEvidence(c).captionHelp }}</q-tooltip></span>
             <span v-if="photoEvidence(c).meetsPhotoRule" class="wp-pill wp-pill--probable">Meets the photo rule</span>
             <q-badge v-if="c.review !== 'Unreviewed'" color="grey-7" outline>
               <q-icon name="person" size="12px" class="q-mr-xs" />{{ c.review === 'Confirmed' ? 'Marked a match earlier' : 'Marked not a match earlier' }}
@@ -318,6 +347,7 @@
     <div v-if="finished && !run.comparisons.length && run.status === 'Completed'" class="text-grey-5 q-pa-lg text-center">
       No photo in the library showed a candidate wearing this kit and number.
     </div>
+
     </div><!-- /.wp-evidence -->
 
 
@@ -391,9 +421,20 @@ const RANK = { Match: 0, ProbableMatch: 1, Inconclusive: 2, NotMatch: 3 }
 const gameOff = (game) => REPORT_ENABLED && isGameExcluded(builder.value, game)
 const games = computed(() => (run.value?.games || []).filter((g) => !gameOff(g.game)))
 const toneClass = (v) => ({ Match: 'wp-pill--match', ProbableMatch: 'wp-pill--probable', Inconclusive: 'wp-pill--inconc', NotMatch: 'wp-pill--notmatch' }[v] || 'wp-pill--inconc')
-// The candidate match: always the closest game by matching attributes. It stays a candidate until a user confirms
-// it, which never happens on this page: the results only compile evidence.
-const candidate = computed(() => rankGames(run.value?.comparisons).find((g) => g.attributesMatched > 0 && !gameOff(g.game)) || null)
+// The candidate match: the game the grade is set by, when the shirt has been graded on these results, so it is always
+// the game the report names. Otherwise the closest game: the most confirmed photos, then the most matching features.
+// It stays a candidate until a user confirms it, which never happens on this page: the results only compile evidence.
+const gradeGame = ref(null)
+const candidate = computed(() => {
+  const ranked = rankGames(run.value?.comparisons).filter((g) => g.attributesMatched > 0 && !gameOff(g.game))
+  return ranked.find((g) => g.game === gradeGame.value) || ranked[0] || null
+})
+async function loadGradeGame() {
+  try {
+    const d = await api.get(`/api/shirts/${run.value.shirt.id}/grading`)
+    gradeGame.value = d.gradedRunId === run.value.id ? d.result?.matchedGames?.find((g) => g.setsGrade)?.game ?? null : null
+  } catch { gradeGame.value = null }
+}
 const candidateHeadline = computed(() => candidate.value
   ? `Candidate match: ${candidate.value.game}`
   : 'No candidate match: no attribute of your shirt matched clearly in the photos checked')
@@ -402,6 +443,16 @@ const gameResult = (game) => (run.value?.games || []).find((g) => g.game === gam
 // The candidate game's photos meeting the photo rule, against the 3 a full photo match needs (no scores out of 100).
 const overallScore = computed(() => candidate.value ? gameResult(candidate.value.game)?.photosCombined ?? 0 : null)
 // While the analysis runs: the candidates grouped by match (game), the match with the most candidates first.
+// Photos scanned but never compared, grouped by game (most first), each with the reason.
+const notComparedGroups = computed(() => {
+  const by = new Map()
+  for (const p of run.value?.notCompared || []) {
+    if (!by.has(p.game)) by.set(p.game, [])
+    by.get(p.game).push(p)
+  }
+  return [...by].map(([game, items]) => ({ game, items })).sort((a, b) => b.items.length - a.items.length || a.game.localeCompare(b.game))
+})
+
 const liveGroups = computed(() => {
   const groups = new Map()
   for (const c of run.value?.candidates || []) {
@@ -599,6 +650,7 @@ async function load() {
   run.value = loaded
   if (finished.value) clearInterval(timer)
   if (run.value.status === 'Completed' && !builder.value) builder.value = (await loadBuilder(run.value)).b
+  if (run.value.status === 'Completed' && run.value.shirt?.id) await loadGradeGame()
 }
 
 // ---- Choosing photos and close-ups for the final report (saved to the report builder) ----

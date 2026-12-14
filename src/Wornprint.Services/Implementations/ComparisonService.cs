@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Wornprint.Core.Domain;
+using Wornprint.Core.Vision;
 using Wornprint.Data;
 using Wornprint.Data.Services;
 using Wornprint.Services.Infrastructure;
@@ -39,5 +40,27 @@ public sealed class ComparisonService(WornprintDbContext db, ICurrentUser curren
         InvestigationRunner.Rescore(c, features);
         await db.SaveChangesAsync();
         return new ApiFindingReviewResponse(c.Verdict, c.Score, c.ScoringExplanation);
+    }
+
+    public async Task<ServiceResult> SetFindingBoxAsync(int id, int featureId, ApiFindingBoxRequest request)
+    {
+        var c = await db.Comparisons.Include(x => x.Findings).Include(x => x.Sighting!).ThenInclude(s => s.Run).FirstOrDefaultAsync(x => x.Id == id);
+        if (c is null || !await db.IsMemberAsync(currentUser.Id, c.Sighting!.Run!.CompanyId)) return ServiceError.NotFound();
+        if (Boxes.Format(request.Box) is not { } box) return ServiceError.BadRequest("The circle must be inside the photo.");
+        if (request.Side == "match")
+        {
+            var finding = c.Findings.FirstOrDefault(f => f.ShirtFeatureId == featureId);
+            if (finding is null) return ServiceError.NotFound();
+            finding.MatchBox = box;
+        }
+        else if (request.Side == "shirt")
+        {
+            var feature = await db.ShirtFeatures.FirstOrDefaultAsync(f => f.Id == featureId && f.ShirtId == c.Sighting.Run.ShirtId);
+            if (feature?.RefImageId is null) return ServiceError.NotFound();
+            feature.RefBox = box;
+        }
+        else return ServiceError.BadRequest("Side must be match or shirt.");
+        await db.SaveChangesAsync();
+        return ServiceResult.Success();
     }
 }

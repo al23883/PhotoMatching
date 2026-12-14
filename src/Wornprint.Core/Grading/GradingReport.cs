@@ -10,12 +10,18 @@ public sealed record ReportField(string Label, string Value);
 
 /// <summary>A numbered circle on an evidence photo and its one-line caption ("Crest placement: matches").</summary>
 /// <param name="MatchBox">The circle on the match-photo crop, in thousandths of the crop.</param>
-/// <param name="RefBox">The circle on the customer's-shirt crop, in thousandths of the crop (null when the feature isn't on that photo).</param>
+/// <param name="RefBox">The circle on the customer's-shirt crop, in thousandths of the crop (null when the feature isn't on any of
+/// the customer's photos). The crop is the evidence photo's own, or this mark's <paramref name="ShirtCrop"/> when it has one.</param>
 /// <param name="Confirmed">A confirmed detail (see <see cref="FeatureAreas.IsConfirmed"/>): always shown on the report.</param>
-public sealed record EvidenceMark(int Number, FeatureArea Area, bool Matches, string Caption, int[]? MatchBox, int[]? RefBox, bool Confirmed = false);
+/// <param name="FeatureId">The shirt feature marked, so a person can move or resize its circle (null on reports issued before it was kept).</param>
+/// <param name="ShirtImageId">Set when the feature was found on a different customer photo from the evidence photo's own
+/// (say a sponsor close-up): that photo, so the feature is still shown on the customer's shirt.</param>
+/// <param name="ShirtCrop">The crop of <paramref name="ShirtImageId"/> around the feature, in thousandths of that photo.</param>
+public sealed record EvidenceMark(int Number, FeatureArea Area, bool Matches, string Caption, int[]? MatchBox, int[]? RefBox, bool Confirmed = false,
+    int? FeatureId = null, int? ShirtImageId = null, int[]? ShirtCrop = null);
 
 /// <summary>
-/// One evidence image: a side-by-side crop of the customer's shirt and the match photo, with numbered circles.
+/// One evidence image: a crop of the customer's shirt and of the match photo, with each feature circled (shown close up, one feature at a time).
 /// Crops are boxes in thousandths of each original photo (served by /api/crop). Url: the link entered for the match
 /// photo, listed instead of the photos when the report shows links (<see cref="GradingReport.PhotosAsLinks"/>).
 /// Result: the photo's comparison result as printed ("Match", "Probable match", "Inconclusive", "Not a match").
@@ -77,7 +83,8 @@ public sealed record GradingReportInput(
     string? Reference,
     string? AuthenticatedBy,
     DateTime? IssuedUtc,
-    string? VerifyUrl);
+    string? VerifyUrl,
+    string? CompanyName = null);
 
 /// <summary>Builds the fixed report (spec sections 5 and 6) from the grade and its evidence.</summary>
 public static class GradingReportBuilder
@@ -115,11 +122,13 @@ public static class GradingReportBuilder
             new("Grade", o.Grade is { } g ? Grades.Label(g) : NotConfirmed),
             new("Signature", GradeWording.SignatureLabel(signature)),
             new("Result", o.Passed is { } p ? (p ? "Passed" : "Not passed") : NotConfirmed),
-            new("Photo match", GradeWording.PhotoMatchLabel(o.PhotoMatch)),
+            new("Photo match", GradeWording.PhotoMatchLabel(o.PhotoMatch, o.MatchedGame?.PhotosCombined)),
             new("Match worn", MatchWorn(o.Grade)),
             new("Washed", a.Washed is { } w ? (w ? "Yes" : "No") : NotConfirmed),
             new("Provenance", a.ProvenanceDocuments.Count > 0 ? "Documented" : "Not documented"),
             new("Alterations", a.Alterations.Count > 0 ? "Disclosed (listed in notes)" : "None found"),
+            // Every shirt for a full report is sent in and handled, never judged from photos alone.
+            new(InspectedLabel(i.CompanyName), "Yes"),
             new("Player", Or(s.PlayerName ?? s.NameOnBack)),
             new("Club or country", Or(s.Club)),
             new("Season", Or(s.Season)),
@@ -156,7 +165,7 @@ public static class GradingReportBuilder
 
         return new GradingReport(
             o.Grade is { } gg ? Grades.Label(gg) : null,
-            o.Grade is { } gn ? Grades.Name(gn) : null,
+            o.Grade is { } gn ? Grades.Name(gn, o.MatchedGame?.PhotosCombined) : null,
             o.Passed,
             summary,
             GradeWording.Summary(o, a, s.PlayerName ?? s.NameOnBack, s.Season),
@@ -180,6 +189,10 @@ public static class GradingReportBuilder
     /// <summary>"Grade 10★ · Signature: Authentic": the signature result beside the grade, never part of it.</summary>
     public static string Headline(string left, SignatureResult signature) =>
         signature == SignatureResult.NoSignature ? left : $"{left} · Signature: {GradeWording.SignatureLabel(signature)}";
+
+    /// <summary>"Physically inspected by Iconic": the summary row saying the shirt itself was handled, not just its photos.</summary>
+    public static string InspectedLabel(string? company) =>
+        string.IsNullOrWhiteSpace(company) ? "Physically inspected in person" : $"Physically inspected by {company.Trim()}";
 
     private static string AuthenticatedBy(GradingReportInput i, SignatureResult signature)
     {
@@ -343,9 +356,9 @@ public static class GradingReportBuilder
             // Every confirmed detail is shown (details are confirmed by default; the examiner can untick one).
             var confirmed = FeatureAreas.IsConfirmed(f, area);
             if (matches && answer == FeatureAnswer.Match && (confirmed || FeatureAreas.IsUnique(area, i.Shirt.PatternVaries, i.Answers.Washed)))
-                list.Add(new EvidenceMark(fid, area, true, GradeWording.Caption(area, true), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed));
+                list.Add(new EvidenceMark(fid, area, true, GradeWording.Caption(area, true, location: Location(feature)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed));
             else if (!matches && answer == FeatureAnswer.NoMatch && (confirmed || (area is not FeatureArea.NotCompared && !FeatureAreas.IsMud(area))))
-                list.Add(new EvidenceMark(fid, area, false, GradeWording.Caption(area, false, Reason(f.Observation)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed));
+                list.Add(new EvidenceMark(fid, area, false, GradeWording.Caption(area, false, Reason(f.Observation), Location(feature)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed));
         }
         return list;
     }
@@ -393,7 +406,7 @@ public static class GradingReportBuilder
         };
         return links
             ? $"{lead} Each is listed with its link, its result and the features found in it."
-            : $"{lead} Each shows its result; the numbered circles mark the features found: green matches your shirt, red does not.";
+            : $"{lead} Each shows its result; each numbered feature is shown close up on your shirt and on the match photo, circled green where it matches your shirt and red where it does not.";
     }
 
     private static EvidencePhoto Photo(Comparison c, List<EvidenceMark> marks, GradingReportInput i)
@@ -408,12 +421,25 @@ public static class GradingReportBuilder
         var refBoxes = marks.Where(m => i.Features[m.Number].RefImageId == refImage).Select(m => m.RefBox).OfType<int[]>().ToList();
         var shirtCrop = refImage is null ? null : Crop(refBoxes, null);
 
-        var numbered = marks.Select((m, n) => m with
+        var captions = DistinctCaptions(marks, i);
+        var numbered = marks.Select((m, n) =>
         {
-            Number = n + 1,
-            Caption = $"{n + 1}. {m.Caption}",
-            MatchBox = m.MatchBox is { } mb ? Within(mb, matchCrop) : null,
-            RefBox = m.RefBox is { } rb && shirtCrop is not null && i.Features[m.Number].RefImageId == refImage ? Within(rb, shirtCrop) : null,
+            var onImage = i.Features[m.Number].RefImageId;
+            var mark = m with
+            {
+                Number = n + 1,
+                FeatureId = m.Number,
+                Caption = $"{n + 1}. {captions[n]}",
+                MatchBox = m.MatchBox is { } mb ? Within(mb, matchCrop) : null,
+                RefBox = m.RefBox is { } rb && shirtCrop is not null && onImage == refImage ? Within(rb, shirtCrop) : null,
+            };
+            // Found on another of the customer's photos: that photo, cropped around the feature.
+            if (m.RefBox is { } other && onImage is { } otherImage && otherImage != refImage)
+            {
+                var crop = Crop([other], null);
+                mark = mark with { ShirtImageId = otherImage, ShirtCrop = crop, RefBox = Within(other, crop) };
+            }
+            return mark;
         }).ToList();
 
         return new EvidencePhoto(c.Id, image.Id, matchCrop, refImage, shirtCrop, image.EventName ?? "Unknown game", image.Credit, numbered, image.Url, ResultLabel(c.Verdict));
@@ -476,10 +502,15 @@ public static class GradingReportBuilder
             foreach (var other in o.AlsoMatched ?? [])
                 yield return $"Also found in {other.PhotosCombined} match photo{(other.PhotosCombined == 1 ? "" : "s")} from {other.EventName ?? other.Game}" +
                     (other.EventDate is { } od ? $", {od:d MMMM yyyy}." : ".");
-            var areas = game.AgreeingFeatureIds.Where(i.Features.ContainsKey)
-                .Select(id => FeatureAreas.Label(FeatureAreas.Of(i.Features[id])).ToLowerInvariant()).Distinct().ToList();
-            if (areas.Count > 0)
-                yield return $"{game.DistinctiveAgreements} unique feature{(game.DistinctiveAgreements == 1 ? "" : "s")} match: {Join(areas)}.";
+            // Each matching feature named by where it is, and the count is the number of features named, so the two
+            // always agree. Past MaxNamedFeatures the rest are counted ("and 3 more").
+            var named = game.AgreeingFeatureIds.Distinct().Where(i.Features.ContainsKey).Select(id => FeatureName(i.Features[id])).ToList();
+            if (named.Count > 0)
+            {
+                List<string> shown = named.Count <= MaxNamedFeatures ? named : [.. named.Take(MaxNamedFeatures - 1), $"{named.Count - (MaxNamedFeatures - 1)} more"];
+                var list = string.Join("; ", shown); // area names hold "and" themselves ("name and number print")
+                yield return $"{named.Count} unique feature{(named.Count == 1 ? "" : "s")} match: {list}.";
+            }
             if (game.MarksLineUp && a.Washed == false) yield return "Match marks on your unwashed shirt line up with a match photo.";
         }
         if (a.ProvenanceDocuments.Count > 0)
@@ -494,6 +525,74 @@ public static class GradingReportBuilder
     }
 
     // ---- wording helpers ----------------------------------------------------------------------
+
+    /// <summary>The most features named one by one in the key evidence; any more are counted ("and 3 more").</summary>
+    public const int MaxNamedFeatures = 6;
+
+    /// <summary>A feature as named in the key evidence: "fabric pattern, left chest".</summary>
+    private static string FeatureName(ShirtFeature f)
+    {
+        var label = FeatureAreas.Label(FeatureAreas.Of(f)).ToLowerInvariant();
+        return Location(f) is { Length: > 0 } where ? $"{label}, {where}" : label;
+    }
+
+    // Opening words of a region that are plain positions, written in lower case after the area ("Fabric pattern, left
+    // chest"). Anything else (a crest, a sponsor, a brand) keeps its own capitals.
+    private static readonly HashSet<string> PositionWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "left", "right", "back", "front", "chest", "upper", "lower", "centre", "center", "middle", "around", "between", "beside",
+        "below", "above", "under", "side", "sides", "sleeve", "sleeves", "cuff", "cuffs", "collar", "shoulder", "shoulders", "hem",
+        "neck", "waist", "flank", "yoke", "inside", "outside", "top", "bottom", "mid", "near", "on", "across",
+    };
+
+    /// <summary>
+    /// Where a feature is on the shirt, from its recorded region: "left chest", "back, between name and number". The
+    /// first two parts of the region (all of it when <paramref name="full"/>), with "wearer's left" as plain "left".
+    /// Empty when no region was recorded.
+    /// </summary>
+    public static string Location(ShirtFeature f, bool full = false)
+    {
+        var t = Regex.Replace((f.Region ?? "").Trim().TrimEnd('.'), @"\bwearer['’]?s\s+(left|right)\b", "$1", RegexOptions.IgnoreCase);
+        t = Regex.Replace(t, @"\s{2,}", " ");
+        if (t.Length == 0) return "";
+        if (!full)
+        {
+            var parts = t.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            t = string.Join(", ", parts.Take(2));
+            if (t.Length > 48) t = parts[0];
+            if (t.Length > 48) t = t[..Math.Max(1, t.LastIndexOf(' ', 47))].TrimEnd(',', ' ');
+        }
+        var first = t.Split(' ', 2)[0].TrimEnd(',');
+        return PositionWords.Contains(first) ? char.ToLowerInvariant(t[0]) + t[1..] : t;
+    }
+
+    /// <summary>
+    /// The captions of one photo's marks with no two alike: a repeated caption names its feature's full region, and
+    /// if two still read the same they are told apart by a count ("Mud and stains, back (2): matches").
+    /// </summary>
+    private static List<string> DistinctCaptions(List<EvidenceMark> marks, GradingReportInput i)
+    {
+        var captions = marks.Select(m => m.Caption).ToList();
+        var repeated = captions.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+        for (var k = 0; k < marks.Count; k++)
+        {
+            if (!repeated.Contains(captions[k])) continue;
+            var m = marks[k];
+            var reason = m.Caption.IndexOf(" – ", StringComparison.Ordinal) is var at and >= 0 ? m.Caption[(at + 3)..] : null;
+            captions[k] = GradeWording.Caption(m.Area, m.Matches, reason, Location(i.Features[m.Number], full: true));
+        }
+        var seen = new Dictionary<string, int>();
+        for (var k = 0; k < captions.Count; k++)
+        {
+            var n = seen[captions[k]] = seen.GetValueOrDefault(captions[k]) + 1;
+            if (n > 1)
+            {
+                var colon = captions[k].IndexOf(':');
+                captions[k] = colon > 0 ? $"{captions[k][..colon]} ({n}){captions[k][colon..]}" : $"{captions[k]} ({n})";
+            }
+        }
+        return captions;
+    }
 
     private static string MatchWorn(Grade? g) => g switch
     {

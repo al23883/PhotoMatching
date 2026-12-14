@@ -48,7 +48,8 @@
                 emit-value map-options clearable />
             </div>
             <div class="text-caption text-grey-5">Players in match photos whose shirt has the other sleeve length are ruled out automatically. A short sleeve over a long base layer counts as short. Left blank, it's read from the photos when the shirt is analysed.</div>
-            <q-input dense outlined class="wp-field" v-model="form.notes" label="Notes / Provenance" type="textarea" autogrow />
+            <q-input dense outlined class="wp-field" v-model="form.notes" label="Info for AI prompt" type="textarea" autogrow
+        hint="Anything the AI should know when it reads your photos and checks matches, e.g. provenance, repairs, which game you think it is from. Sent with every AI step." />
             <q-select dense outlined class="wp-field" v-model="form.matchOn" :options="matchTargets"
               multiple emit-value map-options use-chips options-dense label="What To Match On">
               <template #selected-item="scope">

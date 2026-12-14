@@ -52,16 +52,21 @@ public static class GradeWording
         _ => "No signature",
     };
 
-    public static string PhotoMatchLabel(PhotoMatchResult p) => p switch
+    /// <param name="photos">The confirmed match photos behind a partial photo match, named instead of "1–2".</param>
+    public static string PhotoMatchLabel(PhotoMatchResult p, int? photos = null) => p switch
     {
+        PhotoMatchResult.SinglePhoto when photos > 0 => $"Yes ({photos} photo{(photos == 1 ? "" : "s")})",
         PhotoMatchResult.ThreePhotos => "Yes (3 photos)",
         PhotoMatchResult.SinglePhoto => "Yes (1–2 photos)",
         _ => "No",
     };
 
-    /// <summary>The fixed caption style of spec section 5.</summary>
-    public static string Caption(Domain.FeatureArea area, bool matches, string? reason = null) =>
-        matches ? $"{FeatureAreas.Label(area)}: matches" : $"{FeatureAreas.Label(area)}: does not match – {reason}";
+    /// <summary>The fixed caption style of spec section 5, naming the feature by where it is: "Fabric pattern, left chest: matches".</summary>
+    public static string Caption(Domain.FeatureArea area, bool matches, string? reason = null, string? location = null)
+    {
+        var name = string.IsNullOrWhiteSpace(location) ? FeatureAreas.Label(area) : $"{FeatureAreas.Label(area)}, {location}";
+        return matches ? $"{name}: matches" : $"{name}: does not match – {reason}";
+    }
 
     private static string Or(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
 }

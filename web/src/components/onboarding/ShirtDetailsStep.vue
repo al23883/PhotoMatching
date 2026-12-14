@@ -58,7 +58,8 @@
       </q-select>
       </div>
 
-      <q-input class="wp-field q-mt-md" outlined v-model="form.notes" label="Notes / Provenance" type="textarea" autogrow />
+      <q-input class="wp-field q-mt-md" outlined v-model="form.notes" label="Info for AI prompt" type="textarea" autogrow
+        hint="Anything the AI should know when it reads your photos and checks matches, e.g. provenance, repairs, which game you think it is from. Sent with every AI step." />
     </q-card-section>
   </q-card>
 </template>

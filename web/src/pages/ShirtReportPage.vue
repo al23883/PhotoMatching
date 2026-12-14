@@ -11,7 +11,7 @@
         subtitle="Fixed layout and wording, filled only from the grade and its evidence. A named person signs it off before it is issued.">
         <q-btn-toggle v-if="r.issued" v-model="show" class="q-mr-sm" unelevated toggle-color="primary"
           :options="[{ label: 'Issued', value: 'issued' }, { label: 'Current draft', value: 'draft' }]" />
-        <q-btn flat color="grey-8" icon="picture_as_pdf" label="Download PDF" class="q-mr-sm" :loading="busy" @click="download" />
+        <q-btn flat color="grey-8" icon="picture_as_pdf" label="Download PDF" class="q-mr-sm" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
         <q-btn color="primary" unelevated icon="approval" :label="r.issued ? 'Re-issue' : 'Sign Off & Issue'"
           :disable="r.blockers.length > 0" @click="openIssue" />
       </PageHeader>
@@ -21,7 +21,7 @@
       <q-btn-toggle v-if="r.issued" v-model="show" unelevated toggle-color="primary"
         :options="[{ label: 'Issued', value: 'issued' }, { label: 'Current draft', value: 'draft' }]" />
       <q-space />
-      <q-btn flat color="grey-8" icon="picture_as_pdf" label="Download PDF" :loading="busy" @click="download" />
+      <q-btn flat color="grey-8" icon="picture_as_pdf" label="Download PDF" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
       <q-btn color="primary" unelevated icon="approval" :label="r.issued ? 'Re-issue' : 'Sign Off & Issue'"
         :disable="r.blockers.length > 0" @click="openIssue" />
     </div>
@@ -30,11 +30,6 @@
       <template #avatar><q-icon name="rule" /></template>
       <div v-for="(b, n) in r.blockers" :key="n">{{ b }}</div>
       <template v-if="!embedded" #action><q-btn flat color="primary" label="Open Grading" :to="`/shirts/${id}`" /></template>
-    </q-banner>
-    <q-banner v-if="r.reviewReasons.length" rounded class="q-mb-md bg-amber-1 text-amber-10">
-      <template #avatar><q-icon name="flag" /></template>
-      <div class="text-weight-bold">Needs human review before it is issued:</div>
-      <div v-for="(x, n) in r.reviewReasons" :key="n">• {{ x }}</div>
     </q-banner>
     <!-- How the draft shows its matched photos: the photos themselves, or a link to each (entered here) instead -->
     <div v-if="r.draft.kind !== 'QuickOpinion' && shown === r.draft" class="wp-rep-opts q-mb-md">
@@ -104,7 +99,7 @@
           <q-bar class="wp-rep-preview-bar">
             <q-icon name="verified" /><div class="q-ml-sm">Authentication report{{ r.issued && show === 'issued' ? ` · ${r.reference}` : ' · draft' }}</div>
             <q-space />
-            <q-btn flat dense no-caps icon="picture_as_pdf" label="Download PDF" :loading="busy" @click="download" />
+            <q-btn flat dense no-caps icon="picture_as_pdf" label="Download PDF" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
             <q-btn flat dense round icon="close" v-close-popup />
           </q-bar>
           <q-card-section class="wp-rep-preview-body"><AuthenticationReport ref="doc" v-bind="docProps" /></q-card-section>
@@ -122,10 +117,6 @@
           </div>
           <q-select v-model="form.signatureId" :options="sigOptions" emit-value map-options outlined dense label="Signature"
             :hint="sigOptions.length ? 'Your saved signature, with your full name and role' : 'Add a signature in My Profile first'" />
-          <template v-if="r.reviewReasons.length">
-            <q-checkbox v-model="form.reviewConfirmed" label="I have reviewed the points flagged for human review" />
-            <q-input v-model="form.reviewNote" outlined autogrow label="What was decided" maxlength="2000" />
-          </template>
         </q-card-section>
         <q-card-actions align="right">
           <q-btn flat label="Cancel" v-close-popup />
@@ -147,6 +138,7 @@ import Breadcrumbs from '../components/Breadcrumbs.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
 import AuthenticationReport from '../components/AuthenticationReport.vue'
+import { reportBranding } from '../branding.js'
 
 // embedded: inside the setup flow (no breadcrumbs or page header; the actions sit in a bar). Emits loaded with the report.
 const props = defineProps({ id: { type: [String, Number], required: true }, embedded: Boolean })
@@ -165,14 +157,14 @@ const shown = computed(() => (show.value === 'issued' && r.value.issued) || r.va
 const docProps = computed(() => ({ report: shown.value, shirtTitle: r.value.shirtTitle, companyName: r.value.companyName,
   logoUrl: r.value.companyHasLogo ? `/api/companies/${r.value.companyId}/logo` : '',
   signatureUrl: show.value === 'issued' && r.value.hasSignature ? `/api/shirts/${props.id}/report/signature?v=${r.value.issue}` : '',
-  signerName: show.value === 'issued' ? r.value.signerName : '', signerRole: show.value === 'issued' ? r.value.signerRole : '' }))
+  signerName: show.value === 'issued' ? r.value.signerName : '', signerRole: show.value === 'issued' ? r.value.signerRole : '',
+  branding: reportBranding(r.value) }))
 const previewOpen = ref(false)
 const staging = ref(false) // inside the setup flow, the report is rendered out of sight while its PDF is made
 const sigOptions = computed(() => signatures.value.map((s) => ({
   value: s.id, label: `${s.label}${s.signerName ? ` · ${s.signerName}` : ''}${s.signerRole ? `, ${s.signerRole}` : ''}`,
 })))
-const canIssue = computed(() => form.value.signatureId != null
-  && (!r.value.reviewReasons.length || (form.value.reviewConfirmed && form.value.reviewNote.trim())))
+const canIssue = computed(() => form.value.signatureId != null)
 
 async function load() {
   r.value = await api.get(`/api/shirts/${props.id}/report`)
@@ -187,7 +179,12 @@ const opts = ref({ links: false, urls: {} })
 const savingOpts = ref(false)
 // A link: http:// or https://. One typed without either (www.example.com/photo) is taken as https://.
 const withScheme = (v) => { const t = String(v || '').trim(); return !t || /^https?:\/\//i.test(t) ? t : `https://${t.replace(/^\/+/, '')}` }
-const isUrl = (v) => { const t = withScheme(v); return !t || /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(t) }
+// Any http:// or https:// address with a host: localhost, an IP address and a port are all fine.
+const isUrl = (v) => {
+  const t = withScheme(v)
+  if (!t) return true
+  try { const u = new URL(t); return (u.protocol === 'http:' || u.protocol === 'https:') && !!u.hostname && !/\s/.test(t) } catch { return false }
+}
 const thumb = (e) => `/api/crop?kind=source&id=${e.sourceImageId}&box=${(e.matchCrop || [0, 0, 1000, 1000]).join(',')}`
 function readOptions() {
   const d = r.value.draft
@@ -229,7 +226,10 @@ async function issue() {
   } finally { issuing.value = false }
 }
 
+// Only a signed-off (issued) report can be downloaded, and only as issued: never the draft.
+const canDownload = computed(() => !!r.value?.issued && show.value === 'issued')
 async function download() {
+  if (!canDownload.value) return
   busy.value = true
   try {
     const { imagesReady, pagesPdf, fileName } = await import('../pdf.js')

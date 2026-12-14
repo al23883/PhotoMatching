@@ -46,6 +46,13 @@ export function photoEvidence(c) {
     mud: matched.size - nonMud,
     contradictions: contradicted.size,
     captionConfirmed,
+    // Plain wording for the photo's caption check: what the library photo's details give, or what they're missing.
+    captionText: captionConfirmed ? 'Game & date known'
+      : !c.image?.eventName && !c.image?.eventDate ? 'Photo has no game or date'
+      : !c.image?.eventName ? 'Photo has no game name' : 'Photo has no match date',
+    captionHelp: captionConfirmed
+      ? 'This library photo\'s details name the game and its date, so it can count toward a photo match.'
+      : 'A match photo only counts toward a photo match when its library details (the caption or file information) give both the game and the date it was taken. Add the missing details to this photo in Libraries.',
     meetsPhotoRule: captionConfirmed && matched.size >= 2 && nonMud >= 1 && contradicted.size === 0,
   }
 }
@@ -96,7 +103,7 @@ export function rankGames(comparisons) {
   const games = [...groups].map(([game, photos]) => {
     const areas = Object.fromEntries(CHECKLIST.map((x) => [x.area, { matchIn: 0, noMatchIn: 0, seen: false }]))
     const details = new Map() // feature id -> { description, area, photos, observation }
-    let photosWithMatch = 0
+    let photosWithMatch = 0, confirmedPhotos = 0
     for (const c of photos) {
       const matchedHere = new Set(), noMatchHere = new Set()
       for (const f of c.findings || []) {
@@ -113,6 +120,7 @@ export function rankGames(comparisons) {
       for (const a of matchedHere) areas[a].matchIn++
       for (const a of noMatchHere) areas[a].noMatchIn++
       if (matchedHere.size) photosWithMatch++
+      if (matchedHere.size && c.review === 'Confirmed') confirmedPhotos++
     }
 
     const checklist = CHECKLIST.map((x) => {
@@ -129,6 +137,7 @@ export function rankGames(comparisons) {
       photos,
       photosChecked: photos.length,
       photosWithMatch,
+      confirmedPhotos,
       checklist,
       attributesMatched: checklist.filter((x) => x.status === 'match').length,
       attributesMixed: checklist.filter((x) => x.status === 'mixed').length,
@@ -139,9 +148,13 @@ export function rankGames(comparisons) {
     }
   })
 
+  // Closest first, as the grade weighs a game: the most photos you confirmed as a match, then the most photos with
+  // matching features, then the most different features matching (and the fewest contradicted).
   return games.sort((a, b) =>
-    b.attributesMatched - a.attributesMatched
+    b.confirmedPhotos - a.confirmedPhotos
+    || b.photosWithMatch - a.photosWithMatch
     || b.details.length - a.details.length
+    || b.attributesMatched - a.attributesMatched
     || a.attributesContradicted - b.attributesContradicted
     || b.photosWithMatch - a.photosWithMatch
     || b.aiConfidence - a.aiConfidence

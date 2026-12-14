@@ -22,6 +22,8 @@ export async function imagesReady(el) {
 const capture = (el, background) => html2canvas(el, {
   scale: SCALE, useCORS: true, backgroundColor: background, logging: false,
   scrollX: 0, scrollY: -window.scrollY, windowWidth: Math.max(document.documentElement.clientWidth, 1300),
+  // A page's on-screen drop shadow is drawn by html2canvas as a grey wash over the whole page, so it's taken off the copy.
+  onclone: (_doc, copy) => { copy.style.boxShadow = 'none' },
 })
 
 /** The report: cover (if any) as a full page, then the report body cut into A4 pages at block boundaries. */

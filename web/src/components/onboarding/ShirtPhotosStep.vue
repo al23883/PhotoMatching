@@ -11,11 +11,18 @@
       </div>
     </q-card-section>
 
-    <q-card-section class="q-pt-none">
+    <!-- Photos can be dropped anywhere on this card, as well as chosen with Add Photos -->
+    <q-card-section class="q-pt-none wp-drop" :class="{ 'is-over': dragOver }"
+      @dragenter.prevent="dragEnter" @dragover.prevent @dragleave="dragLeave" @drop.prevent="dropped">
+      <div v-if="dragOver" class="wp-drop-veil">
+        <q-icon name="file_upload" size="40px" />
+        <div class="text-weight-bold q-mt-sm">Drop photos to add them</div>
+      </div>
       <div class="row items-center q-gutter-sm q-mb-md">
         <q-select dense outlined v-model="uploadView" :options="views" :option-label="viewLabel" label="View" style="width: 190px" options-dense />
         <q-btn color="primary" unelevated icon="add_photo_alternate" label="Add Photos" @click="fileInput.click()" />
         <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="queuePhotos" />
+        <span class="text-caption text-grey-7 gt-xs">or drag and drop photos here</span>
       </div>
 
       <!-- Chosen photos wait here so they can be cropped before they're uploaded -->
@@ -32,8 +39,11 @@
           <div v-for="(p, i) in pending" :key="p.key" class="wp-pending-item">
             <img :src="p.url" alt="" @click="cropIndex = i" />
             <q-badge v-if="p.cropped" color="primary" label="Cropped" class="wp-pending-badge" />
+            <q-badge v-if="pendingThumb === p.key" color="primary" label="Thumbnail" class="wp-pending-thumb" />
             <div class="wp-pending-actions">
               <q-select v-model="p.view" :options="views" :option-label="viewLabel" dense borderless options-dense class="wp-pending-view" />
+              <q-btn flat dense round size="sm" :icon="pendingThumb === p.key ? 'star' : 'star_border'" :color="pendingThumb === p.key ? 'primary' : 'grey-7'"
+                @click="thumbKey = p.key"><q-tooltip>{{ pendingThumb === p.key ? 'This photo will be the shirt’s thumbnail' : 'Use as the shirt’s thumbnail' }}</q-tooltip></q-btn>
               <q-btn flat dense round size="sm" icon="crop" @click="cropIndex = i"><q-tooltip>Crop</q-tooltip></q-btn>
               <q-btn flat dense round size="sm" icon="close" color="negative" @click="removePending(i)"><q-tooltip>Don't Upload This One</q-tooltip></q-btn>
             </div>
@@ -78,7 +88,7 @@
           <div class="wp-ob-empty">
             <q-icon name="add_a_photo" size="40px" />
             <div class="text-weight-bold q-mt-sm">No photos yet</div>
-            <div class="text-caption">Add at least one photo of the shirt to continue.</div>
+            <div class="text-caption">Drag photos here, or click Add Photos. Add at least one photo of the shirt to continue.</div>
           </div>
         </div>
       </div>
@@ -104,14 +114,42 @@ const uploading = ref(false)
 // ---- Choose, optionally crop, then upload ----
 const pending = ref([]) // [{ key, file, url, view, cropped }]
 const cropIndex = ref(null)
-function queuePhotos(e) {
-  for (const file of e.target.files) {
-    if (!file.type.startsWith('image/')) continue
+function queueFiles(files) {
+  let skipped = 0
+  for (const file of files) {
+    if (!file.type.startsWith('image/')) { skipped++; continue }
     pending.value.push({ key: `${file.name}-${file.size}-${Math.random()}`, file, url: URL.createObjectURL(file), view: uploadView.value, cropped: false })
   }
-  e.target.value = ''
+  const added = files.length - skipped
+  if (added) $q.notify({ type: 'positive', icon: 'check', position: 'top', timeout: 3000,
+    message: `${added} photo${added === 1 ? '' : 's'} added`, caption: 'Check them below, then press Upload to save them to the shirt.' })
+  if (skipped) $q.notify({ type: 'warning', message: `${skipped} file${skipped === 1 ? ' isn’t a photo' : 's aren’t photos'}, so ${skipped === 1 ? 'it was' : 'they were'} left out` })
   if (pending.value.length === 1) cropIndex.value = 0
 }
+function queuePhotos(e) {
+  queueFiles([...e.target.files])
+  e.target.value = ''
+}
+
+// ---- Drag and drop ----
+// dragenter / dragleave fire for every child element, so count them to know when the drag has really left the card.
+const dragOver = ref(false)
+let dragDepth = 0
+const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files')
+function dragEnter(e) { if (hasFiles(e)) { dragDepth++; dragOver.value = true } }
+function dragLeave() { if (dragDepth > 0 && --dragDepth === 0) dragOver.value = false }
+function dropped(e) {
+  dragDepth = 0
+  dragOver.value = false
+  if (e.dataTransfer?.files?.length) queueFiles([...e.dataTransfer.files])
+}
+
+// ---- Thumbnail for photos not uploaded yet ----
+// The starred one becomes the shirt's thumbnail once uploaded. A shirt with no photos yet uses the first one unless
+// another is starred; a shirt that already has photos keeps its thumbnail unless one is starred here.
+const thumbKey = ref(null)
+const pendingThumb = computed(() => pending.value.find((p) => p.key === thumbKey.value)?.key
+  ?? (!images.value.length ? pending.value[0]?.key : null))
 function cropped(file) {
   const p = pending.value[cropIndex.value]
   if (p && file !== p.file) {
@@ -121,12 +159,14 @@ function cropped(file) {
   cropIndex.value = null
 }
 function removePending(i) {
+  if (pending.value[i].key === thumbKey.value) thumbKey.value = null
   URL.revokeObjectURL(pending.value[i].url)
   pending.value.splice(i, 1)
 }
 function clearPending() {
   pending.value.forEach((p) => URL.revokeObjectURL(p.url))
   pending.value = []
+  thumbKey.value = null
 }
 onBeforeUnmount(() => { clearPending(); emit('status', { pending: 0 }) })
 watch(() => pending.value.length, (n) => emit('status', { pending: n }), { immediate: true })
@@ -137,16 +177,24 @@ async function uploadPending() {
   try {
     // One request per view, so each photo keeps the view chosen for it.
     const byView = {}
-    for (const p of pending.value) (byView[p.view] ??= []).push(p.file)
-    for (const [view, files] of Object.entries(byView)) {
+    for (const p of pending.value) (byView[p.view] ??= []).push(p)
+    const thumb = pendingThumb.value
+    let thumbId = null
+    for (const [view, items] of Object.entries(byView)) {
       const fd = new FormData()
       fd.append('view', view)
-      files.forEach((f) => fd.append('files', f))
-      await api.upload(`/api/shirts/${props.shirt.id}/images`, fd)
+      items.forEach((p) => fd.append('files', p.file))
+      // The new photos' ids come back in the order they were sent.
+      const ids = await api.upload(`/api/shirts/${props.shirt.id}/images`, fd)
+      const at = items.findIndex((p) => p.key === thumb)
+      if (at >= 0 && Array.isArray(ids)) thumbId = ids[at] ?? null
     }
+    if (thumbId) await api.post(`/api/shirt-images/${thumbId}/default`)
     const n = pending.value.length
     clearPending()
-    $q.notify({ type: 'positive', icon: 'check', message: `${n} photo${n === 1 ? '' : 's'} added` })
+    $q.notify({ type: 'positive', icon: 'cloud_done', position: 'top', timeout: 3500,
+      message: `${n} photo${n === 1 ? '' : 's'} uploaded`,
+      caption: thumbId ? 'Saved to Shirt Photos, with the starred photo as the thumbnail.' : 'Saved to Shirt Photos.' })
   } finally { uploading.value = false }
   emit('changed')
   checkPhotos()
@@ -187,3 +235,33 @@ async function submit() {
 }
 defineExpose({ submit, hasPending: computed(() => pending.value.length > 0) })
 </script>
+
+<style scoped>
+.wp-drop {
+  position: relative;
+  border-radius: 12px;
+  transition: background-color 0.15s;
+}
+.wp-drop.is-over {
+  background: color-mix(in srgb, var(--q-primary) 6%, transparent);
+}
+.wp-drop-veil {
+  position: absolute;
+  inset: 0 8px 8px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--q-primary);
+  border-radius: 12px;
+  color: var(--q-primary);
+  background: color-mix(in srgb, var(--wp-surface, #fff) 88%, transparent);
+  pointer-events: none;
+}
+.wp-pending-thumb {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+</style>

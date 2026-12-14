@@ -24,4 +24,8 @@ public sealed record ApiShirtReportResponse(
     bool DraftDiffersFromIssued,
     List<string> Blockers,
     List<string> ReviewReasons,
-    List<ApiReportIssueResponse> History);
+    List<ApiReportIssueResponse> History,
+    // The company's brand for the report: its colours and its report template (fonts), as on Company Settings.
+    string? CompanyPrimaryColor = null,
+    string? CompanySecondaryColor = null,
+    string? CompanyReportTemplate = null);

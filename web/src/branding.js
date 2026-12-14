@@ -12,6 +12,8 @@ import { imageDataUrl } from './lib.js'
 export const documentFonts = [
   { value: '', label: `${PRODUCT.name} Default` },
   { value: "'Barlow Condensed', 'Arial Narrow', sans-serif", label: 'Barlow Condensed (Bold, Narrow)' },
+  { value: "Barlow, 'Segoe UI', sans-serif", label: 'Barlow (Clean, Sporty)' },
+  { value: "Graduate, Georgia, serif", label: 'Graduate (Collegiate Headings)' },
   { value: "'Plus Jakarta Sans Variable', system-ui, sans-serif", label: 'Plus Jakarta Sans (Modern)' },
   { value: "'Inter Variable', system-ui, sans-serif", label: 'Inter (Clean)' },
   { value: "Georgia, 'Times New Roman', serif", label: 'Georgia (Classic Serif)' },
@@ -421,3 +423,11 @@ export async function loadAppTheme(companyId) {
 }
 /** Puts back the saved colours after a preview. */
 export const restoreAppTheme = () => applyAppTheme(savedTheme.primary, savedTheme.secondary)
+
+/** The brand for the authentication report from a report or verification response (its company's colours and report template). */
+export function reportBranding(r) {
+  if (!r) return null
+  let report = null
+  try { report = r.companyReportTemplate ? JSON.parse(r.companyReportTemplate) : null } catch { /* the defaults then */ }
+  return { primary: r.companyPrimaryColor || '', secondary: r.companySecondaryColor || '', report: reportTemplate(report) }
+}

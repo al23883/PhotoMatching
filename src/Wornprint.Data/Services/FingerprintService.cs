@@ -141,8 +141,11 @@ public class FingerprintService(
         var bits = new List<string>();
         void Add(string label, string? v) { if (!string.IsNullOrWhiteSpace(v)) bits.Add($"{label}: {v}"); }
         Add(s.IsCountry ? "National team" : "Club", s.Club); Add("Season", s.Season); Add("Kit", s.KitType); Add("Manufacturer", s.Manufacturer);
-        Add("Player", s.PlayerName); Add("Squad number", s.SquadNumber); Add("Name on back", s.NameOnBack); Add("Notes", s.Notes);
-        var typed = bits.Count == 0 ? "Target shirt: no details supplied." : "Target shirt (details typed by the user). " + string.Join("; ", bits);
+        Add("Player", s.PlayerName); Add("Squad number", s.SquadNumber); Add("Name on back", s.NameOnBack);
+        var typed = bits.Count == 0 ? "Target shirt: no details typed." : "Target shirt (details typed by the user). " + string.Join("; ", bits);
+        // The examiner's own "Info for AI prompt", on its own so it isn't read as one more typed detail.
+        if (!string.IsNullOrWhiteSpace(s.Notes))
+            typed += "\nInformation from the examiner about this shirt (take it into account; like the typed details, the photos win if they plainly disagree):\n" + s.Notes.Trim();
         if (Sleeves.ShirtSleeve(s.SleeveLength) is { } sleeve)
             typed += $"\nSleeves: the target shirt is {Sleeves.Describe(sleeve)}. Any player whose shirt is plainly {(sleeve == Sleeves.Short ? "long-sleeved" : "short-sleeved (with or without a base layer)")} is wearing a different shirt.";
         if (!string.IsNullOrWhiteSpace(s.ObservedKit))
