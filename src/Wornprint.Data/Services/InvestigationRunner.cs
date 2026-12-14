@@ -454,6 +454,30 @@ public partial class InvestigationRunner(
         return rows;
     }
 
+    /// <summary>
+    /// Why a photo that was scanned in a run never got a comparison, in words for the examiner, so photos don't
+    /// silently disappear from the results. Null when the photo was compared.
+    /// </summary>
+    public static string? NotComparedReason(ImageScan? scan, IReadOnlyCollection<Sighting> sightings, bool compared, string? shirtSleeve, bool capReached)
+    {
+        if (compared) return null;
+        if (scan is null || !scan.Succeeded)
+            return scan?.Error == CapSkipMessage ? "Not scanned: the run reached its cost cap." : "This photo could not be scanned. Run the search again to retry it.";
+        if (sightings.Count == 0)
+            return "No player in your shirt's kit was found in this photo.";
+        if (sightings.FirstOrDefault(s => s.Prescreen == "Unlikely") is { } pre)
+            return "Ruled out by the pre-screen: " + (string.IsNullOrWhiteSpace(pre.PrescreenReason) ? "unlikely to be your shirt." : pre.PrescreenReason.Trim());
+        if (sightings.Any(s => s.IsCandidate))
+            return capReached ? "Not compared: the run reached its cost cap." : "Not compared.";
+        if (sightings.FirstOrDefault(s => Sleeves.ScanRulesOut(shirtSleeve, s.SleeveLength) && s.IdentityMatchesTarget != "No") is { } sleeve)
+            return $"Ruled out on sleeve length: the player's shirt is {Sleeves.Describe(sleeve.SleeveLength)}, and yours is {Sleeves.Describe(Sleeves.ShirtSleeve(shirtSleeve))}, so it is a different shirt.";
+        if (sightings.All(s => s.IdentityMatchesTarget == "No"))
+            return "Players found, but none with your shirt's number or name.";
+        if (sightings.All(s => s.Visibility < 2))
+            return "The shirt is too small or hidden in this photo to check.";
+        return "Players found, but none in your shirt's kit.";
+    }
+
     internal static int SleeveRuledOut(IEnumerable<Sighting> rows, string? shirtSleeve) =>
         rows.Count(r => Sleeves.ScanRulesOut(shirtSleeve, r.SleeveLength) && r.Visibility >= 2 && r.IdentityMatchesTarget != "No"
             && (r.IdentityMatchesTarget == "Yes" || r.KitMatchesTarget != "No"));

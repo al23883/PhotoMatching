@@ -88,6 +88,26 @@ public sealed class RunService(
             .OrderByDescending(x => x.Compared).ThenByDescending(x => x.Score)
             .ToList();
 
+        // Photos the run scanned but never compared, with the reason, so none silently disappear from the results.
+        List<ApiNotComparedPhotoResponse>? notCompared = null;
+        if (run.Status == RunStatus.Completed)
+        {
+            var scans = await db.ImageScans.Include(s => s.SourceImage).Where(s => s.RunId == id).AsNoTracking().ToListAsync();
+            var sightings = (await db.Sightings.Where(s => s.RunId == id).AsNoTracking().ToListAsync())
+                .ToLookup(s => s.SourceImageId);
+            var comparedImages = comparisons.Select(c => c.Sighting!.SourceImageId).ToHashSet();
+            notCompared = scans
+                .GroupBy(s => s.SourceImageId).Select(g => g.OrderByDescending(s => s.Succeeded).First())
+                .Where(s => s.SourceImage is not null)
+                .Select(s => (Scan: s, Reason: InvestigationRunner.NotComparedReason(s, sightings[s.SourceImageId].ToList(),
+                    comparedImages.Contains(s.SourceImageId), run.Shirt!.SleeveLength, run.CostCapReached)))
+                .Where(x => x.Reason is not null)
+                .Select(x => new ApiNotComparedPhotoResponse(x.Scan.SourceImageId, x.Scan.SourceImage!.ExternalKey,
+                    InvestigationRunner.EventLabel(x.Scan.SourceImage!), x.Reason!))
+                .OrderBy(x => x.Game).ThenBy(x => x.ImageId)
+                .ToList();
+        }
+
         var referenceImages = await db.ShirtImages.Where(i => i.ShirtId == run.ShirtId).OrderBy(i => i.View).ThenBy(i => i.Id)
             .Select(RunMapper.ToReferenceImage).ToListAsync();
 
@@ -108,7 +128,8 @@ public sealed class RunService(
             run.CostCapUsd,
             run.CostCapReached,
             run.SleeveExcluded,
-            run.Model);
+            run.Model,
+            notCompared);
     }
 
     public async Task<ServiceResult<string>> GetBuilderAsync(int id)

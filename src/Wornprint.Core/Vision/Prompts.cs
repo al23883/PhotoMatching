@@ -156,6 +156,10 @@ public static class Prompts
         enough to see, AND either the kit is or might be the target design, or the number or name matches the
         target whatever the kit. Leave out players plainly in another kit (the opposition, referees, other
         goalkeepers) - nothing is done with them. If nobody qualifies, return an empty list.
+        Do NOT leave a player out because their sleeve length differs from the target shirt's, or because a
+        one-off detail of the target (a commemorative patch or poppy, a special-edition print) is missing: list
+        them, with the sleeveLength you see and the difference in kitDescription. Those checks are made after the
+        scan, and the examiner is told which photos they ruled out; a player left out here simply disappears.
         - kitMatchesTarget: compare against the REFERENCE PHOTOS (colours, graphic pattern, manufacturer, sponsor,
           crest), not against the season or kit name typed in the description, which may be wrong.
           Yes = the same design as the reference shirt; Possibly = could be (partly hidden, colours unclear,

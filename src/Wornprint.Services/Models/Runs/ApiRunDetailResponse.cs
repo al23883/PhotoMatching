@@ -38,4 +38,5 @@ public sealed record ApiRunDetailResponse(
     decimal? CostCapUsd = null,
     bool CostCapReached = false,
     int SleeveExcluded = 0,
-    string? Model = null);
+    string? Model = null,
+    List<ApiNotComparedPhotoResponse>? NotCompared = null);
