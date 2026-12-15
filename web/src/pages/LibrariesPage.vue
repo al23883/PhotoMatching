@@ -76,7 +76,7 @@
           <template v-if="mode === 'upload'">
             <div>
               <div class="text-weight-medium q-mb-sm wp-required-label">Match Photos</div>
-              <div :class="{ 'wp-invalid': v.error('photos') }"><MatchPhotoPicker v-model="photos" /></div>
+              <div :class="{ 'wp-invalid': v.error('photos') }"><MatchPhotoPicker v-model="photos" confirm /></div>
               <div v-if="v.error('photos')" class="wp-error-text"><q-icon name="error" size="18px" />{{ v.message('photos') }}</div>
             </div>
             <div v-if="progress !== null">

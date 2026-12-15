@@ -33,7 +33,7 @@
 
       <!-- The Questionnaire step: one flow, top to bottom, with its own section list and progress -->
       <q-card-section v-if="part === 'questions'" class="q-pt-none">
-        <Questionnaire :form="form" :run-options="runOptions" :game-options="gameOptions" :details-status="detailsStatus">
+        <Questionnaire ref="questionnaire" :form="form" :run-options="runOptions" :game-options="gameOptions" :details-status="detailsStatus">
           <template v-if="$slots.details" #details><slot name="details" /></template>
         </Questionnaire>
       </q-card-section>
@@ -329,7 +329,8 @@ function fill(d) {
       gameKnown: a.gameKnown ?? (a.declaredGame ? true : null),
       declaredGame: a.declaredGame ?? null,
       declaredGameDate: a.declaredGameDate ?? null,
-      signed: !!a.signed,
+      // Null until answered: signed or not is a required question with no default.
+      signed: a.signed ?? null,
       service: a.service || 'Full',
       signatureAddOn: !!a.signatureAddOn,
       signatureResult: a.signatureResult ?? null,
@@ -385,7 +386,10 @@ const stopSync = onDataChanged(({ url, remote }) => {
 })
 onBeforeUnmount(() => stopSync())
 watch(() => props.shirtId, load)
-defineExpose({ reload: load, save, dirty })
+// validate: on the Questionnaire step, highlights the unanswered required questions and returns whether all are answered.
+const questionnaire = ref(null)
+const validate = () => questionnaire.value?.validate() ?? true
+defineExpose({ reload: load, save, dirty, validate })
 </script>
 
 <style scoped>

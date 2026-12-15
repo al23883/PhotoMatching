@@ -6,7 +6,7 @@
   <div class="wp-sig">
     <div class="wp-sig-grid">
       <div>
-        <div class="wp-sig-q">Is the shirt signed?</div>
+        <div class="wp-sig-q wp-required-label">Is the shirt signed?</div>
         <ChoiceTiles :model-value="modelValue.signed" compact :cols="2" :options="SIGNED" @update:model-value="set({ signed: $event })" />
       </div>
       <div v-if="modelValue.signed">

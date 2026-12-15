@@ -48,18 +48,34 @@ public static class GradeEngine
 
     public static GradeOutcome Evaluate(GradingAnswers a, IReadOnlyList<GameScore> games)
     {
+        // The size on the label and whether the shirt is signed are required for both services ("Unknown" is a size).
+        var sizeMissing = string.IsNullOrWhiteSpace(a.Size);
         if (a.Service == ReportService.QuickOpinion)
-            return new GradeOutcome(null, PhotoMatchResult.No, null, a.QuickOpinion is null ? ["Quick opinion"] : [], [], [],
+        {
+            var quickMissing = new List<string>();
+            if (a.QuickOpinion is null) quickMissing.Add("Quick opinion");
+            if (sizeMissing) quickMissing.Add("Size on the label");
+            if (a.Signed is null) quickMissing.Add("Signed or not signed");
+            return new GradeOutcome(null, PhotoMatchResult.No, null, quickMissing, [], [],
                 ["Quick opinion: a written opinion only, so no grade is given."], []);
+        }
 
+        // Every question below must be answered before a grade is given, in the order the questionnaire asks them.
         var missing = new List<string>();
+        if (sizeMissing) missing.Add("Size on the label");
+        if (a.GameKnown is null) missing.Add("Whether the game is known");
+        else if (a.GameKnown == true && string.IsNullOrWhiteSpace(a.DeclaredGame)) missing.Add("The game the customer declared");
+        if (string.IsNullOrWhiteSpace(a.Competition)) missing.Add("Competition");
         if (PreChecksRequired)
             foreach (var check in Enum.GetValues<PreCheck>())
                 if (!a.PreChecks.ContainsKey(check)) missing.Add($"Pre-check: {PreCheckText(check)}");
         if (a.Washed is null) missing.Add("Washed or unwashed");
+        if (a.Wear is null) missing.Add("Wear seen on the shirt");
         if (a.Genuine is null) missing.Add("Genuine shirt with correct details");
         if (a.PlayerSpec is null) missing.Add("Player spec confirmed");
-        if (a.Wear is null) missing.Add("Wear seen on the shirt");
+        if (a.ProvenanceDocuments.Count == 0 && !a.NoProvenanceDocuments) missing.Add("Provenance documents supplied");
+        if (a.ProvenanceFitsEvidence is null) missing.Add("Provenance fits the evidence");
+        if (a.Signed is null) missing.Add("Signed or not signed");
 
         var review = new List<string>();
         var steps = new List<string>();

@@ -32,9 +32,9 @@
           <p>Pick what you know — the rest is read from the photos. You can change any of it later.</p></div></header>
         <slot name="details" />
         <!-- About the shirt itself, so with its details (answers saved with the questionnaire) -->
-        <div class="wp-qn-q wp-qn-q--first">
-          <div class="wp-qn-label"><q-icon name="straighten" class="wp-qn-icon" />Size on the label<small>As printed on the shirt's size label. Shown on the report.</small></div>
-          <q-select dense outlined v-model="a.size" :options="sizeOptions(a.size)" clearable placeholder="Choose a size" class="wp-qn-input" />
+        <div class="wp-qn-q wp-qn-q--first" :class="{ 'is-error': err('size') }">
+          <div class="wp-qn-label"><q-icon name="straighten" class="wp-qn-icon" />Size on the label<span class="wp-qn-req">*</span><small>As printed on the shirt's size label, or Unknown if there's no label or it can't be read. Shown on the report.</small><small v-if="err('size')" class="wp-qn-err"><q-icon name="error" />Choose a size, or Unknown</small></div>
+          <q-select dense outlined v-model="a.size" :options="sizeOptions(a.size)" placeholder="Choose a size" class="wp-qn-input" :error="err('size')" hide-bottom-space />
         </div>
         <div v-if="!quick" class="wp-qn-q">
           <div class="wp-qn-label"><q-icon name="texture" class="wp-qn-icon" />The kit's pattern falls differently on every shirt<small>Camouflage or sublimated designs. Only then do pattern details count as unique.</small></div>
@@ -47,16 +47,16 @@
         <section :id="anchor('opinion')" class="wp-qn-sect">
           <header class="wp-qn-head"><span class="wp-qn-num">{{ num('opinion') }}</span><div><h3>Quick opinion</h3>
             <p>Photos of the shirt only. No match photos, no grade, no certificate.</p></div></header>
-          <div class="wp-qn-q is-stacked">
-            <div class="wp-qn-label"><q-icon name="rate_review" class="wp-qn-icon" />Is the shirt the correct player-spec version for the claimed player and season?</div>
-            <ChoiceTiles v-model="a.quickOpinion" clearable :cols="2" :options="QUICK" />
+          <div class="wp-qn-q is-stacked" :class="{ 'is-error': err('quickOpinion') }">
+            <div class="wp-qn-label"><q-icon name="rate_review" class="wp-qn-icon" />Is the shirt the correct player-spec version for the claimed player and season?<span class="wp-qn-req">*</span><small v-if="err('quickOpinion')" class="wp-qn-err"><q-icon name="error" />Choose an opinion</small></div>
+            <ChoiceTiles v-model="a.quickOpinion" :cols="2" :options="QUICK" />
           </div>
           <div v-if="a.quickOpinion === 'ConcernsFound'" class="wp-qn-q is-stacked">
             <TextList v-model="a.quickOpinionConcerns" label="Concerns found" hint="One per line. Each becomes a line of the written opinion." />
           </div>
-          <div v-if="!hasDetails" class="wp-qn-q">
-            <div class="wp-qn-label"><q-icon name="straighten" class="wp-qn-icon" />Size on the label<small>As printed on the shirt's size label. Shown on the report.</small></div>
-            <q-select dense outlined v-model="a.size" :options="sizeOptions(a.size)" clearable placeholder="Choose a size" class="wp-qn-input" />
+          <div v-if="!hasDetails" class="wp-qn-q" :class="{ 'is-error': err('size') }">
+            <div class="wp-qn-label"><q-icon name="straighten" class="wp-qn-icon" />Size on the label<span class="wp-qn-req">*</span><small>As printed on the shirt's size label, or Unknown if there's no label or it can't be read. Shown on the report.</small><small v-if="err('size')" class="wp-qn-err"><q-icon name="error" />Choose a size, or Unknown</small></div>
+            <q-select dense outlined v-model="a.size" :options="sizeOptions(a.size)" placeholder="Choose a size" class="wp-qn-input" :error="err('size')" hide-bottom-space />
           </div>
         </section>
       </template>
@@ -66,14 +66,14 @@
         <section :id="anchor('claim')" class="wp-qn-sect">
           <header class="wp-qn-head"><span class="wp-qn-num">{{ num('claim') }}</span><div><h3>Game Details</h3>
             <p>What the customer says about the shirt, and which search results are graded.</p></div></header>
-          <div class="wp-qn-q" :class="{ 'is-yes': a.gameKnown === true, 'is-unsure': a.gameKnown === false }">
-            <div class="wp-qn-label"><q-icon name="help_outline" class="wp-qn-icon" />Do you know which game the shirt was worn in?<small>If not, the shirt is still checked against every game in the results.</small></div>
+          <div class="wp-qn-q" :class="{ 'is-yes': a.gameKnown === true, 'is-unsure': a.gameKnown === false, 'is-error': err('gameKnown') }">
+            <div class="wp-qn-label"><q-icon name="help_outline" class="wp-qn-icon" />Do you know which game the shirt was worn in?<span class="wp-qn-req">*</span><small>If not, the shirt is still checked against every game in the results.</small><small v-if="err('gameKnown')" class="wp-qn-err"><q-icon name="error" />Choose Yes or No</small></div>
             <q-btn-toggle no-caps unelevated v-model="a.gameKnown" :options="GAME_KNOWN" class="wp-qn-ync" @update:model-value="gameKnownChanged" />
           </div>
-          <div v-if="a.gameKnown" class="wp-qn-q">
-            <div class="wp-qn-label"><q-icon name="stadium" class="wp-qn-icon" />Game the customer declared<small>Optional. Pick a game from the results, or type the one the customer named. If its photos contradict the shirt, the grade is capped.</small></div>
+          <div v-if="a.gameKnown" class="wp-qn-q" :class="{ 'is-error': err('declaredGame') }">
+            <div class="wp-qn-label"><q-icon name="stadium" class="wp-qn-icon" />Game the customer declared<span class="wp-qn-req">*</span><small>Pick a game from the results, or type the one the customer named. If its photos contradict the shirt, the grade is capped.</small><small v-if="err('declaredGame')" class="wp-qn-err"><q-icon name="error" />Enter the game, or answer No above</small></div>
             <!-- Pick from the games in the results, or type one: the customer's claim can come before any analysis has run -->
-            <q-select dense outlined v-model="a.declaredGame" :options="gameOptions" emit-value map-options clearable class="wp-qn-input"
+            <q-select dense outlined v-model="a.declaredGame" :options="gameOptions" emit-value map-options clearable class="wp-qn-input" :error="err('declaredGame')" hide-bottom-space
                       use-input fill-input hide-selected input-debounce="0" new-value-mode="add-unique" @input-value="typedGame"
                       :placeholder="a.declaredGame ? '' : gameOptions.length ? 'Choose or type a game' : 'Type the game, e.g. Wolves v Everton'" @update:model-value="gamePicked">
               <template #no-option><q-item dense><q-item-section class="text-grey-7">Press Enter to use what you typed</q-item-section></q-item></template>
@@ -93,13 +93,16 @@
               </q-popup-proxy>
             </q-input>
           </div>
-          <div class="wp-qn-q">
-            <div class="wp-qn-label"><q-icon name="emoji_events" class="wp-qn-icon" />Competition<small>The competition the shirt was declared for. Shown on the report.</small></div>
-            <q-input dense outlined v-model="a.competition" maxlength="100" placeholder="e.g. Premier League" class="wp-qn-input" />
+          <div class="wp-qn-q" :class="{ 'is-error': err('competition') }">
+            <div class="wp-qn-label"><q-icon name="emoji_events" class="wp-qn-icon" />Competition<span class="wp-qn-req">*</span><small>The competition the shirt was declared for. Shown on the report. The list is managed under Admin, Reference Data.</small><small v-if="err('competition')" class="wp-qn-err"><q-icon name="error" />Choose a competition</small></div>
+            <q-select dense outlined v-model="a.competition" :options="competitionOptions" use-input input-debounce="0" @filter="filterCompetitions"
+                      placeholder="Choose a competition" class="wp-qn-input" :error="err('competition')" hide-bottom-space>
+              <template #no-option><q-item dense><q-item-section class="text-grey-7">No competition matches: an admin can add it under Reference Data</q-item-section></q-item></template>
+            </q-select>
           </div>
-          <div v-if="!hasDetails" class="wp-qn-q">
-            <div class="wp-qn-label"><q-icon name="straighten" class="wp-qn-icon" />Size on the label<small>As printed on the shirt's size label. Shown on the report.</small></div>
-            <q-select dense outlined v-model="a.size" :options="sizeOptions(a.size)" clearable placeholder="Choose a size" class="wp-qn-input" />
+          <div v-if="!hasDetails" class="wp-qn-q" :class="{ 'is-error': err('size') }">
+            <div class="wp-qn-label"><q-icon name="straighten" class="wp-qn-icon" />Size on the label<span class="wp-qn-req">*</span><small>As printed on the shirt's size label, or Unknown if there's no label or it can't be read. Shown on the report.</small><small v-if="err('size')" class="wp-qn-err"><q-icon name="error" />Choose a size, or Unknown</small></div>
+            <q-select dense outlined v-model="a.size" :options="sizeOptions(a.size)" placeholder="Choose a size" class="wp-qn-input" :error="err('size')" hide-bottom-space />
           </div>
           <div class="wp-qn-q">
             <div class="wp-qn-label"><q-icon name="image_search" class="wp-qn-icon" />Results whose photos are graded<small>Which analysis the photo match comes from. Usually the latest.</small></div>
@@ -125,12 +128,12 @@
         <section :id="anchor('condition')" class="wp-qn-sect">
           <header class="wp-qn-head"><span class="wp-qn-num">{{ num('condition') }}</span><div><h3>Condition</h3>
             <p>From the physical inspection, never from the AI.</p></div></header>
-          <div class="wp-qn-q is-stacked">
-            <div class="wp-qn-label"><q-icon name="local_laundry_service" class="wp-qn-icon" />Has the shirt been washed?</div>
+          <div class="wp-qn-q is-stacked" :class="{ 'is-error': err('washed') }">
+            <div class="wp-qn-label"><q-icon name="local_laundry_service" class="wp-qn-icon" />Has the shirt been washed?<span class="wp-qn-req">*</span><small v-if="err('washed')" class="wp-qn-err"><q-icon name="error" />Choose Unwashed or Washed</small></div>
             <ChoiceTiles v-model="a.washed" :cols="2" :options="WASHED" />
           </div>
-          <div class="wp-qn-q is-stacked">
-            <div class="wp-qn-label"><q-icon name="sports_soccer" class="wp-qn-icon" />What wear can be seen?</div>
+          <div class="wp-qn-q is-stacked" :class="{ 'is-error': err('wear') }">
+            <div class="wp-qn-label"><q-icon name="sports_soccer" class="wp-qn-icon" />What wear can be seen?<span class="wp-qn-req">*</span><small v-if="err('wear')" class="wp-qn-err"><q-icon name="error" />Choose None, Signs of wear or Clear match wear</small></div>
             <ChoiceTiles v-model="a.wear" :cols="3" :options="WEAR" />
           </div>
         </section>
@@ -139,12 +142,12 @@
         <section :id="anchor('authenticity')" class="wp-qn-sect">
           <header class="wp-qn-head"><span class="wp-qn-num">{{ num('authenticity') }}</span><div><h3>Authenticity</h3>
             <p>Is it genuine and player spec, and has anything changed since the match?</p></div></header>
-          <div class="wp-qn-q" :class="tone(a.genuine)">
-            <div class="wp-qn-label"><q-icon name="verified_user" class="wp-qn-icon" />Genuine shirt with correct details</div>
+          <div class="wp-qn-q" :class="[tone(a.genuine), { 'is-error': err('genuine') }]">
+            <div class="wp-qn-label"><q-icon name="verified_user" class="wp-qn-icon" />Genuine shirt with correct details<span class="wp-qn-req">*</span><small v-if="err('genuine')" class="wp-qn-err"><q-icon name="error" />Choose an answer</small></div>
             <q-btn-toggle no-caps unelevated v-model="a.genuine" :options="YNC" class="wp-qn-ync" />
           </div>
-          <div class="wp-qn-q" :class="tone(a.playerSpec)">
-            <div class="wp-qn-label"><q-icon name="sports_soccer" class="wp-qn-icon" />Confirmed player spec, correct for the player and season</div>
+          <div class="wp-qn-q" :class="[tone(a.playerSpec), { 'is-error': err('playerSpec') }]">
+            <div class="wp-qn-label"><q-icon name="sports_soccer" class="wp-qn-icon" />Confirmed player spec, correct for the player and season<span class="wp-qn-req">*</span><small v-if="err('playerSpec')" class="wp-qn-err"><q-icon name="error" />Choose an answer</small></div>
             <q-btn-toggle no-caps unelevated v-model="a.playerSpec" :options="YNC" class="wp-qn-ync" />
           </div>
           <div class="wp-qn-q is-stacked">
@@ -161,8 +164,8 @@
         <section :id="anchor('provenance')" class="wp-qn-sect">
           <header class="wp-qn-head"><span class="wp-qn-num">{{ num('provenance') }}</span><div><h3>Provenance</h3>
             <p>A customer's word is not provenance. Tick every document supplied.</p></div></header>
-          <div class="wp-qn-q is-stacked">
-            <div class="wp-qn-label"><q-icon name="description" class="wp-qn-icon" />Documents supplied</div>
+          <div class="wp-qn-q is-stacked" :class="{ 'is-error': err('provenanceDocuments') }">
+            <div class="wp-qn-label"><q-icon name="description" class="wp-qn-icon" />Documents supplied<span class="wp-qn-req">*</span><small v-if="err('provenanceDocuments')" class="wp-qn-err"><q-icon name="error" />Tick the documents supplied, or None supplied</small></div>
             <ChoiceTiles v-model="docs" multiple compact :cols="3" :options="DOC_OPTIONS" />
           </div>
           <div class="wp-qn-q">
@@ -173,9 +176,9 @@
             <div class="wp-qn-label"><q-icon name="stadium" class="wp-qn-icon" />That game</div>
             <q-input dense outlined v-model="a.provenanceGame" placeholder="Home v Away" class="wp-qn-input" />
           </div>
-          <div class="wp-qn-q" :class="tone(a.provenanceFitsEvidence)">
-            <div class="wp-qn-label"><q-icon name="link" class="wp-qn-icon" />The provenance fits the evidence</div>
-            <q-btn-toggle no-caps unelevated v-model="a.provenanceFitsEvidence" :options="YNC" clearable class="wp-qn-ync" />
+          <div class="wp-qn-q" :class="[tone(a.provenanceFitsEvidence), { 'is-error': err('provenanceFitsEvidence') }]">
+            <div class="wp-qn-label"><q-icon name="link" class="wp-qn-icon" />The provenance fits the evidence<span class="wp-qn-req">*</span><small v-if="err('provenanceFitsEvidence')" class="wp-qn-err"><q-icon name="error" />Choose an answer</small></div>
+            <q-btn-toggle no-caps unelevated v-model="a.provenanceFitsEvidence" :options="YNC" class="wp-qn-ync" />
           </div>
           <div class="wp-qn-q is-stacked">
             <div class="wp-qn-label"><q-icon name="edit_note" class="wp-qn-icon" />Provenance notes</div>
@@ -188,19 +191,23 @@
       <section :id="anchor('signature')" class="wp-qn-sect">
         <header class="wp-qn-head"><span class="wp-qn-num">{{ num('signature') }}</span><div><h3>Signature</h3>
           <p>Its own result, shown beside the {{ quick ? 'opinion' : 'grade' }}. It never raises or lowers the grade.</p></div></header>
-        <div class="wp-qn-q is-stacked"><SignatureAnswers v-model="form.answers" /></div>
+        <div class="wp-qn-q is-stacked" :class="{ 'is-error': err('signed') }">
+          <SignatureAnswers v-model="form.answers" />
+          <small v-if="err('signed')" class="wp-qn-err"><q-icon name="error" />Choose Signed or Not signed</small>
+        </div>
       </section>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, useSlots } from 'vue'
+import { ref, computed, useSlots } from 'vue'
 import ChoiceTiles from './ChoiceTiles.vue'
 import TextList from './TextList.vue'
 import SignatureAnswers, { signatureLabelOf } from './SignatureAnswers.vue'
 import { YNC, PRE_CHECKS, QUICK, WASHED, WEAR, DOCUMENTS, sizeOptions } from '../gradingOptions.js'
-import { gradingProgress, PRE_CHECKS_REQUIRED } from '../gradingProgress.js'
+import { gradingProgress, missingAnswers, PRE_CHECKS_REQUIRED } from '../gradingProgress.js'
+import { lookups } from '../lookups.js'
 
 // form: the grading panel's form ({ runId, patternVaries, answers }), edited in place.
 const props = defineProps({
@@ -220,17 +227,43 @@ const answered = computed(() => progress.value.answered)
 const required = computed(() => progress.value.required)
 
 const count = (vals) => vals.filter((v) => v != null && v !== '').length
+
+// Required answers (gradingProgress.js): each has an asterisk, and once checked (validate(), from the setup's Next) an
+// unanswered one is outlined in dark red with a message saying what to pick. Answering it clears that at once.
+const missing = computed(() => new Set(missingAnswers(a.value)))
+const checked = ref(false)
+const err = (key) => checked.value && missing.value.has(key)
+function validate() {
+  checked.value = true
+  return missing.value.size === 0
+}
+defineExpose({ validate })
+
+// Competitions come from the reference data (Admin, Reference Data, Competitions). A competition saved before this
+// was a list still shows, so it can be kept.
+const allCompetitions = computed(() => {
+  const list = lookups.competitions
+  const cur = a.value.competition
+  return cur && !list.includes(cur) ? [cur, ...list] : list
+})
+const competitionFilter = ref('')
+const competitionOptions = computed(() => {
+  const n = competitionFilter.value.toLowerCase()
+  return n ? allCompetitions.value.filter((c) => c.toLowerCase().includes(n)) : allCompetitions.value
+})
+function filterCompetitions(val, update) { update(() => { competitionFilter.value = val || '' }) }
 const sections = computed(() => {
   const x = a.value
-  const shirt = hasDetails.value ? [{ key: 'shirt', title: 'Shirt Details', icon: 'checkroom', done: !!props.detailsStatus?.done, status: props.detailsStatus?.status || '' }] : []
+  const m = missing.value
+  const shirt = hasDetails.value ? [{ key: 'shirt', title: 'Shirt Details', icon: 'checkroom', done: !!props.detailsStatus?.done && !m.has('size'), status: props.detailsStatus?.status || '' }] : []
   // Signature: answered when unsigned, signed without the add-on, or the authenticator's result and name are in.
-  const sigDone = !x.signed || !x.signatureAddOn || (!!x.signatureResult && !!x.signatureAuthenticator?.trim())
+  const sigDone = x.signed === false || (x.signed === true && (!x.signatureAddOn || (!!x.signatureResult && !!x.signatureAuthenticator?.trim())))
   const sig = { key: 'signature', title: 'Signature', icon: 'draw', done: sigDone,
-    status: !x.signed ? 'Not signed' : !x.signatureAddOn ? 'Signed, not checked'
+    status: x.signed == null ? 'To answer' : !x.signed ? 'Not signed' : !x.signatureAddOn ? 'Signed, not checked'
       : !x.signatureResult ? 'Result to record' : !x.signatureAuthenticator?.trim() ? 'Authenticator to add' : signatureLabelOf(x) }
   if (quick.value) return [
     ...shirt,
-    { key: 'opinion', title: 'Quick opinion', icon: 'rate_review', done: !!x.quickOpinion, status: x.quickOpinion ? 'Answered' : 'To answer' },
+    { key: 'opinion', title: 'Quick opinion', icon: 'rate_review', done: !!x.quickOpinion && (hasDetails.value || !m.has('size')), status: x.quickOpinion ? 'Answered' : 'To answer' },
     sig,
   ]
   const pre = count(PRE_CHECKS.map((p) => x.preChecks[p.value]))
@@ -238,19 +271,19 @@ const sections = computed(() => {
   const auth = count([x.genuine, x.playerSpec])
   return [
     ...shirt,
-    { key: 'claim', title: 'Game Details', icon: 'assignment', optional: true,
-      done: x.gameKnown === false || (x.gameKnown === true && !!x.declaredGame),
+    { key: 'claim', title: 'Game Details', icon: 'assignment',
+      done: !m.has('gameKnown') && !m.has('declaredGame') && !m.has('competition') && (hasDetails.value || !m.has('size')),
       status: x.gameKnown === false ? 'Game not known' : x.gameKnown ? x.declaredGame || 'Enter the game' : 'Game known?' },
     ...(PRE_CHECKS_REQUIRED ? [{ key: 'prechecks', title: 'Pre-checks', icon: 'fact_check', done: pre === PRE_CHECKS.length, status: `${pre} of ${PRE_CHECKS.length}` }] : []),
     { key: 'condition', title: 'Condition', icon: 'local_laundry_service', done: cond === 2, status: `${cond} of 2` },
     { key: 'authenticity', title: 'Authenticity', icon: 'verified_user', done: auth === 2, status: `${auth} of 2` },
-    { key: 'provenance', title: 'Provenance', icon: 'history_edu', done: x.provenanceDocuments.length > 0 || x.noProvenanceDocuments,
+    { key: 'provenance', title: 'Provenance', icon: 'history_edu', done: !m.has('provenanceDocuments') && !m.has('provenanceFitsEvidence'),
       status: x.provenanceDocuments.length ? `${x.provenanceDocuments.length} document${x.provenanceDocuments.length === 1 ? '' : 's'}` : x.noProvenanceDocuments ? 'None supplied' : 'To answer' },
     sig,
   ]
 })
 // The first section with a required answer missing.
-const REQUIRED = ['shirt', 'opinion', 'prechecks', 'condition', 'authenticity']
+const REQUIRED = ['shirt', 'opinion', 'claim', 'prechecks', 'condition', 'authenticity', 'provenance', 'signature']
 // Each section ticks as soon as it is answered, whatever order the sections are filled in.
 const ticked = computed(() => sections.value.map((s) => !!s.done))
 const nextKey = computed(() => sections.value.find((s) => REQUIRED.includes(s.key) && !s.done)?.key ?? null)
@@ -338,6 +371,15 @@ const docs = computed({
 .wp-qn-q.is-no { border-left-color: #B3261E; background: rgba(179, 38, 30, .05); }
 .wp-qn-q.is-no .wp-qn-icon { color: #B3261E; }
 .wp-qn-q.is-unsure { border-left-color: #8A948E; }
+/* Required: an asterisk after the question. Unanswered once checked: a dark red outline and a message. */
+.wp-qn-req { color: var(--wp-error); font-weight: 700; margin-left: -4px; }
+/* Rounded and inset from the section edge, so the red box reads as its own box rather than a stripe across the card. */
+.wp-qn-q.is-error { margin: 6px 10px; padding: 12px 14px; border-radius: 12px; border-left-color: transparent; border-top-color: transparent;
+  box-shadow: inset 0 0 0 2px var(--wp-error); background: rgba(139, 26, 26, .04); }
+.wp-qn-q.is-error + .wp-qn-q { border-top-color: transparent; }
+.wp-qn-q.is-error .wp-qn-icon { color: var(--wp-error); }
+.wp-qn-q.is-error .wp-qn-ync { border-color: var(--wp-error); }
+.wp-qn-err { display: flex; align-items: center; gap: 4px; flex-basis: 100%; font-size: 12.5px; font-weight: 600; color: var(--wp-error); }
 
 @media (max-width: 900px) {
   .wp-qn { grid-template-columns: 1fr; }

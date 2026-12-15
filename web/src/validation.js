@@ -49,5 +49,5 @@ export const minNumber = (min, message) => (v) => isBlank(v) || (Number.isFinite
 // Scrolls the first highlighted field (or photo area) into view, once the errors have been drawn.
 export async function scrollToFirstError() {
   await nextTick()
-  document.querySelector('.q-field--error, .wp-invalid')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  document.querySelector('.q-field--error, .wp-invalid, .wp-qn-q.is-error')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }

@@ -171,9 +171,9 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
             Size = Text.Clean(a.Size, 20),
             Competition = Text.Clean(a.Competition, 100),
             Service = Enum.IsDefined(a.Service) ? a.Service : ReportService.Full,
-            SignatureAddOn = a.Signed && a.SignatureAddOn,
-            SignatureResult = a.Signed && a.SignatureAddOn && a.SignatureResult is { } sr && SignatureCheck.IsDecision(sr) ? sr : null,
-            SignatureAuthenticator = a.Signed && a.SignatureAddOn ? Text.Clean(a.SignatureAuthenticator, 200) : null,
+            SignatureAddOn = a.Signed == true && a.SignatureAddOn,
+            SignatureResult = a.Signed == true && a.SignatureAddOn && a.SignatureResult is { } sr && SignatureCheck.IsDecision(sr) ? sr : null,
+            SignatureAuthenticator = a.Signed == true && a.SignatureAddOn ? Text.Clean(a.SignatureAuthenticator, 200) : null,
             QuickOpinion = a.QuickOpinion is { } q && Enum.IsDefined(q) ? q : null,
             QuickOpinionConcerns = Lines(a.QuickOpinionConcerns),
         };

@@ -122,6 +122,7 @@ import ReportBuilderPage from './ReportBuilderPage.vue'
 import AiLogDialog from '../components/AiLogDialog.vue'
 import { canManageCompany } from '../auth.js'
 import { scrollToFirstError } from '../validation.js'
+import { missingDetails } from '../shirtDetails.js'
 
 // id: absent on /shirts/new; step: which tab of the setup is open.
 const props = defineProps({ id: String, step: String })
@@ -169,9 +170,8 @@ const footerMin = ref(localStorage.getItem('wp-footer-min') === '1')
 watch(footerMin, (v) => localStorage.setItem('wp-footer-min', v ? '1' : '0'))
 const showGrade = computed(() => GRADING_ENABLED && !!shirt.value && (index.value >= 2 || step.value === 'details') && !!gradeNow.value?.loaded)
 
-// The details the grading pre-checks need.
-const REQUIRED = [['club', 'club or country'], ['season', 'season'], ['kitType', 'kit'], ['playerName', 'player']]
-const savedMissing = computed(() => REQUIRED.filter(([k]) => !String(shirt.value?.[k] ?? '').trim()).map(([, l]) => l))
+// The required shirt details (see shirtDetails.js).
+const savedMissing = computed(() => missingDetails(shirt.value))
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
 // The Shirt Details line in the questionnaire's section list.
@@ -199,13 +199,14 @@ const steps = computed(() => {
   const g = gradeNow.value
   const d = live.details
   const missing = d ? d.missing : savedMissing.value
+  const missingDetail = missing.length ? `Still to fill in: ${missing.join(', ')}` : ''
   const photos = shirt.value?.images?.length ?? 0
   const pending = live.photos?.pending ?? 0
   const chosen = live.images?.chosen ?? 0
 
   const details = !shirt.value
-    ? { done: false, attention: true, hint: missing.length ? `${REQUIRED.length - missing.length} of ${REQUIRED.length} required · not saved` : 'Ready to create' }
-    : missing.length ? { done: false, attention: true, hint: `Missing: ${missing.join(', ')}` }
+    ? { done: false, attention: true, hint: missing.length ? `${missing.length} missing` : 'Ready to create', detail: missingDetail }
+    : missing.length ? { done: false, attention: true, hint: `${missing.length} missing`, detail: missingDetail }
     : d?.dirty ? { done: true, attention: true, hint: 'Unsaved changes' }
     : { done: true, hint: 'Complete' }
 
@@ -285,7 +286,7 @@ const nextLabel = computed(() => ({
 // Whether the open step has what it needs. Details, Photos and Library Images keep Next clickable anyway: pressing it
 // highlights what is missing (dark red, with a message under each field) rather than leaving a greyed-out button.
 const stepComplete = computed(() => {
-  // The grading pre-checks need club, season, kit and player, so the shirt can't move on without them.
+  // The shirt can't move on until the required details (shirtDetails.js) are filled in.
   if (step.value === 'details') return (live.details?.missing ?? savedMissing.value).length === 0
   if (step.value === 'photos') return hasPhotos.value || !!stepRef.value?.hasPending
   if (step.value === 'images') return !!stepRef.value?.ready || !!latestRun.value
@@ -295,6 +296,7 @@ const stepComplete = computed(() => {
 const canNext = computed(() => ['details', 'photos', 'images'].includes(step.value) || stepComplete.value)
 const nextHint = computed(() => {
   if (step.value === 'details' && !stepComplete.value) return `Fill in the ${(live.details?.missing ?? savedMissing.value).join(', ')} to continue`
+  if (step.value === 'details' && shirt.value && GRADING_ENABLED && gradeNow.value?.missing) return `Answer the ${plural(gradeNow.value.missing, 'required question')} to continue`
   if (step.value === 'photos' && !stepComplete.value) return 'Add at least one photo to continue'
   if (step.value === 'images' && !stepComplete.value) return 'Choose photos or a saved set'
   if (step.value === 'result' && runFinished.value === false && latestRun.value) return 'The analysis is still running — answer the questionnaire meanwhile'
@@ -340,7 +342,10 @@ async function next() {
       case 'details': {
         // A new shirt is created and stays on step 1, where its questionnaire opens below the details.
         clearTimeout(detailsTimer)
-        if (!detailsRef.value.validate()) return scrollToFirstError()
+        // The details, and (once the shirt exists) the questionnaire below them: both are checked so every gap shows.
+        const detailsOk = detailsRef.value.validate()
+        const questionsOk = !shirt.value || (stepRef.value?.validate?.() ?? true)
+        if (!detailsOk || !questionsOk) return scrollToFirstError()
         const id = await detailsRef.value.submit()
         if (!shirt.value) { await router.replace(`/shirts/${id}/setup/${GRADING_ENABLED ? 'details' : 'photos'}`); return }
         if (stepRef.value?.dirty) await stepRef.value.save()

@@ -23,7 +23,7 @@
       <div v-if="source === 'upload'">
         <div class="text-weight-medium q-mb-sm" :class="{ 'wp-required-label': needsPhotos }">Match Photos</div>
         <div :class="{ 'wp-invalid': v.error('matchFiles') }">
-          <MatchPhotoPicker v-model="matchFiles" />
+          <MatchPhotoPicker v-model="matchFiles" confirm />
         </div>
         <div v-if="v.error('matchFiles')" class="wp-error-text"><q-icon name="error" size="18px" />{{ v.message('matchFiles') }}</div>
         <div v-if="uploadProgress !== null" class="q-mt-md">

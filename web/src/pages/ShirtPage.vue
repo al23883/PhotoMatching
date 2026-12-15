@@ -284,7 +284,7 @@
               { label: 'Use A Saved Set', value: 'existing', icon: 'photo_library' }]" />
 
           <div v-if="source === 'upload'">
-            <MatchPhotoPicker v-model="matchFiles" />
+            <MatchPhotoPicker v-model="matchFiles" confirm />
             <div v-if="uploadProgress !== null" class="q-mt-md">
               <div class="text-caption text-grey-7 q-mb-xs">{{ uploadStage }}</div>
               <q-linear-progress :value="uploadProgress" color="primary" rounded size="8px" />

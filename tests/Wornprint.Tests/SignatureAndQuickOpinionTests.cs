@@ -13,7 +13,8 @@ public class SignatureAndQuickOpinionTests
     {
         PreChecks = Enum.GetValues<PreCheck>().ToDictionary(p => p, _ => YesNoCantTell.Yes),
         Washed = false, Wear = WearEvidence.ClearMatchWear, PlayerSpec = YesNoCantTell.Yes, Genuine = YesNoCantTell.Yes,
-        ProvenanceDocuments = [ProvenanceDocument.Letter],
+        ProvenanceDocuments = [ProvenanceDocument.Letter], ProvenanceFitsEvidence = YesNoCantTell.Yes,
+        Size = "M", GameKnown = false, Competition = "Premier League", Signed = false,
     };
 
     private static GradingReport Build(GradingAnswers a) =>
@@ -83,7 +84,7 @@ public class SignatureAndQuickOpinionTests
     [Fact]
     public void A_quick_opinion_gives_no_grade_no_photos_and_a_fixed_opinion()
     {
-        var a = new GradingAnswers { Service = ReportService.QuickOpinion, QuickOpinion = QuickOpinionResult.ConsistentWithPlayerSpec, Size = "M" };
+        var a = new GradingAnswers { Service = ReportService.QuickOpinion, QuickOpinion = QuickOpinionResult.ConsistentWithPlayerSpec, Size = "M", Signed = false };
         var outcome = GradeEngine.Evaluate(a, []);
         Assert.Null(outcome.Grade);
         Assert.Empty(outcome.Missing);
@@ -120,5 +121,5 @@ public class SignatureAndQuickOpinionTests
 
     [Fact]
     public void A_quick_opinion_without_an_answer_is_not_ready() =>
-        Assert.Equal(["Quick opinion"], GradeEngine.Evaluate(new GradingAnswers { Service = ReportService.QuickOpinion }, []).Missing);
+        Assert.Equal(["Quick opinion", "Size on the label", "Signed or not signed"], GradeEngine.Evaluate(new GradingAnswers { Service = ReportService.QuickOpinion }, []).Missing);
 }

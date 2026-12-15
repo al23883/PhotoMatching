@@ -23,6 +23,7 @@
           </span>
         </span>
         <q-tooltip v-if="s.locked && s.lockedHint">{{ s.lockedHint }}</q-tooltip>
+        <q-tooltip v-else-if="s.detail" max-width="260px">{{ s.detail }}</q-tooltip>
         <q-tooltip v-else-if="s.key !== modelValue">Go to {{ s.label }}</q-tooltip>
       </button>
       <span v-if="i < steps.length - 1" class="wp-stepper-bar" :class="{ 'is-done': s.done }" />
@@ -31,9 +32,9 @@
 </template>
 
 <script setup>
-// steps: [{ key, label, done, attention, busy, hint, locked, lockedHint }]
+// steps: [{ key, label, done, attention, busy, hint, detail, locked, lockedHint }]
 // done = has what it needs (tick); attention = something still needed (amber); busy = working on it (spinner);
-// hint = a one-line live status under the step's name.
+// hint = a short live status under the step's name (the step is narrow: a few words); detail = the full story, as a tooltip.
 defineProps({ steps: { type: Array, required: true }, modelValue: { type: String, required: true } })
 defineEmits(['update:modelValue'])
 </script>

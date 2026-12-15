@@ -29,7 +29,7 @@ public class GradingReportTests
     {
         PreChecks = Enum.GetValues<PreCheck>().ToDictionary(p => p, p => failed?.Contains(p) == true ? YesNoCantTell.No : YesNoCantTell.Yes),
         Washed = washed, Wear = WearEvidence.ClearMatchWear, PlayerSpec = YesNoCantTell.Yes, Genuine = YesNoCantTell.Yes,
-        Size = "M", Competition = "Premier League",
+        Size = "M", Competition = "Premier League", GameKnown = false, NoProvenanceDocuments = true, ProvenanceFitsEvidence = YesNoCantTell.Yes, Signed = false,
     };
 
     private static Comparison Photo(int id, string game, long? hash, params (ShirtFeature F, FindingResult R, string C, string Obs)[] findings) => new()

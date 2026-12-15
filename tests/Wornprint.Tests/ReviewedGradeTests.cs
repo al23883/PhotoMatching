@@ -48,6 +48,7 @@ public class ReviewedGradeTests
         Wear = WearEvidence.None,
         PlayerSpec = YesNoCantTell.Yes,
         Genuine = YesNoCantTell.Yes,
+        Size = "M", GameKnown = false, Competition = "Premier League", NoProvenanceDocuments = true, ProvenanceFitsEvidence = YesNoCantTell.Yes, Signed = false,
     };
 
     private static GradeOutcome Grade(IEnumerable<Comparison> photos, Dictionary<int, ShirtFeature> features, bool washed = true,

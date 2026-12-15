@@ -20,6 +20,9 @@ public class GradeEngineTests
         ProvenanceLinksGame = linksGame,
         ProvenanceGame = linksGame ? "Arsenal v Everton" : null,
         Alterations = [.. alterations ?? []],
+        // The answers every grade needs, so each test only sets what it is about.
+        Size = "M", GameKnown = false, Competition = "Premier League", Signed = false,
+        NoProvenanceDocuments = !documented, ProvenanceFitsEvidence = YesNoCantTell.Yes,
     };
 
     private static GameScore Game(GameMatchLevel level, bool marks = false, bool confirmed = true, string name = "Arsenal v Everton", int photos = 3) =>
@@ -171,8 +174,12 @@ public class GradeEngineTests
         var o = GradeEngine.Evaluate(new GradingAnswers(), [Game(GameMatchLevel.Full, marks: true)]);
         Assert.Null(o.Grade);
         Assert.Contains("Washed or unwashed", o.Missing);
-        // Washed, genuine, player spec, wear; the 7 pre-checks only when they are required.
-        Assert.Equal(GradeEngine.PreChecksRequired ? 11 : 4, o.Missing.Count);
+        // Size, game known, competition, washed, wear, genuine, player spec, provenance documents, whether they fit and
+        // whether the shirt is signed;
+        // the 7 pre-checks only when they are required.
+        Assert.Equal(GradeEngine.PreChecksRequired ? 17 : 10, o.Missing.Count);
+        Assert.Contains("Whether the game is known", o.Missing);
+        Assert.Contains("Competition", o.Missing);
     }
 
     [Fact]

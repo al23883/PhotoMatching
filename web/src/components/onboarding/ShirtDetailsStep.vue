@@ -33,18 +33,19 @@
         <q-select class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.kitType" label="Kit"
           :error="v.error('kitType')" :error-message="v.message('kitType')" @blur="v.touch('kitType')" @update:model-value="v.touch('kitType')"
           :options="lookups.kitTypes" clearable />
-        <q-select class="col-12 col-sm-6 wp-field" outlined v-model="form.manufacturer" label="Manufacturer"
-          :error="v.error('manufacturer')" :error-message="v.message('manufacturer')" @blur="v.touch('manufacturer')"
+        <q-select class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.manufacturer" label="Manufacturer"
+          :error="v.error('manufacturer')" :error-message="v.message('manufacturer')" @blur="v.touch('manufacturer')" @update:model-value="v.touch('manufacturer')"
           use-input input-debounce="0" :options="mfrOptions" @filter="filterMfr"
           new-value-mode="add-unique" fill-input hide-selected clearable />
-        <q-select class="col-12 col-sm-6 wp-field" outlined v-model="form.sleeveLength" label="Sleeves"
+        <q-select class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.sleeveLength" label="Sleeves"
+          :error="v.error('sleeveLength')" :error-message="v.message('sleeveLength')" @blur="v.touch('sleeveLength')" @update:model-value="v.touch('sleeveLength')"
           :options="sleeveOptions" emit-value map-options clearable />
         <q-input class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.playerName" label="Player" maxlength="100"
           :error="v.error('playerName')" :error-message="v.message('playerName')" @blur="v.touch('playerName')" />
-        <q-input class="col-12 col-sm-6 wp-field" outlined v-model="form.squadNumber" label="No." maxlength="3" inputmode="numeric"
+        <q-input class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.squadNumber" label="No." maxlength="3" inputmode="numeric"
           :error="v.error('squadNumber')" :error-message="v.message('squadNumber')" @blur="v.touch('squadNumber')" />
         <div class="col-12 col-sm-6">
-          <q-input class="wp-field" outlined v-model="form.nameOnBack" label="Nameset" maxlength="60"
+          <q-input class="wp-field wp-required" outlined v-model="form.nameOnBack" label="Nameset" maxlength="60"
                    :error="v.error('nameOnBack')" :error-message="v.message('nameOnBack')" @blur="v.touch('nameOnBack')"
                    :hint="nameAuto && form.nameOnBack ? 'Worked out from the player’s name: change it if the shirt says something else' : ''" />
           <!-- Other ways the name could be printed (a spaced double-barrel, or the plain surname) -->
@@ -78,6 +79,7 @@ import { namesetSuggestions } from '../../nameset.js'
 import { api, matchTargets, seasons } from '../../lib.js'
 import { lookups, clubOrCountryOptions } from '../../lookups.js'
 import { useValidation, required, maxLength, pattern } from '../../validation.js'
+import { SHIRT_REQUIRED, missingDetails } from '../../shirtDetails.js'
 import ClubSwatch from '../ClubSwatch.vue'
 
 // shirt: the saved shirt when coming back to this step, or null for a brand-new one.
@@ -92,16 +94,17 @@ const form = ref(props.shirt ? fromShirt(props.shirt) : blank())
 let savedJson = JSON.stringify(form.value)
 watch(() => props.shirt, (s) => { if (s) { form.value = fromShirt(s); savedJson = JSON.stringify(form.value) } })
 
-// Club, season, kit and player are required: the grading pre-checks need them. The rest only have to fit (the
-// database's column sizes) and, for the squad number, be a number.
+// The required details (shirtDetails.js) must be filled in. Every text field must also fit the database's column size,
+// and the squad number must be a number.
 const v = useValidation(() => form.value, () => ({
   club: [required(form.value.isCountry ? 'Country' : 'Club'), maxLength(100, form.value.isCountry ? 'Country' : 'Club')],
   season: [required('Season')],
   kitType: [required('Kit')],
   playerName: [required('Player'), maxLength(100, 'Player')],
-  squadNumber: [pattern(/^\d{1,3}$/, 'Enter the number only, e.g. 7')],
-  manufacturer: [maxLength(60, 'Manufacturer')],
-  nameOnBack: [maxLength(60, 'Nameset')],
+  squadNumber: [required('No.', 'Number is required'), pattern(/^\d{1,3}$/, 'Enter the number only, e.g. 7')],
+  sleeveLength: [required('Sleeves')],
+  manufacturer: [required('Manufacturer'), maxLength(60, 'Manufacturer')],
+  nameOnBack: [required('Nameset'), maxLength(60, 'Nameset')],
   title: [maxLength(200, 'Title')],
 }))
 
@@ -163,11 +166,10 @@ async function submit() {
   return id
 }
 // The fields the grading pre-checks need; the stepper shows how many are filled in, live.
-const REQUIRED = [['club', 'club or country'], ['season', 'season'], ['kitType', 'kit'], ['playerName', 'player']]
 const emit = defineEmits(['status'])
 function report(f) {
-  const missing = REQUIRED.filter(([k]) => !String(f[k] ?? '').trim()).map(([, label]) => label)
-  emit('status', { missing, required: REQUIRED.length, invalid: !v.valid.value, dirty: JSON.stringify(f) !== savedJson })
+  const missing = missingDetails(f)
+  emit('status', { missing, required: SHIRT_REQUIRED.length, invalid: !v.valid.value, dirty: JSON.stringify(f) !== savedJson })
 }
 watch(form, report, { deep: true, immediate: true })
 // validate: shows every field's error (Next calls it) and returns whether the details can be saved.

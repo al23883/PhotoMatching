@@ -12,7 +12,7 @@ public static class SignatureCheck
 
     /// <summary>The signature result to report: No signature, Not checked (add-on not bought), or the authenticator's decision.</summary>
     public static SignatureResult Of(GradingAnswers a) =>
-        !a.Signed ? SignatureResult.NoSignature
+        a.Signed != true ? SignatureResult.NoSignature
         : !a.SignatureAddOn ? SignatureResult.NotChecked
         : a.SignatureResult is { } r && IsDecision(r) ? r
         : SignatureResult.NotChecked;
@@ -20,7 +20,7 @@ public static class SignatureCheck
     /// <summary>What still has to be answered before a report with this signature check can be issued.</summary>
     public static IReadOnlyList<string> Missing(GradingAnswers a)
     {
-        if (!a.Signed || !a.SignatureAddOn) return [];
+        if (a.Signed != true || !a.SignatureAddOn) return [];
         var list = new List<string>();
         if (a.SignatureResult is not { } r || !IsDecision(r)) list.Add("Signature result");
         if (string.IsNullOrWhiteSpace(a.SignatureAuthenticator)) list.Add("Signature authenticator's name");
@@ -28,5 +28,5 @@ public static class SignatureCheck
     }
 
     /// <summary>A Not authentic signature means the shirt may never be described or listed as signed.</summary>
-    public static bool MayBeDescribedAsSigned(GradingAnswers a) => a.Signed && Of(a) != SignatureResult.NotAuthentic;
+    public static bool MayBeDescribedAsSigned(GradingAnswers a) => a.Signed == true && Of(a) != SignatureResult.NotAuthentic;
 }

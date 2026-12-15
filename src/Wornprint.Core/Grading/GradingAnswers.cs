@@ -57,8 +57,8 @@ public sealed record GradingAnswers
     /// <summary>Full authentication (graded report) or the quick opinion (written opinion only: no grade, no COA, no paid photos).</summary>
     public ReportService Service { get; init; } = ReportService.Full;
 
-    /// <summary>The shirt carries a signature.</summary>
-    public bool Signed { get; init; }
+    /// <summary>The shirt carries a signature. Null until the inspector answers (required: there is no default).</summary>
+    public bool? Signed { get; init; }
     /// <summary>The customer paid for the signature to be authenticated.</summary>
     public bool SignatureAddOn { get; init; }
     /// <summary>The signature authenticator's decision (AuthenticPhotoMatched, Authentic, Inconclusive or NotAuthentic).</summary>

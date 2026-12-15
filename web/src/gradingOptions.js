@@ -40,7 +40,8 @@ export const DOCUMENTS = [
   { value: 'PhotoOfPlayerWithShirt', label: 'Photo of the player with the shirt', icon: 'add_a_photo', tone: 'gold' },
 ]
 
-// Sizes as printed on shirt labels. Stored as the label text, so older free-text sizes still load.
-export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL']
+// Sizes as printed on shirt labels, and Unknown when there's no label or it can't be read. Stored as the label text,
+// so older free-text sizes still load.
+export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Unknown']
 /** The size options, plus a saved size that isn't one of them (typed in before this was a list), so it still shows. */
 export const sizeOptions = (current) => (current && !SIZES.includes(current) ? [current, ...SIZES] : SIZES)
