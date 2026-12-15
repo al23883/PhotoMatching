@@ -15,15 +15,13 @@ public static class ActionResultMapper
     public static ActionResult<T> ToActionResult<T>(this ControllerBase c, ServiceResult<T> result) =>
         result.Succeeded ? c.Ok(result.Value) : c.ToActionResult(result.Error!);
 
-    /// <summary>The file (from disk or memory) on success, otherwise the error's status.</summary>
+    /// <summary>The file on success, otherwise the error's status.</summary>
     public static ActionResult ToFileResult(this ControllerBase c, ServiceResult<ApiFileResponse> result)
     {
         if (!result.Succeeded) return c.ToActionResult(result.Error!);
         var file = result.Value!;
         if (file.NoCache) c.Response.Headers.CacheControl = "private, no-cache";
-        FileResult response = file.PhysicalPath is not null
-            ? c.PhysicalFile(file.PhysicalPath, file.ContentType)
-            : c.File(file.Content!, file.ContentType);
+        FileResult response = c.File(file.Content, file.ContentType);
         if (file.ETag is not null) response.EntityTag = new EntityTagHeaderValue($"\"{file.ETag}\"");
         if (file.DownloadName is not null) response.FileDownloadName = file.DownloadName;
         return response;

@@ -23,6 +23,3 @@ public sealed record ApiGradeResultResponse(
     string? LastGradeName = null,
     /// <summary>Every game the shirt is photo-matched to, the one that sets the grade first.</summary>
     List<ApiMatchedGameResponse>? MatchedGames = null);
-
-/// <summary>A game the shirt is photo-matched to: its name, its match photos, and whether it sets the grade.</summary>
-public sealed record ApiMatchedGameResponse(string Game, int Photos, bool SetsGrade);

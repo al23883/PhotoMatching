@@ -29,7 +29,7 @@ public class ImageOrientationTests
         // A real iPhone photo stored landscape with "rotate 90" (only on the machine that has it).
         const string path = @"C:\Projects\Wornprint\src\Wornprint.Api\App_Data\shirts\8\80600efee58c43b9b35c1d041c47309b.jpeg";
         if (!File.Exists(path)) return;
-        Assert.Equal(SKEncodedOrigin.RightTop, ImageLoader.OriginOf(path));
+        Assert.Equal(SKEncodedOrigin.RightTop, ImageLoader.OriginOf(File.ReadAllBytes(path)));
         using var raw = SKBitmap.Decode(path);
         using var upright = ImageLoader.DecodeUpright(File.ReadAllBytes(path), out var rotated);
         Assert.True(rotated);

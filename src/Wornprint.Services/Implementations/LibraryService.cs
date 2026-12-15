@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
 using Wornprint.Core.Domain;
+using Wornprint.Core.Sources;
 using Wornprint.Core.Vision;
 using Wornprint.Data;
 using Wornprint.Data.Services;
@@ -14,7 +16,7 @@ namespace Wornprint.Services.Implementations;
 public sealed class LibraryService(
     WornprintDbContext db,
     LibraryIndexer indexer,
-    StoragePaths paths,
+    FileStore files,
     ICurrentUser currentUser) : ILibraryService
 {
     public async Task<List<ApiLibrarySummaryResponse>> ListAsync()
@@ -25,6 +27,7 @@ public sealed class LibraryService(
 
     public async Task<ServiceResult<ApiLibraryCreatedResponse>> CreateAsync(ApiCreateLibraryRequest request, CancellationToken ct)
     {
+        if (request.Kind == LibraryKind.Uploaded) return ServiceError.BadRequest("Upload photos to make an uploaded photo set.");
         if (request.Kind == LibraryKind.Folder && !Directory.Exists(Environment.ExpandEnvironmentVariables(request.Location)))
             return ServiceError.BadRequest($"Folder not found: {request.Location}");
         if (await db.CurrentCompanyIdAsync(currentUser.Id) is not int cid) return ServiceError.NoCompany();
@@ -42,20 +45,10 @@ public sealed class LibraryService(
             return ServiceError.BadRequest("Only image files (JPEG, PNG, WebP) are supported.");
         if (await db.CurrentCompanyIdAsync(currentUser.Id) is not int cid) return ServiceError.NoCompany();
 
-        var lib = new ImageLibrary { Name = UploadName(request.Name), Kind = LibraryKind.Folder, Location = "", OwnerId = currentUser.Id, CompanyId = cid };
+        var lib = new ImageLibrary { Name = UploadName(request.Name), Kind = LibraryKind.Uploaded, Location = "", OwnerId = currentUser.Id, CompanyId = cid };
         db.Libraries.Add(lib);
         await db.SaveChangesAsync(ct);
-
-        var folder = paths.LibraryFolder(lib.Id);
-        lib.Location = folder;
-        foreach (var file in request.Files)
-        {
-            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-            var path = Path.Combine(folder, $"{Guid.NewGuid():N}{ext}");
-            await using var fs = File.Create(path);
-            await file.CopyToAsync(fs, ct);
-        }
-        await db.SaveChangesAsync(ct);
+        await AddPhotosAsync(lib, request.Files.Select(f => (f, (string?)null)).ToList(), ct);
         var summary = await indexer.IndexAsync(lib.Id, ct);
         return new ApiLibraryUploadedResponse(lib.Id, lib.Name, summary.ToResponse());
     }
@@ -63,10 +56,8 @@ public sealed class LibraryService(
     public async Task<ServiceResult<ApiLibraryStartedResponse>> StartUploadAsync(ApiStartUploadRequest request, CancellationToken ct)
     {
         if (await db.CurrentCompanyIdAsync(currentUser.Id) is not int cid) return ServiceError.NoCompany();
-        var lib = new ImageLibrary { Name = UploadName(request.Name), Kind = LibraryKind.Folder, Location = "", OwnerId = currentUser.Id, CompanyId = cid };
+        var lib = new ImageLibrary { Name = UploadName(request.Name), Kind = LibraryKind.Uploaded, Location = "", OwnerId = currentUser.Id, CompanyId = cid };
         db.Libraries.Add(lib);
-        await db.SaveChangesAsync(ct);
-        lib.Location = paths.LibraryFolder(lib.Id);
         await db.SaveChangesAsync(ct);
         return new ApiLibraryStartedResponse(lib.Id, lib.Name);
     }
@@ -76,23 +67,56 @@ public sealed class LibraryService(
         var uid = currentUser.Id;
         var lib = await db.Libraries.FirstOrDefaultAsync(l => l.Id == id && db.MyCompanyIds(uid).Contains(l.CompanyId), ct);
         if (lib is null) return ServiceError.NotFound();
-        if (!paths.IsManagedLibrary(lib.Location)) return ServiceError.BadRequest("Photos can only be added to an uploaded photo set.");
-        var root = Path.GetFullPath(lib.Location);
+        if (lib.Kind != LibraryKind.Uploaded) return ServiceError.BadRequest("Photos can only be added to an uploaded photo set.");
+        var saved = await AddPhotosAsync(lib,
+            request.Files.Select((f, i) => (f, i < request.Paths.Count ? request.Paths[i] : null)).ToList(), ct);
+        return new ApiLibraryFilesSavedResponse(saved);
+    }
+
+    /// <summary>
+    /// Stores uploaded match photos in the database, under the library and its company. Each photo keeps its path
+    /// within the uploaded folder ("2024-05-19 Arsenal v Everton/photo.jpg"), and its folder names the game.
+    /// </summary>
+    private async Task<int> AddPhotosAsync(ImageLibrary lib, List<(IFormFile File, string? Path)> uploads, CancellationToken ct)
+    {
+        var keys = (await db.SourceImages.Where(i => i.LibraryId == lib.Id).Select(i => i.ExternalKey).ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var saved = 0;
-        for (var i = 0; i < request.Files.Count; i++)
+        foreach (var (file, path) in uploads)
         {
-            var file = request.Files[i];
             if (!ImageLoader.IsSupported(file.FileName)) continue;
-            var rel = SafePaths.RelativePath(i < request.Paths.Count ? request.Paths[i] : null, file.FileName);
-            var target = Path.GetFullPath(Path.Combine(root, rel));
-            if (!target.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            target = SafePaths.Unique(target);
-            await using var fs = File.Create(target);
-            await file.CopyToAsync(fs, ct);
+            byte[] bytes;
+            await using (var s = file.OpenReadStream()) bytes = await FileStore.ReadAllAsync(s, ct);
+            var key = UniqueKey(SafePaths.RelativePath(path, file.FileName).Replace('\\', '/'), keys);
+            var (eventName, eventDate) = FolderImageSourceProvider.EventFromRelativePath(key);
+            db.SourceImages.Add(new SourceImage
+            {
+                LibraryId = lib.Id,
+                ExternalKey = key,
+                File = files.Add(bytes, key, ImageLoader.MediaTypeOf(bytes), StoredFileKind.LibraryPhoto, lib.CompanyId,
+                    libraryId: lib.Id, ownerId: currentUser.Id),
+                ContentHash = ImageLoader.Hash(bytes),
+                PictureHash = ImageLoader.PictureHash(bytes),
+                EventName = eventName,
+                EventDate = eventDate,
+            });
             saved++;
         }
-        return new ApiLibraryFilesSavedResponse(saved);
+        await db.SaveChangesAsync(ct);
+        return saved;
+    }
+
+    /// <summary>photo.jpg, then photo (2).jpg, ... so every photo in a library has its own key.</summary>
+    private static string UniqueKey(string key, HashSet<string> taken)
+    {
+        var candidate = key;
+        for (var n = 2; !taken.Add(candidate); n++)
+        {
+            var dir = Path.GetDirectoryName(key)?.Replace('\\', '/');
+            var name = $"{Path.GetFileNameWithoutExtension(key)} ({n}){Path.GetExtension(key)}";
+            candidate = string.IsNullOrEmpty(dir) ? name : $"{dir}/{name}";
+        }
+        return candidate;
     }
 
     public async Task<ServiceResult> DeleteAsync(int id)
@@ -101,11 +125,9 @@ public sealed class LibraryService(
         var lib = await db.Libraries.FirstOrDefaultAsync(l => l.Id == id && db.MyCompanyIds(uid).Contains(l.CompanyId));
         if (lib is null) return ServiceError.NotFound();
         await db.DeleteRunsAsync(db.Runs.Where(r => r.LibraryId == id));
+        // The stored copies of its photos go with it; a linked folder on this computer is never touched.
         db.Libraries.Remove(lib);
         await db.SaveChangesAsync();
-        // Only delete files we own (uploaded sets); a user's own folder is never touched.
-        if (paths.IsManagedLibrary(lib.Location) && Directory.Exists(lib.Location))
-            try { Directory.Delete(lib.Location, recursive: true); } catch { /* best effort */ }
         return ServiceResult.Success();
     }
 

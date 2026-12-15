@@ -24,6 +24,13 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<CompanyMember> CompanyMembers => Set<CompanyMember>();
     public DbSet<AiLog> AiLogs => Set<AiLog>();
+    public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+    public DbSet<StoredFileContent> StoredFileContents => Set<StoredFileContent>();
+    public DbSet<Player> Players => Set<Player>();
+    public DbSet<DataSource> DataSources => Set<DataSource>();
+    public DbSet<PlayerShirtSize> PlayerShirtSizes => Set<PlayerShirtSize>();
+    public DbSet<ScrapeRun> ScrapeRuns => Set<ScrapeRun>();
+    public DbSet<ScrapePage> ScrapePages => Set<ScrapePage>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -38,6 +45,9 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
         b.Properties<ReviewStatus>().HaveConversion<string>().HaveMaxLength(20);
         b.Properties<FindingResult>().HaveConversion<string>().HaveMaxLength(20);
         b.Properties<CompanyRole>().HaveConversion<string>().HaveMaxLength(20);
+        b.Properties<StoredFileKind>().HaveConversion<string>().HaveMaxLength(30);
+        b.Properties<ScrapeRunStatus>().HaveConversion<string>().HaveMaxLength(20);
+        b.Properties<ScrapePageStatus>().HaveConversion<string>().HaveMaxLength(20);
     }
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -56,7 +66,7 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.Property(x => x.Address).HasMaxLength(500);
             e.Property(x => x.PrimaryColor).HasMaxLength(9);
             e.Property(x => x.SecondaryColor).HasMaxLength(9);
-            e.Property(x => x.LogoContentType).HasMaxLength(50);
+            e.HasOne<StoredFile>().WithMany().HasForeignKey(x => x.LogoFileId).OnDelete(DeleteBehavior.NoAction);
             e.Property(x => x.ClaudeApiKeyProtected).HasMaxLength(2000);
             e.Property(x => x.ClaudeApiKeyHint).HasMaxLength(20);
         });
@@ -77,7 +87,7 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.Property(x => x.Label).HasMaxLength(100).IsRequired();
             e.Property(x => x.SignerName).HasMaxLength(150);
             e.Property(x => x.SignerRole).HasMaxLength(150);
-            e.Property(x => x.ContentType).HasMaxLength(50);
+            e.HasOne<StoredFile>().WithMany().HasForeignKey(x => x.FileId).OnDelete(DeleteBehavior.NoAction);
             e.HasOne(x => x.Owner).WithMany(x => x.Signatures).HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -87,6 +97,68 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.Property(x => x.Color1).HasMaxLength(9);
             e.Property(x => x.Color2).HasMaxLength(9);
             e.HasIndex(x => new { x.Kind, x.Value }).IsUnique();
+            // A club's or competition's country is another dropdown value; deleting a country clears it in code first.
+            e.HasOne(x => x.Country).WithMany().HasForeignKey(x => x.CountryId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // Player shirt sizes, filled by the spider. Teams and competitions are dropdown values (LookupValue); players and
+        // sources have their own tables. A record is unique within its source by SourceKey (the site's product id), so
+        // fetching a page again updates the record instead of adding a second one.
+        b.Entity<Player>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(150).IsRequired();
+            e.Property(x => x.NormalizedName).HasMaxLength(150).IsRequired();
+            e.HasIndex(x => x.NormalizedName).IsUnique();
+        });
+
+        b.Entity<DataSource>(e =>
+        {
+            e.HasKey(x => x.SourceId);
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+            e.Property(x => x.BaseUrl).HasMaxLength(500);
+            e.Property(x => x.Notes).HasMaxLength(2000);
+        });
+
+        b.Entity<PlayerShirtSize>(e =>
+        {
+            e.HasKey(x => x.SizeId);
+            e.Property(x => x.Size).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Game).HasMaxLength(300);
+            e.Property(x => x.Stage).HasMaxLength(100);
+            e.Property(x => x.Season).HasMaxLength(20);
+            e.Property(x => x.SourceUrl).HasMaxLength(1000);
+            e.Property(x => x.SourceKey).HasMaxLength(400).IsRequired();
+            e.HasIndex(x => new { x.SourceId, x.SourceKey }).IsUnique();
+            e.HasIndex(x => x.PlayerId);
+            e.HasIndex(x => x.TeamId);
+            e.HasIndex(x => x.CompetitionId);
+            e.HasOne(x => x.Player).WithMany().HasForeignKey(x => x.PlayerId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Source).WithMany().HasForeignKey(x => x.SourceId).OnDelete(DeleteBehavior.Cascade);
+            // NoAction: two paths to the same table can't both set null in SQL Server; a dropdown value in use can't be deleted.
+            e.HasOne(x => x.Team).WithMany().HasForeignKey(x => x.TeamId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Competition).WithMany().HasForeignKey(x => x.CompetitionId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<ScrapeRun>().WithMany().HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // The spider's runs, and its queue of pages (the checkpoint a run resumes from).
+        b.Entity<ScrapeRun>(e =>
+        {
+            e.HasKey(x => x.RunId);
+            e.Property(x => x.StartedBy).HasMaxLength(256);
+            e.Property(x => x.LastError).HasMaxLength(2000);
+            e.Property(x => x.StopReason).HasMaxLength(500);
+            e.HasIndex(x => x.StartedUtc);
+        });
+
+        b.Entity<ScrapePage>(e =>
+        {
+            e.HasKey(x => x.PageId);
+            e.Property(x => x.Url).HasMaxLength(450).IsRequired();
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.HasIndex(x => new { x.SourceId, x.Url }).IsUnique();
+            e.HasIndex(x => new { x.SourceId, x.Status });
+            e.HasOne<DataSource>().WithMany().HasForeignKey(x => x.SourceId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<ShirtReport>(e =>
@@ -99,7 +171,7 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.Property(x => x.SignerName).HasMaxLength(200);
             e.Property(x => x.SignerRole).HasMaxLength(200);
             e.Property(x => x.IssuedById).HasMaxLength(450);
-            e.Property(x => x.SignatureContentType).HasMaxLength(60);
+            e.HasOne<StoredFile>().WithMany().HasForeignKey(x => x.SignatureFileId).OnDelete(DeleteBehavior.NoAction);
             e.Property(x => x.ReviewNote).HasMaxLength(2000);
         });
 
@@ -141,9 +213,34 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             e.Property(x => x.MatchOn).HasMaxLength(200);
         });
 
+        // Every stored file: photos, documents, logos and signatures. The bytes live in StoredFileContents (one row
+        // per file), so lists of files never load them. Deleting a shirt or a library deletes its files with it.
+        b.Entity<StoredFile>(e =>
+        {
+            e.Property(x => x.FileName).HasMaxLength(400).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Sha256).HasMaxLength(64).IsRequired();
+            e.Property(x => x.OwnerId).HasMaxLength(450);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.HasIndex(x => new { x.CompanyId, x.Kind });
+            e.HasIndex(x => new { x.ShirtId, x.Kind });
+            e.HasIndex(x => x.LibraryId);
+            e.HasIndex(x => x.OwnerId);
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<Shirt>().WithMany().HasForeignKey(x => x.ShirtId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ImageLibrary>().WithMany().HasForeignKey(x => x.LibraryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Content).WithOne().HasForeignKey<StoredFileContent>(x => x.FileId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<StoredFileContent>(e =>
+        {
+            e.HasKey(x => x.FileId);
+            e.Property(x => x.FileId).ValueGeneratedNever();
+            e.Property(x => x.Data).IsRequired();
+        });
+
         b.Entity<ShirtImage>(e =>
         {
-            e.Property(x => x.FilePath).HasMaxLength(500);
+            e.HasOne(x => x.File).WithMany().HasForeignKey(x => x.FileId).OnDelete(DeleteBehavior.NoAction);
             e.Property(x => x.OriginalFileName).HasMaxLength(260);
             e.HasOne(x => x.Shirt).WithMany(x => x.Images).HasForeignKey(x => x.ShirtId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -169,7 +266,7 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
         b.Entity<SourceImage>(e =>
         {
             e.Property(x => x.ExternalKey).HasMaxLength(400);
-            e.Property(x => x.FilePath).HasMaxLength(600);
+            e.HasOne(x => x.File).WithMany().HasForeignKey(x => x.FileId).OnDelete(DeleteBehavior.NoAction);
             e.Property(x => x.ContentHash).HasMaxLength(64);
             e.Property(x => x.EventName).HasMaxLength(300);
             e.Property(x => x.Credit).HasMaxLength(200);

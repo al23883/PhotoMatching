@@ -28,9 +28,8 @@ public class Company
     public string? PrimaryColor { get; set; }
     /// <summary>Second brand colour: the report cover background and supporting accents. Null keeps the default.</summary>
     public string? SecondaryColor { get; set; }
-    /// <summary>The logo (PNG), kept in the database so it travels with the company.</summary>
-    public byte[]? LogoImage { get; set; }
-    public string? LogoContentType { get; set; }
+    /// <summary>The logo (PNG) as a stored file (kind <see cref="Core.Domain.StoredFileKind.CompanyLogo"/>).</summary>
+    public int? LogoFileId { get; set; }
     public DateTime? LogoUpdatedUtc { get; set; }
 
     /// <summary>
@@ -54,26 +53,4 @@ public class Company
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 
     public List<CompanyMember> Members { get; set; } = [];
-}
-
-/// <summary>What a member can do in a company.</summary>
-public enum CompanyRole
-{
-    /// <summary>Uses the company's shirts, libraries and reports.</summary>
-    Member,
-    /// <summary>Also edits the company's branding and templates, and manages members.</summary>
-    Admin,
-    /// <summary>Same as Admin, and can delete the company. A company always keeps at least one owner.</summary>
-    Owner,
-}
-
-/// <summary>A user's membership of a company.</summary>
-public class CompanyMember
-{
-    public int CompanyId { get; set; }
-    public Company? Company { get; set; }
-    public string UserId { get; set; } = "";
-    public AppUser? User { get; set; }
-    public CompanyRole Role { get; set; } = CompanyRole.Member;
-    public DateTime JoinedUtc { get; set; } = DateTime.UtcNow;
 }

@@ -14,7 +14,7 @@ namespace Wornprint.Services.Implementations;
 
 public sealed class ShirtService(
     WornprintDbContext db,
-    StoragePaths paths,
+    FileStore files,
     FingerprintService fingerprints,
     ICurrentUser currentUser) : IShirtService
 {
@@ -52,18 +52,21 @@ public sealed class ShirtService(
         if (s is null) return ServiceError.NotFound();
 
         // Each photo is decoded and measured on a small copy: well under a second each, done off the request thread.
-        var photos = await Task.Run(() => s.Images.OrderBy(i => i.View).ThenBy(i => i.Id).Select(i =>
+        var photos = new List<ApiShirtPhotoCheckItemResponse>();
+        foreach (var i in s.Images.OrderBy(i => i.View).ThenBy(i => i.Id))
         {
+            var bytes = await files.ReadAsync(i.FileId);
             try
             {
-                var c = PhotoQuality.Check(i.FilePath);
-                return new ApiShirtPhotoCheckItemResponse(i.Id, i.View, c.LongEdge, c.Sharpness, c.Brightness, [.. c.Problems]);
+                if (bytes is null) throw new InvalidOperationException("The photo is missing.");
+                var c = await Task.Run(() => PhotoQuality.Check(bytes));
+                photos.Add(new ApiShirtPhotoCheckItemResponse(i.Id, i.View, c.LongEdge, c.Sharpness, c.Brightness, [.. c.Problems]));
             }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or InvalidOperationException)
             {
-                return new ApiShirtPhotoCheckItemResponse(i.Id, i.View, 0, 0, 0, ["This photo couldn't be read. Try uploading it again."]);
+                photos.Add(new ApiShirtPhotoCheckItemResponse(i.Id, i.View, 0, 0, 0, ["This photo couldn't be read. Try uploading it again."]));
             }
-        }).ToList());
+        }
         return new ApiShirtPhotoCheckResponse(photos, [.. PhotoQuality.MissingViews(s.Images.Select(i => i.View))]);
     }
 
@@ -81,27 +84,30 @@ public sealed class ShirtService(
         var s = await FindAsync(id);
         if (s is null) return ServiceError.NotFound();
         await db.DeleteRunsAsync(db.Runs.Where(r => r.ShirtId == id));
+        // The shirt's photos and documents (stored files filed under it) are deleted with it.
         db.Shirts.Remove(s);
         await db.SaveChangesAsync();
-        var folder = Path.Combine(paths.Root, "shirts", id.ToString());
-        if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
         return ServiceResult.Success();
     }
 
     public async Task<ServiceResult<List<int>>> UploadImagesAsync(int id, ApiUploadShirtImagesRequest request)
     {
-        if (!await IsMineAsync(id)) return ServiceError.NotFound();
+        var uid = currentUser.Id;
+        var companyId = await db.Shirts.Where(x => x.Id == id && db.MyCompanyIds(uid).Contains(x.CompanyId)).Select(x => (int?)x.CompanyId).FirstOrDefaultAsync();
+        if (companyId is null) return ServiceError.NotFound();
         if (!Enum.TryParse<ShirtView>(request.View, out var view))
             return ServiceError.BadRequest("view is required (Front, Back, Left, Right, Collar, ClubBadge, ManufacturerLogo, Sponsor, LeftSleeve, RightSleeve).");
-        var folder = paths.ShirtFolder(id);
+        if (request.Files.FirstOrDefault(f => !ImageLoader.IsSupported(f.FileName)) is { } bad)
+            return ServiceError.BadRequest($"{bad.FileName}: unsupported file type.");
         var added = new List<int>();
         foreach (var file in request.Files)
         {
-            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-            if (!ImageLoader.IsSupported(file.FileName)) return ServiceError.BadRequest($"{file.FileName}: unsupported file type.");
-            var path = Path.Combine(folder, $"{Guid.NewGuid():N}{ext}");
-            await using (var fs = File.Create(path)) await file.CopyToAsync(fs);
-            var img = new ShirtImage { ShirtId = id, FilePath = path, OriginalFileName = file.FileName, View = view, Notes = request.Notes };
+            byte[] bytes;
+            await using (var s = file.OpenReadStream()) bytes = await FileStore.ReadAllAsync(s);
+            // Stored under the shirt and its company, and the person who uploaded it.
+            var stored = files.Add(bytes, file.FileName, ImageLoader.MediaTypeFor(file.FileName), StoredFileKind.ShirtPhoto,
+                companyId, shirtId: id, ownerId: uid);
+            var img = new ShirtImage { ShirtId = id, File = stored, OriginalFileName = file.FileName, View = view, Notes = request.Notes };
             db.ShirtImages.Add(img);
             await db.SaveChangesAsync();
             added.Add(img.Id);

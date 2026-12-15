@@ -8,7 +8,7 @@ public static class AdminMapper
 {
     /// <summary>Database projection for the admin companies list, with each company's member and content counts.</summary>
     public static Expression<Func<Company, ApiAdminCompanyResponse>> ToAdminCompany(WornprintDbContext db) => c => new ApiAdminCompanyResponse(
-        c.Id, c.Name, c.CreatedUtc, c.PrimaryColor, c.LogoImage != null, c.LogoUpdatedUtc,
+        c.Id, c.Name, c.CreatedUtc, c.PrimaryColor, c.LogoFileId != null, c.LogoUpdatedUtc,
         c.Members.Count,
         c.Members.Where(m => m.Role == CompanyRole.Owner).Select(m => m.User!.Email).ToList(),
         db.Shirts.Count(s => s.CompanyId == c.Id),

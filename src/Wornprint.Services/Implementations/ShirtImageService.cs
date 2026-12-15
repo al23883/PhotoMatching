@@ -2,24 +2,21 @@ using Microsoft.EntityFrameworkCore;
 using Wornprint.Core.Domain;
 using Wornprint.Core.Vision;
 using Wornprint.Data;
+using Wornprint.Data.Services;
 using Wornprint.Services.Infrastructure;
 using Wornprint.Services.Interfaces;
 using Wornprint.Services.Models.ShirtImages;
 
 namespace Wornprint.Services.Implementations;
 
-public sealed class ShirtImageService(WornprintDbContext db, ICurrentUser currentUser) : IShirtImageService
+public sealed class ShirtImageService(WornprintDbContext db, FileStore files, IFileService fileService, ICurrentUser currentUser) : IShirtImageService
 {
     public async Task<ServiceResult<ApiFileResponse>> GetFileAsync(int id)
     {
         var img = await FindAsync(id);
-        if (img is null || !File.Exists(img.FilePath)) return ServiceError.NotFound();
-        // The tag is the file's name, which changes with every edit; unchanged photos come back as 304.
-        return new ApiFileResponse(ImageLoader.MediaTypeFor(img.FilePath), PhysicalPath: img.FilePath)
-        {
-            NoCache = true,
-            ETag = Path.GetFileNameWithoutExtension(img.FilePath),
-        };
+        if (img is null) return ServiceError.NotFound();
+        // An edit stores a new file, so the ETag (the file's hash) changes with every edit; unchanged photos come back as 304.
+        return await fileService.SendAsync(img.FileId, noCache: true);
     }
 
     public async Task<ServiceResult> DeleteAsync(int id)
@@ -31,7 +28,7 @@ public sealed class ShirtImageService(WornprintDbContext db, ICurrentUser curren
         await db.ShirtFeatures.Where(f => f.RefImageId == id)
             .ExecuteUpdateAsync(s => s.SetProperty(f => f.RefImageId, (int?)null).SetProperty(f => f.RefBox, (string?)null));
         await db.SaveChangesAsync();
-        if (File.Exists(img.FilePath)) File.Delete(img.FilePath);
+        await files.DeleteAsync(img.FileId);
         return ServiceResult.Success();
     }
 
@@ -50,22 +47,21 @@ public sealed class ShirtImageService(WornprintDbContext db, ICurrentUser curren
     {
         var img = await FindAsync(id);
         if (img is null) return ServiceError.NotFound();
-        if (!File.Exists(img.FilePath)) return ServiceError.NotFound("The photo file is missing.");
+        var bytes = await files.ReadAsync(img.FileId);
+        if (bytes is null) return ServiceError.NotFound("The photo file is missing.");
         var edit = new PhotoEdit.Edit(request.QuarterTurns, request.X, request.Y, request.W, request.H);
         if (!edit.IsValid) return ServiceError.BadRequest("That crop doesn't fit the photo. Please try again.");
         if (edit.IsNoOp) return new ApiPhotoEditResponse(0, 0, null);
 
-        var bytes = await File.ReadAllBytesAsync(img.FilePath);
         byte[] edited;
         try { edited = PhotoEdit.Apply(bytes, edit); }
         catch (Exception) { return ServiceError.BadRequest("That photo couldn't be edited."); }
 
-        // Save the new photo under a new name (so browsers don't show a cached copy) and keep the original.
-        var folder = Path.GetDirectoryName(img.FilePath)!;
-        var newPath = Path.Combine(folder, $"{Guid.NewGuid():N}.jpg");
-        await File.WriteAllBytesAsync(newPath, edited);
-        var originals = Directory.CreateDirectory(Path.Combine(folder, "originals")).FullName;
-        var oldPath = img.FilePath;
+        // The edited photo is stored as a new file (so browsers don't show a cached copy); the original is kept, still
+        // filed under the shirt, and goes when the shirt does.
+        var original = await files.InfoAsync(img.FileId);
+        img.File = files.Add(edited, Path.ChangeExtension(img.OriginalFileName, ".jpg"), "image/jpeg", StoredFileKind.ShirtPhoto,
+            img.Shirt!.CompanyId, shirtId: img.ShirtId, ownerId: currentUser.Id, description: original is null ? null : $"Edited from file {original.Id}");
 
         // Move the boxes.
         int moved = 0, cutOff = 0;
@@ -82,11 +78,7 @@ public sealed class ShirtImageService(WornprintDbContext db, ICurrentUser curren
             landmarksKept = new[] { next.Logo, next.Crest, next.Sponsor }.Count(b => b is not null);
             img.Shirt.LandmarksJson = landmarksKept > 0 ? next.ToJson() : null;
         }
-        img.FilePath = newPath;
         await db.SaveChangesAsync();
-
-        try { File.Move(oldPath, Path.Combine(originals, Path.GetFileName(oldPath)), overwrite: true); }
-        catch (IOException) { /* the edit stands; the original just stays where it was */ }
         return new ApiPhotoEditResponse(moved, cutOff, landmarksKept);
     }
 

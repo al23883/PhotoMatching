@@ -2,9 +2,6 @@ using Wornprint.Core.Matching;
 
 namespace Wornprint.Core.Grading;
 
-/// <summary>Signature results (spec section 1, signature add-on). Kept entirely separate from the shirt grade.</summary>
-public enum SignatureResult { NoSignature, NotChecked, AuthenticPhotoMatched, Authentic, Inconclusive, NotAuthentic }
-
 /// <summary>
 /// The fixed wording of spec section 6: one sentence per grade, the same on every report. Only the bracketed
 /// placeholders are filled in; nothing else is ever written freely.

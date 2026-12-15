@@ -2,58 +2,6 @@ using Wornprint.Core.Matching;
 
 namespace Wornprint.Core.Grading;
 
-/// <summary>The grading scale: whole numbers 1 to 10, plus 10★ at the top. No half grades.</summary>
-public enum Grade { G1 = 1, G2, G3, G4, G5, G6, G7, G8, G9, G10, G10Star }
-
-public static class Grades
-{
-    public static string Label(Grade g) => g == Grade.G10Star ? "10★" : ((int)g).ToString();
-
-    /// <summary>Passed = 4 to 10★. Not passed = 1 to 3.</summary>
-    public static bool Passed(Grade g) => g >= Grade.G4;
-
-    /// <param name="photos">For grade 9: the confirmed match photos it rests on, named instead of the scale's "1–2".</param>
-    public static string Name(Grade g, int? photos = null) => g switch
-    {
-        Grade.G9 when photos > 0 => $"Photo-matched, {photos} photo{(photos == 1 ? "" : "s")}",
-        Grade.G10Star => "Photo-matched, unwashed",
-        Grade.G10 => "Photo-matched",
-        Grade.G9 => "Photo-matched, 1–2 photos",
-        Grade.G8 => "Match worn, unwashed",
-        Grade.G7 => "Match worn, washed",
-        Grade.G6 => "Match issued",
-        Grade.G5 => "Player spec",
-        Grade.G4 => "Authentic, unconfirmed use",
-        Grade.G3 => "Inconsistencies found",
-        Grade.G2 => "Major inconsistencies",
-        _ => "Not genuine",
-    };
-}
-
-/// <summary>The photo-match line of the summary box.</summary>
-public enum PhotoMatchResult { No, SinglePhoto, ThreePhotos }
-
-/// <summary>
-/// The result of grading. <see cref="Grade"/> is null when the shirt can't be graded yet: answers are missing, or the
-/// rules don't decide it (genuineness undecided) and it waits for human review.
-/// </summary>
-public sealed record GradeOutcome(
-    Grade? Grade,
-    PhotoMatchResult PhotoMatch,
-    GameScore? MatchedGame,
-    IReadOnlyList<string> Missing,
-    IReadOnlyList<string> ReviewReasons,
-    IReadOnlyList<string> Caps,
-    IReadOnlyList<string> Steps,
-    /// <summary>For grade 3: what didn't fit ("season", "game", "player").</summary>
-    IReadOnlyList<string> DoesNotFit,
-    /// <summary>Other games the shirt is photo-matched to as well (a shirt can be worn in more than one game).</summary>
-    IReadOnlyList<GameScore>? AlsoMatched = null)
-{
-    public bool? Passed => Grade is { } g ? Grades.Passed(g) : null;
-    public bool NeedsReview => ReviewReasons.Count > 0;
-}
-
 /// <summary>
 /// Sets a shirt's grade from the examiner's fixed answers and the photo-match results, exactly as spec section 1 says.
 /// The photo-match results come from the examiner's decisions on the results page (photos confirmed or rejected, feature

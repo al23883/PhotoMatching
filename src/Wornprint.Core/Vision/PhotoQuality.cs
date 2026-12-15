@@ -3,9 +3,6 @@ using Wornprint.Core.Domain;
 
 namespace Wornprint.Core.Vision;
 
-/// <summary>One reference photo's measurements and anything worth fixing about it.</summary>
-public sealed record PhotoCheck(int LongEdge, double Sharpness, double Brightness, IReadOnlyList<string> Problems);
-
 /// <summary>
 /// Checks reference photos of a shirt before they are studied, so a weak fingerprint isn't built from them.
 /// Everything here is measured in code (no AI cost):
@@ -23,9 +20,9 @@ public static class PhotoQuality
     public const double MinBrightness = 45, MaxBrightness = 225;
     private const int Probe = 800;   // long edge of the copy the measurements are taken on
 
-    public static PhotoCheck Check(string path)
+    public static PhotoCheck Check(byte[] bytes)
     {
-        using var bitmap = ImageLoader.DecodeUpright(File.ReadAllBytes(path), out _);
+        using var bitmap = ImageLoader.DecodeUpright(bytes, out _);
         return Check(bitmap);
     }
 

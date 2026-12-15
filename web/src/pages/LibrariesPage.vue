@@ -40,8 +40,8 @@
         </div>
         <div class="wp-lib-actions">
           <q-btn flat dense no-caps color="primary" icon="photo_library" label="Browse" @click="browse(lib)" />
-          <q-btn flat dense no-caps icon="refresh" label="Re-Index" :loading="busy === lib.id" @click="reindex(lib)">
-            <q-tooltip>Look for new, changed or removed photos</q-tooltip>
+          <q-btn v-if="!isUploaded(lib)" flat dense no-caps icon="refresh" label="Re-Index" :loading="busy === lib.id" @click="reindex(lib)">
+            <q-tooltip>Copy in new or changed photos from the folder, and mark removed ones</q-tooltip>
           </q-btn>
           <q-space />
           <q-btn flat dense round icon="delete" color="negative" @click="remove(lib)"><q-tooltip>Remove Library</q-tooltip></q-btn>
@@ -152,8 +152,8 @@ const viewerPhotos = computed(() => images.value.map((img) => ({
 })))
 
 const nf = new Intl.NumberFormat('en-GB')
-// Uploaded photo sets live in the app's own storage (…\libraries\<id>); anything else is a linked folder.
-const isUploaded = (lib) => /[\\/]libraries[\\/]\d+[\\/]?$/i.test(lib.location || '')
+// Uploaded photo sets are kept in the database; a linked folder's photos are copied in from the folder when indexed.
+const isUploaded = (lib) => lib.kind === 'Uploaded'
 
 // A few photos to preview each library, picked from different games where possible.
 const previews = ref({})
@@ -208,7 +208,7 @@ async function browse(lib) {
 }
 
 function remove(lib) {
-  $q.dialog({ title: `Remove "${lib.name}"?`, message: 'Reports using this library are deleted. Photos from a folder on disk are left in place; uploaded photos are removed.', ...dialogButtons('Remove', 'delete', 'negative') })
+  $q.dialog({ title: `Remove "${lib.name}"?`, message: 'Reports using this library are deleted, and so are its photos stored in Wornsight. A linked folder on this computer is left as it is.', ...dialogButtons('Remove', 'delete', 'negative') })
     .onOk(async () => { await api.del(`/api/libraries/${lib.id}`); await load() })
 }
 

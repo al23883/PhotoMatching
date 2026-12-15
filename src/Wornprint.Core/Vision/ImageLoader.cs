@@ -1,23 +1,37 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
 using SkiaSharp;
+using Wornprint.Core.Storage;
 
 namespace Wornprint.Core.Vision;
 
-public sealed record PreparedImage(string Base64, string MediaType, int Width, int Height);
-
-/// <summary>Loads images from disk and makes them fit the API's size limits while keeping as much detail as possible.</summary>
-public class ImageLoader(IOptions<ClaudeOptions> options)
+/// <summary>
+/// Loads stored images (by their <see cref="Domain.StoredFile"/> id) and makes them fit the API's size limits while
+/// keeping as much detail as possible.
+/// </summary>
+public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader files)
 {
     public static readonly string[] SupportedExtensions = [".jpg", ".jpeg", ".png", ".webp", ".gif"];
 
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
-    public static string Hash(string path)
+    public static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+
+    /// <summary>The stored file's bytes; throws <see cref="StoredFileMissingException"/> if it isn't there.</summary>
+    public byte[] Read(int fileId) => files.Read(fileId) ?? throw new StoredFileMissingException(fileId);
+
+    /// <summary>The image's media type, read from its bytes (JPEG when it can't be told).</summary>
+    public static string MediaTypeOf(byte[] bytes)
     {
-        using var stream = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(stream));
+        using var codec = SKCodec.Create(new SKMemoryStream(bytes));
+        return codec?.EncodedFormat switch
+        {
+            SKEncodedImageFormat.Png => "image/png",
+            SKEncodedImageFormat.Webp => "image/webp",
+            SKEncodedImageFormat.Gif => "image/gif",
+            _ => "image/jpeg",
+        };
     }
 
     public static string MediaTypeFor(string path) => Path.GetExtension(path).ToLowerInvariant() switch
@@ -34,16 +48,19 @@ public class ImageLoader(IOptions<ClaudeOptions> options)
     /// at images in fixed-size patches, so enlarging a small region gives its fine detail (a tonal pattern, a crease,
     /// a stitch) many more patches to work with. It adds no information; it stops detail being averaged away.
     /// </summary>
-    public PreparedImage Crop(string path, IReadOnlyList<int> box, int minLongEdge = 1400) =>
-        Crop(path, box, enhance: false, minLongEdge);
+    public PreparedImage Crop(int fileId, IReadOnlyList<int> box, int minLongEdge = 1400) =>
+        Crop(Read(fileId), box, enhance: false, minLongEdge);
+
+    public PreparedImage Crop(int fileId, IReadOnlyList<int> box, bool enhance, int minLongEdge = 1400, bool negative = false) =>
+        Crop(Read(fileId), box, enhance, minLongEdge, negative);
 
     /// <param name="enhance">
     /// Return the pattern-enhanced version (see <see cref="EnhancePattern"/>) instead of the natural colours.
     /// </param>
     /// <param name="negative">With <paramref name="enhance"/>: invert, so the pattern prints as dark lines on light.</param>
-    public PreparedImage Crop(string path, IReadOnlyList<int> box, bool enhance, int minLongEdge = 1400, bool negative = false)
+    public PreparedImage Crop(byte[] bytes, IReadOnlyList<int> box, bool enhance, int minLongEdge = 1400, bool negative = false)
     {
-        var (resized, scale) = CropBitmap(path, box, minLongEdge);
+        var (resized, scale) = CropBitmap(bytes, box, minLongEdge);
         using (resized)
         {
             using var output = enhance ? EnhancePattern(resized, scale, negative) : resized.Copy();
@@ -160,13 +177,13 @@ public class ImageLoader(IOptions<ClaudeOptions> options)
     /// A 64-bit picture fingerprint (difference hash): the photo shrunk to 9 x 8 grey pixels, one bit per pair of
     /// neighbours (is the left one brighter?). Photos that look nearly the same, such as a burst taken a second apart
     /// or the same photo saved at another size, differ in only a few bits; different scenes differ in about half.
-    /// Decoded at a reduced size, so it is quick even for large photos. Null if the file can't be read.
+    /// Decoded at a reduced size, so it is quick even for large photos. Null if the image can't be read.
     /// </summary>
-    public static long? PictureHash(string path)
+    public static long? PictureHash(byte[] bytes)
     {
         try
         {
-            using var codec = SKCodec.Create(path);
+            using var codec = SKCodec.Create(new SKMemoryStream(bytes));
             if (codec is null) return null;
             var size = codec.GetScaledDimensions(1f / 8);
             using var bmp = new SKBitmap(new SKImageInfo(Math.Max(1, size.Width), Math.Max(1, size.Height)));
@@ -195,13 +212,14 @@ public class ImageLoader(IOptions<ClaudeOptions> options)
 
     /// <summary>
     /// Width / height of an image as people see it (upright), read from its header without decoding the pixels.
-    /// Null if the file can't be read.
+    /// Null if the image can't be read.
     /// </summary>
-    public static double? AspectOf(string path)
+    public static double? AspectOf(byte[]? bytes)
     {
+        if (bytes is null) return null;
         try
         {
-            using var codec = SKCodec.Create(path);
+            using var codec = SKCodec.Create(new SKMemoryStream(bytes));
             if (codec is null || codec.Info.Height == 0) return null;
             var sideways = codec.EncodedOrigin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
             return sideways ? (double)codec.Info.Height / codec.Info.Width : (double)codec.Info.Width / codec.Info.Height;
@@ -209,10 +227,13 @@ public class ImageLoader(IOptions<ClaudeOptions> options)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>The EXIF orientation of an image file (1 = upright, 6 = stored rotated a quarter turn, ...).</summary>
-    public static SKEncodedOrigin OriginOf(string path)
+    /// <summary>The stored file's upright width / height, or null if it is missing or unreadable.</summary>
+    public double? AspectOf(int fileId) => AspectOf(files.Read(fileId));
+
+    /// <summary>The EXIF orientation of an image (1 = upright, 6 = stored rotated a quarter turn, ...).</summary>
+    public static SKEncodedOrigin OriginOf(byte[] bytes)
     {
-        using var codec = SKCodec.Create(path);
+        using var codec = SKCodec.Create(new SKMemoryStream(bytes));
         return codec?.EncodedOrigin ?? SKEncodedOrigin.TopLeft;
     }
 
@@ -250,10 +271,10 @@ public class ImageLoader(IOptions<ClaudeOptions> options)
         _ => b,
     };
 
-    private (SKBitmap Bitmap, double Scale) CropBitmap(string path, IReadOnlyList<int> box, int minLongEdge)
+    private (SKBitmap Bitmap, double Scale) CropBitmap(byte[] bytes, IReadOnlyList<int> box, int minLongEdge)
     {
         var opts = options.Value;
-        using var bitmap = DecodeUpright(File.ReadAllBytes(path), out _);
+        using var bitmap = DecodeUpright(bytes, out _);
 
         var x = Math.Clamp(box[0], 0, 999) * bitmap.Width / 1000;
         var y = Math.Clamp(box[1], 0, 999) * bitmap.Height / 1000;
@@ -278,17 +299,17 @@ public class ImageLoader(IOptions<ClaudeOptions> options)
     /// Longest edge to send, for stages that don't need full detail (capped at <see cref="ClaudeOptions.MaxImageEdge"/>).
     /// Image tokens grow with pixel area, so halving the edge roughly quarters the cost of the image.
     /// </param>
-    public PreparedImage Load(string path, int? maxEdge = null)
+    public PreparedImage Load(int fileId, int? maxEdge = null)
     {
         var opts = options.Value;
         var limit = maxEdge is > 0 ? Math.Min(opts.MaxImageEdge, maxEdge.Value) : opts.MaxImageEdge;
-        var bytes = File.ReadAllBytes(path);
+        var bytes = Read(fileId);
         using var bitmap = DecodeUpright(bytes, out var rotated);
 
         var longest = Math.Max(bitmap.Width, bitmap.Height);
         // A photo stored sideways is always re-encoded upright, so the model sees it the way people do.
         if (!rotated && bytes.Length <= opts.MaxImageBytes && longest <= limit)
-            return new PreparedImage(Convert.ToBase64String(bytes), MediaTypeFor(path), bitmap.Width, bitmap.Height);
+            return new PreparedImage(Convert.ToBase64String(bytes), MediaTypeOf(bytes), bitmap.Width, bitmap.Height);
 
         // Re-encode as JPEG: shrink to the max edge, then step quality down until it fits.
         var scale = Math.Min(1.0, (double)limit / longest);

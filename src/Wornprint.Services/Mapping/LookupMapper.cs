@@ -12,6 +12,6 @@ public static class LookupMapper
         all.Where(l => l.Kind == LookupKind.Manufacturer).Select(l => l.Value).ToList(),
         all.Where(l => l.Kind == LookupKind.ClubCountry).Select(l => new ApiClubLookupResponse(l.Value, l.Color1, l.Color2, l.IsCountry)).ToList());
 
-    public static ApiAdminLookupResponse ToAdminResponse(this LookupValue l, int used) =>
-        new(l.Id, l.Kind, l.Value, l.Color1, l.Color2, l.SortOrder, used, l.IsCountry);
+    public static ApiAdminLookupResponse ToAdminResponse(this LookupValue l, int used, int sizeRecords) =>
+        new(l.Id, l.Kind, l.Value, l.Color1, l.Color2, l.SortOrder, used, l.IsCountry, l.CountryId, l.Country?.Value, sizeRecords);
 }

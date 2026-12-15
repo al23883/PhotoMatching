@@ -4,6 +4,7 @@
     <Project Path="src/Wornprint.Core/Wornprint.Core.csproj" />
     <Project Path="src/Wornprint.Data/Wornprint.Data.csproj" />
     <Project Path="src/Wornprint.Services/Wornprint.Services.csproj" />
+    <Project Path="src/Wornprint.SizeScraper/Wornprint.SizeScraper.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Wornprint.Tests/Wornprint.Tests.csproj" />

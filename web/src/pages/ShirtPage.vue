@@ -200,6 +200,10 @@
       </div>
 
       <div class="col-12">
+        <ShirtDocuments :shirt-id="Number(shirt.id)" />
+      </div>
+
+      <div class="col-12">
         <q-card>
           <q-card-section class="row items-center">
             <div>
@@ -352,6 +356,7 @@ import { useQuasar } from 'quasar'
 import { api, categories, permanences, views, angles, viewLabel, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars, AI_MODELS, DEFAULT_AI_MODEL, featureNo, numberFeatures, FEATURE_AREAS, areaLabel } from '../lib.js'
 import { lookups, clubOrCountryOptions } from '../lookups.js'
 import ClubSwatch from '../components/ClubSwatch.vue'
+import ShirtDocuments from '../components/ShirtDocuments.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
 import MatchPhotoPicker from '../components/MatchPhotoPicker.vue'
 import PhotoCropper from '../components/PhotoCropper.vue'

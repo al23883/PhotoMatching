@@ -35,14 +35,14 @@ public class FingerprintService(
             {
                 var img = ordered[i];
                 parts.Add(VisionPart.FromText($"Reference photo {i + 1} (zoom name \"ref{i + 1}\"): {ShirtViews.Describe(img.View)}{(string.IsNullOrWhiteSpace(img.Notes) ? "" : $" ({img.Notes})")}"));
-                parts.Add(VisionPart.FromImage(img.FilePath));
+                parts.Add(VisionPart.FromImage(img.FileId));
             }
             var userFeatures = shirt.Features.Where(f => f.CreatedByUser && !f.Archived).ToList();
             if (userFeatures.Count > 0)
                 parts.Add(VisionPart.FromText("Features already recorded by a human examiner (do not repeat them):\n" +
                     string.Join("\n", userFeatures.Select(f => $"- {f.Category} at {f.Region}: {f.Description}"))));
 
-            var zoomable = ordered.Select((img, i) => (Name: $"ref{i + 1}", img.FilePath)).ToDictionary(x => x.Name, x => x.FilePath);
+            var zoomable = ordered.Select((img, i) => (Name: $"ref{i + 1}", img.FileId)).ToDictionary(x => x.Name, x => x.FileId);
             var result = await vision.RequestAsync<FingerprintResult>(
                 "fingerprint", Prompts.Fingerprint, parts, Schemas.Fingerprint, options.Value.FingerprintEffort,
                 zoomable, options.Value.FingerprintMaxZooms, ct);

@@ -8,24 +8,6 @@ using Microsoft.Extensions.Options;
 namespace Wornprint.Core.Vision;
 
 /// <summary>
-/// One piece of a request: text, an image file, or a full-resolution crop of an image file (<c>CropBox</c> in
-/// thousandths). <c>CacheAfter</c> puts a prompt-cache breakpoint after it.
-/// </summary>
-public sealed record VisionPart(string? Text = null, string? ImagePath = null, bool CacheAfter = false, int[]? CropBox = null, bool Enhanced = false, int MinLongEdge = 1400, int? MaxLongEdge = null)
-{
-    public static VisionPart FromText(string text, bool cacheAfter = false) => new(Text: text, CacheAfter: cacheAfter);
-    /// <param name="maxLongEdge">Shrink a whole photo to at most this long edge (null = <see cref="ClaudeOptions.MaxImageEdge"/>).</param>
-    public static VisionPart FromImage(string path, bool cacheAfter = false, int? maxLongEdge = null) => new(ImagePath: path, CacheAfter: cacheAfter, MaxLongEdge: maxLongEdge);
-    public static VisionPart FromCrop(string path, int[] box, bool cacheAfter = false, bool enhanced = false, int minLongEdge = 1400) =>
-        new(ImagePath: path, CacheAfter: cacheAfter, CropBox: box, Enhanced: enhanced, MinLongEdge: minLongEdge);
-}
-
-/// <param name="CallId">The AI log's id for this request (<see cref="AiCallEntry.CallId"/>), to link a saved result to it.</param>
-public sealed record VisionResult<T>(T Value, long InputTokens, long OutputTokens, int Zooms = 0, decimal CostUsd = 0, Guid CallId = default);
-
-public class VisionRefusedException(string message) : Exception(message);
-
-/// <summary>
 /// Thin wrapper over the Claude Messages API for "images in, schema-validated JSON out".
 /// Every stage of the pipeline goes through here so logging, caching and error handling are in one place.
 ///
@@ -136,7 +118,7 @@ public class ClaudeVisionClient
     /// <param name="maxZooms">Cap on zoom calls for this request, to bound cost.</param>
     public async Task<VisionResult<T>> RequestAsync<T>(
         string stage, string system, IReadOnlyList<VisionPart> parts, string schemaJson, string effort,
-        IReadOnlyDictionary<string, string>? zoomable, int maxZooms, CancellationToken ct, string? model = null)
+        IReadOnlyDictionary<string, int>? zoomable, int maxZooms, CancellationToken ct, string? model = null)
     {
         model ??= _model ?? _options.Model;
         // Fallbacks are only offered on Opus/Sonnet; Haiku has none.
@@ -304,8 +286,8 @@ public class ClaudeVisionClient
         }
     }
 
-    private static string ImageNote(string path, IReadOnlyList<int>? box, bool enhanced, PreparedImage img) =>
-        (box is null ? path : $"{path} crop [{string.Join(", ", box)}]{(enhanced ? " pattern-enhanced" : "")}") + $" ({img.Width}x{img.Height})";
+    private static string ImageNote(int fileId, IReadOnlyList<int>? box, bool enhanced, PreparedImage img) =>
+        (box is null ? $"file {fileId}" : $"file {fileId} crop [{string.Join(", ", box)}]{(enhanced ? " pattern-enhanced" : "")}") + $" ({img.Width}x{img.Height})";
 
     private List<BetaContentBlockParam> BuildContent(IReadOnlyList<VisionPart> parts, Dictionary<string, string>? imageNotes = null)
     {
@@ -313,10 +295,10 @@ public class ClaudeVisionClient
         foreach (var part in parts)
         {
             BetaCacheControlEphemeral? cache = part.CacheAfter ? new BetaCacheControlEphemeral() : null;
-            if (part.ImagePath is not null)
+            if (part.ImageFileId is { } fileId)
             {
-                var img = part.CropBox is { } box ? _images.Crop(part.ImagePath, box, part.Enhanced, part.MinLongEdge) : _images.Load(part.ImagePath, part.MaxLongEdge);
-                if (imageNotes is not null) imageNotes[img.Base64] = ImageNote(part.ImagePath, part.CropBox, part.Enhanced, img);
+                var img = part.CropBox is { } box ? _images.Crop(fileId, box, part.Enhanced, part.MinLongEdge) : _images.Load(fileId, part.MaxLongEdge);
+                if (imageNotes is not null) imageNotes[img.Base64] = ImageNote(fileId, part.CropBox, part.Enhanced, img);
                 content.Add(new BetaImageBlockParam
                 {
                     Source = new BetaBase64ImageSource { Data = img.Base64, MediaType = img.MediaType },
@@ -481,7 +463,7 @@ public class ClaudeVisionClient
         },
     };
 
-    private BetaToolResultBlockParam Zoom(BetaToolUseBlock call, IReadOnlyDictionary<string, string> zoomable, bool overLimit,
+    private BetaToolResultBlockParam Zoom(BetaToolUseBlock call, IReadOnlyDictionary<string, int> zoomable, bool overLimit,
         Dictionary<string, string> imageNotes)
     {
         BetaToolResultBlockParam Error(string message) => new() { ToolUseID = call.ID, Content = message, IsError = true };
@@ -491,7 +473,7 @@ public class ClaudeVisionClient
         try
         {
             var name = call.Input.TryGetValue("image", out var n) ? n.GetString() ?? "" : "";
-            if (!zoomable.TryGetValue(name, out var path))
+            if (!zoomable.TryGetValue(name, out var fileId))
                 return Error($"Unknown image '{name}'. Use one of: {string.Join(", ", zoomable.Keys)}.");
             if (!call.Input.TryGetValue("box", out var b) || b.ValueKind != JsonValueKind.Array)
                 return Error("box must be [x, y, width, height] in thousandths.");
@@ -508,15 +490,15 @@ public class ClaudeVisionClient
             var where = $"Close-up of {name}, box [{string.Join(", ", box)}], at full resolution";
             if (natural)
             {
-                var img = _images.Crop(path, box, enhance: false);
-                imageNotes[img.Base64] = ImageNote(path, box, false, img);
+                var img = _images.Crop(fileId, box, enhance: false);
+                imageNotes[img.Base64] = ImageNote(fileId, box, false, img);
                 content.Add(new BetaTextBlockParam { Text = $"{where} ({img.Width}x{img.Height} px). Natural colour:" });
                 content.Add(new BetaImageBlockParam { Source = new BetaBase64ImageSource { Data = img.Base64, MediaType = img.MediaType } });
             }
             if (enhancedView)
             {
-                var enhanced = _images.Crop(path, box, enhance: true);
-                imageNotes[enhanced.Base64] = ImageNote(path, box, true, enhanced);
+                var enhanced = _images.Crop(fileId, box, enhance: true);
+                imageNotes[enhanced.Base64] = ImageNote(fileId, box, true, enhanced);
                 content.Add(new BetaTextBlockParam { Text = natural
                     ? "Same region, pattern-enhanced (greyscale, fine detail amplified, broad shading removed):"
                     : $"{where} ({enhanced.Width}x{enhanced.Height} px), pattern-enhanced (greyscale, fine detail amplified, broad shading removed):" });

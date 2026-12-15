@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Wornprint.Core.Vision;
+using Wornprint.Core.Domain;
 using Wornprint.Data;
+using Wornprint.Data.Services;
 using Wornprint.Services.Infrastructure;
 using Wornprint.Services.Interfaces;
 using Wornprint.Services.Mapping;
@@ -9,7 +11,7 @@ using Wornprint.Services.Models.Profile;
 
 namespace Wornprint.Services.Implementations;
 
-public sealed class ProfileService(WornprintDbContext db, ICurrentUser currentUser) : IProfileService
+public sealed class ProfileService(WornprintDbContext db, FileStore files, IFileService fileService, ICurrentUser currentUser) : IProfileService
 {
     private const long MaxUpload = 5 * 1024 * 1024;
     private const int MaxSignatureEdge = 1400;
@@ -38,7 +40,7 @@ public sealed class ProfileService(WornprintDbContext db, ICurrentUser currentUs
         var uid = currentUser.Id;
         var s = await db.Signatures.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.OwnerId == uid);
         if (s is null) return ServiceError.NotFound();
-        return new ApiFileResponse(s.ContentType, Content: s.Image);
+        return await fileService.SendAsync(s.FileId);
     }
 
     public async Task<ServiceResult<ApiProfileResponse>> AddSignatureAsync(ApiAddSignatureRequest request)
@@ -59,13 +61,15 @@ public sealed class ProfileService(WornprintDbContext db, ICurrentUser currentUs
         var hasAny = await db.Signatures.AnyAsync(x => x.OwnerId == uid);
         var makeDefault = !hasAny || request.IsDefault;
         if (makeDefault) await db.Signatures.Where(x => x.OwnerId == uid).ExecuteUpdateAsync(s => s.SetProperty(x => x.IsDefault, false));
+        // A signature is the person's own, not a company's: it goes with them from company to company.
+        var file = await files.SaveAsync(png, "signature.png", "image/png", StoredFileKind.UserSignature, companyId: null, ownerId: uid);
         db.Signatures.Add(new UserSignature
         {
             OwnerId = uid!,
             Label = Text.Clean(request.Label, 100) ?? "Signature",
             SignerName = Text.Clean(request.SignerName, 150),
             SignerRole = Text.Clean(request.SignerRole, 150),
-            Image = png, ContentType = "image/png", IsDefault = makeDefault,
+            FileId = file.Id, IsDefault = makeDefault,
         });
         await db.SaveChangesAsync();
         return await GetAsync();
@@ -95,6 +99,7 @@ public sealed class ProfileService(WornprintDbContext db, ICurrentUser currentUs
         if (s is null) return ServiceError.NotFound();
         db.Signatures.Remove(s);
         await db.SaveChangesAsync();
+        await files.DeleteAsync(s.FileId);
         // Removing the default makes the newest remaining one the default.
         if (s.IsDefault)
         {

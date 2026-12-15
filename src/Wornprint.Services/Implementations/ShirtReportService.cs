@@ -5,13 +5,15 @@ using Wornprint.Core.Domain;
 using Wornprint.Core.Grading;
 using Wornprint.Core.Vision;
 using Wornprint.Data;
+using Wornprint.Data.Services;
 using Wornprint.Services.Infrastructure;
 using Wornprint.Services.Interfaces;
 using Wornprint.Services.Models.Reports;
 
 namespace Wornprint.Services.Implementations;
 
-public sealed class ShirtReportService(WornprintDbContext db, GradingService grading, ImageLoader images, ICurrentUser currentUser) : IShirtReportService
+public sealed class ShirtReportService(
+    WornprintDbContext db, GradingService grading, ImageLoader images, FileStore files, IFileService fileService, ICurrentUser currentUser) : IShirtReportService
 {
     private const string DefaultPrefix = "TM-";
 
@@ -71,8 +73,12 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         report.IssuedById = uid;
         report.SignerName = signerName;
         report.SignerRole = signerRole;
-        report.SignatureImage = signature.Image;
-        report.SignatureContentType = signature.ContentType;
+        // The issued report keeps its own copy of the signature, so it never changes if the signer edits or deletes theirs.
+        var signatureBytes = await files.ReadAsync(signature.FileId)
+            ?? throw new InvalidOperationException("The signature image is missing.");
+        var replacedSignature = report.SignatureFileId;
+        var signatureFile = files.Add(signatureBytes, "signature.png", "image/png", StoredFileKind.ReportSignature,
+            report.CompanyId, shirtId: report.ShirtId, ownerId: uid);
         report.ReviewNote = reviewNote;
         report.ImagesAnalysed = built.ImagesAnalysed;
         report.ImagesLicensed = built.ImagesLicensed;
@@ -83,6 +89,9 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
             ReviewNote = reviewNote, ImagesAnalysed = built.ImagesAnalysed, ImagesLicensed = built.ImagesLicensed,
         });
         await db.SaveChangesAsync();
+        report.SignatureFileId = signatureFile.Id;
+        await db.SaveChangesAsync();
+        await files.DeleteAsync(replacedSignature);
 
         return await BuildResponseAsync(shirt, request.BaseUrl);
     }
@@ -118,7 +127,7 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         var shirt = await grading.MyShirtAsync(shirtId);
         if (shirt is null) return ServiceError.NotFound();
         var r = await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(x => x.ShirtId == shirtId);
-        return SignatureFile(r);
+        return await fileService.SendAsync(r?.SignatureFileId, noCache: true);
     }
 
     // ---- public verification ------------------------------------------------------------------
@@ -128,7 +137,7 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         var r = await IssuedAsync(reference);
         if (r is null) return ServiceError.NotFound();
         var company = await db.Companies.AsNoTracking().Where(c => c.Id == r.CompanyId)
-            .Select(c => new { c.Name, HasLogo = c.LogoImage != null, c.PrimaryColor, c.SecondaryColor, c.ReportTemplateJson }).FirstAsync();
+            .Select(c => new { c.Name, HasLogo = c.LogoFileId != null, c.PrimaryColor, c.SecondaryColor, c.ReportTemplateJson }).FirstAsync();
         var report = JsonSerializer.Deserialize<GradingReport>(r.SnapshotJson, Json)!;
         return new ApiVerifyResponse(r.Reference, company.Name, company.HasLogo, report, r.IssuedUtc, r.Issue, await HistoryAsync(r.Id),
             company.PrimaryColor, company.SecondaryColor, company.ReportTemplateJson);
@@ -142,12 +151,12 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         if (n < 0 || n >= report.Evidence.Count) return ServiceError.NotFound();
         var e = report.Evidence[n];
         // Only the crops shown in the issued report, of photos belonging to the report's company and shirt.
-        string? path = null;
+        int? fileId = null;
         int[]? box = null;
         if (side == "match")
         {
-            path = await db.SourceImages.AsNoTracking().Where(i => i.Id == e.SourceImageId && i.Library!.CompanyId == r.CompanyId)
-                .Select(i => i.FilePath).FirstOrDefaultAsync();
+            fileId = await db.SourceImages.AsNoTracking().Where(i => i.Id == e.SourceImageId && i.Library!.CompanyId == r.CompanyId)
+                .Select(i => i.FileId).FirstOrDefaultAsync();
             box = e.MatchCrop;
         }
         else if (side == "shirt" && mark is { } k)
@@ -156,19 +165,21 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
             var m = e.Marks.FirstOrDefault(x => x.Number == k);
             if (m?.ShirtImageId is { } mid && m.ShirtCrop is { } mc)
             {
-                path = await db.ShirtImages.AsNoTracking().Where(i => i.Id == mid && i.ShirtId == r.ShirtId)
-                    .Select(i => i.FilePath).FirstOrDefaultAsync();
+                fileId = await db.ShirtImages.AsNoTracking().Where(i => i.Id == mid && i.ShirtId == r.ShirtId)
+                    .Select(i => (int?)i.FileId).FirstOrDefaultAsync();
                 box = mc;
             }
         }
         else if (side == "shirt" && e.ShirtImageId is { } sid)
         {
-            path = await db.ShirtImages.AsNoTracking().Where(i => i.Id == sid && i.ShirtId == r.ShirtId)
-                .Select(i => i.FilePath).FirstOrDefaultAsync();
+            fileId = await db.ShirtImages.AsNoTracking().Where(i => i.Id == sid && i.ShirtId == r.ShirtId)
+                .Select(i => (int?)i.FileId).FirstOrDefaultAsync();
             box = e.ShirtCrop;
         }
-        if (path is null || box is null || !File.Exists(path)) return ServiceError.NotFound();
-        var img = images.Crop(path, box, enhance: false, minLongEdge: 900);
+        if (fileId is not int file || box is null) return ServiceError.NotFound();
+        PreparedImage img;
+        try { img = images.Crop(file, box, enhance: false, minLongEdge: 900); }
+        catch (Wornprint.Core.Storage.StoredFileMissingException) { return ServiceError.NotFound(); }
         return new ApiFileResponse(img.MediaType, Content: Convert.FromBase64String(img.Base64));
     }
 
@@ -176,13 +187,12 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
     {
         var r = await IssuedAsync(reference);
         if (r is null) return ServiceError.NotFound();
-        var logo = await db.Companies.AsNoTracking().Where(c => c.Id == r.CompanyId)
-            .Select(c => new { c.LogoImage, c.LogoContentType }).FirstAsync();
-        if (logo.LogoImage is not { Length: > 0 }) return ServiceError.NotFound();
-        return new ApiFileResponse(logo.LogoContentType ?? "image/png", Content: logo.LogoImage);
+        var logo = await db.Companies.AsNoTracking().Where(c => c.Id == r.CompanyId).Select(c => c.LogoFileId).FirstAsync();
+        return await fileService.SendAsync(logo);
     }
 
-    public async Task<ServiceResult<ApiFileResponse>> VerifySignatureAsync(string reference) => SignatureFile(await IssuedAsync(reference));
+    public async Task<ServiceResult<ApiFileResponse>> VerifySignatureAsync(string reference) =>
+        await fileService.SendAsync((await IssuedAsync(reference))?.SignatureFileId, noCache: true);
 
     // ---- helpers ------------------------------------------------------------------------------
 
@@ -194,10 +204,6 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         return await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(r => r.Reference == key && r.Issue > 0);
     }
 
-    private static ServiceResult<ApiFileResponse> SignatureFile(ShirtReport? r) =>
-        r?.SignatureImage is { Length: > 0 } image
-            ? new ApiFileResponse(r.SignatureContentType ?? "image/png", Content: image) { NoCache = true }
-            : ServiceError.NotFound();
 
     private Task<List<ApiReportIssueResponse>> HistoryAsync(int reportId) =>
         db.ShirtReportIssues.AsNoTracking().Where(i => i.ShirtReportId == reportId).OrderByDescending(i => i.Issue)
@@ -215,7 +221,7 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
         var ctx = await LoadAsync(shirt);
         var issued = await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(r => r.ShirtId == shirt.Id);
         var company = await db.Companies.AsNoTracking().Where(c => c.Id == shirt.CompanyId)
-            .Select(c => new { c.Name, HasLogo = c.LogoImage != null, c.PrimaryColor, c.SecondaryColor, c.ReportTemplateJson }).FirstAsync();
+            .Select(c => new { c.Name, HasLogo = c.LogoFileId != null, c.PrimaryColor, c.SecondaryColor, c.ReportTemplateJson }).FirstAsync();
         var isIssued = issued is { Issue: > 0 };
 
         var issuedReport = isIssued ? JsonSerializer.Deserialize<GradingReport>(issued!.SnapshotJson, Json) : null;
@@ -233,7 +239,7 @@ public sealed class ShirtReportService(WornprintDbContext db, GradingService gra
             isIssued ? issued!.Reference : null,
             isIssued ? issued!.IssuedUtc : null,
             issued?.Issue ?? 0,
-            issued?.SignerName, issued?.SignerRole, issued?.SignatureImage is { Length: > 0 }, issued?.ReviewNote,
+            issued?.SignerName, issued?.SignerRole, issued?.SignatureFileId is not null, issued?.ReviewNote,
             differs,
             Blockers(ctx),
             [.. ctx.Outcome.ReviewReasons],

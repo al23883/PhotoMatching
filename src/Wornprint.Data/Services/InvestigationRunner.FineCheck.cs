@@ -36,7 +36,7 @@ public partial class InvestigationRunner
     ];
 
     private async Task FineCheckAsync(InvestigationRun run, Shirt shirt, List<ShirtFeature> features,
-        List<(string Name, string FilePath)> refImages, CancellationToken ct)
+        List<(string Name, int FileId)> refImages, CancellationToken ct)
     {
         if (!Opts.FineCheck || Opts.FineCheckMaxPhotos <= 0) return;
         var byId = features.ToDictionary(f => f.Id);
@@ -65,11 +65,11 @@ public partial class InvestigationRunner
                 try
                 {
                     var sighting = c.Sighting!;
-                    var matchPath = sighting.SourceImage!.FilePath;
+                    var matchFile = sighting.SourceImage!.FileId!.Value;
                     var (parts, lin, lout, lcost) = await FineCheckPartsAsync(prefix, sighting, token);
                     tin += lin; tout += lout; tcost += lcost;
-                    var zoomable = refImages.ToDictionary(r => r.Name, r => r.FilePath);
-                    zoomable["match"] = matchPath;
+                    var zoomable = refImages.ToDictionary(r => r.Name, r => r.FileId);
+                    zoomable["match"] = matchFile;
                     var r = await GatedAsync(() => vision.RequestAsync<FineCheckResult>("finecheck", Prompts.FineCheck, parts, Schemas.FineCheck,
                         Opts.FineCheckEffort, zoomable, Opts.FineCheckMaxZooms, token), token);
                     tin += r.InputTokens; tout += r.OutputTokens; tcost += r.CostUsd;
@@ -168,9 +168,9 @@ public partial class InvestigationRunner
             foreach (var (key, label, region) in lm.Regions())
             {
                 prefix.Add(VisionPart.FromText($"REFERENCE, {label} [{key}] - natural colour:"));
-                prefix.Add(VisionPart.FromCrop(lmImage.FilePath, region, minLongEdge: FineCropEdge));
+                prefix.Add(VisionPart.FromCrop(lmImage.FileId, region, minLongEdge: FineCropEdge));
                 prefix.Add(VisionPart.FromText($"REFERENCE, {label} [{key}] - pattern-enhanced:"));
-                prefix.Add(VisionPart.FromCrop(lmImage.FilePath, region, enhanced: true, minLongEdge: FineCropEdge));
+                prefix.Add(VisionPart.FromCrop(lmImage.FileId, region, enhanced: true, minLongEdge: FineCropEdge));
             }
         }
         foreach (var f in check)
@@ -178,7 +178,7 @@ public partial class InvestigationRunner
             if (Boxes.Parse(f.RefBox) is not { } box || f.RefImageId is not { } imgId || !refs.TryGetValue(imgId, out var img)) continue;
             var enhanced = FeatureAreas.Of(f) == FeatureArea.FabricPattern;
             prefix.Add(VisionPart.FromText($"REFERENCE close-up of feature #{f.Id} ({(enhanced ? "pattern-enhanced" : "natural colour")}):"));
-            prefix.Add(VisionPart.FromCrop(img.FilePath, ShirtAlignment.Grow(box), enhanced: enhanced, minLongEdge: Opts.AlignedCropEdge));
+            prefix.Add(VisionPart.FromCrop(img.FileId, ShirtAlignment.Grow(box), enhanced: enhanced, minLongEdge: Opts.AlignedCropEdge));
         }
         prefix[^1] = prefix[^1] with { CacheAfter = true };
         return prefix;
@@ -191,7 +191,7 @@ public partial class InvestigationRunner
     private async Task<(List<VisionPart> Parts, long In, long Out, decimal Cost)> FineCheckPartsAsync(
         List<VisionPart> prefix, Sighting sighting, CancellationToken ct)
     {
-        var path = sighting.SourceImage!.FilePath;
+        var matchFile = sighting.SourceImage!.FileId!.Value;
         var shirtBox = Boxes.Parse(sighting.ShirtBox);
         var closeUp = shirtBox is null ? null : Expand(shirtBox, 60);
         long tin = 0, tout = 0;
@@ -204,7 +204,7 @@ public partial class InvestigationRunner
             try
             {
                 var r = await GatedAsync(() => vision.RequestAsync<LocateResult>("locate", Prompts.Locate,
-                    [VisionPart.FromCrop(path, area), VisionPart.FromText($"The player to look at: {sighting.PositionInFrame}.")],
+                    [VisionPart.FromCrop(matchFile, area), VisionPart.FromText($"The player to look at: {sighting.PositionInFrame}.")],
                     Schemas.Locate, "low", null, 0, ct, Opts.FineCheckLocateModel), ct);
                 tin = r.InputTokens; tout = r.OutputTokens; cost = r.CostUsd;
                 lm = LandmarkSet.From(null, ToPhotoBox(r.Value.LogoBox, area), ToPhotoBox(r.Value.CrestBox, area),
@@ -219,12 +219,12 @@ public partial class InvestigationRunner
         var parts = new List<VisionPart>(prefix)
         {
             VisionPart.FromText("MATCH PHOTOGRAPH (zoom name \"match\"):"),
-            VisionPart.FromImage(path, maxLongEdge: Opts.CompareMatchImageEdge),
+            VisionPart.FromImage(matchFile, maxLongEdge: Opts.CompareMatchImageEdge),
         };
         if (closeUp is not null)
         {
             parts.Add(VisionPart.FromText($"CLOSE-UP of the player's shirt at full resolution (match box [{string.Join(", ", closeUp)}]):"));
-            parts.Add(VisionPart.FromCrop(path, closeUp));
+            parts.Add(VisionPart.FromCrop(matchFile, closeUp));
         }
         var regions = lm?.Regions() ?? [];
         if (regions.Count > 0)
@@ -234,9 +234,9 @@ public partial class InvestigationRunner
             foreach (var (key, label, region) in regions)
             {
                 parts.Add(VisionPart.FromText($"MATCH, {label} [{key}] (match box [{string.Join(", ", region)}]) - natural colour:"));
-                parts.Add(VisionPart.FromCrop(path, region, minLongEdge: FineCropEdge));
+                parts.Add(VisionPart.FromCrop(matchFile, region, minLongEdge: FineCropEdge));
                 parts.Add(VisionPart.FromText($"MATCH, {label} [{key}] - pattern-enhanced:"));
-                parts.Add(VisionPart.FromCrop(path, region, enhanced: true, minLongEdge: FineCropEdge));
+                parts.Add(VisionPart.FromCrop(matchFile, region, enhanced: true, minLongEdge: FineCropEdge));
             }
         }
         else

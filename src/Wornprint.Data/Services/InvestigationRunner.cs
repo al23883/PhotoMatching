@@ -24,6 +24,7 @@ public partial class InvestigationRunner(
     FingerprintService fingerprints,
     LibraryIndexer indexer,
     ClaudeKeys keys,
+    ImageLoader imageLoader,
     IOptions<ClaudeOptions> options,
     ILogger<InvestigationRunner> log)
 {
@@ -66,7 +67,7 @@ public partial class InvestigationRunner(
             // The keys capture everything each stage's answer depends on; matching keys let us reuse earlier results.
             var scanPrefix = BuildScanPrefix(shirt);
             // Feature alignment needs the scan's landmark boxes, which economy scans don't keep, so economy runs skip it.
-            var alignPlan = Opts.AlignedCloseUps && !run.Economy ? PlanAlignment(shirt, features, Opts.AlignedMaxFeatures) : null;
+            var alignPlan = Opts.AlignedCloseUps && !run.Economy ? PlanAlignment(shirt, features, Opts.AlignedMaxFeatures, imageLoader.AspectOf) : null;
             var comparePrefix = BuildComparePrefix(shirt, features, alignPlan, Opts.AlignedCropEdge);
             // Economy runs scan with a different model, so their scans are kept apart from full-price ones.
             run.ScanKey = run.Economy
@@ -81,11 +82,11 @@ public partial class InvestigationRunner(
             await indexer.IndexAsync(run.LibraryId, ct);
 
             // 3 + 4. Scan every photo (duplicates of the same photo only once), and compare each candidate in detail.
-            var images = (await db.SourceImages.Where(i => i.LibraryId == run.LibraryId && !i.Missing)
+            var images = (await db.SourceImages.Where(i => i.LibraryId == run.LibraryId && !i.Missing && i.FileId != null)
                     .OrderBy(i => i.ExternalKey).ToListAsync(ct))
                 .GroupBy(i => i.ContentHash).Select(g => g.First()).ToList();
             run.TotalImages = images.Count;
-            var refImages = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).Select((img, i) => (Name: $"ref{i + 1}", img.FilePath)).ToList();
+            var refImages = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).Select((img, i) => (Name: $"ref{i + 1}", img.FileId)).ToList();
             // A run resumed after a restart keeps what it had already done: those photos aren't scanned again, and
             // candidates found but not yet compared are compared now.
             var (alreadyScanned, pending) = await PrepareResumeAsync(run, ct);
@@ -186,7 +187,7 @@ public partial class InvestigationRunner(
         for (var i = 0; i < refs.Count; i++)
         {
             prefix.Add(VisionPart.FromText($"Reference photo {i + 1} of the target shirt ({ShirtViews.Describe(refs[i].View)}):"));
-            prefix.Add(VisionPart.FromImage(refs[i].FilePath, cacheAfter: i == refs.Count - 1));
+            prefix.Add(VisionPart.FromImage(refs[i].FileId, cacheAfter: i == refs.Count - 1));
         }
         if (refs.Count == 0) prefix[0] = prefix[0] with { CacheAfter = true };
         return prefix;
@@ -224,7 +225,7 @@ public partial class InvestigationRunner(
                     var parts = new List<VisionPart>(prefix)
                     {
                         VisionPart.FromText("MATCH PHOTOGRAPH TO SCAN:"),
-                        VisionPart.FromImage(image.FilePath, maxLongEdge: Opts.ScanImageEdge),
+                        VisionPart.FromImage(image.FileId!.Value, maxLongEdge: Opts.ScanImageEdge),
                         VisionPart.FromText(ImageMetaText(image)),
                     };
                     var result = await GatedAsync(() => vision.RequestAsync<ScanResult>("scan", Prompts.Scan, parts, Schemas.Scan, Opts.ScanEffort, token), token);
@@ -236,7 +237,7 @@ public partial class InvestigationRunner(
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     error = ex.Message;
-                    log.LogWarning(ex, "Scan failed for {Path}", image.FilePath);
+                    log.LogWarning(ex, "Scan failed for library photo {Id}", image.Id);
                 }
 
                 var candidates = rows.Where(r => r.IsCandidate).ToList();
@@ -495,7 +496,7 @@ public partial class InvestigationRunner(
         for (var i = 0; i < refs.Count; i++)
         {
             prefix.Add(VisionPart.FromText($"Reference photo ref{i + 1} of the target shirt: {ShirtViews.Describe(refs[i].View)} (zoom name \"ref{i + 1}\")."));
-            prefix.Add(VisionPart.FromImage(refs[i].FilePath, cacheAfter: false));
+            prefix.Add(VisionPart.FromImage(refs[i].FileId, cacheAfter: false));
         }
         // Full-resolution close-ups of the reference shirt around its fixed landmarks, natural and pattern-enhanced.
         // Each comparison gets the same areas of the match shirt, so like is compared with like.
@@ -505,9 +506,9 @@ public partial class InvestigationRunner(
             foreach (var (key, label, region) in lm.Regions())
             {
                 prefix.Add(VisionPart.FromText($"Reference, {label} [{key}] - natural colour:"));
-                prefix.Add(VisionPart.FromCrop(lmImage.FilePath, region));
+                prefix.Add(VisionPart.FromCrop(lmImage.FileId, region));
                 prefix.Add(VisionPart.FromText($"Reference, {label} [{key}] - pattern-enhanced:"));
-                prefix.Add(VisionPart.FromCrop(lmImage.FilePath, region, enhanced: true));
+                prefix.Add(VisionPart.FromCrop(lmImage.FileId, region, enhanced: true));
             }
         }
         // Close-ups of individual features on the reference shirt. Comparisons whose match shirt can be lined up
@@ -520,7 +521,7 @@ public partial class InvestigationRunner(
             foreach (var a in plan.Features)
             {
                 prefix.Add(VisionPart.FromText($"Reference, feature #{a.Feature.Id} ({a.Feature.Category}) - {(a.Enhanced ? "pattern-enhanced" : "natural colour")}:"));
-                prefix.Add(VisionPart.FromCrop(plan.RefImagePath, a.RefCrop, enhanced: a.Enhanced, minLongEdge: cropEdge));
+                prefix.Add(VisionPart.FromCrop(plan.RefFileId, a.RefCrop, enhanced: a.Enhanced, minLongEdge: cropEdge));
             }
         }
         prefix[^1] = prefix[^1] with { CacheAfter = true };
@@ -528,7 +529,7 @@ public partial class InvestigationRunner(
     }
 
     /// <summary>The reference side of feature alignment: the landmarks, and the features that can be mapped from them.</summary>
-    internal sealed record AlignmentPlan(LandmarkSet Reference, string RefImagePath, double RefAspect, IReadOnlyList<AlignedFeature> Features);
+    internal sealed record AlignmentPlan(LandmarkSet Reference, int RefFileId, double RefAspect, IReadOnlyList<AlignedFeature> Features);
 
     /// <param name="RefBox">The feature's box on the reference photo.</param>
     /// <param name="RefCrop">The reference close-up: the box with some surrounding landmarks.</param>
@@ -539,11 +540,11 @@ public partial class InvestigationRunner(
     /// Which features can be lined up: those located on the same reference photo as the landmarks (others, e.g. on
     /// the back, can't be mapped from front landmarks). Permanent, distinctive ones first.
     /// </summary>
-    internal static AlignmentPlan? PlanAlignment(Shirt shirt, IEnumerable<ShirtFeature> features, int max, Func<string, double?>? aspectOf = null)
+    internal static AlignmentPlan? PlanAlignment(Shirt shirt, IEnumerable<ShirtFeature> features, int max, Func<int, double?> aspectOf)
     {
         if (max <= 0 || LandmarkSet.Parse(shirt.LandmarksJson) is not { ImageId: { } lmId } lm) return null;
         if (shirt.Images.FirstOrDefault(i => i.Id == lmId) is not { } lmImage) return null;
-        if ((aspectOf ?? ImageLoader.AspectOf)(lmImage.FilePath) is not { } aspect) return null;
+        if (aspectOf(lmImage.FileId) is not { } aspect) return null;
         var chosen = features
             .Where(f => f.RefImageId == lmId && Boxes.Parse(f.RefBox) is not null)
             .OrderBy(f => f.Permanence == Permanence.Permanent ? 0 : 1).ThenByDescending(f => f.Distinctiveness).ThenBy(f => f.Id)
@@ -554,7 +555,7 @@ public partial class InvestigationRunner(
                 return new AlignedFeature(f, box, ShirtAlignment.Grow(box), f.Category == FeatureCategory.PatternAlignment);
             })
             .ToList();
-        return chosen.Count == 0 ? null : new AlignmentPlan(lm, lmImage.FilePath, aspect, chosen);
+        return chosen.Count == 0 ? null : new AlignmentPlan(lm, lmImage.FileId, aspect, chosen);
     }
 
     /// <summary>
@@ -577,7 +578,7 @@ public partial class InvestigationRunner(
 
     /// <summary>Compares candidates as they arrive (from a list, or from the scans while they are still running).</summary>
     private async Task CompareAsync(InvestigationRun run, List<ShirtFeature> features, IAsyncEnumerable<Sighting> candidates, List<VisionPart> prefix,
-        List<(string Name, string FilePath)> refImages, AlignmentPlan? plan, string? shirtSleeve, CancellationToken ct)
+        List<(string Name, int FileId)> refImages, AlignmentPlan? plan, string? shirtSleeve, CancellationToken ct)
     {
         var byId = features.ToDictionary(f => f.Id);
 
@@ -587,12 +588,12 @@ public partial class InvestigationRunner(
                 // Over the run's cost cap: leave this candidate unchecked (the report says how many were left).
                 if (OverCap(run)) { run.CostCapReached = true; return; }
                 using var trace = AiTraceScope.Begin(new(SourceImageId: sighting.SourceImageId, SightingId: sighting.Id));
-                var matchPath = sighting.SourceImage!.FilePath;
-                var aligned = AlignSighting(plan, sighting, plan is null ? null : ImageLoader.AspectOf(matchPath));
+                var matchFile = sighting.SourceImage!.FileId!.Value;
+                var aligned = AlignSighting(plan, sighting, plan is null ? null : imageLoader.AspectOf(matchFile));
                 var parts = new List<VisionPart>(prefix)
                 {
                     VisionPart.FromText("MATCH PHOTOGRAPH TO CHECK (zoom name \"match\"):"),
-                    VisionPart.FromImage(matchPath, maxLongEdge: Opts.CompareMatchImageEdge),
+                    VisionPart.FromImage(matchFile, maxLongEdge: Opts.CompareMatchImageEdge),
                 };
                 // Always include a full-resolution close-up of the player's shirt: in a wide match photo the shirt
                 // may be only a few hundred pixels across, far too small to see the tonal pattern or creases.
@@ -601,11 +602,11 @@ public partial class InvestigationRunner(
                 if (Boxes.Parse(sighting.ShirtBox) is { } shirtBox)
                 {
                     parts.Add(VisionPart.FromText($"CLOSE-UP of the player's shirt from the match photograph at full resolution (match box [{string.Join(", ", Expand(shirtBox, 60))}]):"));
-                    parts.Add(VisionPart.FromCrop(matchPath, Expand(shirtBox, 60)));
+                    parts.Add(VisionPart.FromCrop(matchFile, Expand(shirtBox, 60)));
                     if (aligned.Count == 0)
                     {
                         parts.Add(VisionPart.FromText("The same close-up, PATTERN-ENHANCED (greyscale, fine detail amplified, folds and shading removed) so the tonal fabric pattern shows as light lines:"));
-                        parts.Add(VisionPart.FromCrop(matchPath, Expand(shirtBox, 60), enhanced: true));
+                        parts.Add(VisionPart.FromCrop(matchFile, Expand(shirtBox, 60), enhanced: true));
                     }
                 }
                 if (aligned.Count > 0)
@@ -616,7 +617,7 @@ public partial class InvestigationRunner(
                     foreach (var (a, crop) in aligned)
                     {
                         parts.Add(VisionPart.FromText($"Match, predicted spot of feature #{a.Feature.Id} (match box [{string.Join(", ", crop)}]) - {(a.Enhanced ? "pattern-enhanced" : "natural colour")}:"));
-                        parts.Add(VisionPart.FromCrop(matchPath, crop, enhanced: a.Enhanced, minLongEdge: Opts.AlignedCropEdge));
+                        parts.Add(VisionPart.FromCrop(matchFile, crop, enhanced: a.Enhanced, minLongEdge: Opts.AlignedCropEdge));
                     }
                 }
                 // The same landmark areas on the match shirt, to set beside the reference close-ups.
@@ -625,9 +626,9 @@ public partial class InvestigationRunner(
                     foreach (var (key, label, region) in matchLm.Regions())
                     {
                         parts.Add(VisionPart.FromText($"Match shirt, {label} [{key}] - natural colour:"));
-                        parts.Add(VisionPart.FromCrop(matchPath, region));
+                        parts.Add(VisionPart.FromCrop(matchFile, region));
                         parts.Add(VisionPart.FromText($"Match shirt, {label} [{key}] - pattern-enhanced:"));
-                        parts.Add(VisionPart.FromCrop(matchPath, region, enhanced: true));
+                        parts.Add(VisionPart.FromCrop(matchFile, region, enhanced: true));
                     }
                 }
                 parts.Add(
@@ -635,8 +636,8 @@ public partial class InvestigationRunner(
                         $"Check the player at: {sighting.PositionInFrame}. Seen from: {sighting.ViewAngle}. " +
                         $"Kit seen: {sighting.KitDescription}. Number: {Or(sighting.SquadNumber)}. Name: {Or(sighting.NameOnBack)}.\n" +
                         ImageMetaText(sighting.SourceImage)));
-                var zoomable = refImages.ToDictionary(r => r.Name, r => r.FilePath);
-                zoomable["match"] = matchPath;
+                var zoomable = refImages.ToDictionary(r => r.Name, r => r.FileId);
+                zoomable["match"] = matchFile;
 
                 Comparison? comparison = null;
                 long tin = 0, tout = 0;
@@ -817,7 +818,7 @@ public partial class InvestigationRunner(
         var items = toScan.Select(image => (image.Id.ToString(), (IReadOnlyList<VisionPart>)new List<VisionPart>(prefix)
         {
             VisionPart.FromText("MATCH PHOTOGRAPH TO SCAN:"),
-            VisionPart.FromImage(image.FilePath, maxLongEdge: Opts.ScanImageEdge),
+            VisionPart.FromImage(image.FileId!.Value, maxLongEdge: Opts.ScanImageEdge),
             VisionPart.FromText(ImageMetaText(image)),
         })).ToList();
 
@@ -873,9 +874,9 @@ public partial class InvestigationRunner(
         foreach (var (key, label, region) in refLm.Regions())
         {
             prefix.Add(VisionPart.FromText($"Reference, {label} [{key}] - natural colour:"));
-            prefix.Add(VisionPart.FromCrop(refImage.FilePath, region, minLongEdge: edge));
+            prefix.Add(VisionPart.FromCrop(refImage.FileId, region, minLongEdge: edge));
             prefix.Add(VisionPart.FromText($"Reference, {label} [{key}] - pattern-enhanced:"));
-            prefix.Add(VisionPart.FromCrop(refImage.FilePath, region, enhanced: true, minLongEdge: edge));
+            prefix.Add(VisionPart.FromCrop(refImage.FileId, region, enhanced: true, minLongEdge: edge));
         }
         prefix[^1] = prefix[^1] with { CacheAfter = true };
 
@@ -885,24 +886,24 @@ public partial class InvestigationRunner(
         await WarmThenParallelAsync(candidates, ct, async (c, token) =>
         {
             using var trace = AiTraceScope.Begin(new(SourceImageId: c.SourceImageId, SightingId: c.Id));
-            var path = c.SourceImage!.FilePath;
+            var matchFile = c.SourceImage!.FileId!.Value;
             var parts = new List<VisionPart>(prefix)
             {
                 VisionPart.FromText($"MATCH PHOTOGRAPH (zoom name \"match\"). The player to check: {c.PositionInFrame}."),
-                VisionPart.FromImage(path),
+                VisionPart.FromImage(matchFile),
             };
             if (Boxes.Parse(c.ShirtBox) is { } sb)
             {
                 parts.Add(VisionPart.FromText("Close-up of that player's shirt, natural and pattern-enhanced:"));
-                parts.Add(VisionPart.FromCrop(path, Expand(sb, 40), minLongEdge: 1200));
-                parts.Add(VisionPart.FromCrop(path, Expand(sb, 40), enhanced: true, minLongEdge: 1200));
+                parts.Add(VisionPart.FromCrop(matchFile, Expand(sb, 40), minLongEdge: 1200));
+                parts.Add(VisionPart.FromCrop(matchFile, Expand(sb, 40), enhanced: true, minLongEdge: 1200));
             }
 
             VisionResult<PrescreenResult>? r = null;
             if (!OverCap(run)) try
             {
                 r = await vision.RequestAsync<PrescreenResult>("prescreen", Prompts.Prescreen, parts, Schemas.Prescreen,
-                    Opts.EconomyPrescreenEffort, new Dictionary<string, string> { ["match"] = path }, Opts.EconomyPrescreenMaxZooms, token,
+                    Opts.EconomyPrescreenEffort, new Dictionary<string, int> { ["match"] = matchFile }, Opts.EconomyPrescreenMaxZooms, token,
                     model: Opts.EconomyPrescreenModel);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -1155,7 +1156,7 @@ public partial class InvestigationRunner(
 
     /// <summary>A stable text form of a prompt prefix: its text plus the reference photo files it includes.</summary>
     private static string Describe(List<VisionPart> parts) =>
-        string.Join("\n", parts.Select(p => p.ImagePath is not null ? $"[image {p.ImagePath}]" : p.Text));
+        string.Join("\n", parts.Select(p => p.ImageFileId is { } f ? $"[image {f}]" : p.Text));
 
     private async Task WithDb(Func<Task> action)
     {

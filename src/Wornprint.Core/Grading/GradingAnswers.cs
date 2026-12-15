@@ -1,23 +1,5 @@
 namespace Wornprint.Core.Grading;
 
-/// <summary>Every pre-check and examiner question has exactly these answers.</summary>
-public enum YesNoCantTell { Yes, No, CantTell }
-
-/// <summary>The seven pre-checks of spec section 2, in the spec's order. Any No stops the process for human review.</summary>
-public enum PreCheck
-{
-    ClubOrCountry, SeasonAndKit, ManufacturerAndDesign, SleeveLength, NameAndNumber, CompetitionPatches, OneOffPrints,
-}
-
-/// <summary>What counts as documented provenance (spec section 1). A customer's word alone is not on this list.</summary>
-public enum ProvenanceDocument
-{
-    Letter, SignedStatement, ClubOrKitStaffRecord, AuctionRecordWithHistory, PhotoOfPlayerWithShirt,
-}
-
-/// <summary>Wear seen on the shirt by the person inspecting it.</summary>
-public enum WearEvidence { None, SignsOfWear, ClearMatchWear }
-
 /// <summary>
 /// The fixed answers entered by the person physically inspecting the shirt, before grading (spec sections 1 and 2).
 /// The grade comes only from these answers and the photo-match results; nothing here is free scoring.
@@ -92,41 +74,4 @@ public sealed record GradingAnswers
     public string? Size { get; init; }
     /// <summary>The competition the shirt was declared for (e.g. Premier League), for the report.</summary>
     public string? Competition { get; init; }
-}
-
-/// <summary>What the customer bought: full authentication, or the £20 quick opinion.</summary>
-public enum ReportService { Full, QuickOpinion }
-
-/// <summary>The quick opinion's only two answers.</summary>
-public enum QuickOpinionResult { ConsistentWithPlayerSpec, ConcernsFound }
-
-/// <summary>
-/// The signature add-on (spec section 1): its own result, decided by a named signature authenticator, and never
-/// part of the shirt grade.
-/// </summary>
-public static class SignatureCheck
-{
-    /// <summary>The results a signature authenticator can give.</summary>
-    public static bool IsDecision(SignatureResult r) => r is SignatureResult.AuthenticPhotoMatched or SignatureResult.Authentic
-        or SignatureResult.Inconclusive or SignatureResult.NotAuthentic;
-
-    /// <summary>The signature result to report: No signature, Not checked (add-on not bought), or the authenticator's decision.</summary>
-    public static SignatureResult Of(GradingAnswers a) =>
-        !a.Signed ? SignatureResult.NoSignature
-        : !a.SignatureAddOn ? SignatureResult.NotChecked
-        : a.SignatureResult is { } r && IsDecision(r) ? r
-        : SignatureResult.NotChecked;
-
-    /// <summary>What still has to be answered before a report with this signature check can be issued.</summary>
-    public static IReadOnlyList<string> Missing(GradingAnswers a)
-    {
-        if (!a.Signed || !a.SignatureAddOn) return [];
-        var list = new List<string>();
-        if (a.SignatureResult is not { } r || !IsDecision(r)) list.Add("Signature result");
-        if (string.IsNullOrWhiteSpace(a.SignatureAuthenticator)) list.Add("Signature authenticator's name");
-        return list;
-    }
-
-    /// <summary>A Not authentic signature means the shirt may never be described or listed as signed.</summary>
-    public static bool MayBeDescribedAsSigned(GradingAnswers a) => a.Signed && Of(a) != SignatureResult.NotAuthentic;
 }

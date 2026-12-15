@@ -2,9 +2,6 @@ using Wornprint.Core.Domain;
 
 namespace Wornprint.Core.Matching;
 
-/// <summary>The three answers the grading spec allows for each compared feature (section 4). No other answers.</summary>
-public enum FeatureAnswer { Match, NoMatch, CantSee }
-
 /// <summary>
 /// The fixed comparison areas of the grading spec (section 3) and the rules that hang off them: which features are
 /// unique, which are permanent, and how a stored finding reads as Match / No match / Can't see.

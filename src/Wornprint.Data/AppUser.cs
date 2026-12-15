@@ -20,22 +20,3 @@ public class AppUser : IdentityUser
     public List<UserSignature> Signatures { get; set; } = [];
     public List<CompanyMember> Companies { get; set; } = [];
 }
-
-/// <summary>A saved signature a user can sign reports and certificates with. A user can keep several.</summary>
-public class UserSignature
-{
-    public int Id { get; set; }
-    public string OwnerId { get; set; } = "";
-    public AppUser? Owner { get; set; }
-    /// <summary>What the user calls it, e.g. "Full signature" or "Initials".</summary>
-    public string Label { get; set; } = "";
-    /// <summary>Name and role printed under the signature (fills the report builder's fields).</summary>
-    public string? SignerName { get; set; }
-    public string? SignerRole { get; set; }
-    /// <summary>Transparent PNG (or the uploaded image).</summary>
-    public byte[] Image { get; set; } = [];
-    public string ContentType { get; set; } = "image/png";
-    /// <summary>The one used when a new report is signed automatically.</summary>
-    public bool IsDefault { get; set; }
-    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
-}

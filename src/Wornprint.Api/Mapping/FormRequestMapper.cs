@@ -1,4 +1,5 @@
 using Wornprint.Services.Models.Companies;
+using Wornprint.Services.Models.Files;
 using Wornprint.Services.Models.Libraries;
 using Wornprint.Services.Models.Profile;
 using Wornprint.Services.Models.ShirtImages;
@@ -10,6 +11,9 @@ public static class FormRequestMapper
 {
     public static ApiUploadShirtImagesRequest ToUploadShirtImagesRequest(this IFormCollection form) =>
         new(form["view"], form["notes"], form.Files);
+
+    public static ApiUploadShirtDocumentsRequest ToUploadShirtDocumentsRequest(this IFormCollection form) =>
+        new(form["description"], form.Files);
 
     public static ApiUploadLibraryRequest ToUploadLibraryRequest(this IFormCollection form) =>
         new(form["name"], form.Files);

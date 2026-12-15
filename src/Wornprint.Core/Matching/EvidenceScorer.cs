@@ -2,25 +2,6 @@ using Wornprint.Core.Domain;
 
 namespace Wornprint.Core.Matching;
 
-/// <param name="ByExaminer">The answer was set by the examiner on the results page, not read by the AI.</param>
-/// <param name="SetByExaminer">The examiner chose this answer themselves (not a clear AI reading left ticked).</param>
-public sealed record ScoredFinding(ShirtFeature Feature, FindingResult Result, string Certainty, string Observation, bool ByExaminer = false,
-    bool SetByExaminer = false)
-{
-    public FeatureArea Area => FeatureAreas.Of(Feature);
-    public FeatureAnswer Answer => FeatureAreas.Answer(Result, Certainty);
-}
-
-/// <param name="Verdict">Match (the photo counts as a match), NotMatch (ruled out, or not this player/shirt) or Inconclusive.</param>
-/// <param name="Score">
-/// Not a score out of 100 (the spec forbids those): the number of different unique features that match in this photo.
-/// </param>
-/// <param name="Weights">Per finding: 1 when it counts towards the match, -1 when it contradicts, 0 otherwise.</param>
-/// <param name="Contradicted">A clear contradiction was found: the photo is ruled out (spec section 4).</param>
-/// <param name="MatchedFeatureIds">The unique features that match.</param>
-public sealed record ScoreOutcome(MatchVerdict Verdict, int Score, IReadOnlyList<double> Weights, string Explanation,
-    bool Contradicted = false, IReadOnlyList<int>? MatchedFeatureIds = null);
-
 /// <summary>
 /// Decides whether one photo counts as a match, using only the fixed rules of the grading spec (section 4). The model
 /// answers each feature; this class never weighs or scores, it only counts.

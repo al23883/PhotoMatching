@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Wornprint.Core.Domain;
 using Wornprint.Core.Vision;
 using Wornprint.Data;
 using Wornprint.Data.Services;
@@ -12,7 +13,8 @@ using Wornprint.Services.Models.Companies;
 
 namespace Wornprint.Services.Implementations;
 
-public sealed partial class CompanyService(WornprintDbContext db, UserManager<AppUser> users, ICurrentUser currentUser, ClaudeKeys claudeKeys) : ICompanyService
+public sealed partial class CompanyService(
+    WornprintDbContext db, UserManager<AppUser> users, ICurrentUser currentUser, ClaudeKeys claudeKeys, FileStore files, IFileService fileService) : ICompanyService
 {
     private const long MaxUpload = 5 * 1024 * 1024;
     private const int MaxLogoEdge = 1200;
@@ -23,7 +25,7 @@ public sealed partial class CompanyService(WornprintDbContext db, UserManager<Ap
 
     public async Task<List<ApiMyCompanyResponse>> GetMyCompaniesAsync(string? uid, int? current) =>
         (await db.CompanyMembers.Where(m => m.UserId == uid).OrderBy(m => m.Company!.Name)
-            .Select(m => new { m.CompanyId, m.Company!.Name, m.Role, HasLogo = m.Company.LogoImage != null, m.Company.LogoUpdatedUtc, m.Company.PrimaryColor })
+            .Select(m => new { m.CompanyId, m.Company!.Name, m.Role, HasLogo = m.Company.LogoFileId != null, m.Company.LogoUpdatedUtc, m.Company.PrimaryColor })
             .ToListAsync())
         .Select(m => new ApiMyCompanyResponse(m.CompanyId, m.Name, m.Role, m.HasLogo, m.LogoUpdatedUtc?.Ticks, m.PrimaryColor, m.CompanyId == current))
         .ToList();
@@ -123,9 +125,8 @@ public sealed partial class CompanyService(WornprintDbContext db, UserManager<Ap
     public async Task<ServiceResult<ApiFileResponse>> GetLogoAsync(int id)
     {
         if (await AccessAsync(id) is null) return ServiceError.NotFound();
-        var logo = await db.Companies.Where(x => x.Id == id).Select(x => new { x.LogoImage, x.LogoContentType }).FirstOrDefaultAsync();
-        if (logo?.LogoImage is null) return ServiceError.NotFound();
-        return new ApiFileResponse(logo.LogoContentType ?? "image/png", Content: logo.LogoImage) { NoCache = true };
+        var logo = await db.Companies.Where(x => x.Id == id).Select(x => x.LogoFileId).FirstOrDefaultAsync();
+        return await fileService.SendAsync(logo, noCache: true);
     }
 
     public async Task<ServiceResult<ApiCompanySettingsResponse>> UploadLogoAsync(int id, ApiUploadLogoRequest request)
@@ -140,10 +141,13 @@ public sealed partial class CompanyService(WornprintDbContext db, UserManager<Ap
         await file.CopyToAsync(ms);
         var (png, error) = BrandingImage.Prepare(ms.ToArray(), MaxLogoEdge, removeBackground: false);
         if (png is null) return ServiceError.BadRequest(error ?? "That image couldn't be used.");
-        c.LogoImage = png;
-        c.LogoContentType = "image/png";
+        var old = c.LogoFileId;
+        var stored = files.Add(png, file.FileName, "image/png", StoredFileKind.CompanyLogo, c.Id, ownerId: currentUser.Id);
+        await db.SaveChangesAsync();
+        c.LogoFileId = stored.Id;
         c.LogoUpdatedUtc = DateTime.UtcNow;
         await db.SaveChangesAsync();
+        await files.DeleteAsync(old);
         return await SettingsAsync(c);
     }
 
@@ -152,10 +156,11 @@ public sealed partial class CompanyService(WornprintDbContext db, UserManager<Ap
         if (!CompanyMapper.CanManage(await AccessAsync(id))) return ServiceError.Forbidden();
         var c = await db.Companies.FirstOrDefaultAsync(x => x.Id == id);
         if (c is null) return ServiceError.NotFound();
-        c.LogoImage = null;
-        c.LogoContentType = null;
+        var old = c.LogoFileId;
+        c.LogoFileId = null;
         c.LogoUpdatedUtc = null;
         await db.SaveChangesAsync();
+        await files.DeleteAsync(old);
         return await SettingsAsync(c);
     }
 

@@ -11,6 +11,7 @@ writes a report explaining, feature by feature, why each photo does or doesn't m
 | `src/Wornprint.Data` | EF Core `WornprintDbContext`, migrations, and the pipeline services (fingerprint, library indexer, investigation runner) |
 | `src/Wornprint.Services` | Service layer the API calls: `Interfaces/` + `Implementations/` (one service per area), `Models/<Area>/` (every `Api*Request`/`Api*Response`, one per file, plus `ServiceResult`), `Mapping/` (entity → response helpers), `Infrastructure/` (current user, storage paths) |
 | `src/Wornprint.Api` | ASP.NET Core controllers (port 5090) that only translate HTTP to service calls, background worker that runs investigations, serves the built frontend from `wwwroot` |
+| `src/Wornprint.SizeScraper` | Console app that runs the shirt-size spider and exports what it found as CSV (see [Player shirt sizes](#player-shirt-sizes)) |
 | `web` | Vue 3 + Quasar frontend (dev server on 5174, proxies `/api` to 5090) |
 | `tests/Wornprint.Tests` | Unit tests for scoring and candidate selection |
 
@@ -61,13 +62,90 @@ into it, so issued documents never change; "Reload From Company" in the report b
 
 ## Photo libraries
 
-A library is a folder of match photos (sub-folders are fine). Event metadata comes from, in order:
+A library is either a set of photos uploaded in the browser or a linked folder of match photos (sub-folders are fine).
+A linked folder is only where photos are copied from: indexing copies each new or changed photo into the database, and
+runs and reports use those copies. Event metadata comes from, in order:
 `photo.jpg.json` next to a photo, `event.json` in its folder (`{ "event": "Arsenal v Everton", "date": "2024-05-19",
 "caption": "...", "credit": "..." }`), or the folder name (`2024-05-19 Arsenal v Everton`).
 
-Getty Images: implement `GettyImagesSourceProvider` (see the notes in `Core/Sources/ImageSources.cs`). It needs an API
-key and licence terms that allow automated analysis. The pipeline only needs local files plus metadata, so nothing
-else changes.
+Getty Images: implement `GettyImagesSourceProvider` (see the notes in `Core/Sources/GettyImagesSourceProvider.cs`). It
+needs an API key and licence terms that allow automated analysis. The indexer copies whatever a provider lists into the
+database, so nothing else changes.
+
+## Files
+
+Every file lives in the database, nothing on disk: shirt photos, shirt documents (provenance letters, signed statements,
+auction records), match photos, company logos and signatures. Each is a `StoredFile` row (kind, company, shirt or
+library, uploader, name, type, size, SHA-256) with its bytes in `StoredFileContents`, so listing files never loads them.
+A person's uploads for a shirt are tied to the shirt's company as well as to them; only a person's own signatures have
+no company.
+
+- `Data/Services/FileStore` is the only code that reads or writes those tables. A stored file never changes: an edited
+  photo is stored as a new file, so its hash doubles as the ETag.
+- `Services/Implementations/FileService` (`IFileService`) is the one service files are sent back through, with access
+  checks. `GET /api/files/{id}` opens any file you may see; `/api/shirts/{id}/documents` lists, uploads, describes and
+  deletes a shirt's documents.
+- The image pipeline reads through `DbFileContentReader` (cached, 512 MB).
+
+Upgrading from a version that kept photos on disk: the first start copies everything under `App_Data` into the
+database (`LegacyFileImporter`, between migrations `MoveFilesIntoDatabase` and `DropFilePaths`). Once it has started,
+`App_Data` can be deleted.
+
+## Player shirt sizes
+
+A spider collects the shirt sizes players wore from the **football shirts** on mws.com (formerly matchwornshirt.com):
+player, size, team, competition, stage, season, game and date. It lives under **Admin > Data** and in the console app
+`src/Wornprint.SizeScraper`; both run `SizeSpider` in `Wornprint.Data/Services`.
+
+- **Where the data lives.** Teams (clubs and national teams), countries and competitions are **dropdown values**
+  (`Lookups`): clubs and countries in the Clubs & Countries list, competitions in the Competitions list, with a club's or
+  competition's country in `Lookups.CountryId`. Players (`Players`), sources (`DataSources`), the size records
+  (`PlayerShirtSizes`), the spider's runs (`ScrapeRuns`) and its page queue (`ScrapePages`) have their own tables.
+  Players, teams, competitions and countries are created as they turn up, matched on their name ignoring case, accents
+  and extra spaces ("Luka Modrić" = "luka modric").
+- **What it reads.** The product pages listed in the site's English product sitemaps (`sitemap-products-live.xml` and
+  `sitemap-products-archive.xml`). Each page's embedded data gives the product type, the player (from the product name),
+  and Size, Team, Match, Stage, League and Season, plus the fixture date. Only products whose type is a football shirt
+  are kept; anything else (rugby shirts, bikes, experiences) and shirts with no size are marked skipped.
+- **Picks up where it left off.** The page queue is the checkpoint: every page is pending, done, skipped or failed.
+  Stopping (or a crash, or the API restarting) loses nothing; the next run carries on at the next pending page. Each run
+  re-reads the sitemaps and queues new pages, pages whose sitemap date has changed, and pages that failed.
+- **No duplicates.** A record is keyed on the site's product id (`SourceKey`), so reading a page again, or restarting
+  from scratch, updates the record in place. "Restart from scratch" queues every page again.
+- **Admin > Data.** Start (or resume) the spider, stop it, restart it from scratch, and set an optional page limit. It
+  shows progress over the whole queue, the latest run's counts, why it stopped, the last error and a live log. Below that:
+  sizes, players, sources, runs and pages, searched and paged on the server; click a player, team, competition, source
+  or run to see its records. **Export CSV** downloads every record matching the search and filters. The spider runs in
+  the background of the API, one run at a time (across the API and the console app).
+
+### How the spider behaves
+
+- Reads robots.txt first and never requests a URL it disallows; a Crawl-delay there raises the wait.
+- One request at a time, with a random wait of 6 to 12 seconds between requests (configurable, never under 3 in the
+  console app). The full site takes many hours; that's intended.
+- One fixed, honest User-Agent (`WornprintSizeBot/1.0 ...`). No rotating user agents, no browser disguise, no proxies,
+  no cookies.
+- On 429 or 503 it waits the Retry-After time, or 2, 4, then 8 minutes, and after three in a row stops with status
+  Blocked. On 401/403 or a bot-challenge page it stops at once as Blocked and records why. It never tries to get past a
+  block or a CAPTCHA. Other server errors are retried twice after a pause; after 10 failed pages in a row the run stops.
+- Settings live in the `SizeSpider` configuration section (`BaseUrl`, `UserAgent`, `MinDelaySeconds`,
+  `MaxDelaySeconds`, `MaxPages`, `MaxRateLimitRetries`, `MaxConsecutiveFailures`).
+
+**mws.com's terms.** The site's terms and conditions (clause 5.2(h)) forbid automated access beyond the interfaces it
+authorises, and clause 22 claims rights in its data. robots.txt allows product pages. Running the spider is a decision
+for whoever runs it.
+
+Console app (the database must already be migrated: start the API once, or run `dotnet ef database update`):
+
+```powershell
+dotnet run --project src/Wornprint.SizeScraper
+dotnet run --project src/Wornprint.SizeScraper -- --max-pages 20
+dotnet run --project src/Wornprint.SizeScraper -- --from-scratch
+dotnet run --project src/Wornprint.SizeScraper -- --export sizes.csv
+```
+
+Ctrl+C stops after the request in flight. The connection string comes from `--connection`, the
+`ConnectionStrings__Default` environment variable, or the app's `appsettings.json`.
 
 ## Accuracy
 

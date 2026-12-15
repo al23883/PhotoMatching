@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Wornprint.Data.Services;
 using Wornprint.Services.Implementations;
 using Wornprint.Services.Infrastructure;
 using Wornprint.Services.Interfaces;
@@ -12,7 +13,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
-        services.AddSingleton<StoragePaths>();
+        services.AddScoped<IFileService, FileService>();
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IProfileService, ProfileService>();
@@ -35,6 +36,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IAdminCompanyService, AdminCompanyService>();
         services.AddScoped<IAdminLookupService, AdminLookupService>();
+        services.AddOptions<SpiderOptions>().BindConfiguration(SpiderOptions.Section);
+        services.AddSingleton<ISpiderJob, SpiderJob>();
+        services.AddScoped<IAdminDataService, AdminDataService>();
         return services;
     }
 }

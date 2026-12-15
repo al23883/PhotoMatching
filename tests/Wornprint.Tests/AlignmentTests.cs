@@ -93,7 +93,7 @@ public class AlignmentTests
         var shirt = new Shirt
         {
             LandmarksJson = Ref.ToJson(),
-            Images = [new ShirtImage { Id = 1, FilePath = "front.jpg" }, new ShirtImage { Id = 2, FilePath = "back.jpg" }],
+            Images = [new ShirtImage { Id = 1, FileId = 101 }, new ShirtImage { Id = 2, FileId = 102 }],
         };
         var feats = new List<ShirtFeature>
         {
@@ -112,7 +112,7 @@ public class AlignmentTests
     [Fact]
     public void A_sighting_without_landmarks_gets_no_aligned_close_ups()
     {
-        var shirt = new Shirt { LandmarksJson = Ref.ToJson(), Images = [new ShirtImage { Id = 1, FilePath = "front.jpg" }] };
+        var shirt = new Shirt { LandmarksJson = Ref.ToJson(), Images = [new ShirtImage { Id = 1, FileId = 101 }] };
         var plan = InvestigationRunner.PlanAlignment(shirt,
             [new ShirtFeature { Id = 1, RefImageId = 1, RefBox = "450,520,40,40", Distinctiveness = 4, Permanence = Permanence.Permanent }], 10, _ => RefAspect);
         Assert.Empty(InvestigationRunner.AlignSighting(plan, new Sighting { LandmarksJson = null }, MatchAspect));

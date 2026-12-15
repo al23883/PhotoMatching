@@ -9,6 +9,7 @@
       <q-tab name="users" icon="group" :label="`Users${users.length ? ` (${users.length})` : ''}`" />
       <q-tab name="companies" icon="business" :label="`Companies${companies.length ? ` (${companies.length})` : ''}`" />
       <q-tab name="lookups" icon="list" label="Dropdown Values" />
+      <q-tab name="data" icon="dataset" label="Data" />
     </q-tabs>
 
     <q-tab-panels v-model="tab" animated class="bg-transparent">
@@ -169,6 +170,12 @@
             <template #body-cell-used="p">
               <q-td :props="p"><span :class="p.value ? '' : 'text-grey-6'">{{ p.value }}</span></q-td>
             </template>
+            <template #body-cell-sizeRecords="p">
+              <q-td :props="p"><span :class="p.value ? '' : 'text-grey-6'">{{ p.value }}</span></q-td>
+            </template>
+            <template #body-cell-country="p">
+              <q-td :props="p"><span :class="p.value ? '' : 'text-grey-6'">{{ p.value || '—' }}</span></q-td>
+            </template>
             <template #body-cell-actions="p">
               <q-td :props="p" class="text-right no-wrap">
                 <q-btn flat dense size="sm" icon="edit" @click="editLookup(p.row)"><q-tooltip>Edit</q-tooltip></q-btn>
@@ -177,6 +184,11 @@
             </template>
           </q-table>
         </q-card>
+      </q-tab-panel>
+
+      <!-- Player shirt-size data -->
+      <q-tab-panel name="data" class="q-pa-none">
+        <AdminDataPanel @lookups="(k) => { kind = k; tab = 'lookups' }" />
       </q-tab-panel>
     </q-tab-panels>
 
@@ -190,6 +202,9 @@
         <q-card-section class="wp-form-body column" style="gap: 12px">
           <q-input class="wp-field" outlined v-model="form.value" label="Value" autofocus />
           <q-checkbox v-if="kind === 'ClubCountry'" v-model="form.isCountry" color="primary" label="This is a national team (country)" />
+          <q-select v-if="kind === 'Competition' || (kind === 'ClubCountry' && !form.isCountry)" v-model="form.countryId" class="wp-field" outlined
+            emit-value map-options clearable use-input input-debounce="0" label="Country (Optional)" :options="countryOptions"
+            @filter="filterCountries" hint="A country from the Clubs & Countries values" />
           <div v-if="kind === 'ClubCountry'" class="row no-wrap" style="gap: 12px">
             <q-input class="col wp-field" outlined v-model="form.color1" label="Primary Colour" placeholder="#15502F" />
             <q-input class="col wp-field" outlined v-model="form.color2" label="Secondary Colour" placeholder="#FFFFFF" />
@@ -243,15 +258,17 @@ import { useQuasar } from 'quasar'
 import { api, fmtDate, dialogButtons } from '../lib.js'
 import { auth } from '../auth.js'
 import { loadLookups } from '../lookups.js'
+import AdminDataPanel from '../components/AdminDataPanel.vue'
 
 const $q = useQuasar()
 const tab = ref('overview')
-const tabLabels = { overview: 'Overview', users: 'Users', companies: 'Companies', lookups: 'Dropdown Values' }
+const tabLabels = { overview: 'Overview', users: 'Users', companies: 'Companies', lookups: 'Dropdown Values', data: 'Data' }
 const tabSubs = {
   overview: 'How the site is being used: people, shirts, libraries, reports and Claude usage at a glance.',
   users: 'Everyone who can sign in. Add, edit or remove people and choose who is an admin.',
   companies: 'Every company: who owns it and what it holds. Open one to change its branding and members.',
-  lookups: 'The choices offered in the dropdowns: kit types, manufacturers, and clubs with their colours.',
+  lookups: 'The choices offered in the dropdowns: kit types, manufacturers, clubs and countries with their colours, and competitions.',
+  data: 'Player shirt sizes from the football shirts on mws.com: run the spider, browse what it found, and export it as CSV.',
 }
 const overview = ref(null)
 const users = ref([])
@@ -259,7 +276,8 @@ const companies = ref([])
 const companySearch = ref('')
 const allLookups = ref([])
 const kind = ref('KitType')
-const kinds = [{ label: 'Kit Types', value: 'KitType', icon: 'checkroom' }, { label: 'Manufacturers', value: 'Manufacturer', icon: 'factory' }, { label: 'Clubs & Countries', value: 'ClubCountry', icon: 'shield' }]
+const kinds = [{ label: 'Kit Types', value: 'KitType', icon: 'checkroom' }, { label: 'Manufacturers', value: 'Manufacturer', icon: 'factory' },
+  { label: 'Clubs & Countries', value: 'ClubCountry', icon: 'shield' }, { label: 'Competitions', value: 'Competition', icon: 'emoji_events' }]
 const userSearch = ref('')
 const lookupSearch = ref('')
 const dialog = ref(false)
@@ -285,8 +303,8 @@ const stats = computed(() => {
     { icon: 'photo_library', label: 'Photo Libraries', value: nf.format(o.libraries), sub: `${nf.format(o.sourcePhotos)} photos indexed` },
     { icon: 'description', label: 'Reports', value: nf.format(o.runs), sub: `${rs.Completed || 0} completed · ${inProgress} in progress · ${rs.Failed || 0} failed` },
     { icon: 'token', label: 'Claude Tokens', value: compact(o.inputTokens + o.outputTokens), sub: `${compact(o.inputTokens)} in · ${compact(o.outputTokens)} out` },
-    { icon: 'list', label: 'Dropdown Values', value: nf.format((lk.KitType || 0) + (lk.Manufacturer || 0) + (lk.ClubCountry || 0)),
-      sub: `${lk.ClubCountry || 0} clubs & countries · ${lk.Manufacturer || 0} makers · ${lk.KitType || 0} kit types`, tab: 'lookups' },
+    { icon: 'list', label: 'Dropdown Values', value: nf.format((lk.KitType || 0) + (lk.Manufacturer || 0) + (lk.ClubCountry || 0) + (lk.Competition || 0)),
+      sub: `${lk.ClubCountry || 0} clubs & countries · ${lk.Competition || 0} competitions · ${lk.Manufacturer || 0} makers · ${lk.KitType || 0} kit types`, tab: 'lookups' },
   ]
 })
 
@@ -313,11 +331,18 @@ const lookupCols = computed(() => [
   { name: 'value', label: 'Value', field: 'value', align: 'left', sortable: true },
   ...(kind.value === 'ClubCountry' ? [{ name: 'type', label: 'Type', field: (r) => (r.isCountry ? 'Country' : 'Club'), align: 'left', sortable: true }] : []),
   ...(kind.value === 'ClubCountry' ? [{ name: 'colours', label: 'Colours', field: (r) => `${r.color1 || ''} ${r.color2 || ''}`, align: 'left' }] : []),
-  { name: 'used', label: 'Shirts Using It', field: 'used', align: 'right', sortable: true },
+  ...(kind.value === 'ClubCountry' || kind.value === 'Competition' ? [{ name: 'country', label: 'Country', field: 'country', align: 'left', sortable: true }] : []),
+  ...(kind.value === 'Competition' ? [] : [{ name: 'used', label: 'Shirts Using It', field: 'used', align: 'right', sortable: true }]),
+  ...(kind.value === 'ClubCountry' || kind.value === 'Competition' ? [{ name: 'sizeRecords', label: 'Size Records', field: 'sizeRecords', align: 'right', sortable: true }] : []),
   { name: 'actions', label: '', field: 'id', align: 'right' },
 ])
 const filteredLookups = computed(() => allLookups.value.filter((l) => l.kind === kind.value))
 const countOf = (k) => allLookups.value.filter((l) => l.kind === k).length
+const allCountries = computed(() => allLookups.value.filter((l) => l.kind === 'ClubCountry' && l.isCountry && l.id !== form.value.id)
+  .map((l) => ({ label: l.value, value: l.id })).sort((a, b) => a.label.localeCompare(b.label)))
+const countryFilter = ref('')
+const countryOptions = computed(() => allCountries.value.filter((c) => c.label.toLowerCase().includes(countryFilter.value)))
+function filterCountries(val, update) { update(() => { countryFilter.value = (val || '').toLowerCase() }) }
 
 async function loadOverview() { overview.value = await api.get('/api/admin/overview') }
 async function loadUsers() { users.value = await api.get('/api/admin/users') }
@@ -384,11 +409,12 @@ function delUser(u) {
 
 // ---- dropdown values ----
 function editLookup(row) {
-  form.value = row ? { ...row } : { value: '', color1: '', color2: '', isCountry: false, kind: kind.value }
+  form.value = row ? { ...row } : { value: '', color1: '', color2: '', isCountry: false, countryId: null, kind: kind.value }
   dialog.value = true
 }
 async function saveLookup() {
-  const body = { kind: kind.value, value: form.value.value, color1: form.value.color1, color2: form.value.color2, isCountry: !!form.value.isCountry }
+  const body = { kind: kind.value, value: form.value.value, color1: form.value.color1, color2: form.value.color2, isCountry: !!form.value.isCountry,
+    countryId: form.value.countryId || null }
   if (form.value.id) await api.put(`/api/admin/lookups/${form.value.id}`, body)
   else await api.post('/api/admin/lookups', body)
   dialog.value = false
@@ -396,6 +422,10 @@ async function saveLookup() {
   await loadLookups(true)
 }
 function delLookup(row) {
+  if (row.sizeRecords) {
+    $q.notify({ type: 'warning', message: `${row.sizeRecords} player shirt-size record(s) use “${row.value}”, so it can't be deleted.` })
+    return
+  }
   const usedMsg = row.used ? ` ${row.used} shirt(s) use it; they keep their text but it won't be offered in the dropdown.` : ''
   $q.dialog({ title: 'Delete Value?', message: `Remove “${row.value}” from the dropdown?${usedMsg}`, ...dialogButtons('Delete', 'delete', 'negative') })
     .onOk(async () => { await api.del(`/api/admin/lookups/${row.id}`); await Promise.all([loadAll(), loadOverview()]); await loadLookups(true) })

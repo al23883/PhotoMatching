@@ -19,7 +19,7 @@ public static class CompanyMapper
         c.Id, c.Name, c.LegalName, c.Tagline, c.RegistrationNumber,
         c.Email, c.Phone, c.Website, c.Address,
         c.PrimaryColor, c.SecondaryColor,
-        c.LogoImage is not null,
+        c.LogoFileId is not null,
         c.LogoUpdatedUtc?.Ticks,
         ParseJson(c.ReportTemplateJson),
         ParseJson(c.CertificateTemplateJson),

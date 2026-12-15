@@ -27,6 +27,8 @@
           <template #details><ShirtDetailsStep ref="detailsRef" bare :shirt="shirt" @status="(v) => (live.details = v)" /></template>
         </GradingPanel>
         <ShirtDetailsStep v-else ref="detailsRef" :shirt="shirt" @status="(v) => (live.details = v)" />
+        <!-- Supporting documents (provenance letters, statements...): once the shirt is saved -->
+        <ShirtDocuments v-if="shirt?.id" class="q-mt-md" :shirt-id="Number(shirt.id)" />
       </template>
       <ShirtPhotosStep v-else-if="step === 'photos'" ref="stepRef" :shirt="shirt" @changed="loadShirt" @status="(v) => (live.photos = v)" />
       <GradingPanel v-else-if="step === 'grading'" key="grading" ref="stepRef" part="grading" :shirt-id="Number(shirt.id)" @status="(v) => (live.grading = v)" @questions="go('details')" />
@@ -114,6 +116,7 @@ import GradeLadder from '../components/GradeLadder.vue'
 import { signatureLabelOf } from '../components/SignatureAnswers.vue'
 import { GRADING_ENABLED, REPORT_ENABLED, DOCUMENTS_ENABLED } from '../features.js'
 import ShirtDocumentsStep from '../components/onboarding/ShirtDocumentsStep.vue'
+import ShirtDocuments from '../components/ShirtDocuments.vue'
 import RunPage from './RunPage.vue'
 import ReportBuilderPage from './ReportBuilderPage.vue'
 import AiLogDialog from '../components/AiLogDialog.vue'

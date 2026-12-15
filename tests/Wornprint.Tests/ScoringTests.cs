@@ -326,23 +326,20 @@ public class ScoringTests
     [Fact]
     public void Crop_returns_full_resolution_enlarged_region()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"wp-crop-{Guid.NewGuid():N}.png");
+        var files = new InMemoryFiles();
         using (var bmp = new SkiaSharp.SKBitmap(2000, 1000))
         {
             using var canvas = new SkiaSharp.SKCanvas(bmp);
             canvas.Clear(SkiaSharp.SKColors.Blue);
             using var img = SkiaSharp.SKImage.FromBitmap(bmp);
             using var data = img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
-            File.WriteAllBytes(path, data.ToArray());
+            files[7] = data.ToArray();
         }
-        try
-        {
-            var loader = new ImageLoader(Microsoft.Extensions.Options.Options.Create(new Wornprint.Core.ClaudeOptions()));
-            var crop = loader.Crop(path, [100, 100, 100, 200]);   // 200x200 px region
-            Assert.Equal(1400, Math.Max(crop.Width, crop.Height));   // enlarged so detail isn't averaged away
-            Assert.Equal(crop.Width, crop.Height);                    // aspect ratio kept
-        }
-        finally { File.Delete(path); }
+        var loader = new ImageLoader(Microsoft.Extensions.Options.Options.Create(new Wornprint.Core.ClaudeOptions()), files);
+        var crop = loader.Crop(7, [100, 100, 100, 200]);   // 200x200 px region
+        Assert.Equal(1400, Math.Max(crop.Width, crop.Height));   // enlarged so detail isn't averaged away
+        Assert.Equal(crop.Width, crop.Height);                    // aspect ratio kept
+        Assert.Equal(2.0, loader.AspectOf(7)!.Value, 3);          // read from the stored bytes
     }
 
     [Fact]

@@ -53,6 +53,11 @@ builder.Services.ConfigureApplicationCookie(o =>
 });
 builder.Services.AddAuthorization();
 
+// Files (photos, documents, logos, signatures) are kept in the database. FileStore is the one service that reads and
+// writes them; the image pipeline reads through a cached adapter over it.
+builder.Services.AddScoped<FileStore>();
+builder.Services.AddSingleton<Wornprint.Core.Storage.IFileContentReader, DbFileContentReader>();
+builder.Services.AddScoped<LegacyFileImporter>();
 builder.Services.AddSingleton<ImageLoader>();
 builder.Services.AddSingleton<IAiCallLog, DbAiCallLog>();   // every AI request and response, in the AiLogs table
 builder.Services.AddSingleton<ClaudeVisionClient>();
@@ -85,7 +90,8 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    await scope.ServiceProvider.GetRequiredService<WornprintDbContext>().Database.MigrateAsync();
+    // Brings the database up to date, copying any photos still on disk into it on the way (see LegacyFileImporter).
+    await scope.ServiceProvider.GetRequiredService<LegacyFileImporter>().MigrateAsync();
     await Seeder.SeedAsync(scope.ServiceProvider);
 }
 

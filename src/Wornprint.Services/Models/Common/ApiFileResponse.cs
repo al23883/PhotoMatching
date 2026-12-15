@@ -1,9 +1,7 @@
 namespace Wornprint.Services.Models.Common;
 
-/// <summary>
-/// A file to send back: either a file on disk (<see cref="PhysicalPath"/>) or bytes in memory (<see cref="Content"/>).
-/// </summary>
-public sealed record ApiFileResponse(string ContentType, string? PhysicalPath = null, byte[]? Content = null)
+/// <summary>A file to send back. Files are kept in the database, so this is always bytes in memory.</summary>
+public sealed record ApiFileResponse(string ContentType, byte[] Content)
 {
     /// <summary>Send "Cache-Control: private, no-cache" so the browser checks the file is still current.</summary>
     public bool NoCache { get; init; }

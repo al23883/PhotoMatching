@@ -25,9 +25,11 @@ public class ShirtReport
     /// <summary>The authenticator's full name and role as printed on the report.</summary>
     public string SignerName { get; set; } = "";
     public string? SignerRole { get; set; }
-    /// <summary>A copy of the signature image as signed, so the issued report never changes if the signer edits theirs.</summary>
-    [JsonIgnore] public byte[]? SignatureImage { get; set; }
-    public string? SignatureContentType { get; set; }
+    /// <summary>
+    /// A copy of the signature image as signed (<see cref="StoredFile"/>, kind <see cref="StoredFileKind.ReportSignature"/>),
+    /// so the issued report never changes if the signer edits theirs.
+    /// </summary>
+    public int? SignatureFileId { get; set; }
     /// <summary>Set when the report was issued despite human-review flags: what the reviewer decided.</summary>
     public string? ReviewNote { get; set; }
     /// <summary>Photos analysed for this report and photos shown in it (the ones that must be licensed): spec section 7.</summary>
@@ -42,26 +44,4 @@ public class ShirtReport
 
     /// <summary>How many times the report has been issued under this reference (1 for the first issue).</summary>
     public int Issue { get; set; } = 1;
-}
-
-/// <summary>One issue of a report: what was issued, when and by whom. Kept for good, so a re-grade never hides the past.</summary>
-public class ShirtReportIssue
-{
-    public int Id { get; set; }
-    public int ShirtReportId { get; set; }
-    [JsonIgnore] public ShirtReport? Report { get; set; }
-    public int Issue { get; set; }
-    public DateTime IssuedUtc { get; set; }
-    public Grading.ReportService Kind { get; set; }
-    public Grading.Grade? Grade { get; set; }
-    public Grading.SignatureResult? SignatureResult { get; set; }
-    /// <summary>"Grade 9 · Signature: Authentic", as printed.</summary>
-    public string Headline { get; set; } = "";
-    public string SnapshotJson { get; set; } = "{}";
-    public string? IssuedById { get; set; }
-    public string SignerName { get; set; } = "";
-    public string? SignerRole { get; set; }
-    public string? ReviewNote { get; set; }
-    public int ImagesAnalysed { get; set; }
-    public int ImagesLicensed { get; set; }
 }

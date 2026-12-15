@@ -2,44 +2,6 @@ using Wornprint.Core.Domain;
 
 namespace Wornprint.Core.Matching;
 
-/// <summary>One checked photo from a game, as input to <see cref="GameScorer"/>.</summary>
-/// <param name="PictureHash">The photo's picture fingerprint (see ImageLoader.PictureHash), to spot burst shots.</param>
-/// <param name="MarksMissingOnShirt">Marks (mud, stains, blood) seen in the photo that the shirt doesn't have.</param>
-public sealed record GamePhoto(int ComparisonId, ReviewStatus Review, IReadOnlyList<ScoredFinding> Findings, long? PictureHash = null,
-    bool SightingConfirmed = true, bool SleeveMismatch = false, int MarksMissingOnShirt = 0);
-
-/// <summary>How far one game gets under the photo-match rules (spec section 4).</summary>
-public enum GameMatchLevel
-{
-    /// <summary>No photo from the game counts as a match.</summary>
-    None,
-    /// <summary>1 or 2 photos count as a match (or 3+ without enough different features): grade 9 territory.</summary>
-    SinglePhoto,
-    /// <summary>3 separate matching photos, 4+ different unique features (2+ not mud), nothing contradicts: grade 10 / 10★.</summary>
-    Full,
-    /// <summary>A clear photo from this game contradicts the shirt.</summary>
-    Contradicted,
-}
-
-/// <summary>The result for one game.</summary>
-/// <param name="Score">Not a score out of 100: the number of different unique features that match across the matching photos.</param>
-/// <param name="PhotosCombined">Matching photos, counting a burst of near-identical shots once.</param>
-/// <param name="PhotosSetAside">Photos not used: not this player or shirt, rejected by the examiner, or not enough to match.</param>
-/// <param name="DistinctiveAgreements">Different unique features matching (same as Score).</param>
-/// <param name="Confirmed">
-/// The game and date are known from the photo captions. The spec also wants them checked against the fixture list;
-/// that check is not built yet, so for now the caption metadata (event name and date) is taken as confirmation.
-/// </param>
-/// <param name="MarksLineUp">On an unwashed shirt, a mud or stain mark lines up in at least one matching photo (needed for 10★).</param>
-/// <param name="AiSuggestedMatches">Graded from the examiner's decisions: photos not yet reviewed that the AI reads as a match.</param>
-/// <param name="AiContradictionsAwaiting">Graded from the examiner's decisions: photos not yet reviewed that the AI reads as contradicting the shirt.</param>
-public sealed record GameScore(
-    string Game, MatchVerdict Verdict, int Score, int PhotosCombined, int PhotosSetAside,
-    int DistinctiveAgreements, IReadOnlyList<int> AgreeingFeatureIds, string Explanation,
-    GameMatchLevel Level = GameMatchLevel.None, bool Confirmed = false, bool MarksLineUp = false,
-    int NonMudAgreements = 0, IReadOnlyList<int>? MatchingComparisonIds = null, IReadOnlyList<int>? ContradictingComparisonIds = null,
-    string? EventName = null, DateOnly? EventDate = null, int AiSuggestedMatches = 0, int AiContradictionsAwaiting = 0);
-
 /// <summary>
 /// Applies the grading spec's game rules (section 4) to all the checked photos from one game. Fixed counts only.
 ///

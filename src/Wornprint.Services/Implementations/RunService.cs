@@ -19,6 +19,7 @@ public sealed class RunService(
     WornprintDbContext db,
     InvestigationRunner runner,
     Channel<int> queue,
+    FileStore files,
     ICurrentUser currentUser) : IRunService
 {
     private const int MaxBuilderChars = 5_000_000;
@@ -189,14 +190,13 @@ public sealed class RunService(
                 using var w = new StreamWriter(e.Open(), new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
                 w.Write(content);
             }
-            void Photo(string name, string path)
+            void Photo(string name, int? fileId)
             {
-                if (!File.Exists(path)) return;
+                if (fileId is not int id || files.Read(id) is not { Length: > 0 } bytes) return;
                 // Photos are already compressed: storing them as they are is as small and much faster.
                 var e = zip.CreateEntry(name, System.IO.Compression.CompressionLevel.NoCompression);
                 using var s = e.Open();
-                using var f = File.OpenRead(path);
-                f.CopyTo(s);
+                s.Write(bytes);
             }
 
             Text("README.txt", string.Join("\r\n",
@@ -249,9 +249,9 @@ public sealed class RunService(
             if (run.ReportJson is not null) Text("report.json", run.ReportJson);
 
             foreach (var img in comparisons.Select(c => c.Sighting!.SourceImage!).DistinctBy(i => i.Id))
-                Photo($"match-photos/{img.Id}-{SafeName(Path.GetFileName(img.ExternalKey))}", img.FilePath);
+                Photo($"match-photos/{img.Id}-{SafeName(Path.GetFileName(img.ExternalKey))}", img.FileId);
             foreach (var (img, n) in shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).Select((img, n) => (img, n + 1)))
-                Photo($"reference-photos/{n:00}-{img.View}-{img.Id}{Path.GetExtension(img.FilePath)}", img.FilePath);
+                Photo($"reference-photos/{n:00}-{img.View}-{img.Id}{Path.GetExtension(img.OriginalFileName)}", img.FileId);
         }
 
         return new ApiFileResponse("application/zip", Content: buffer.ToArray())
