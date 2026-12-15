@@ -21,21 +21,27 @@
           { label: 'Use A Saved Set', value: 'existing', icon: 'photo_library' }]" />
 
       <div v-if="source === 'upload'">
-        <MatchPhotoPicker v-model="matchFiles" />
+        <div class="text-weight-medium q-mb-sm" :class="{ 'wp-required-label': needsPhotos }">Match Photos</div>
+        <div :class="{ 'wp-invalid': v.error('matchFiles') }">
+          <MatchPhotoPicker v-model="matchFiles" />
+        </div>
+        <div v-if="v.error('matchFiles')" class="wp-error-text"><q-icon name="error" size="18px" />{{ v.message('matchFiles') }}</div>
         <div v-if="uploadProgress !== null" class="q-mt-md">
           <div class="text-caption text-grey-7 q-mb-xs">{{ uploadStage }}</div>
           <q-linear-progress :value="uploadProgress" color="primary" rounded size="8px" />
         </div>
       </div>
       <div v-else>
-        <q-select class="wp-field" outlined v-model="libraryId" :options="libraries" option-value="id" option-label="name"
+        <q-select class="wp-field" :class="{ 'wp-required': needsPhotos }" outlined v-model="libraryId" :options="libraries"
+          :error="v.error('libraryId')" :error-message="v.message('libraryId')" @update:model-value="v.touch('libraryId')" option-value="id" option-label="name"
           emit-value map-options label="Saved Photo Set" />
         <div v-if="!libraries.length" class="text-caption text-grey-5 q-mt-sm">
           No saved sets yet — switch to “Upload your own photos”.
         </div>
       </div>
 
-      <q-select class="wp-field q-mt-md" outlined v-model="model" :options="AI_MODELS" emit-value map-options label="AI Model"
+      <q-select class="wp-field wp-required q-mt-md" outlined v-model="model" :options="AI_MODELS"
+        :error="v.error('model')" :error-message="v.message('model')" emit-value map-options label="AI Model"
         hint="Used to study the shirt, check each candidate in detail and write the report.">
         <template #option="scope">
           <q-item v-bind="scope.itemProps">
@@ -54,6 +60,7 @@
             {{ economy ? 'Cheaper batch processing; can take minutes to a few hours, good for overnight runs.' : 'Full analysis of every candidate, results in minutes. Best for most sets.' }}
           </div>
           <q-input v-model.number="costCap" type="number" min="0" step="1" dense outlined clearable class="wp-field q-mt-md"
+            :error="v.error('costCap')" :error-message="v.message('costCap')" @blur="v.touch('costCap')"
             label="Stop At This Cost (US $, Optional)" prefix="$"
             hint="When the run has spent this much, it stops scanning and comparing and writes the report from what it has." />
         </div>
@@ -78,6 +85,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { api, uploadPhotoSet, photoSetLabel, estimateRunCost, dollars, AI_MODELS, DEFAULT_AI_MODEL } from '../../lib.js'
 import MatchPhotoPicker from '../MatchPhotoPicker.vue'
+import { useValidation, required, minNumber } from '../../validation.js'
 
 const props = defineProps({ shirt: { type: Object, required: true }, latestRun: { type: Object, default: null } })
 
@@ -95,6 +103,18 @@ const estimatePhotos = computed(() => (source.value === 'upload' ? matchFiles.va
   : libraries.value.find((l) => l.id === libraryId.value)?.imageCount ?? 0))
 const estimate = computed(() => estimateRunCost(estimatePhotos.value, economy.value, model.value))
 const ready = computed(() => (source.value === 'upload' ? matchFiles.value.length > 0 : !!libraryId.value))
+
+// Photos to search are required for the first analysis; once the shirt has results, leaving them empty just carries
+// on with those. The model is always required, and a cost limit, if given, must be more than nothing.
+const needsPhotos = computed(() => !props.latestRun)
+const v = useValidation(() => ({ matchFiles: matchFiles.value, libraryId: libraryId.value, model: model.value, costCap: costCap.value }), () => ({
+  matchFiles: source.value === 'upload' && needsPhotos.value ? [required('', 'Add match photos to search, or switch to a saved set')] : [],
+  libraryId: source.value === 'existing' && needsPhotos.value ? [required('', 'Choose a saved photo set, or switch to uploading photos')] : [],
+  model: [required('AI model')],
+  costCap: [minNumber(0.01, 'Enter an amount above $0, or leave it blank for no limit')],
+}))
+// Errors from a previous check would point at the wrong field once the source is switched.
+watch(source, () => v.reset())
 
 onMounted(async () => {
   libraries.value = (await api.get('/api/libraries')).sort((a, b) => a.name.localeCompare(b.name))
@@ -118,5 +138,6 @@ const emit = defineEmits(['status'])
 watch([source, () => matchFiles.value.length, libraryId, estimatePhotos], () =>
   emit('status', { chosen: estimatePhotos.value, source: source.value }), { immediate: true })
 onBeforeUnmount(() => emit('status', { chosen: 0 }))
-defineExpose({ submit, ready })
+// validate: shows every field's error (Next calls it) and returns whether the analysis can start.
+defineExpose({ submit, ready, validate: v.validate })
 </script>

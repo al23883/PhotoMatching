@@ -70,16 +70,22 @@
             class="wp-view-toggle" :disable="adding" :options="[
               { label: 'Upload Folders', value: 'upload', icon: 'cloud_upload' },
               { label: 'Link A Local Folder', value: 'link', icon: 'link' }]" />
-          <q-input class="wp-field" outlined v-model="form.name" label="Name" :placeholder="mode === 'upload' ? photoSetLabel(photos) : ''"
+          <q-input class="wp-field" :class="{ 'wp-required': mode === 'link' }" outlined v-model="form.name" label="Name" maxlength="200"
+            :error="v.error('name')" :error-message="v.message('name')" @blur="v.touch('name')" :placeholder="mode === 'upload' ? photoSetLabel(photos) : ''"
             :hint="mode === 'upload' && !form.name ? 'Leave blank to name it after the folders' : undefined" />
           <template v-if="mode === 'upload'">
-            <MatchPhotoPicker v-model="photos" />
+            <div>
+              <div class="text-weight-medium q-mb-sm wp-required-label">Match Photos</div>
+              <div :class="{ 'wp-invalid': v.error('photos') }"><MatchPhotoPicker v-model="photos" /></div>
+              <div v-if="v.error('photos')" class="wp-error-text"><q-icon name="error" size="18px" />{{ v.message('photos') }}</div>
+            </div>
             <div v-if="progress !== null">
               <div class="text-caption text-grey-7 q-mb-xs">{{ stage }}</div>
               <q-linear-progress :value="progress" color="primary" rounded size="8px" />
             </div>
           </template>
-          <q-input v-else class="wp-field" outlined v-model="form.location" label="Folder Path" :hint="`e.g. ${suggested}`" />
+          <q-input v-else class="wp-field wp-required" outlined v-model="form.location" label="Folder Path" maxlength="500" :hint="`e.g. ${suggested}`"
+            :error="v.error('location')" :error-message="v.message('location')" @blur="v.touch('location')" @update:model-value="folderMissing = ''" />
 
           <!-- How to lay out the folders so each photo is matched to the right game -->
           <q-expansion-item dense icon="lightbulb" label="How To Organise Your Folders" class="wp-lib-tips" header-class="wp-lib-tips-head">
@@ -94,7 +100,7 @@
         <div class="wp-form-actions">
           <q-btn flat icon="close" label="Cancel" v-close-popup :disable="adding" />
           <q-btn color="primary" unelevated :icon="mode === 'upload' ? 'cloud_upload' : 'create_new_folder'" :label="mode === 'upload' ? 'Upload And Index' : 'Add And Index'" :loading="adding"
-            :disable="mode === 'upload' ? !photos.length : !form.name || !form.location" @click="add" />
+            @click="add" />
         </div>
       </q-card>
     </q-dialog>
@@ -124,9 +130,10 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api, fmtDate, uploadPhotoSet, photoSetLabel, dialogButtons } from '../lib.js'
+import { useValidation, required, maxLength, scrollToFirstError } from '../validation.js'
 import PhotoViewer from '../components/PhotoViewer.vue'
 import MatchPhotoPicker from '../components/MatchPhotoPicker.vue'
 
@@ -174,13 +181,28 @@ async function load() {
   libraries.value.forEach(loadPreviews)
 }
 
+// Uploading needs photos (the name can be left blank: it's taken from the folders). Linking a folder needs a name and
+// the folder's path; the server checks the folder exists, and its "not found" answer is shown on the path field.
+const folderMissing = ref('')
+const v = useValidation(() => ({ ...form.value, photos: photos.value }), () => (mode.value === 'upload'
+  ? { name: [maxLength(200, 'Name')], photos: [required('', 'Add match photos to upload: drop folders above, or choose them')] }
+  : {
+      name: [required('Name'), maxLength(200, 'Name')],
+      location: [required('Folder path'), maxLength(500, 'Folder path'), () => !folderMissing.value || folderMissing.value],
+    }))
+// Errors from the other mode would point at fields that aren't there.
+watch(mode, () => { v.reset(); folderMissing.value = '' })
+
 function openAdd() {
   form.value = { name: '', location: '' }
   photos.value = []
+  folderMissing.value = ''
+  v.reset()
   dialog.value = true
 }
 
 async function add() {
+  if (!v.validate()) return scrollToFirstError()
   adding.value = true
   try {
     const res = mode.value === 'upload'
@@ -189,6 +211,9 @@ async function add() {
     $q.notify({ type: 'positive', message: `Indexed ${res.summary?.total ?? 0} photos` })
     dialog.value = false
     await load()
+  } catch (e) {
+    if (mode.value === 'link' && /folder not found/i.test(e.message)) { folderMissing.value = 'This folder wasn’t found on this computer: check the path'; return }
+    throw e
   } finally { adding.value = false; progress.value = null }
 }
 

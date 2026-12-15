@@ -7,6 +7,10 @@ public static class LookupSeed
 {
     public static readonly string[] KitTypes = ["Away", "Goalkeeper", "Home", "Third"];
 
+    /// <summary>Other names for the kit types. The ReferenceDataTables migration adds the same ones to existing databases.</summary>
+    public static readonly (string Kit, string Alias)[] KitTypeAliases =
+        [("Goalkeeper", "GK"), ("Goalkeeper", "Keeper"), ("Goalkeeper", "Goalie"), ("Third", "3rd")];
+
     public static readonly string[] Manufacturers =
     [
         "Acerbis", "adidas", "Admiral", "Canterbury", "Capelli Sport", "Castore", "Craft", "Diadora", "Erreà",

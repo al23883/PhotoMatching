@@ -1,22 +1,12 @@
 <template>
   <div class="page">
-    <Breadcrumbs :items="[{ label: 'Admin', to: '/admin' }, { label: tabLabels[tab] }]" />
-    <PageHeader eyebrow="Admin" icon="admin_panel_settings" :title="tabLabels[tab]" :tab-title="`Admin · ${tabLabels[tab]}`"
-      :subtitle="tabSubs[tab]" />
+    <PageHeader :icon="tabIcons[tab]" :title="tabLabels[tab]" :tab-title="`Administration · ${tabLabels[tab]}`" :subtitle="tabSubs[tab]" />
 
-    <q-tabs v-model="tab" inline-label class="q-mb-md wp-tabs-dark" align="left" active-color="primary" indicator-color="primary" no-caps>
-      <q-tab name="overview" icon="insights" label="Overview" />
-      <q-tab name="users" icon="group" :label="`Users${users.length ? ` (${users.length})` : ''}`" />
-      <q-tab name="companies" icon="business" :label="`Companies${companies.length ? ` (${companies.length})` : ''}`" />
-      <q-tab name="lookups" icon="list" label="Dropdown Values" />
-      <q-tab name="data" icon="dataset" label="Data" />
-    </q-tabs>
-
-    <q-tab-panels v-model="tab" animated class="bg-transparent">
+    <q-tab-panels :model-value="tab" class="bg-transparent">
       <!-- Overview -->
       <q-tab-panel name="overview" class="q-pa-none">
         <div v-if="overview" class="wp-admin-stats">
-          <q-card v-for="s in stats" :key="s.label" class="wp-admin-stat" :class="{ 'cursor-pointer': s.tab }" @click="s.tab && (tab = s.tab)">
+          <q-card v-for="s in stats" :key="s.label" class="wp-admin-stat" :class="{ 'cursor-pointer': s.to }" @click="s.to && $router.push(s.to)">
             <q-card-section>
               <div class="row items-center no-wrap">
                 <q-icon :name="s.icon" size="22px" color="primary" class="q-mr-sm" />
@@ -141,81 +131,7 @@
           </q-table>
         </q-card>
       </q-tab-panel>
-
-      <!-- Dropdown values -->
-      <q-tab-panel name="lookups" class="q-pa-none">
-        <q-card>
-          <q-card-section class="row items-center" style="gap: 8px">
-            <q-btn-toggle v-model="kind" no-caps unelevated toggle-color="primary" color="white" text-color="grey-7" class="wp-view-toggle"
-              :options="kinds.map((k) => ({ label: `${k.label} (${countOf(k.value)})`, value: k.value, icon: k.icon }))" />
-            <q-input class="wp-field wp-admin-search" outlined dense clearable v-model="lookupSearch" placeholder="Search values">
-              <template #prepend><q-icon name="search" /></template>
-            </q-input>
-            <q-space />
-            <q-btn color="primary" unelevated icon="add" label="Add Value" @click="editLookup()" />
-          </q-card-section>
-          <q-table flat class="wp-table" :rows="filteredLookups" :columns="lookupCols" row-key="id" :filter="lookupSearch" :pagination="{ rowsPerPage: 10 }"
-            no-results-label="No values match your search." :rows-per-page-options="[10, 25, 50, 0]">
-            <template #body-cell-swatch="p">
-              <q-td :props="p">
-                <span v-if="p.row.color1" class="wp-club-swatch" style="width:18px;height:18px"
-                  :style="{ background: `linear-gradient(135deg, ${p.row.color1} 0 50%, ${p.row.color2 || p.row.color1} 50% 100%)` }"></span>
-              </q-td>
-            </template>
-            <template #body-cell-colours="p">
-              <q-td :props="p" class="text-caption text-grey-7" style="font-family: 'JetBrains Mono', monospace">
-                {{ [p.row.color1, p.row.color2].filter(Boolean).join(' / ') || '—' }}
-              </q-td>
-            </template>
-            <template #body-cell-used="p">
-              <q-td :props="p"><span :class="p.value ? '' : 'text-grey-6'">{{ p.value }}</span></q-td>
-            </template>
-            <template #body-cell-sizeRecords="p">
-              <q-td :props="p"><span :class="p.value ? '' : 'text-grey-6'">{{ p.value }}</span></q-td>
-            </template>
-            <template #body-cell-country="p">
-              <q-td :props="p"><span :class="p.value ? '' : 'text-grey-6'">{{ p.value || '—' }}</span></q-td>
-            </template>
-            <template #body-cell-actions="p">
-              <q-td :props="p" class="text-right no-wrap">
-                <q-btn flat dense size="sm" icon="edit" @click="editLookup(p.row)"><q-tooltip>Edit</q-tooltip></q-btn>
-                <q-btn flat dense size="sm" icon="delete" color="negative" @click="delLookup(p.row)"><q-tooltip>Delete</q-tooltip></q-btn>
-              </q-td>
-            </template>
-          </q-table>
-        </q-card>
-      </q-tab-panel>
-
-      <!-- Player shirt-size data -->
-      <q-tab-panel name="data" class="q-pa-none">
-        <AdminDataPanel @lookups="(k) => { kind = k; tab = 'lookups' }" />
-      </q-tab-panel>
     </q-tab-panels>
-
-    <!-- Add / edit dropdown value -->
-    <q-dialog v-model="dialog">
-      <q-card class="wp-form-card" style="width: 420px; max-width: 94vw">
-        <div class="wp-form-head">
-          <div class="wp-form-title">{{ form.id ? 'Edit Value' : 'Add Value' }}</div>
-          <q-btn flat round dense icon="close" class="wp-form-close" v-close-popup />
-        </div>
-        <q-card-section class="wp-form-body column" style="gap: 12px">
-          <q-input class="wp-field" outlined v-model="form.value" label="Value" autofocus />
-          <q-checkbox v-if="kind === 'ClubCountry'" v-model="form.isCountry" color="primary" label="This is a national team (country)" />
-          <q-select v-if="kind === 'Competition' || (kind === 'ClubCountry' && !form.isCountry)" v-model="form.countryId" class="wp-field" outlined
-            emit-value map-options clearable use-input input-debounce="0" label="Country (Optional)" :options="countryOptions"
-            @filter="filterCountries" hint="A country from the Clubs & Countries values" />
-          <div v-if="kind === 'ClubCountry'" class="row no-wrap" style="gap: 12px">
-            <q-input class="col wp-field" outlined v-model="form.color1" label="Primary Colour" placeholder="#15502F" />
-            <q-input class="col wp-field" outlined v-model="form.color2" label="Secondary Colour" placeholder="#FFFFFF" />
-          </div>
-        </q-card-section>
-        <div class="wp-form-actions">
-          <q-btn flat icon="close" label="Cancel" v-close-popup />
-          <q-btn color="primary" unelevated :icon="form.id ? 'save' : 'add'" :label="form.id ? 'Save' : 'Add'" :disable="!form.value" @click="saveLookup" />
-        </div>
-      </q-card>
-    </q-dialog>
 
     <!-- Add / edit user -->
     <q-dialog v-model="userDialog">
@@ -240,7 +156,7 @@
               <q-select v-if="userForm.companyId" v-model="userForm.companyRole" class="wp-field" outlined label="Role In The Company" :options="['Member', 'Admin', 'Owner']" />
               <q-input v-else v-model="userForm.newCompanyName" class="wp-field" outlined label="New Company Name" :placeholder="userForm.displayName || userForm.email" />
             </template>
-            <div v-else class="text-caption text-grey-6">To change which companies they belong to, open the company from the Companies tab.</div>
+            <div v-else class="text-caption text-grey-6">To change which companies they belong to, open the company from Companies.</div>
           </q-card-section>
           <div class="wp-form-actions">
             <q-btn flat icon="close" label="Cancel" v-close-popup />
@@ -253,35 +169,29 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, inject, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api, fmtDate, dialogButtons } from '../lib.js'
 import { auth } from '../auth.js'
-import { loadLookups } from '../lookups.js'
-import AdminDataPanel from '../components/AdminDataPanel.vue'
 
 const $q = useQuasar()
-const tab = ref('overview')
-const tabLabels = { overview: 'Overview', users: 'Users', companies: 'Companies', lookups: 'Dropdown Values', data: 'Data' }
+// Which page of Administration this is (overview, users or companies), from the address.
+const props = defineProps({ section: { type: String, default: 'overview' } })
+const tab = computed(() => props.section)
+const tabIcons = { overview: 'insights', users: 'group', companies: 'business' }
+// The counts in the side menu (AdminLayout); refreshed whenever the overview is.
+const refreshAdminCounts = inject('refreshAdminCounts', () => {})
+const tabLabels = { overview: 'Overview', users: 'Users', companies: 'Companies' }
 const tabSubs = {
   overview: 'How the site is being used: people, shirts, libraries, reports and Claude usage at a glance.',
   users: 'Everyone who can sign in. Add, edit or remove people and choose who is an admin.',
   companies: 'Every company: who owns it and what it holds. Open one to change its branding and members.',
-  lookups: 'The choices offered in the dropdowns: kit types, manufacturers, clubs and countries with their colours, and competitions.',
-  data: 'Player shirt sizes from the football shirts on mws.com: run the spider, browse what it found, and export it as CSV.',
 }
 const overview = ref(null)
 const users = ref([])
 const companies = ref([])
 const companySearch = ref('')
-const allLookups = ref([])
-const kind = ref('KitType')
-const kinds = [{ label: 'Kit Types', value: 'KitType', icon: 'checkroom' }, { label: 'Manufacturers', value: 'Manufacturer', icon: 'factory' },
-  { label: 'Clubs & Countries', value: 'ClubCountry', icon: 'shield' }, { label: 'Competitions', value: 'Competition', icon: 'emoji_events' }]
 const userSearch = ref('')
-const lookupSearch = ref('')
-const dialog = ref(false)
-const form = ref({})
 const userDialog = ref(false)
 const userForm = ref({})
 const showPw = ref(false)
@@ -297,14 +207,14 @@ const stats = computed(() => {
   const inProgress = ['Queued', 'Fingerprinting', 'Scanning', 'Comparing', 'Reporting'].reduce((t, k) => t + (rs[k] || 0), 0)
   const lk = o.lookupsByKind || {}
   return [
-    { icon: 'group', label: 'Users', value: nf.format(o.users), sub: `${o.admins} admin${o.admins === 1 ? '' : 's'}`, tab: 'users' },
-    { icon: 'business', label: 'Companies', value: nf.format(o.companies || 0), sub: 'Shirts, libraries and reports belong to a company', tab: 'companies' },
+    { icon: 'group', label: 'Users', value: nf.format(o.users), sub: `${o.admins} admin${o.admins === 1 ? '' : 's'}`, to: '/admin/users' },
+    { icon: 'business', label: 'Companies', value: nf.format(o.companies || 0), sub: 'Shirts, libraries and reports belong to a company', to: '/admin/companies' },
     { icon: 'checkroom', label: 'Shirts', value: nf.format(o.shirts), sub: `${nf.format(o.shirtPhotos)} reference photos` },
     { icon: 'photo_library', label: 'Photo Libraries', value: nf.format(o.libraries), sub: `${nf.format(o.sourcePhotos)} photos indexed` },
     { icon: 'description', label: 'Reports', value: nf.format(o.runs), sub: `${rs.Completed || 0} completed · ${inProgress} in progress · ${rs.Failed || 0} failed` },
     { icon: 'token', label: 'Claude Tokens', value: compact(o.inputTokens + o.outputTokens), sub: `${compact(o.inputTokens)} in · ${compact(o.outputTokens)} out` },
-    { icon: 'list', label: 'Dropdown Values', value: nf.format((lk.KitType || 0) + (lk.Manufacturer || 0) + (lk.ClubCountry || 0) + (lk.Competition || 0)),
-      sub: `${lk.ClubCountry || 0} clubs & countries · ${lk.Competition || 0} competitions · ${lk.Manufacturer || 0} makers · ${lk.KitType || 0} kit types`, tab: 'lookups' },
+    { icon: 'list', label: 'Reference Data', value: nf.format((lk.KitType || 0) + (lk.Manufacturer || 0) + (lk.ClubCountry || 0) + (lk.Competition || 0)),
+      sub: `${lk.ClubCountry || 0} clubs & countries · ${lk.Competition || 0} competitions · ${lk.Manufacturer || 0} makers · ${lk.KitType || 0} kit types`, to: '/admin/data' },
   ]
 })
 
@@ -326,25 +236,8 @@ function filterUsers(rows, term) {
     .some((v) => (v || '').toLowerCase().includes(t)))
 }
 
-const lookupCols = computed(() => [
-  ...(kind.value === 'ClubCountry' ? [{ name: 'swatch', label: '', field: 'color1', align: 'left', style: 'width: 40px' }] : []),
-  { name: 'value', label: 'Value', field: 'value', align: 'left', sortable: true },
-  ...(kind.value === 'ClubCountry' ? [{ name: 'type', label: 'Type', field: (r) => (r.isCountry ? 'Country' : 'Club'), align: 'left', sortable: true }] : []),
-  ...(kind.value === 'ClubCountry' ? [{ name: 'colours', label: 'Colours', field: (r) => `${r.color1 || ''} ${r.color2 || ''}`, align: 'left' }] : []),
-  ...(kind.value === 'ClubCountry' || kind.value === 'Competition' ? [{ name: 'country', label: 'Country', field: 'country', align: 'left', sortable: true }] : []),
-  ...(kind.value === 'Competition' ? [] : [{ name: 'used', label: 'Shirts Using It', field: 'used', align: 'right', sortable: true }]),
-  ...(kind.value === 'ClubCountry' || kind.value === 'Competition' ? [{ name: 'sizeRecords', label: 'Size Records', field: 'sizeRecords', align: 'right', sortable: true }] : []),
-  { name: 'actions', label: '', field: 'id', align: 'right' },
-])
-const filteredLookups = computed(() => allLookups.value.filter((l) => l.kind === kind.value))
-const countOf = (k) => allLookups.value.filter((l) => l.kind === k).length
-const allCountries = computed(() => allLookups.value.filter((l) => l.kind === 'ClubCountry' && l.isCountry && l.id !== form.value.id)
-  .map((l) => ({ label: l.value, value: l.id })).sort((a, b) => a.label.localeCompare(b.label)))
-const countryFilter = ref('')
-const countryOptions = computed(() => allCountries.value.filter((c) => c.label.toLowerCase().includes(countryFilter.value)))
-function filterCountries(val, update) { update(() => { countryFilter.value = (val || '').toLowerCase() }) }
 
-async function loadOverview() { overview.value = await api.get('/api/admin/overview') }
+async function loadOverview() { overview.value = await api.get('/api/admin/overview'); refreshAdminCounts() }
 async function loadUsers() { users.value = await api.get('/api/admin/users') }
 async function loadCompanies() { companies.value = await api.get('/api/admin/companies') }
 const companyCols = [
@@ -367,7 +260,6 @@ function addCompany() {
         await Promise.all([loadCompanies(), loadUsers(), loadOverview()])
       }))
 }
-async function loadAll() { allLookups.value = await api.get('/api/admin/lookups') }
 
 // ---- users ----
 function editUser(row) {
@@ -407,31 +299,7 @@ function delUser(u) {
     .onOk(async () => { await api.del(`/api/admin/users/${u.id}`); await Promise.all([loadUsers(), loadOverview()]) })
 }
 
-// ---- dropdown values ----
-function editLookup(row) {
-  form.value = row ? { ...row } : { value: '', color1: '', color2: '', isCountry: false, countryId: null, kind: kind.value }
-  dialog.value = true
-}
-async function saveLookup() {
-  const body = { kind: kind.value, value: form.value.value, color1: form.value.color1, color2: form.value.color2, isCountry: !!form.value.isCountry,
-    countryId: form.value.countryId || null }
-  if (form.value.id) await api.put(`/api/admin/lookups/${form.value.id}`, body)
-  else await api.post('/api/admin/lookups', body)
-  dialog.value = false
-  await Promise.all([loadAll(), loadOverview()])
-  await loadLookups(true)
-}
-function delLookup(row) {
-  if (row.sizeRecords) {
-    $q.notify({ type: 'warning', message: `${row.sizeRecords} player shirt-size record(s) use “${row.value}”, so it can't be deleted.` })
-    return
-  }
-  const usedMsg = row.used ? ` ${row.used} shirt(s) use it; they keep their text but it won't be offered in the dropdown.` : ''
-  $q.dialog({ title: 'Delete Value?', message: `Remove “${row.value}” from the dropdown?${usedMsg}`, ...dialogButtons('Delete', 'delete', 'negative') })
-    .onOk(async () => { await api.del(`/api/admin/lookups/${row.id}`); await Promise.all([loadAll(), loadOverview()]); await loadLookups(true) })
-}
-
-onMounted(() => { loadOverview(); loadUsers(); loadCompanies(); loadAll() })
+onMounted(() => { loadOverview(); loadUsers(); loadCompanies() })
 </script>
 
 <style scoped>

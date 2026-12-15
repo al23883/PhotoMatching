@@ -346,6 +346,133 @@ namespace Wornprint.Data.Migrations
                     b.ToTable("Comparisons");
                 });
 
+            modelBuilder.Entity("Wornprint.Core.Domain.Competition", b =>
+                {
+                    b.Property<int>("CompetitionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CompetitionId"));
+
+                    b.Property<int?>("CountryId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("NeedsReview")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("CompetitionId");
+
+                    b.HasIndex("CountryId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Competitions");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.CompetitionAlias", b =>
+                {
+                    b.Property<int>("AliasId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AliasId"));
+
+                    b.Property<int>("CompetitionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("AliasId");
+
+                    b.HasIndex("CompetitionId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("CompetitionAliases");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.Country", b =>
+                {
+                    b.Property<int>("CountryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CountryId"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("IsoCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("NeedsReview")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("CountryId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Countries");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.CountryAlias", b =>
+                {
+                    b.Property<int>("AliasId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AliasId"));
+
+                    b.Property<int>("CountryId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("AliasId");
+
+                    b.HasIndex("CountryId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("CountryAliases");
+                });
+
             modelBuilder.Entity("Wornprint.Core.Domain.DataSource", b =>
                 {
                     b.Property<int>("SourceId")
@@ -641,6 +768,65 @@ namespace Wornprint.Data.Migrations
                     b.ToTable("Runs");
                 });
 
+            modelBuilder.Entity("Wornprint.Core.Domain.KitType", b =>
+                {
+                    b.Property<int>("KitTypeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("KitTypeId"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("NeedsReview")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("KitTypeId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("KitTypes");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.KitTypeAlias", b =>
+                {
+                    b.Property<int>("AliasId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AliasId"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("KitTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("AliasId");
+
+                    b.HasIndex("KitTypeId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("KitTypeAliases");
+                });
+
             modelBuilder.Entity("Wornprint.Core.Domain.LookupValue", b =>
                 {
                     b.Property<int>("Id")
@@ -682,6 +868,65 @@ namespace Wornprint.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Lookups");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.Manufacturer", b =>
+                {
+                    b.Property<int>("ManufacturerId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ManufacturerId"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("NeedsReview")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("ManufacturerId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Manufacturers");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.ManufacturerAlias", b =>
+                {
+                    b.Property<int>("AliasId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AliasId"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ManufacturerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("AliasId");
+
+                    b.HasIndex("ManufacturerId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("ManufacturerAliases");
                 });
 
             modelBuilder.Entity("Wornprint.Core.Domain.Player", b =>
@@ -1531,6 +1776,81 @@ namespace Wornprint.Data.Migrations
                     b.ToTable("StoredFileContents");
                 });
 
+            modelBuilder.Entity("Wornprint.Core.Domain.Team", b =>
+                {
+                    b.Property<int>("TeamId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("TeamId"));
+
+                    b.Property<string>("Color1")
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
+
+                    b.Property<string>("Color2")
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
+
+                    b.Property<int?>("CountryId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsNational")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("NeedsReview")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("TeamId");
+
+                    b.HasIndex("CountryId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Teams");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.TeamAlias", b =>
+                {
+                    b.Property<int>("AliasId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AliasId"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("int");
+
+                    b.HasKey("AliasId");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("TeamId");
+
+                    b.ToTable("TeamAliases");
+                });
+
             modelBuilder.Entity("Wornprint.Data.AppUser", b =>
                 {
                     b.Property<string>("Id")
@@ -1817,6 +2137,34 @@ namespace Wornprint.Data.Migrations
                     b.Navigation("Sighting");
                 });
 
+            modelBuilder.Entity("Wornprint.Core.Domain.Competition", b =>
+                {
+                    b.HasOne("Wornprint.Core.Domain.Country", "Country")
+                        .WithMany()
+                        .HasForeignKey("CountryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Country");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.CompetitionAlias", b =>
+                {
+                    b.HasOne("Wornprint.Core.Domain.Competition", null)
+                        .WithMany("Aliases")
+                        .HasForeignKey("CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.CountryAlias", b =>
+                {
+                    b.HasOne("Wornprint.Core.Domain.Country", null)
+                        .WithMany("Aliases")
+                        .HasForeignKey("CountryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Wornprint.Core.Domain.FeatureFinding", b =>
                 {
                     b.HasOne("Wornprint.Core.Domain.Comparison", "Comparison")
@@ -1888,6 +2236,15 @@ namespace Wornprint.Data.Migrations
                     b.Navigation("Shirt");
                 });
 
+            modelBuilder.Entity("Wornprint.Core.Domain.KitTypeAlias", b =>
+                {
+                    b.HasOne("Wornprint.Core.Domain.KitType", null)
+                        .WithMany("Aliases")
+                        .HasForeignKey("KitTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Wornprint.Core.Domain.LookupValue", b =>
                 {
                     b.HasOne("Wornprint.Core.Domain.LookupValue", "Country")
@@ -1896,6 +2253,15 @@ namespace Wornprint.Data.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Country");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.ManufacturerAlias", b =>
+                {
+                    b.HasOne("Wornprint.Core.Domain.Manufacturer", null)
+                        .WithMany("Aliases")
+                        .HasForeignKey("ManufacturerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Wornprint.Core.Domain.PlayerShirtSize", b =>
@@ -2086,6 +2452,25 @@ namespace Wornprint.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Wornprint.Core.Domain.Team", b =>
+                {
+                    b.HasOne("Wornprint.Core.Domain.Country", "Country")
+                        .WithMany()
+                        .HasForeignKey("CountryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Country");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.TeamAlias", b =>
+                {
+                    b.HasOne("Wornprint.Core.Domain.Team", null)
+                        .WithMany("Aliases")
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Wornprint.Data.Company", b =>
                 {
                     b.HasOne("Wornprint.Core.Domain.StoredFile", null)
@@ -2135,6 +2520,16 @@ namespace Wornprint.Data.Migrations
                     b.Navigation("Findings");
                 });
 
+            modelBuilder.Entity("Wornprint.Core.Domain.Competition", b =>
+                {
+                    b.Navigation("Aliases");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.Country", b =>
+                {
+                    b.Navigation("Aliases");
+                });
+
             modelBuilder.Entity("Wornprint.Core.Domain.ImageLibrary", b =>
                 {
                     b.Navigation("Images");
@@ -2143,6 +2538,16 @@ namespace Wornprint.Data.Migrations
             modelBuilder.Entity("Wornprint.Core.Domain.InvestigationRun", b =>
                 {
                     b.Navigation("Sightings");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.KitType", b =>
+                {
+                    b.Navigation("Aliases");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.Manufacturer", b =>
+                {
+                    b.Navigation("Aliases");
                 });
 
             modelBuilder.Entity("Wornprint.Core.Domain.Shirt", b =>
@@ -2165,6 +2570,11 @@ namespace Wornprint.Data.Migrations
             modelBuilder.Entity("Wornprint.Core.Domain.StoredFile", b =>
                 {
                     b.Navigation("Content");
+                });
+
+            modelBuilder.Entity("Wornprint.Core.Domain.Team", b =>
+                {
+                    b.Navigation("Aliases");
                 });
 
             modelBuilder.Entity("Wornprint.Data.AppUser", b =>

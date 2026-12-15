@@ -16,6 +16,8 @@
           <q-route-tab to="/" icon="checkroom" label="Shirts" exact />
           <q-route-tab to="/libraries" icon="photo_library" label="Photo Libraries" />
           <q-route-tab to="/results" icon="fact_check" label="Results" />
+          <!-- Admins only: Administration, with its own side menu (users, companies, reference data, shirt sizes) -->
+          <q-route-tab v-if="auth.user.isAdmin" to="/admin" icon="admin_panel_settings" label="Admin" />
           <!-- Accuracy is hidden from the menu for now; the page is still reachable at /accuracy -->
           <!-- <q-route-tab to="/accuracy" icon="fact_check" label="Accuracy" /> -->
         </q-tabs>
@@ -57,10 +59,6 @@
               <q-item clickable to="/profile" v-close-popup>
                 <q-item-section avatar><q-icon name="badge" /></q-item-section>
                 <q-item-section>My Profile</q-item-section>
-              </q-item>
-              <q-item v-if="auth.user.isAdmin" clickable to="/admin" v-close-popup>
-                <q-item-section avatar><q-icon name="admin_panel_settings" /></q-item-section>
-                <q-item-section>Admin</q-item-section>
               </q-item>
               <q-item clickable v-close-popup @click="signOut">
                 <q-item-section avatar><q-icon name="logout" /></q-item-section>

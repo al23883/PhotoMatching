@@ -14,7 +14,8 @@
       <q-checkbox v-model="form.isCountry" color="primary" class="q-mb-sm"
         label="This is a national team (country) shirt" @update:model-value="clubOrCountryChanged" />
       <div class="row q-col-gutter-md">
-        <q-select class="col-12 col-sm-6 wp-field" outlined v-model="form.club" :label="form.isCountry ? 'Country' : 'Club'"
+        <q-select class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.club" :label="form.isCountry ? 'Country' : 'Club'"
+          :error="v.error('club')" :error-message="v.message('club')" @blur="v.touch('club')" @update:model-value="v.touch('club')"
           use-input input-debounce="0" :options="clubOptions" @filter="filterClubs"
           new-value-mode="add-unique" fill-input hide-selected clearable autofocus
           :hint="form.isCountry ? 'Type to search the national teams' : 'Type to search or add your own'">
@@ -26,19 +27,25 @@
             </q-item>
           </template>
         </q-select>
-        <q-select class="col-12 col-sm-6 wp-field" outlined v-model="form.season" label="Season"
+        <q-select class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.season" label="Season"
+          :error="v.error('season')" :error-message="v.message('season')" @blur="v.touch('season')" @update:model-value="v.touch('season')"
           :options="seasons" clearable options-dense />
-        <q-select class="col-12 col-sm-6 wp-field" outlined v-model="form.kitType" label="Kit"
+        <q-select class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.kitType" label="Kit"
+          :error="v.error('kitType')" :error-message="v.message('kitType')" @blur="v.touch('kitType')" @update:model-value="v.touch('kitType')"
           :options="lookups.kitTypes" clearable />
         <q-select class="col-12 col-sm-6 wp-field" outlined v-model="form.manufacturer" label="Manufacturer"
+          :error="v.error('manufacturer')" :error-message="v.message('manufacturer')" @blur="v.touch('manufacturer')"
           use-input input-debounce="0" :options="mfrOptions" @filter="filterMfr"
           new-value-mode="add-unique" fill-input hide-selected clearable />
         <q-select class="col-12 col-sm-6 wp-field" outlined v-model="form.sleeveLength" label="Sleeves"
           :options="sleeveOptions" emit-value map-options clearable />
-        <q-input class="col-12 col-sm-6 wp-field" outlined v-model="form.playerName" label="Player" />
-        <q-input class="col-12 col-sm-6 wp-field" outlined v-model="form.squadNumber" label="No." />
+        <q-input class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.playerName" label="Player" maxlength="100"
+          :error="v.error('playerName')" :error-message="v.message('playerName')" @blur="v.touch('playerName')" />
+        <q-input class="col-12 col-sm-6 wp-field" outlined v-model="form.squadNumber" label="No." maxlength="3" inputmode="numeric"
+          :error="v.error('squadNumber')" :error-message="v.message('squadNumber')" @blur="v.touch('squadNumber')" />
         <div class="col-12 col-sm-6">
-          <q-input class="wp-field" outlined v-model="form.nameOnBack" label="Nameset"
+          <q-input class="wp-field" outlined v-model="form.nameOnBack" label="Nameset" maxlength="60"
+                   :error="v.error('nameOnBack')" :error-message="v.message('nameOnBack')" @blur="v.touch('nameOnBack')"
                    :hint="nameAuto && form.nameOnBack ? 'Worked out from the player’s name: change it if the shirt says something else' : ''" />
           <!-- Other ways the name could be printed (a spaced double-barrel, or the plain surname) -->
           <div v-if="otherNamesets.length" class="wp-ns-chips">
@@ -46,7 +53,8 @@
             <q-chip v-for="s in otherNamesets" :key="s" dense clickable outline color="primary" icon="badge" @click="pickNameset(s)">{{ s }}</q-chip>
           </div>
         </div>
-        <q-input class="col-12 col-sm-6 wp-field" outlined v-model="form.title" label="Title"
+        <q-input class="col-12 col-sm-6 wp-field" outlined v-model="form.title" label="Title" maxlength="200"
+        :error="v.error('title')" :error-message="v.message('title')" @blur="v.touch('title')"
         :placeholder="autoTitle" stack-label hint="Leave blank to use the title built from the details above" />
         <q-select class="col-12 col-sm-6 wp-field" outlined v-model="form.matchOn" :options="matchTargets"
         multiple emit-value map-options use-chips options-dense label="What Should The Analyser Match On?"
@@ -69,6 +77,7 @@ import { ref, computed, watch } from 'vue'
 import { namesetSuggestions } from '../../nameset.js'
 import { api, matchTargets, seasons } from '../../lib.js'
 import { lookups, clubOrCountryOptions } from '../../lookups.js'
+import { useValidation, required, maxLength, pattern } from '../../validation.js'
 import ClubSwatch from '../ClubSwatch.vue'
 
 // shirt: the saved shirt when coming back to this step, or null for a brand-new one.
@@ -82,6 +91,19 @@ const fromShirt = (s) => ({ title: s.title, club: s.club, isCountry: !!s.isCount
 const form = ref(props.shirt ? fromShirt(props.shirt) : blank())
 let savedJson = JSON.stringify(form.value)
 watch(() => props.shirt, (s) => { if (s) { form.value = fromShirt(s); savedJson = JSON.stringify(form.value) } })
+
+// Club, season, kit and player are required: the grading pre-checks need them. The rest only have to fit (the
+// database's column sizes) and, for the squad number, be a number.
+const v = useValidation(() => form.value, () => ({
+  club: [required(form.value.isCountry ? 'Country' : 'Club'), maxLength(100, form.value.isCountry ? 'Country' : 'Club')],
+  season: [required('Season')],
+  kitType: [required('Kit')],
+  playerName: [required('Player'), maxLength(100, 'Player')],
+  squadNumber: [pattern(/^\d{1,3}$/, 'Enter the number only, e.g. 7')],
+  manufacturer: [maxLength(60, 'Manufacturer')],
+  nameOnBack: [maxLength(60, 'Nameset')],
+  title: [maxLength(200, 'Title')],
+}))
 
 // The nameset follows the player's name (John Smith -> Smith) until it's typed over: once it differs from what was
 // worked out, it's left alone. Other likely forms (Smith Rowe as well as Rowe) are offered as chips.
@@ -145,10 +167,11 @@ const REQUIRED = [['club', 'club or country'], ['season', 'season'], ['kitType',
 const emit = defineEmits(['status'])
 function report(f) {
   const missing = REQUIRED.filter(([k]) => !String(f[k] ?? '').trim()).map(([, label]) => label)
-  emit('status', { missing, required: REQUIRED.length, dirty: JSON.stringify(f) !== savedJson })
+  emit('status', { missing, required: REQUIRED.length, invalid: !v.valid.value, dirty: JSON.stringify(f) !== savedJson })
 }
 watch(form, report, { deep: true, immediate: true })
-defineExpose({ submit })
+// validate: shows every field's error (Next calls it) and returns whether the details can be saved.
+defineExpose({ submit, validate: v.validate })
 </script>
 
 <style scoped>

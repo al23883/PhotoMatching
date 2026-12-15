@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wornprint.Services.Infrastructure;
 using Wornprint.Services.Interfaces;
+using Wornprint.Services.Models.Common;
 using Wornprint.Services.Models.Data;
 
 namespace Wornprint.Api.Controllers;
@@ -28,6 +29,15 @@ public sealed class AdminDataController(IAdminDataService data) : ApiControllerB
 
     [HttpGet("players")]
     public Task<ApiPagedResponse<ApiPlayerResponse>> Players([FromQuery] ApiDataQuery query) => data.PlayersAsync(query);
+
+    [HttpPost("players")]
+    public async Task<ActionResult<ApiIdResponse>> CreatePlayer(ApiPlayerRequest request) => FromResult(await data.CreatePlayerAsync(request));
+
+    [HttpPut("players/{id:int}")]
+    public async Task<ActionResult> UpdatePlayer(int id, ApiPlayerRequest request) => FromResult(await data.UpdatePlayerAsync(id, request));
+
+    [HttpDelete("players/{id:int}")]
+    public async Task<ActionResult> DeletePlayer(int id) => FromResult(await data.DeletePlayerAsync(id));
 
     [HttpGet("sizes")]
     public Task<ApiPagedResponse<ApiShirtSizeResponse>> Sizes([FromQuery] ApiSizeQuery query) => data.SizesAsync(query);

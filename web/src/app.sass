@@ -2376,3 +2376,39 @@ body
       text-decoration: underline
 .wp-doc-desc
   color: var(--wp-text)
+
+// ---- Form validation (see validation.js) ----
+// Errors use a dark red, not the theme's bright negative, so they read as "fix this" rather than alarm.
+:root
+  --wp-error: #8B1A1A
+
+// Required fields: an asterisk after the label.
+.wp-required .q-field__label::after,
+.wp-required-label::after
+  content: ' *'
+  color: var(--wp-error)
+  font-weight: 700
+
+// A field with an error: dark red border (Quasar draws the border in the control's text colour), label and message.
+.q-field--error .q-field__control
+  color: var(--wp-error) !important
+.q-field--outlined.q-field--error .q-field__control:after
+  border-width: 2px
+.q-field--error .q-field__label,
+.q-field--error .q-field__bottom,
+.q-field--error .q-field__marginal
+  color: var(--wp-error) !important
+
+// Anything else that can be invalid (a photo drop zone, a choice): the same border, and a message under it.
+.wp-invalid
+  outline: 2px solid var(--wp-error)
+  outline-offset: 2px
+  border-radius: 12px
+.wp-error-text
+  display: flex
+  align-items: center
+  gap: 6px
+  margin-top: 8px
+  color: var(--wp-error)
+  font-size: 13px
+  font-weight: 500

@@ -1,7 +1,8 @@
 <template>
   <div class="column" style="gap: 16px">
+
     <!-- Spider job -->
-    <q-card>
+    <q-card v-if="view === 'spider'">
       <q-card-section>
         <div class="row items-center no-wrap q-mb-sm" style="gap: 8px">
           <q-icon name="travel_explore" size="22px" color="primary" />
@@ -60,23 +61,7 @@
     </q-card>
 
     <!-- Browse -->
-    <q-card>
-      <q-tabs v-model="view" inline-label no-caps align="left" active-color="primary" indicator-color="primary" class="text-grey-7">
-        <q-tab name="sizes" icon="straighten" :label="`Sizes${count(summary?.records)}`" />
-        <q-tab name="players" icon="person" :label="`Players${count(summary?.players)}`" />
-        <q-tab name="sources" icon="source" :label="`Sources${count(summary?.sources)}`" />
-        <q-tab name="runs" icon="history" :label="`Runs${count(summary?.runs)}`" />
-        <q-tab name="pages" icon="checklist" :label="`Pages${count(summary?.pages)}`" />
-        <q-space />
-        <div class="row items-center q-pr-md text-caption text-grey-7" style="gap: 4px">
-          <span>{{ summary ? `${nf.format(summary.teams)} clubs · ${nf.format(summary.countries)} countries · ${nf.format(summary.competitions)} competitions` : '' }}</span>
-          <q-btn flat dense no-caps size="sm" color="primary" icon="list" label="Manage" @click="emit('lookups', 'ClubCountry')">
-            <q-tooltip>Teams, countries and competitions are dropdown values</q-tooltip>
-          </q-btn>
-        </div>
-      </q-tabs>
-      <q-separator />
-
+    <q-card v-else>
       <q-card-section class="row items-center" style="gap: 8px">
         <q-input class="wp-field" style="width: 280px; max-width: 100%" outlined dense clearable debounce="350" v-model="list.search"
           :placeholder="searchPlaceholder[view]">
@@ -88,6 +73,13 @@
           {{ f.label }}
         </q-chip>
         <q-space />
+        <!-- Teams, countries and competitions found by the spider are managed in Data Management -->
+        <div class="row items-center text-caption text-grey-7" style="gap: 4px">
+          <span>{{ summary ? `${nf.format(summary.teams)} clubs · ${nf.format(summary.countries)} countries · ${nf.format(summary.competitions)} competitions` : '' }}</span>
+          <q-btn flat dense no-caps size="sm" color="primary" icon="list" label="Manage" @click="emit('lookups', 'ClubCountry')">
+            <q-tooltip>Open Clubs & Countries in Data Management</q-tooltip>
+          </q-btn>
+        </div>
         <q-btn v-if="view === 'sizes'" outline color="primary" icon="download" label="Export CSV" :href="exportUrl">
           <q-tooltip>Every record matching the search and filters, not just this page</q-tooltip>
         </q-btn>
@@ -96,11 +88,10 @@
       <q-table flat class="wp-table" :rows="list.rows" :columns="columns[view]" :row-key="rowKey[view]" :loading="list.loading"
         v-model:pagination="list.pagination" :rows-per-page-options="[10, 25, 50, 100]" binary-state-sort
         :no-data-label="list.search || activeFilters.length || (view === 'pages' && pageStatus) ? 'Nothing matches.' : noData[view]" @request="onRequest">
-        <!-- sizes and players -->
+        <!-- size records -->
         <template #body-cell-player="p">
           <q-td :props="p">
-            <a v-if="view === 'sizes'" class="wp-link" @click="filterBy('playerId', p.row.playerId, p.row.player)">{{ p.row.player }}</a>
-            <a v-else class="wp-link" @click="filterBy('playerId', p.row.playerId, p.row.name)">{{ p.row.name }}</a>
+            <a class="wp-link" @click="filterBy('playerId', p.row.playerId, p.row.player)">{{ p.row.player }}</a>
           </q-td>
         </template>
         <template #body-cell-size="p">
@@ -211,14 +202,19 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, reactive, computed, watch, inject, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useQuasar } from 'quasar'
 import { api, fmtDate, dialogButtons } from '../lib.js'
 
-const emit = defineEmits(['lookups'])
+// view: which page is open, from the address: 'spider', or a list ('sizes', 'sources', 'runs', 'pages'). Asking for
+// another page goes through the 'view' event, so the address changes with it.
+// filter: a filter to start the size records with, e.g. one player's records opened from Reference Data › Players.
+const props = defineProps({ view: { type: String, default: 'spider' }, filter: { type: Object, default: null } })
+const emit = defineEmits(['lookups', 'view'])
+// The counts in the Administration side menu (AdminLayout).
+const refreshAdminCounts = inject('refreshAdminCounts', () => {})
 const $q = useQuasar()
 const nf = new Intl.NumberFormat('en-GB')
-const count = (n) => (n ? ` (${nf.format(n)})` : '')
 const statusColor = (s) => ({ Completed: 'positive', Stopped: 'grey-7', Running: 'warning', Blocked: 'negative', Failed: 'negative' })[s] || 'grey'
 const pageColor = (s) => ({ Done: 'positive', Skipped: 'grey-6', Failed: 'negative', Pending: 'blue-grey-4' })[s] || 'grey'
 const safeUrl = (u) => (u && /^https?:\/\//i.test(u) ? u : null)
@@ -270,26 +266,26 @@ async function poll() {
   try {
     await loadSpider()
     const running = !!spider.value?.running
-    if (running || wasRunning) await Promise.all([loadSummary(), load()])
+    if (running || wasRunning) { await Promise.all([loadSummary(), load()]); refreshAdminCounts() }
     wasRunning = running
   } catch { /* keep polling */ }
 }
 
 // ---- browse lists (paged and sorted on the server) ----
-const view = ref('sizes')
+const view = computed(() => props.view)
 const filters = ref({})   // { playerId: { id, label }, ... } for the sizes list
 const pageStatus = ref(null)
 const pageStatusOptions = [{ label: 'All', value: null }, { label: 'Pending', value: 'Pending' }, { label: 'Done', value: 'Done' },
   { label: 'Skipped', value: 'Skipped' }, { label: 'Failed', value: 'Failed' }]
-const lists = Object.fromEntries(['sizes', 'players', 'sources', 'runs', 'pages'].map((v) => [v, reactive({
+const lists = Object.fromEntries(['sizes', 'sources', 'runs', 'pages'].map((v) => [v, reactive({
   rows: [], loading: false, search: '',
   pagination: { page: 1, rowsPerPage: 25, rowsNumber: 0, sortBy: null, descending: false },
 })]))
-const list = computed(() => lists[view.value])
-const urls = { sizes: '/api/admin/data/sizes', players: '/api/admin/data/players', sources: '/api/admin/data/sources', runs: '/api/admin/data/runs', pages: '/api/admin/data/pages' }
-const rowKey = { sizes: 'sizeId', players: 'playerId', sources: 'sourceId', runs: 'runId', pages: 'pageId' }
-const searchPlaceholder = { sizes: 'Search player, team, competition, game, season', players: 'Search players', sources: 'Search sources', runs: 'Search', pages: 'Search URL or note' }
-const noData = { sizes: 'No shirt sizes yet. Start the spider above.', players: 'No players yet.', sources: 'No sources yet.',
+const list = computed(() => lists[view.value] || lists.sizes)
+const urls = { sizes: '/api/admin/data/sizes', sources: '/api/admin/data/sources', runs: '/api/admin/data/runs', pages: '/api/admin/data/pages' }
+const rowKey = { sizes: 'sizeId', sources: 'sourceId', runs: 'runId', pages: 'pageId' }
+const searchPlaceholder = { sizes: 'Search player, team, competition, game, season', sources: 'Search sources', runs: 'Search', pages: 'Search URL or note' }
+const noData = { sizes: 'No shirt sizes yet. Start the spider (Shirt Sizes › Spider).', sources: 'No sources yet.',
   runs: 'The spider has not run yet.', pages: 'No pages queued yet. Start the spider to read the sitemaps.' }
 
 const fmtDay = (v) => (v ? new Date(v).toLocaleDateString('en-GB', { dateStyle: 'medium' }) : '—')
@@ -304,13 +300,6 @@ const columns = {
     { name: 'date', label: 'Date', field: 'date', align: 'left', sortable: true, format: fmtDay },
     { name: 'source', label: 'Source', field: 'source', align: 'left', sortable: true },
     { name: 'sizeActions', label: '', field: 'sizeId', align: 'right' },
-  ],
-  players: [
-    { name: 'player', label: 'Player', field: 'name', align: 'left', sortable: true },
-    { name: 'records', label: 'Records', field: 'records', align: 'right', sortable: true },
-    { name: 'sizes', label: 'Sizes Seen', field: (r) => r.sizes.join(', '), align: 'left' },
-    { name: 'teams', label: 'Teams', field: (r) => r.teams.join(', '), align: 'left' },
-    { name: 'createdUtc', label: 'Added', field: 'createdUtc', align: 'left', sortable: true, format: (v) => fmtDate(v) },
   ],
   sources: [
     { name: 'sourceName', label: 'Source', field: 'name', align: 'left', sortable: true },
@@ -336,11 +325,12 @@ const columns = {
 }
 // The server's sort names, where they differ from the column's name.
 function sortKey(v, col) {
-  if (col === 'player') return v === 'players' ? 'name' : 'player'
+  if (col === 'player') return 'player'
   return { sourceName: 'name', pageStatus: 'status' }[col] || col
 }
 
 async function load(v = view.value) {
+  if (!lists[v]) return   // the spider page has no list
   const l = lists[v]
   const p = l.pagination
   const qs = new URLSearchParams({ page: p.page, pageSize: p.rowsPerPage, descending: p.descending })
@@ -366,7 +356,7 @@ function filterBy(key, id, label) {
   filters.value = { ...filters.value, [key]: { id, label } }
   lists.sizes.pagination.page = 1
   if (view.value === 'sizes') load()
-  else view.value = 'sizes'
+  else emit('view', 'sizes')
 }
 function clearFilter(key) {
   const { [key]: _, ...rest } = filters.value
@@ -384,6 +374,15 @@ const exportUrl = computed(() => {
 })
 
 watch(view, () => load())
+// A filter from the address (one player's records): start with only that filter. Applied before the first load, and
+// again whenever the address brings a different one.
+function applyFilter(f) {
+  if (!f) return
+  filters.value = { [f.key]: { id: f.id, label: f.label } }
+  lists.sizes.pagination.page = 1
+}
+applyFilter(props.filter)
+watch(() => props.filter, (f) => { applyFilter(f); if (f && view.value === 'sizes') load() })
 watch(pageStatus, () => { lists.pages.pagination.page = 1; load() })
 for (const v of Object.keys(lists)) watch(() => lists[v].search, () => { lists[v].pagination.page = 1; if (view.value === v) load() })
 

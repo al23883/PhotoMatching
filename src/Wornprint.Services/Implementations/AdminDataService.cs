@@ -6,6 +6,7 @@ using Wornprint.Data.Services;
 using Wornprint.Services.Infrastructure;
 using Wornprint.Services.Interfaces;
 using Wornprint.Services.Mapping;
+using Wornprint.Services.Models.Common;
 using Wornprint.Services.Models.Data;
 
 namespace Wornprint.Services.Implementations;
@@ -50,6 +51,46 @@ public sealed class AdminDataService(WornprintDbContext db, ISpiderJob spider, I
         }).AsSplitQuery().ToListAsync();
         return new(rows.Select(r => new ApiPlayerResponse(r.PlayerId, r.Name, r.Records, r.Sizes.Order().ToList(), r.Teams.Order().ToList(), r.CreatedUtc)).ToList(),
             total, page, size);
+    }
+
+    public async Task<ServiceResult<ApiIdResponse>> CreatePlayerAsync(ApiPlayerRequest request)
+    {
+        var name = NameKey.Tidy(request.Name);
+        if (name.Length == 0) return ServiceError.BadRequest("Name is required.");
+        if (name.Length > 150) return ServiceError.BadRequest("Name can be at most 150 characters.");
+        var key = NameKey.Normalize(name);
+        if (await db.Players.AnyAsync(p => p.NormalizedName == key)) return ServiceError.BadRequest($"A player called “{name}” already exists.");
+        var player = new Player { Name = name, NormalizedName = key };
+        db.Players.Add(player);
+        await db.SaveChangesAsync();
+        return new ApiIdResponse(player.PlayerId);
+    }
+
+    public async Task<ServiceResult> UpdatePlayerAsync(int playerId, ApiPlayerRequest request)
+    {
+        var player = await db.Players.FindAsync(playerId);
+        if (player is null) return ServiceError.NotFound();
+        var name = NameKey.Tidy(request.Name);
+        if (name.Length == 0) return ServiceError.BadRequest("Name is required.");
+        if (name.Length > 150) return ServiceError.BadRequest("Name can be at most 150 characters.");
+        var key = NameKey.Normalize(name);
+        if (await db.Players.AnyAsync(p => p.NormalizedName == key && p.PlayerId != playerId))
+            return ServiceError.BadRequest($"Another player is already called “{name}”.");
+        player.Name = name;
+        player.NormalizedName = key;
+        await db.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> DeletePlayerAsync(int playerId)
+    {
+        var player = await db.Players.FindAsync(playerId);
+        if (player is null) return ServiceError.NotFound();
+        var records = await db.PlayerShirtSizes.CountAsync(s => s.PlayerId == playerId);
+        if (records > 0) return ServiceError.BadRequest($"{records} player shirt-size record(s) name “{player.Name}”, so they can't be deleted.");
+        db.Players.Remove(player);
+        await db.SaveChangesAsync();
+        return ServiceResult.Success();
     }
 
     public async Task<ApiPagedResponse<ApiShirtSizeResponse>> SizesAsync(ApiSizeQuery query)

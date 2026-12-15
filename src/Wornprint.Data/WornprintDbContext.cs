@@ -7,6 +7,16 @@ namespace Wornprint.Data;
 public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : IdentityDbContext<AppUser>(options)
 {
     public DbSet<LookupValue> Lookups => Set<LookupValue>();
+    public DbSet<Country> Countries => Set<Country>();
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<Competition> Competitions => Set<Competition>();
+    public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
+    public DbSet<KitType> KitTypes => Set<KitType>();
+    public DbSet<CountryAlias> CountryAliases => Set<CountryAlias>();
+    public DbSet<TeamAlias> TeamAliases => Set<TeamAlias>();
+    public DbSet<CompetitionAlias> CompetitionAliases => Set<CompetitionAlias>();
+    public DbSet<ManufacturerAlias> ManufacturerAliases => Set<ManufacturerAlias>();
+    public DbSet<KitTypeAlias> KitTypeAliases => Set<KitTypeAlias>();
     public DbSet<Shirt> Shirts => Set<Shirt>();
     public DbSet<ShirtImage> ShirtImages => Set<ShirtImage>();
     public DbSet<ShirtFeature> ShirtFeatures => Set<ShirtFeature>();
@@ -100,6 +110,59 @@ public class WornprintDbContext(DbContextOptions<WornprintDbContext> options) : 
             // A club's or competition's country is another dropdown value; deleting a country clears it in code first.
             e.HasOne(x => x.Country).WithMany().HasForeignKey(x => x.CountryId).OnDelete(DeleteBehavior.NoAction);
         });
+
+        // Reference data, each kind in its own table (replacing LookupValue). Names are unique per table; the database's
+        // case-insensitive collation makes "Arsenal" and "arsenal" the same. Accents and spacing are matched in code
+        // (ReferenceMatcher), which also checks each table's aliases.
+        b.Entity<Country>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+            e.Property(x => x.IsoCode).HasMaxLength(3);
+            e.HasMany(x => x.Aliases).WithOne().HasForeignKey(x => x.CountryId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Team>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+            e.Property(x => x.Color1).HasMaxLength(9);
+            e.Property(x => x.Color2).HasMaxLength(9);
+            e.HasIndex(x => x.CountryId);
+            // A country in use can't be deleted until its teams are moved or cleared.
+            e.HasOne(x => x.Country).WithMany().HasForeignKey(x => x.CountryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Aliases).WithOne().HasForeignKey(x => x.TeamId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Competition>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+            e.HasIndex(x => x.CountryId);
+            e.HasOne(x => x.Country).WithMany().HasForeignKey(x => x.CountryId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Aliases).WithOne().HasForeignKey(x => x.CompetitionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Manufacturer>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+            e.HasMany(x => x.Aliases).WithOne().HasForeignKey(x => x.ManufacturerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<KitType>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+            e.HasMany(x => x.Aliases).WithOne().HasForeignKey(x => x.KitTypeId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // An alias is unique within its table, so a name can't point at two values of the same kind.
+        b.Entity<CountryAlias>(e => { e.HasKey(x => x.AliasId); e.Property(x => x.Name).HasMaxLength(120).IsRequired(); e.HasIndex(x => x.Name).IsUnique(); });
+        b.Entity<TeamAlias>(e => { e.HasKey(x => x.AliasId); e.Property(x => x.Name).HasMaxLength(120).IsRequired(); e.HasIndex(x => x.Name).IsUnique(); });
+        b.Entity<CompetitionAlias>(e => { e.HasKey(x => x.AliasId); e.Property(x => x.Name).HasMaxLength(120).IsRequired(); e.HasIndex(x => x.Name).IsUnique(); });
+        b.Entity<ManufacturerAlias>(e => { e.HasKey(x => x.AliasId); e.Property(x => x.Name).HasMaxLength(120).IsRequired(); e.HasIndex(x => x.Name).IsUnique(); });
+        b.Entity<KitTypeAlias>(e => { e.HasKey(x => x.AliasId); e.Property(x => x.Name).HasMaxLength(120).IsRequired(); e.HasIndex(x => x.Name).IsUnique(); });
 
         // Player shirt sizes, filled by the spider. Teams and competitions are dropdown values (LookupValue); players and
         // sources have their own tables. A record is unique within its source by SourceKey (the site's product id), so

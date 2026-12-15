@@ -38,7 +38,19 @@ const router = createRouter({
     { path: '/verify/:reference?', component: () => import('./pages/VerifyPage.vue'), props: true, meta: { public: true, title: 'Verify A Report' } },
     { path: '/grading-guide', component: () => import('./pages/GradingGuidePage.vue'), meta: { public: true, title: 'How Grading Works' } },
     { path: '/signup', component: () => import('./pages/SignupPage.vue'), meta: { public: true, title: 'Create Your Account' } },
-    { path: '/admin', component: () => import('./pages/AdminPage.vue'), meta: { admin: true, title: 'Admin' } },
+    // Administration: one area with a side menu (AdminLayout). Every admin page is a child, so the top bar's Admin tab
+    // stays highlighted on all of them.
+    { path: '/admin', component: () => import('./pages/AdminLayout.vue'), meta: { admin: true, title: 'Administration' }, children: [
+      { path: '', redirect: '/admin/overview' },
+      { path: ':section(overview|users|companies)', component: () => import('./pages/AdminPage.vue'), props: true },
+      { path: 'data', redirect: '/admin/data/kit-types' },
+      { path: 'data/:kind', component: () => import('./pages/DataManagementPage.vue'), props: true },
+      { path: 'shirt-sizes', redirect: '/admin/shirt-sizes/spider' },
+      { path: 'shirt-sizes/:view', component: () => import('./pages/ShirtSizesPage.vue'), props: true },
+    ] },
+    // Addresses used briefly before Administration had its side menu.
+    { path: '/data/:kind?', redirect: (to) => `/admin/data/${to.params.kind || ''}` },
+    { path: '/shirt-sizes/:view?', redirect: (to) => `/admin/shirt-sizes/${to.params.view === 'sizes' ? 'records' : to.params.view || ''}` },
     { path: '/', component: ShirtsPage, meta: { title: 'Shirts' } },
     { path: '/shirts/new', component: () => import('./pages/ShirtOnboardingPage.vue'), meta: { title: 'New Shirt' } },
     { path: '/shirts/:id/setup/:step?', component: () => import('./pages/ShirtOnboardingPage.vue'), props: true, meta: { title: 'Shirt Setup' } },

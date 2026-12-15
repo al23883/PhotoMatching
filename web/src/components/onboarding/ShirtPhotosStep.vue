@@ -3,7 +3,7 @@
     <q-card-section class="wp-ob-head">
       <span class="wp-sec-icon q-mr-md"><q-icon name="photo_library" /></span>
       <div class="col">
-        <div class="wp-ob-title">Shirt Photos</div>
+        <div class="wp-ob-title wp-required-label">Shirt Photos</div>
         <div class="wp-ob-sub">
           Sharp, evenly lit photos of the front, back, both sides and close-ups of the name, number, badge, sponsor and any marks.
           Click a photo to crop it to just the shirt.
@@ -12,7 +12,7 @@
     </q-card-section>
 
     <!-- Photos can be dropped anywhere on this card, as well as chosen with Add Photos -->
-    <q-card-section class="q-pt-none wp-drop" :class="{ 'is-over': dragOver }"
+    <q-card-section class="q-pt-none wp-drop" :class="{ 'is-over': dragOver, 'wp-invalid': photosError }"
       @dragenter.prevent="dragEnter" @dragover.prevent @dragleave="dragLeave" @drop.prevent="dropped">
       <div v-if="dragOver" class="wp-drop-veil">
         <q-icon name="file_upload" size="40px" />
@@ -92,6 +92,7 @@
           </div>
         </div>
       </div>
+      <div v-if="photosError" class="wp-error-text"><q-icon name="error" size="18px" />Add at least one photo of the shirt to continue.</div>
     </q-card-section>
   </q-card>
 </template>
@@ -229,11 +230,20 @@ async function checkPhotos() {
 }
 onMounted(checkPhotos)
 
+// At least one photo (uploaded, or waiting to upload) is required. The card turns dark red once Next is pressed
+// without one, and clears again as soon as a photo is added.
+const checked = ref(false)
+const photosError = computed(() => checked.value && !images.value.length && !pending.value.length)
+function validate() {
+  checked.value = true
+  return !photosError.value
+}
+
 // Called by the wizard's Next button: anything still waiting is uploaded first.
 async function submit() {
   if (pending.value.length) await uploadPending()
 }
-defineExpose({ submit, hasPending: computed(() => pending.value.length > 0) })
+defineExpose({ submit, validate, hasPending: computed(() => pending.value.length > 0) })
 </script>
 
 <style scoped>

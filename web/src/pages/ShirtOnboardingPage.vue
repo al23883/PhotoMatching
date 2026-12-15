@@ -121,6 +121,7 @@ import RunPage from './RunPage.vue'
 import ReportBuilderPage from './ReportBuilderPage.vue'
 import AiLogDialog from '../components/AiLogDialog.vue'
 import { canManageCompany } from '../auth.js'
+import { scrollToFirstError } from '../validation.js'
 
 // id: absent on /shirts/new; step: which tab of the setup is open.
 const props = defineProps({ id: String, step: String })
@@ -184,7 +185,7 @@ const detailsLine = computed(() => {
 let detailsTimer = null
 watch(() => live.details, (d) => {
   clearTimeout(detailsTimer)
-  if (!shirt.value || step.value !== 'details' || !d?.dirty || d.missing.length) return
+  if (!shirt.value || step.value !== 'details' || !d?.dirty || d.missing.length || d.invalid) return
   detailsTimer = setTimeout(async () => {
     try { await detailsRef.value?.submit() } catch (e) { $q.notify({ type: 'negative', message: `Couldn't save the shirt details: ${e.message}` }) }
   }, 1200)
@@ -281,7 +282,9 @@ const nextLabel = computed(() => ({
   documents: REPORT_ENABLED ? 'Build The Report' : 'Finish',
   report: 'Finish',
 }[step.value]))
-const canNext = computed(() => {
+// Whether the open step has what it needs. Details, Photos and Library Images keep Next clickable anyway: pressing it
+// highlights what is missing (dark red, with a message under each field) rather than leaving a greyed-out button.
+const stepComplete = computed(() => {
   // The grading pre-checks need club, season, kit and player, so the shirt can't move on without them.
   if (step.value === 'details') return (live.details?.missing ?? savedMissing.value).length === 0
   if (step.value === 'photos') return hasPhotos.value || !!stepRef.value?.hasPending
@@ -289,10 +292,11 @@ const canNext = computed(() => {
   if (step.value === 'result' || step.value === 'grading') return latestRun.value?.status === 'Completed'
   return true
 })
+const canNext = computed(() => ['details', 'photos', 'images'].includes(step.value) || stepComplete.value)
 const nextHint = computed(() => {
-  if (step.value === 'details' && !canNext.value) return `Fill in the ${(live.details?.missing ?? savedMissing.value).join(', ')} to continue`
-  if (step.value === 'photos' && !canNext.value) return 'Add at least one photo to continue'
-  if (step.value === 'images' && !canNext.value) return 'Choose photos or a saved set'
+  if (step.value === 'details' && !stepComplete.value) return `Fill in the ${(live.details?.missing ?? savedMissing.value).join(', ')} to continue`
+  if (step.value === 'photos' && !stepComplete.value) return 'Add at least one photo to continue'
+  if (step.value === 'images' && !stepComplete.value) return 'Choose photos or a saved set'
   if (step.value === 'result' && runFinished.value === false && latestRun.value) return 'The analysis is still running — answer the questionnaire meanwhile'
   if (step.value === 'grading' && !canNext.value) return 'The report opens once the analysis is complete'
   if (step.value === 'result' && latestRun.value?.status === 'Failed') return 'This analysis failed: go back to Library Images to try again'
@@ -336,6 +340,7 @@ async function next() {
       case 'details': {
         // A new shirt is created and stays on step 1, where its questionnaire opens below the details.
         clearTimeout(detailsTimer)
+        if (!detailsRef.value.validate()) return scrollToFirstError()
         const id = await detailsRef.value.submit()
         if (!shirt.value) { await router.replace(`/shirts/${id}/setup/${GRADING_ENABLED ? 'details' : 'photos'}`); return }
         if (stepRef.value?.dirty) await stepRef.value.save()
@@ -343,12 +348,14 @@ async function next() {
         return go('photos')
       }
       case 'photos':
+        if (!stepRef.value.validate()) return scrollToFirstError()
         await stepRef.value.submit()
         await loadShirt()
         if (!hasPhotos.value) return
         return go('images')
       case 'images':
         // A new search only when match photos are chosen; otherwise carry on with the existing results.
+        if (!stepRef.value.validate()) return scrollToFirstError()
         if (stepRef.value?.ready) { await stepRef.value.submit(); await loadRuns() }
         return go('result')
       case 'result':

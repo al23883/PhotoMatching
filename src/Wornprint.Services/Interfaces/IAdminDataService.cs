@@ -1,3 +1,4 @@
+using Wornprint.Services.Models.Common;
 using Wornprint.Services.Models.Data;
 
 namespace Wornprint.Services.Interfaces;
@@ -11,6 +12,15 @@ public interface IAdminDataService
     Task<ApiDataSummaryResponse> SummaryAsync();
 
     Task<ApiPagedResponse<ApiPlayerResponse>> PlayersAsync(ApiDataQuery query);
+
+    /// <summary>Adds a player. Refused when one with the same name (ignoring case, accents and spacing) exists.</summary>
+    Task<ServiceResult<ApiIdResponse>> CreatePlayerAsync(ApiPlayerRequest request);
+
+    /// <summary>Renames a player. Refused when the new name belongs to another player.</summary>
+    Task<ServiceResult> UpdatePlayerAsync(int playerId, ApiPlayerRequest request);
+
+    /// <summary>Deletes a player. Refused while shirt-size records name them.</summary>
+    Task<ServiceResult> DeletePlayerAsync(int playerId);
 
     Task<ApiPagedResponse<ApiShirtSizeResponse>> SizesAsync(ApiSizeQuery query);
 
