@@ -207,8 +207,7 @@ public partial class InvestigationRunner
                     [VisionPart.FromCrop(matchFile, area), VisionPart.FromText($"The player to look at: {sighting.PositionInFrame}.")],
                     Schemas.Locate, "low", null, 0, ct, Opts.FineCheckLocateModel), ct);
                 tin = r.InputTokens; tout = r.OutputTokens; cost = r.CostUsd;
-                lm = LandmarkSet.From(null, ToPhotoBox(r.Value.LogoBox, area), ToPhotoBox(r.Value.CrestBox, area),
-                    ToPhotoBox(r.Value.SponsorBox, area), shirtBox);
+                lm = LocatedLandmarks(r.Value, area, shirtBox);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -248,11 +247,29 @@ public partial class InvestigationRunner
         return (parts, tin, tout, cost);
     }
 
-    /// <summary>A box in thousandths of a close-up, as thousandths of the whole photo. Null when empty or out of range.</summary>
+    /// <summary>
+    /// The landmarks the locate call found on a close-up, as boxes on the whole photo. The pixel check runs on the
+    /// close-up's own boxes, before they are mapped: once mapped every box is in range, so a pixel answer would get
+    /// through and the in-range ones (pixels too) would be placed wrongly.
+    /// </summary>
+    internal static LandmarkSet? LocatedLandmarks(LocateResult r, int[] area, IReadOnlyList<int>? shirtBox)
+    {
+        if (Boxes.LooksLikePixels([r.LogoBox, r.CrestBox, r.SponsorBox])) return null;
+        return LandmarkSet.From(null, ToPhotoBox(r.LogoBox, area), ToPhotoBox(r.CrestBox, area), ToPhotoBox(r.SponsorBox, area), shirtBox);
+    }
+
+    /// <summary>
+    /// A box in thousandths of a close-up, as thousandths of the whole photo. Both edges are rounded (truncating
+    /// pulled the box up and to the left). Null when empty or out of range.
+    /// </summary>
     internal static List<int>? ToPhotoBox(IReadOnlyList<int>? box, int[] area)
     {
         if (box is not { Count: 4 } b || !Boxes.InRange(b) || b[2] <= 0 || b[3] <= 0) return null;
-        return [area[0] + b[0] * area[2] / 1000, area[1] + b[1] * area[3] / 1000, Math.Max(1, b[2] * area[2] / 1000), Math.Max(1, b[3] * area[3] / 1000)];
+        static int Map(int v, int start, int size) =>
+            (int)Math.Round(start + Math.Clamp(v, 0, 1000) * size / 1000.0, MidpointRounding.AwayFromZero);
+        int x0 = Map(b[0], area[0], area[2]), y0 = Map(b[1], area[1], area[3]);
+        int x1 = Map(b[0] + b[2], area[0], area[2]), y1 = Map(b[1] + b[3], area[1], area[3]);
+        return [x0, y0, Math.Max(1, x1 - x0), Math.Max(1, y1 - y0)];
     }
 
     /// <summary>The fine check's answers replace the first look's for the features it checked; the first look is kept in the note.</summary>

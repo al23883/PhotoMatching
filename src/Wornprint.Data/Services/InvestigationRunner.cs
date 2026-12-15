@@ -648,7 +648,7 @@ public partial class InvestigationRunner(
                     var result = await GatedAsync(() => vision.RequestAsync<CompareResult>("compare", Prompts.Compare, parts, Schemas.Compare, Opts.CompareEffort,
                         zoomable, aligned.Count > 0 ? Math.Min(Opts.CompareMaxZooms, Opts.CompareMaxZoomsAligned) : Opts.CompareMaxZooms, token), token);
                     tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd; callId = result.CallId;
-                    comparison = BuildComparison(sighting.Id, result.Value, byId, shirtSleeve);
+                    comparison = BuildComparison(sighting.Id, result.Value, byId, shirtSleeve, Boxes.Parse(sighting.ShirtBox));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -672,7 +672,9 @@ public partial class InvestigationRunner(
 
     public const string NoUniqueMatchNote = "Not a match automatically: no unique feature matched.";
 
-    internal static Comparison BuildComparison(int sightingId, CompareResult r, IReadOnlyDictionary<int, ShirtFeature> features, string? shirtSleeve = null)
+    /// <param name="shirtBox">The player's shirt on the match photo (the scan's box); feature boxes far off it are dropped.</param>
+    internal static Comparison BuildComparison(int sightingId, CompareResult r, IReadOnlyDictionary<int, ShirtFeature> features, string? shirtSleeve = null,
+        int[]? shirtBox = null)
     {
         var reported = r.Findings.Where(f => features.ContainsKey(f.FeatureNumber))
             .GroupBy(f => f.FeatureNumber).ToDictionary(g => g.Key, g => g.First());
@@ -686,6 +688,11 @@ public partial class InvestigationRunner(
         // Boxes for the match photo. If any is out of range the model answered in pixels: drop them all.
         var boxes = reported.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<int>?)kv.Value.Box);
         if (Boxes.LooksLikePixels(boxes.Values)) boxes.Clear();
+        // A feature box whose centre is off the player's shirt marks the wrong place (the model misjudged where a
+        // close-up sits in the photo, or looked at another player): drop that box, keep the finding.
+        if (shirtBox is { Length: 4 } && Boxes.InRange(shirtBox))
+            foreach (var (id, b) in boxes.ToList())
+                if (b is { Count: 4 } && Boxes.InRange(b) && !Boxes.CentreNear(b, shirtBox)) boxes[id] = null;
         var referenceSleeve = Sleeves.ShirtSleeve(shirtSleeve) ?? r.ReferenceSleeveLength;
         var sleeveMismatch = EvidenceScorer.SleeveLengthMismatch(referenceSleeve, r.ObservedSleeveLength);
         var outcome = EvidenceScorer.Score(scored, r.SightingConfirmed != "No", sleeveMismatch);

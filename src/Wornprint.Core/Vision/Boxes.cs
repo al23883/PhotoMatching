@@ -36,6 +36,18 @@ public static class Boxes
         return $"{x},{y},{w},{h}";
     }
 
+    /// <summary>
+    /// True when the box's centre lies within <paramref name="area"/> grown by <paramref name="margin"/> of its size on
+    /// every side. Used to drop a feature box that lands off the player's shirt (another player, the crowd): the scan's
+    /// shirt box is approximate, hence the margin.
+    /// </summary>
+    public static bool CentreNear(IReadOnlyList<int> box, IReadOnlyList<int> area, double margin = 0.25)
+    {
+        double cx = box[0] + box[2] / 2.0, cy = box[1] + box[3] / 2.0;
+        double mx = area[2] * margin, my = area[3] * margin;
+        return cx >= area[0] - mx && cx <= area[0] + area[2] + mx && cy >= area[1] - my && cy <= area[1] + area[3] + my;
+    }
+
     public static int[]? Parse(string? s)
     {
         if (string.IsNullOrWhiteSpace(s)) return null;

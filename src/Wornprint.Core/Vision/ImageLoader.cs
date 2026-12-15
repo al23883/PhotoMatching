@@ -271,20 +271,39 @@ public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader fil
         _ => b,
     };
 
+    /// <summary>
+    /// The pixels a box in thousandths covers. Both edges are rounded to the nearest pixel (not truncated), so the crop
+    /// is exactly the box people's circles are drawn against: truncating the left edge and the width separately put
+    /// the right edge up to two pixels short, which shifts every circle drawn on a small close-up. At least 16 pixels
+    /// each way (grown to the right and down, or left and up at the far edge) and always inside the image.
+    /// </summary>
+    internal static SKRectI PixelRect(IReadOnlyList<int> box, int width, int height)
+    {
+        static (int Start, int End) Span(int start, int size, int length)
+        {
+            var a = (int)Math.Round(Math.Clamp(start, 0, 1000) * (double)length / 1000, MidpointRounding.AwayFromZero);
+            var b = (int)Math.Round(Math.Clamp(start + size, 0, 1000) * (double)length / 1000, MidpointRounding.AwayFromZero);
+            a = Math.Clamp(a, 0, length - 1);
+            b = Math.Clamp(b, a + 1, length);
+            var min = Math.Min(16, length);
+            if (b - a < min) { b = Math.Min(length, a + min); a = Math.Max(0, b - min); }
+            return (a, b);
+        }
+        var (x0, x1) = Span(box[0], box[2], width);
+        var (y0, y1) = Span(box[1], box[3], height);
+        return new SKRectI(x0, y0, x1, y1);
+    }
+
     private (SKBitmap Bitmap, double Scale) CropBitmap(byte[] bytes, IReadOnlyList<int> box, int minLongEdge)
     {
         var opts = options.Value;
         using var bitmap = DecodeUpright(bytes, out _);
 
-        var x = Math.Clamp(box[0], 0, 999) * bitmap.Width / 1000;
-        var y = Math.Clamp(box[1], 0, 999) * bitmap.Height / 1000;
-        var w = Math.Clamp(box[2] * bitmap.Width / 1000, 16, Math.Max(16, bitmap.Width - x));
-        var h = Math.Clamp(box[3] * bitmap.Height / 1000, 16, Math.Max(16, bitmap.Height - y));
-        w = Math.Min(w, bitmap.Width - x);
-        h = Math.Min(h, bitmap.Height - y);
+        var rect = PixelRect(box, bitmap.Width, bitmap.Height);
+        int w = rect.Width, h = rect.Height;
 
         using var cropped = new SKBitmap(w, h);
-        if (!bitmap.ExtractSubset(cropped, new SKRectI(x, y, x + w, y + h)))
+        if (!bitmap.ExtractSubset(cropped, rect))
             throw new InvalidOperationException("Could not crop the image.");
 
         var longest = Math.Max(w, h);
