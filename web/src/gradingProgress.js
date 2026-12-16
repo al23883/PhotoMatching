@@ -29,6 +29,12 @@ export function missingAnswers(answers) {
     if (!a.quickOpinion) m.push('quickOpinion')
     return m
   }
+  // Signature only: the shirt isn't graded, so only the signature's result and who checked it.
+  if (a.service === 'SignatureOnly') {
+    if (blank(a.signatureResult)) m.push('signatureResult')
+    if (blank(a.signatureAuthenticator)) m.push('signatureAuthenticator')
+    return m
+  }
   // The game: Yes or No must be picked, and Yes needs the game itself.
   if (a.gameKnown == null) m.push('gameKnown')
   else if (a.gameKnown && blank(a.declaredGame)) m.push('declaredGame')
@@ -47,6 +53,6 @@ export function missingAnswers(answers) {
  */
 export function gradingProgress(answers) {
   const a = answers || {}
-  const required = a.service === 'QuickOpinion' ? 3 : 10 + (PRE_CHECKS_REQUIRED ? PRE_CHECK_KEYS.length : 0)
+  const required = a.service === 'QuickOpinion' ? 3 : a.service === 'SignatureOnly' ? 4 : 10 + (PRE_CHECKS_REQUIRED ? PRE_CHECK_KEYS.length : 0)
   return { answered: required - missingAnswers(a).length, required }
 }

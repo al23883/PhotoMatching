@@ -6,7 +6,7 @@
   <div class="wp-verify">
     <div class="wp-verify-head">
       <div class="text-h5 text-weight-bold">Verify a report</div>
-      <div class="text-body2 text-grey-7">Enter the reference printed on the report or certificate, e.g. TM-000055.</div>
+      <div class="text-body2 text-grey-7">Enter the reference printed on the report, the certificate or the hologram label.</div>
       <form class="row q-gutter-sm q-mt-sm items-start" @submit.prevent="go">
         <q-input v-model="entered" outlined dense label="Report reference" class="col" maxlength="40" autofocus />
         <q-btn type="submit" color="primary" unelevated icon="search" label="Verify" :disable="!entered.trim()" />

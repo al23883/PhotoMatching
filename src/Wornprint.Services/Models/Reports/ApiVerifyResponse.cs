@@ -17,4 +17,10 @@ public sealed record ApiVerifyResponse(
     // The company's brand for the report: its colours and its report template (fonts), as on Company Settings.
     string? CompanyPrimaryColor = null,
     string? CompanySecondaryColor = null,
-    string? CompanyReportTemplate = null);
+    string? CompanyReportTemplate = null,
+    // The partner's contact details and certificate template, for the report's questions box and the certificate.
+    string? CompanyWebsite = null,
+    string? CompanyPhone = null,
+    string? CompanyEmail = null,
+    string? CompanyLegalName = null,
+    string? CompanyCertificateTemplate = null);

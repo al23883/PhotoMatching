@@ -9,9 +9,9 @@ public class GradingReportTests
 {
     private static readonly string[] FieldOrder =
     [
-        "Grade", "Signature", "Result", "Photo match", "Match worn", "Washed", "Provenance", "Alterations", "Physically inspected in person", "Player",
-        "Club or country", "Season", "Kit", "Sleeve", "Manufacturer", "Size", "Name and number on back", "Competition",
-        "Matched game", "Match date", "Games checked", "Report reference", "Verify online", "Authenticated by", "Date issued",
+        "Grade", "Photo match", "Washed", "Autograph", "Provenance", "Alterations", "Physically inspected in person", "Hologram label",
+        "Player", "Club", "Season and kit", "Manufacturer and size", "Name and number", "Competition", "Matched game", "Match date",
+        "Season", "Kit", "Sleeve", "Manufacturer", "Size", "Games checked", "Report reference", "Verify online", "Authenticated by", "Date issued",
     ];
 
     private static int _id = 40_000;
@@ -151,10 +151,16 @@ public class GradingReportTests
         Assert.Equal(1, first.ComparisonId); // the photo with the most matching features comes first
         Assert.Equal(["1. Crest placement: matches", "2. Front sponsor placement: matches", "3. Mud and stains: matches"], first.Marks.Select(m => m.Caption));
         Assert.All(r.Evidence.SelectMany(e => e.Marks), m => Assert.True(m.MatchBox is { } b && b.All(v => v is >= 0 and <= 1000)));
-        Assert.Equal("Yes (3 photos)", r.Summary.Single(x => x.Label == "Photo match").Value);
+        Assert.Equal("Iconic", r.GradeName);
+        Assert.Equal("10★ Iconic", r.Summary.Single(x => x.Label == "Grade").Value);
+        Assert.Equal("Yes, 1 game, 4 images", r.Summary.Single(x => x.Label == "Photo match").Value);
         Assert.Equal("Arsenal v Everton", r.Summary.Single(x => x.Label == "Matched game").Value);
         Assert.Equal("19 May 2024", r.Summary.Single(x => x.Label == "Match date").Value);
-        Assert.Equal("Yes", r.Summary.Single(x => x.Label == "Match worn").Value);
+        Assert.Equal("Unwashed", r.Summary.Single(x => x.Label == "Washed").Value);
+        Assert.Equal("2023/24 Home, Short sleeve", r.Summary.Single(x => x.Label == "Season and kit").Value);
+        Assert.Equal("adidas, M", r.Summary.Single(x => x.Label == "Manufacturer and size").Value);
+        Assert.Equal("TM-000055", r.Summary.Single(x => x.Label == "Hologram label").Value);
+        Assert.Equal("Photo-matched in 4 images · Unwashed", r.GradeSummary);
     }
 
     [Fact]
@@ -216,7 +222,7 @@ public class GradingReportTests
     }
 
     [Fact]
-    public void A_shirt_that_did_not_pass_shows_why_and_no_photo_without_a_confirmed_match()
+    public void A_shirt_that_failed_has_no_grade_shows_why_and_no_photo_without_a_confirmed_match()
     {
         var crest = Feature(FeatureArea.CrestPlacement);
         var name = Feature(FeatureArea.NameAndNumberPrint);
@@ -228,7 +234,9 @@ public class GradingReportTests
         };
         var answers = Answers() with { DeclaredGame = "Arsenal v Everton (2024-05-19)" };
         var r = Build(Shirt(), answers, comparisons, [crest, name]);
-        Assert.Equal("2", r.Grade);
+        Assert.Null(r.Grade);
+        Assert.False(r.Passed);
+        Assert.Equal("Failed: no grade", r.Summary.Single(x => x.Label == "Grade").Value);
         Assert.Equal(EvidenceKind.Contradictions, r.EvidenceKind);
         // The one clear contradiction; the other photo has no detail marked Match, so it is never shown.
         Assert.Equal([1], r.Evidence.Select(e => e.ComparisonId));
@@ -242,7 +250,8 @@ public class GradingReportTests
     public void A_shirt_failed_on_pre_checks_shows_no_photos_and_lists_the_checks()
     {
         var r = Build(Shirt(), Answers(failed: [PreCheck.CompetitionPatches]), [], []);
-        Assert.Equal("3", r.Grade);
+        Assert.Null(r.Grade);
+        Assert.False(r.Passed);
         Assert.Equal(EvidenceKind.None, r.EvidenceKind);
         Assert.StartsWith("No match photos are shown", r.EvidenceIntro);
         Assert.Contains(r.KeyEvidence, k => k.Contains("Competition patches"));
@@ -254,6 +263,9 @@ public class GradingReportTests
     {
         var r = Build(Shirt(), Answers() with { ProvenanceDocuments = [ProvenanceDocument.Letter] }, [], []);
         Assert.Equal("8", r.Grade);
+        Assert.Equal("Issued", r.GradeName);
+        Assert.Equal("Private collection, documented", r.Summary.Single(x => x.Label == "Provenance").Value);
+        Assert.Equal("Not matched", r.Summary.Single(x => x.Label == "Matched game").Value);
         Assert.Equal(EvidenceKind.None, r.EvidenceKind);
         Assert.Equal("No match photo has been found for your shirt yet.", r.EvidenceIntro);
         Assert.Empty(r.Evidence);
@@ -287,11 +299,58 @@ public class GradingReportTests
     }
 
     [Fact]
+    public void A_signature_only_check_is_graded_AUTHENTIC_under_signature_grade()
+    {
+        var a = new GradingAnswers { Service = ReportService.SignatureOnly, Size = "L", Signed = true, HologramLocation = "next to the signature",
+            SignatureResult = SignatureResult.Authentic, SignatureAuthenticator = "Sam Jones" };
+        var r = Build(Shirt(), a, [], []);
+        Assert.Equal("AUTHENTIC", r.Grade);
+        Assert.Equal("Signature", r.GradeName);
+        Assert.True(r.SignatureGrade);
+        Assert.True(r.Passed);
+        Assert.Equal("Authentic · Signature", r.Summary.Single(x => x.Label == "Grade").Value);
+        Assert.Equal("Not checked", r.Summary.Single(x => x.Label == "Photo match").Value);
+        Assert.Equal("TM-000055, next to the signature", r.Summary.Single(x => x.Label == "Hologram label").Value);
+        Assert.Equal("Signature checked · Shirt not graded", r.GradeSummary);
+    }
+
+    [Fact]
+    public void A_passing_signature_add_on_is_a_badge_beside_the_shirt_grade()
+    {
+        var a = Answers() with { Signed = true, SignatureAddOn = true, SignatureResult = SignatureResult.Authentic, SignatureAuthenticator = "Sam Jones" };
+        var r = Build(Shirt(), a, [], []);
+        Assert.Equal("8 Issued · Signature: Authentic", r.Headline);
+        Assert.Equal("Signed, Authentic", r.Summary.Single(x => x.Label == "Autograph").Value);
+        // A signature that fails gets no badge.
+        Assert.Equal("8 Issued", Build(Shirt(), a with { SignatureResult = SignatureResult.NotAuthentic }, [], []).Headline);
+    }
+
+    [Fact]
+    public void The_inspection_rows_are_carried_onto_the_report()
+    {
+        var a = Answers() with { Inspection = [new InspectionCheck("Wash and size labels", "Correct", "Codes match the player shirt.")] };
+        var row = Assert.Single(Build(Shirt(), a, [], []).Inspection!);
+        Assert.Equal("Wash and size labels", row.Check);
+    }
+
+    [Fact]
     public void Circles_are_moved_into_the_crop()
     {
         var crop = GradingReportBuilder.Crop([[400, 300, 100, 100]], null);
         Assert.Equal([340, 240, 220, 220], crop);
         Assert.Equal([273, 273, 455, 455], GradingReportBuilder.Within([400, 300, 100, 100], crop));
         Assert.Equal([0, 0, 1000, 1000], GradingReportBuilder.Crop([], null));
+    }
+
+    [Fact]
+    public void Feature_details_keep_their_whole_first_sentence()
+    {
+        const string seen = "a lighter chevron apex on the lower body sits near the vertical centre, well below the CAZOO letters and slightly to the left. More text.";
+        Assert.Equal("A lighter chevron apex on the lower body sits near the vertical centre, well below the CAZOO letters and slightly to the left",
+            GradingReportBuilder.Detail(seen));
+
+        // A long sentence is kept whole: no cut and no ellipsis.
+        var words = string.Join(' ', Enumerable.Repeat("word", 80));
+        Assert.Equal("W" + words[1..], GradingReportBuilder.Detail(words));
     }
 }

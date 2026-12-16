@@ -3,6 +3,7 @@
        marks the row a shirt's own grade falls in, so the customer sees where it landed. -->
   <div class="wp-gg" :class="{ 'wp-gg--compact': compact }">
     <h2>What your grade means</h2>
+    <p class="wp-gg-note">{{ SCALE_INTRO }}</p>
     <table class="wp-gg-table wp-gg-scale">
       <tbody>
         <tr v-for="g in GRADE_MEANINGS" :key="g.grade" :class="{ 'is-yours': g === mine }">
@@ -12,7 +13,8 @@
         </tr>
       </tbody>
     </table>
-    <p class="wp-gg-note">{{ SIGNED_SHIRTS }}</p>
+    <p class="wp-gg-note"><b>Signatures.</b> {{ SIGNED_SHIRTS }} {{ SIGNATURE_ONLY }}</p>
+    <p class="wp-gg-note">{{ FAILS }}</p>
 
     <h2>What helps your grade</h2>
     <ul><li v-for="h in HELPS" :key="h.lead"><b>{{ h.lead }}</b> {{ h.text }}</li></ul>
@@ -34,10 +36,10 @@
 
 <script setup>
 import { computed } from 'vue'
-import { GRADE_MEANINGS, SIGNED_SHIRTS, HELPS, LIMITS, GO_UP, QUICK_OPINION, gradeRow } from '../gradingGuide.js'
+import { GRADE_MEANINGS, SCALE_INTRO, SIGNED_SHIRTS, SIGNATURE_ONLY, FAILS, HELPS, LIMITS, GO_UP, QUICK_OPINION, gradeRow } from '../gradingGuide.js'
 const props = defineProps({
   compact: { type: Boolean, default: false },
-  // The shirt's grade ("10★", "7"...): its row is highlighted. Empty highlights nothing.
+  // The shirt's grade ("10★", "8", "AUTHENTIC"): its row is highlighted. Empty highlights nothing.
   highlight: { type: String, default: '' },
 })
 const mine = computed(() => gradeRow(props.highlight))

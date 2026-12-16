@@ -19,7 +19,7 @@ public static class GradingReportBuilder
         "Your shirt was inspected in person and photographed, and the details that make it unique were recorded: print placement, fabric pattern, damage and match marks.",
         "Match photos were compared with your shirt feature by feature, and each feature was recorded as matches, does not match or can't be seen.",
         "The grade comes only from those results and the inspection answers, using fixed rules that are the same for every shirt.",
-        "Every report is checked and signed by a named authenticator before it is issued.",
+        "Every report is checked and signed by a named authenticator before it is issued. Only shirts that pass are graded and given a report.",
     ];
 
     public static GradingReport Build(GradingReportInput i)
@@ -36,31 +36,44 @@ public static class GradingReportBuilder
         var games = i.Comparisons.Select(c => c.Sighting?.SourceImage).Where(x => x is not null)
             .Select(x => GameKey(x!)).Distinct().Count();
 
+        var sigOnly = a.Service == ReportService.SignatureOnly;
+        var matchedGames = o.MatchedGame is null ? 0 : 1 + (o.AlsoMatched?.Count ?? 0);
+        var player = Or(s.PlayerName ?? s.NameOnBack);
+        var nameNumber = Or(string.Join(" ", new[] { s.NameOnBack, s.SquadNumber }.Where(x => !string.IsNullOrWhiteSpace(x))));
+        var matchedGame = o.MatchedGame?.EventName is { Length: > 0 } game ? game
+            : o.MatchedGame is { } mg && GradeEngine.SameGame(a.DeclaredGame, mg.Game) ? mg.Game : null;
+        var matchDate = o.MatchedGame?.EventDate is { } d ? d.ToString("d MMMM yyyy")
+            : o.MatchedGame is { } md && GradeEngine.SameGame(a.DeclaredGame, md.Game) && DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var dd) ? dd.ToString("d MMMM yyyy") : null;
+
         var summary = new List<ReportField>
         {
-            new("Grade", o.Grade is { } g ? Grades.Label(g) : NotConfirmed),
-            new("Signature", GradeWording.SignatureLabel(signature)),
-            new("Result", o.Passed is { } p ? (p ? "Passed" : "Not passed") : NotConfirmed),
-            new("Photo match", GradeWording.PhotoMatchLabel(o.PhotoMatch, o.MatchedGame?.PhotosCombined)),
-            new("Match worn", MatchWorn(o.Grade)),
-            new("Washed", a.Washed is { } w ? (w ? "Yes" : "No") : NotConfirmed),
-            new("Provenance", a.ProvenanceDocuments.Count > 0 ? "Documented" : "Not documented"),
+            // The Result table
+            new("Grade", GradeText(o, a)),
+            new("Photo match", sigOnly ? "Not checked" : GradeWording.PhotoMatchLabel(o.PhotoMatch, o.MatchedGame?.PhotosCombined, matchedGames)),
+            new("Washed", sigOnly ? "Not checked" : a.Washed is { } w ? (w ? "Washed" : "Unwashed") : NotConfirmed),
+            new("Autograph", Autograph(a, signature)),
+            new("Provenance", ProvenanceText(a)),
             new("Alterations", a.Alterations.Count > 0 ? "Disclosed (listed in notes)" : "None found"),
-            // Every shirt for a full report is sent in and handled, never judged from photos alone.
+            // Every shirt is sent in and handled, never judged from photos alone.
             new(InspectedLabel(i.CompanyName), "Yes"),
-            new("Player", Or(s.PlayerName ?? s.NameOnBack)),
-            new("Club or country", Or(s.Club)),
+            new("Hologram label", Hologram(i.Reference, a.HologramLocation)),
+            // The Shirt table
+            new("Player", player),
+            new("Club", Or(s.Club)),
+            new("Season and kit", string.Join(", ", new[] { string.Join(" ", new[] { Blank(s.Season) ?? "[Season]", Kit(s.KitType) is var k && k != NotConfirmed ? k : null }.OfType<string>()),
+                s.SleeveLength is "Short" or "Long" ? $"{s.SleeveLength} sleeve" : null }.OfType<string>())),
+            new("Manufacturer and size", string.Join(", ", new[] { Blank(s.Manufacturer), Blank(a.Size) }.OfType<string>()) is { Length: > 0 } ms ? ms : NotConfirmed),
+            new("Name and number", nameNumber),
+            new("Competition", Or(a.Competition, "–")),
+            new("Matched game", matchedGame is null ? "Not matched"
+                : matchedGame + (o.AlsoMatched is { Count: > 0 } also ? $" (also {Join(also.Select(g => g.EventName ?? g.Game).ToList())})" : "")),
+            new("Match date", matchDate ?? "–"),
+            // The parts, for the certificate and the shirt line under the player's name
             new("Season", Or(s.Season)),
             new("Kit", Kit(s.KitType)),
             new("Sleeve", s.SleeveLength is "Short" or "Long" ? s.SleeveLength : NotConfirmed),
             new("Manufacturer", Or(s.Manufacturer)),
             new("Size", Or(a.Size)),
-            new("Name and number on back", Or(string.Join(" ", new[] { s.NameOnBack, s.SquadNumber }.Where(x => !string.IsNullOrWhiteSpace(x))))),
-            new("Competition", Or(a.Competition)),
-            new("Matched game", (o.MatchedGame?.EventName is { Length: > 0 } game ? game : o.MatchedGame is { } mg && GradeEngine.SameGame(a.DeclaredGame, mg.Game) ? mg.Game : "None")
-                + (o.AlsoMatched is { Count: > 0 } also ? $" (also {Join(also.Select(g => g.EventName ?? g.Game).ToList())})" : "")),
-            new("Match date", o.MatchedGame?.EventDate is { } d ? d.ToString("d MMMM yyyy")
-                : o.MatchedGame is { } md && GradeEngine.SameGame(a.DeclaredGame, md.Game) && DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var dd) ? dd.ToString("d MMMM yyyy") : "None"),
             new("Games checked", $"{games} game{(games == 1 ? "" : "s")}, {i.ImagesAnalysed} photo{(i.ImagesAnalysed == 1 ? "" : "s")}"),
             new("Report reference", Or(i.Reference, "Assigned when issued")),
             new("Verify online", Or(i.VerifyUrl, "Available once issued")),
@@ -82,9 +95,12 @@ public static class GradingReportBuilder
         differences.AddRange(a.PreChecks.Where(pc => pc.Value == YesNoCantTell.No).OrderBy(pc => pc.Key)
             .Select(pc => $"Pre-check not met: {GradeEngine.PreCheckText(pc.Key)}."));
 
+        var (gradeLabel, gradeName) = sigOnly
+            ? (o.SignaturePassed == true ? ("AUTHENTIC", "Signature") : (null, null))
+            : o.Grade is { } gg ? (Grades.Label(gg), Grades.Name(gg)) : ((string?)null, (string?)null);
         return new GradingReport(
-            o.Grade is { } gg ? Grades.Label(gg) : null,
-            o.Grade is { } gn ? Grades.Name(gn, o.MatchedGame?.PhotosCombined) : null,
+            gradeLabel,
+            gradeName,
             o.Passed,
             summary,
             GradeWording.Summary(o, a, s.PlayerName ?? s.NameOnBack, s.Season),
@@ -100,14 +116,58 @@ public static class GradingReportBuilder
             // Photos listed as links aren't reproduced, so there is nothing to license.
             s.ReportPhotosAsLinks ? 0 : shown.Count,
             ReportService.Full,
-            Headline(o.Grade is { } hg ? $"Grade {Grades.Label(hg)}" : "Not graded", signature),
+            Headline(GradeText(o, a), sigOnly ? SignatureResult.NoSignature : signature),
             GradeWording.SignatureLabel(signature),
-            s.ReportPhotosAsLinks);
+            s.ReportPhotosAsLinks,
+            GradeWording.GradeSummary(o, a),
+            sigOnly,
+            [.. a.Inspection],
+            i.ShirtImageId);
     }
 
-    /// <summary>"Grade 10★ · Signature: Authentic": the signature result beside the grade, never part of it.</summary>
+    /// <summary>
+    /// "10★ Iconic · Signature: Authentic": the signature beside the grade, never part of it. Only a signature that
+    /// passed is shown: a failed or unchecked signature gets no badge.
+    /// </summary>
     public static string Headline(string left, SignatureResult signature) =>
-        signature == SignatureResult.NoSignature ? left : $"{left} · Signature: {GradeWording.SignatureLabel(signature)}";
+        SignatureCheck.Passes(signature) ? $"{left} · Signature: {GradeWording.SignatureLabel(signature)}" : left;
+
+    /// <summary>The grade as the Result table writes it: "10★ Iconic", "Authentic · Shirt", "Authentic · Signature", "Failed".</summary>
+    public static string GradeText(GradeOutcome o, GradingAnswers a) =>
+        a.Service == ReportService.SignatureOnly
+            ? o.SignaturePassed switch { true => "Authentic · Signature", false => "Failed: no grade", _ => NotConfirmed }
+            : o.Failed ? "Failed: no grade"
+            : o.Grade is { } g ? Grades.Full(g) : NotConfirmed;
+
+    /// <summary>The Autograph row: "Not signed", "Signed, Authentic", "Signed, not checked".</summary>
+    private static string Autograph(GradingAnswers a, SignatureResult signature) => signature switch
+    {
+        SignatureResult.NoSignature => a.Signed is null ? NotConfirmed : "Not signed",
+        SignatureResult.NotChecked => "Signed, not checked",
+        _ when SignatureCheck.Passes(signature) => a.Service == ReportService.SignatureOnly ? "Authentic" : "Signed, Authentic",
+        _ => "Signed, did not pass",
+    };
+
+    /// <summary>The Provenance row: where the shirt came from, and whether it is documented.</summary>
+    private static string ProvenanceText(GradingAnswers a)
+    {
+        var docs = a.ProvenanceDocuments;
+        if (docs.Count == 0) return "Supplied by owner";
+        if (docs.Contains(ProvenanceDocument.ClubOrKitStaffRecord))
+            return a.ProvenanceLinksGame ? "Club source, with game documents" : "Club source, documented";
+        if (docs.Contains(ProvenanceDocument.AuctionRecordWithHistory)) return "Auction record, documented";
+        return a.ProvenanceLinksGame ? "Private collection, with game documents" : "Private collection, documented";
+    }
+
+    /// <summary>The Hologram label row: the reference the label carries and where it is on the shirt.</summary>
+    private static string Hologram(string? reference, string? location)
+    {
+        var where = Blank(location);
+        if (string.IsNullOrWhiteSpace(reference)) return where is null ? "Fixed when issued" : $"Fixed when issued, {where}";
+        return where is null ? reference.Trim() : $"{reference.Trim()}, {where}";
+    }
+
+    private static string? Blank(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
 
     /// <summary>"Physically inspected by Iconic": the summary row saying the shirt itself was handled, not just its photos.</summary>
     public static string InspectedLabel(string? company) =>
@@ -163,15 +223,15 @@ public static class GradingReportBuilder
             new("Service", "Quick opinion"),
             new("Opinion", QuickOpinionLabel(a.QuickOpinion)),
             new("Grade", "Not graded (quick opinion)"),
-            new("Signature", GradeWording.SignatureLabel(signature)),
+            new("Autograph", Autograph(a, signature)),
             new("Player", Or(s.PlayerName ?? s.NameOnBack)),
-            new("Club or country", Or(s.Club)),
+            new("Club", Or(s.Club)),
+            new("Season and kit", string.Join(" ", new[] { Blank(s.Season), Kit(s.KitType) is var k && k != NotConfirmed ? k : null }.OfType<string>()) is { Length: > 0 } sk ? sk : NotConfirmed),
+            new("Manufacturer and size", string.Join(", ", new[] { Blank(s.Manufacturer), Blank(a.Size) }.OfType<string>()) is { Length: > 0 } ms ? ms : NotConfirmed),
+            new("Name and number", Or(string.Join(" ", new[] { s.NameOnBack, s.SquadNumber }.Where(x => !string.IsNullOrWhiteSpace(x))))),
             new("Season", Or(s.Season)),
             new("Kit", Kit(s.KitType)),
             new("Sleeve", s.SleeveLength is "Short" or "Long" ? s.SleeveLength : NotConfirmed),
-            new("Manufacturer", Or(s.Manufacturer)),
-            new("Size", Or(a.Size)),
-            new("Name and number on back", Or(string.Join(" ", new[] { s.NameOnBack, s.SquadNumber }.Where(x => !string.IsNullOrWhiteSpace(x))))),
             new("Report reference", Or(i.Reference, "Assigned when issued")),
             new("Verify online", Or(i.VerifyUrl, "Available once issued")),
             new("Authenticated by", AuthenticatedBy(i, signature)),
@@ -275,9 +335,11 @@ public static class GradingReportBuilder
             // Every confirmed detail is shown (details are confirmed by default; the examiner can untick one).
             var confirmed = FeatureAreas.IsConfirmed(f, area);
             if (matches && answer == FeatureAnswer.Match && (confirmed || FeatureAreas.IsUnique(area, i.Shirt.PatternVaries, i.Answers.Washed)))
-                list.Add(new EvidenceMark(fid, area, true, GradeWording.Caption(area, true, location: Location(feature)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed));
+                list.Add(new EvidenceMark(fid, area, true, GradeWording.Caption(area, true, location: Location(feature)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed,
+                    Detail: Detail(f.Observation)));
             else if (!matches && answer == FeatureAnswer.NoMatch && (confirmed || (area is not FeatureArea.NotCompared && !FeatureAreas.IsMud(area))))
-                list.Add(new EvidenceMark(fid, area, false, GradeWording.Caption(area, false, Reason(f.Observation), Location(feature)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed));
+                list.Add(new EvidenceMark(fid, area, false, GradeWording.Caption(area, false, Reason(f.Observation), Location(feature)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed,
+                    Detail: Detail(f.Observation)));
         }
         return list;
     }
@@ -401,6 +463,19 @@ public static class GradingReportBuilder
         var o = i.Outcome;
         var a = i.Answers;
 
+        if (a.Service == ReportService.SignatureOnly)
+        {
+            var who = Clean(a.SignatureAuthenticator) is { Length: > 0 } name ? name : "our signature authenticator";
+            yield return a.SignatureResult switch
+            {
+                SignatureResult.AuthenticPhotoMatched => $"Signature photo-matched to the player signing this shirt, checked by {who}.",
+                SignatureResult.Authentic => $"Signature compared with verified examples from the same period by {who}: no concerns found.",
+                _ => $"The signature was checked by {who} and did not pass.",
+            };
+            yield return "This was a signature-only check: the shirt itself wasn't graded.";
+            yield break;
+        }
+
         if (o.Passed == false)
         {
             foreach (var pc in a.PreChecks.Where(p => p.Value == YesNoCantTell.No).OrderBy(p => p.Key))
@@ -441,6 +516,7 @@ public static class GradingReportBuilder
             if (a.PlayerSpec == YesNoCantTell.Yes) yield return "Confirmed as a player-spec shirt, correct for the player and season.";
         }
         if (a.Alterations.Count > 0) yield return "Alterations made after the match are listed in the notes.";
+        if (SignatureCheck.Passes(SignatureCheck.Of(a))) yield return "The signature was checked separately and graded Authentic.";
     }
 
     // ---- wording helpers ----------------------------------------------------------------------
@@ -513,13 +589,6 @@ public static class GradingReportBuilder
         return captions;
     }
 
-    private static string MatchWorn(Grade? g) => g switch
-    {
-        >= Grade.G7 => "Yes",
-        Grade.G6 => "No",
-        _ => NotConfirmed,
-    };
-
     private static string Kit(string? kit) => kit?.Trim().ToLowerInvariant() switch
     {
         null or "" => NotConfirmed,
@@ -559,6 +628,19 @@ public static class GradingReportBuilder
         if (text.Length > 140) text = text[..137].TrimEnd() + "...";
         text = text.Length > 0 ? char.ToLowerInvariant(text[0]) + text[1..] : "it differs from your shirt";
         return text;
+    }
+
+    /// <summary>
+    /// What was seen, as a line under a feature's name: the observation's first sentence, in full and never shortened.
+    /// </summary>
+    public static string? Detail(string? observation)
+    {
+        var t = Clean(observation);
+        var end = t.IndexOfAny(['.', ';']);
+        if (end > 0) t = t[..end];
+        t = t.Trim(' ', ',');
+        if (t.Length == 0) return null;
+        return char.ToUpperInvariant(t[0]) + t[1..];
     }
 
     /// <summary>Outside text as a sentence of the report: cleaned, capitalised, full stop at the end (null when empty).</summary>

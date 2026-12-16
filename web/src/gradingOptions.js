@@ -18,14 +18,21 @@ export const PRE_CHECKS = [
 export const SERVICES = [
   { value: 'Full', label: 'Full authentication', icon: 'workspace_premium', hint: 'Photo match, grade and certificate' },
   { value: 'QuickOpinion', label: 'Quick opinion', icon: 'bolt', tone: 'gold', hint: 'Written opinion only' },
+  { value: 'SignatureOnly', label: 'Signature only', icon: 'draw', hint: 'Signature graded, shirt not graded' },
 ]
+// The usual physical inspection checks, offered as quick-add rows. Each row is { check, result, found, ok }.
+export const INSPECTION_CHECKS = [
+  'Wash and size labels', 'Construction and fabric', 'Name and number', 'Badges and patches',
+  'Match details', 'Wear and condition', 'Documents',
+]
+export const SIGNATURE_INSPECTION_CHECKS = ['Ink and pen', 'Flow and pressure', 'Letter forms', 'Placement']
 export const QUICK = [
   { value: 'ConsistentWithPlayerSpec', label: 'Consistent with player spec', icon: 'thumb_up', tone: 'gold' },
   { value: 'ConcernsFound', label: 'Concerns found', icon: 'report_problem', tone: 'fail' },
 ]
 export const WASHED = [
-  { value: false, label: 'Unwashed', icon: 'water_drop', tone: 'gold', hint: 'Match marks can count (10★ possible)' },
-  { value: true, label: 'Washed', icon: 'local_laundry_service', tone: 'neutral', hint: 'Highest possible grade is 10' },
+  { value: false, label: 'Unwashed', icon: 'water_drop', tone: 'gold', hint: '10★ or 10 possible when photo-matched' },
+  { value: true, label: 'Washed', icon: 'local_laundry_service', tone: 'neutral', hint: 'Highest possible grade is 9' },
 ]
 export const WEAR = [
   { value: 'None', label: 'None', icon: 'do_not_disturb_on', tone: 'neutral' },

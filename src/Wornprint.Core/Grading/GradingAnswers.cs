@@ -54,7 +54,10 @@ public sealed record GradingAnswers
     /// <summary>The date of that game, as yyyy-MM-dd (from the calendar on the questionnaire).</summary>
     public string? DeclaredGameDate { get; init; }
 
-    /// <summary>Full authentication (graded report) or the quick opinion (written opinion only: no grade, no COA, no paid photos).</summary>
+    /// <summary>
+    /// Full authentication (graded report), the quick opinion (written opinion only: no grade, no COA, no paid photos), or
+    /// a signature-only check (the signature is graded AUTHENTIC when it passes; the shirt itself isn't graded).
+    /// </summary>
     public ReportService Service { get; init; } = ReportService.Full;
 
     /// <summary>The shirt carries a signature. Null until the inspector answers (required: there is no default).</summary>
@@ -74,4 +77,10 @@ public sealed record GradingAnswers
     public string? Size { get; init; }
     /// <summary>The competition the shirt was declared for (e.g. Premier League), for the report.</summary>
     public string? Competition { get; init; }
+
+    /// <summary>Where the hologram label carrying the report reference was fixed ("inside wash label"), for the report.</summary>
+    public string? HologramLocation { get; init; }
+
+    /// <summary>The physical inspection as recorded, one row per check, printed on the evidence page.</summary>
+    public List<InspectionCheck> Inspection { get; init; } = [];
 }

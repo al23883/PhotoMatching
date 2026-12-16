@@ -3,32 +3,26 @@ using Wornprint.Core.Matching;
 namespace Wornprint.Core.Grading;
 
 /// <summary>
-/// Sets a shirt's grade from the examiner's fixed answers and the photo-match results, exactly as spec section 1 says.
-/// The photo-match results come from the examiner's decisions on the results page (photos confirmed or rejected, feature
-/// answers, games excluded): the AI only suggests, and every decision changes the grade straight away. Then
-/// work down the table from 10★ and give the first grade whose conditions are all met. Grades 1-3 override everything
-/// above them. Borderline answers ("Can't tell", Low certainty) never satisfy a condition, so the lower grade is given.
+/// Sets a shirt's grade from the examiner's fixed answers and the photo-match results (grading scale v2). The
+/// photo-match results come from the examiner's decisions on the results page: the AI only suggests, and every decision
+/// changes the grade straight away. Work down the table from 10★ and give the first grade whose conditions are all met.
+/// Borderline answers ("Can't tell") never satisfy a condition, so the lower grade is given.
 ///
-///   1   Genuine = No (reproduction, fake, or altered to mislead).
-///   2   Two or more details don't fit (pre-check No answers plus inconsistencies found), or the declared game's
-///       photos contradict the shirt.
-///   3   One detail doesn't fit.
-///   10★ Full photo match to one game, unwashed, a mud/stain mark the examiner confirmed lines up in a match photo, no alterations.
-///   10  Full photo match to one game, no alterations.
-///   9   1 or 2 matching photos from one game (or a full match ruled out of 10/10★ by alterations), nothing contradicting.
-///   8   No photo match; unwashed; clear match wear; documented provenance.
-///   7   No photo match; washed; signs of wear; documented provenance.
-///   6   Player spec; documented provenance linking it to a specific game.
-///   5   Player spec.
-///   4   Genuine.
+///   Fail  Genuine = No (reproduction, fake, or altered to mislead), any detail that doesn't fit the claimed season,
+///         game or player, or the declared game's photos contradicting the shirt. A failed shirt gets no grade, no
+///         report and no certificate.
+///   10★   Iconic: photo-matched in 3 or more match images from one game, unwashed, no alterations.
+///   10    Proven: photo-matched in 1 or 2 match images from one game, unwashed, no alterations.
+///   9     Matched: photo-matched, but washed since (or altered after the match).
+///   8     Issued: no photo match; made for the player or a named game (confirmed player issue, or documents linking it
+///         to a game). Not proven worn.
+///   A     Authentic: a genuine shirt, with no player or match link proven.
 ///
-/// The caps of spec section 1 fall out of the table (they are listed in <see cref="GradeOutcome.Caps"/> for the
-/// report): washed => at most 10; fewer than 3 photos => at most 9; no photo match and no documents => at most 5;
-/// alterations => not 10★ or 10; a contradiction => at most 3.
+/// The signature is graded separately: as an add-on its result is shown beside the shirt grade and never changes it; a
+/// signature-only check grades the signature alone (AUTHENTIC when it passes) and leaves the shirt ungraded.
 ///
-/// Human review (spec section 8) is flagged for: any pre-check No; more than one qualifying game (not graded);
-/// a matched game or date that can't be confirmed; provenance that doesn't fit the evidence; a grade of 1 or 2.
-/// A human signs off every report whatever this says.
+/// Human review is flagged for: any pre-check No; a matched game or date that can't be confirmed; provenance that
+/// doesn't fit the evidence; a fail. A human signs off every report whatever this says.
 /// </summary>
 public static class GradeEngine
 {
@@ -58,6 +52,23 @@ public static class GradeEngine
             if (a.Signed is null) quickMissing.Add("Signed or not signed");
             return new GradeOutcome(null, PhotoMatchResult.No, null, quickMissing, [], [],
                 ["Quick opinion: a written opinion only, so no grade is given."], []);
+        }
+
+        if (a.Service == ReportService.SignatureOnly)
+        {
+            var sigMissing = new List<string>();
+            if (sizeMissing) sigMissing.Add("Size on the label");
+            sigMissing.AddRange(SignatureCheck.Missing(a));
+            var result = SignatureCheck.Of(a);
+            bool? sigPassed = sigMissing.Count > 0 || !SignatureCheck.IsDecision(result) ? null : SignatureCheck.Passes(result);
+            var sigReview = sigPassed == false ? new List<string> { "The signature failed: no signature grade, report or certificate is given." } : [];
+            return new GradeOutcome(null, PhotoMatchResult.No, null, sigMissing, sigReview, [],
+                [sigPassed switch
+                {
+                    true => "Signature-only check: the signature passed, so it is graded AUTHENTIC. The shirt itself isn't graded.",
+                    false => "Signature-only check: the signature didn't pass, so it gets no grade.",
+                    _ => "Signature-only check: waiting for the signature authenticator's result.",
+                }], [], Failed: sigPassed == false, SignaturePassed: sigPassed);
         }
 
         // Every question below must be answered before a grade is given, in the order the questionnaire asks them.
@@ -124,59 +135,53 @@ public static class GradeEngine
         // Caps, for the report's "what limits your grade".
         var alterations = a.Alterations.Count > 0;
         var documented = a.ProvenanceDocuments.Count > 0;
-        if (alterations) caps.Add("Alterations after the match: cannot score 10★ or 10.");
-        if (a.Washed == true) caps.Add("Washed: highest possible grade is 10.");
-        if (photoMatch != PhotoMatchResult.ThreePhotos) caps.Add("Fewer than 3 match photos: highest possible grade is 9.");
-        if (photoMatch == PhotoMatchResult.No && !documented) caps.Add("No match photo and no documents: highest possible grade is 5.");
-        if (inconsistencies > 0 || declaredContradicted) caps.Add("Details don't fit the claimed game, season or player: highest possible grade is 3.");
+        if (alterations) caps.Add("Alterations after the match: highest possible grade is 9.");
+        if (a.Washed == true) caps.Add("Washed: highest possible grade is 9.");
+        if (photoMatch != PhotoMatchResult.ThreePhotos) caps.Add("Fewer than 3 match images: highest possible grade is 10.");
+        if (photoMatch == PhotoMatchResult.No) caps.Add("No photo match: highest possible grade is 8.");
+        if (photoMatch == PhotoMatchResult.No && a.PlayerSpec != YesNoCantTell.Yes && !(documented && a.ProvenanceLinksGame))
+            caps.Add("Not linked to the player or a named game: highest possible grade is Authentic.");
+        if (inconsistencies > 0 || declaredContradicted || a.Genuine == YesNoCantTell.No) caps.Add("Details don't fit the claim, or the shirt isn't genuine: it fails, with no grade.");
 
         Grade? grade = null;
+        var failed = false;
         void Give(Grade g, string why) { grade = g; steps.Add(why); }
+        void Fail(string why) { failed = true; steps.Add(why); }
 
         if (missing.Count > 0)
             steps.Add("Not graded: answers are missing.");
         else if (a.Genuine == YesNoCantTell.No)
-            Give(Grade.G1, "Grade 1: not genuine (reproduction, fake, or details altered to mislead).");
-        else if (declaredContradicted || inconsistencies >= 2)
-            Give(Grade.G2, declaredContradicted
-                ? $"Grade 2: the match photos from the declared game ({declared!.Game}) contradict the shirt."
-                : $"Grade 2: {inconsistencies} details don't fit the claimed season, game or player.");
-        else if (inconsistencies == 1)
-            Give(Grade.G3, "Grade 3: one detail doesn't fit the claimed season, game or player.");
-        else if (matched is { Level: GameMatchLevel.Full } && !alterations && a.Washed == false && matched.MarksLineUp)
-            Give(Grade.G10Star, "Grade 10★: full photo match, unwashed, with match marks lining up in a match photo, and no alterations.");
-        else if (matched is { Level: GameMatchLevel.Full } && !alterations)
-            Give(Grade.G10, a.Washed == true
-                ? "Grade 10: full photo match; the shirt has been washed, so 10★ isn't possible."
-                : "Grade 10: full photo match; no match marks line up with a match photo, so not 10★.");
+            Fail("Failed: not genuine (reproduction, fake, or details altered to mislead). No grade is given.");
+        else if (declaredContradicted)
+            Fail($"Failed: the match photos from the declared game ({declared!.Game}) contradict the shirt. No grade is given.");
+        else if (inconsistencies > 0)
+            Fail($"Failed: {inconsistencies} detail{(inconsistencies == 1 ? " doesn't" : "s don't")} fit the claimed season, game or player. No grade is given.");
+        else if (matched is not null && !alterations && a.Washed == false && photoMatch == PhotoMatchResult.ThreePhotos)
+            Give(Grade.Iconic, $"Grade 10★ Iconic: photo-matched in {matched.PhotosCombined} match images, unwashed, no alterations.");
+        else if (matched is not null && !alterations && a.Washed == false)
+            Give(Grade.Proven, $"Grade 10 Proven: photo-matched in {matched.PhotosCombined} match image{(matched.PhotosCombined == 1 ? "" : "s")} (3 are needed for 10★), unwashed.");
         else if (matched is not null)
-            Give(Grade.G9, matched.Level == GameMatchLevel.Full
-                ? "Grade 9: full photo match, but alterations after the match rule out 10★ and 10."
-                : $"Grade 9: {matched.PhotosCombined} matching photo(s) from one game, nothing contradicting, but the 3-photo rule isn't met.");
-        else if (a.Washed == false && a.Wear == WearEvidence.ClearMatchWear && documented)
-            Give(Grade.G8, "Grade 8: no photo match; unwashed, clear match wear and documented provenance.");
-        else if (a.Washed == true && (a.Wear is WearEvidence.SignsOfWear or WearEvidence.ClearMatchWear) && documented)
-            Give(Grade.G7, "Grade 7: no photo match; washed, signs of wear and documented provenance.");
-        else if (a.PlayerSpec == YesNoCantTell.Yes && documented && a.ProvenanceLinksGame)
-            Give(Grade.G6, "Grade 6: player spec, with documented provenance linking it to a specific game.");
-        else if (a.PlayerSpec == YesNoCantTell.Yes)
-            Give(Grade.G5, documented
-                ? "Grade 5: confirmed player spec; the documents don't show match wear or link it to a game."
-                : "Grade 5: confirmed player spec; without documents a shirt that isn't photo-matched can't score higher.");
+            Give(Grade.Matched, alterations
+                ? "Grade 9 Matched: photo-matched, but alterations after the match rule out 10★ and 10."
+                : "Grade 9 Matched: photo-matched, but the shirt has since been washed.");
+        else if (a.PlayerSpec == YesNoCantTell.Yes || (documented && a.ProvenanceLinksGame))
+            Give(Grade.Issued, a.PlayerSpec == YesNoCantTell.Yes
+                ? "Grade 8 Issued: made for the player (confirmed player issue), not proven worn: no photo match."
+                : "Grade 8 Issued: documents link it to a named game, not proven worn: no photo match.");
         else if (a.Genuine == YesNoCantTell.Yes)
-            Give(Grade.G4, "Grade 4: genuine, but player spec or player use can't be confirmed.");
+            Give(Grade.Authentic, "Grade Authentic: a genuine shirt, with no player or match link proven.");
         else
         {
             steps.Add("Not graded: genuineness couldn't be decided, which the rules don't cover.");
             review.Add("Genuineness couldn't be decided (answered Can't tell).");
         }
 
-        if (grade is Grade.G1 or Grade.G2) review.Add($"A grade of {Grades.Label(grade.Value)} is about to be given.");
+        if (failed) review.Add("The shirt is about to fail authentication: no grade, report or certificate is given.");
 
-        return new GradeOutcome(grade, photoMatch, matched, missing, review, caps, steps, doesNotFit, [.. qualifying.Skip(1)]);
+        return new GradeOutcome(grade, photoMatch, matched, missing, review, caps, steps, doesNotFit, [.. qualifying.Skip(1)], failed);
     }
 
-    /// <summary>Which part of the customer's claim a failed pre-check is about, for the grade 3 sentence.</summary>
+    /// <summary>Which part of the customer's claim a failed pre-check is about, for the fail sentence.</summary>
     private static string FitsWhat(PreCheck p) => p switch
     {
         PreCheck.NameAndNumber => "player",

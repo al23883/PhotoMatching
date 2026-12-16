@@ -9,12 +9,12 @@
         <div class="wp-sig-q wp-required-label">Is the shirt signed?</div>
         <ChoiceTiles :model-value="modelValue.signed" compact :cols="2" :options="SIGNED" @update:model-value="set({ signed: $event })" />
       </div>
-      <div v-if="modelValue.signed">
+      <div v-if="modelValue.signed && !only">
         <div class="wp-sig-q">Signature authentication</div>
         <ChoiceTiles :model-value="modelValue.signatureAddOn" compact :cols="2" :options="ADDON" @update:model-value="set({ signatureAddOn: $event })" />
       </div>
     </div>
-    <template v-if="modelValue.signed && modelValue.signatureAddOn">
+    <template v-if="modelValue.signed && (modelValue.signatureAddOn || only)">
       <div class="wp-sig-q">The signature authenticator's result</div>
       <ChoiceTiles :model-value="modelValue.signatureResult" clearable :options="RESULT_TILES" @update:model-value="set({ signatureResult: $event })" />
       <q-input dense outlined class="q-mt-sm" :model-value="modelValue.signatureAuthenticator" maxlength="200"
@@ -24,13 +24,16 @@
         <q-icon name="block" /> A shirt with a Not authentic signature can never be listed or described as signed.
       </div>
     </template>
+    <div v-else-if="modelValue.signed === false && only" class="wp-sig-warn">
+      <q-icon name="block" /> Signature only needs a signed shirt.
+    </div>
     <div v-else-if="modelValue.signed" class="wp-sig-note">The report will say: “This shirt carries a signature, which was not authenticated.”</div>
   </div>
 </template>
 
 <script>
 export const SIGNATURE_RESULTS = [
-  { value: 'AuthenticPhotoMatched', label: 'Authentic – photo-matched', rule: 'A photo or video of the player signing this shirt, with the signature lining up' },
+  { value: 'AuthenticPhotoMatched', label: 'Authentic (photo-matched)', rule: 'A photo or video of the player signing this shirt, with the signature lining up' },
   { value: 'Authentic', label: 'Authentic', rule: 'Checked against verified examples from the same period, with no concerns' },
   { value: 'Inconclusive', label: 'Inconclusive', rule: 'Not enough evidence either way' },
   { value: 'NotAuthentic', label: 'Not authentic', rule: 'Doesn’t match verified examples' },
@@ -39,7 +42,7 @@ export const SIGNATURE_RESULTS = [
 /** The signature result as the report will show it, or '' for an unsigned shirt. */
 export function signatureLabelOf(a) {
   if (!a?.signed) return ''
-  if (!a.signatureAddOn) return 'Not checked'
+  if (!a.signatureAddOn && a.service !== 'SignatureOnly') return 'Not checked'
   return SIGNATURE_RESULTS.find((r) => r.value === a.signatureResult)?.label || 'result to record'
 }
 </script>
@@ -47,7 +50,8 @@ export function signatureLabelOf(a) {
 <script setup>
 import ChoiceTiles from './ChoiceTiles.vue'
 
-const props = defineProps({ modelValue: { type: Object, required: true } })
+// only: the signature-only service, where the signature is the thing checked (no add-on question).
+const props = defineProps({ modelValue: { type: Object, required: true }, only: { type: Boolean, default: false } })
 const emit = defineEmits(['update:modelValue'])
 const SIGNED = [
   { value: false, label: 'Not signed', icon: 'do_not_disturb_on', tone: 'gold' },

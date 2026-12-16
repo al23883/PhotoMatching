@@ -59,42 +59,38 @@ public class ReviewedGradeTests
     }
 
     [Fact]
-    public void Three_confirmed_photos_of_one_game_make_a_10()
+    public void Three_confirmed_photos_of_one_game_washed_make_a_9_Matched()
     {
         var f = Features();
         var photos = Enumerable.Range(0, 3).Select(_ => Photo(f, ReviewStatus.Confirmed)).ToList();
         var o = Grade(photos, f);
-        Assert.Equal(Core.Grading.Grade.G10, o.Grade);
+        Assert.Equal(Core.Grading.Grade.Matched, o.Grade);
         Assert.Equal(PhotoMatchResult.ThreePhotos, o.PhotoMatch);
-        Assert.Equal("Your shirt has been photo-matched to Arsenal v Everton on 19 May 2024 in 3 match photos.",
+        Assert.Equal("Your shirt has been photo-matched to Arsenal v Everton on 19 May 2024 in 3 match images. It has since been washed.",
             GradeWording.Summary(o, Answers(true), "Saka", "2023-24"));
     }
 
     [Fact]
-    public void Three_confirmed_photos_unwashed_with_an_examiner_confirmed_match_mark_make_a_10_star()
+    public void Three_confirmed_photos_unwashed_make_a_10_star_Iconic()
     {
         var f = Features();
-        var photos = new[] { Photo(f, ReviewStatus.Confirmed, mudConfirmed: true), Photo(f, ReviewStatus.Confirmed), Photo(f, ReviewStatus.Confirmed) };
+        var photos = Enumerable.Range(0, 3).Select(_ => Photo(f, ReviewStatus.Confirmed)).ToList();
         var o = Grade(photos, f, washed: false);
-        Assert.Equal(Core.Grading.Grade.G10Star, o.Grade);
-        Assert.Equal("Your shirt has been photo-matched to Arsenal v Everton on 19 May 2024 in 3 match photos and remains unwashed, " +
-            "with match marks visible in the photos.", GradeWording.Summary(o, Answers(false), "Saka", "2023-24"));
-
-        // Unwashed but no match mark in any photo: a 10, not 10★.
-        var plain = Enumerable.Range(0, 3).Select(_ => Photo(f, ReviewStatus.Confirmed)).ToList();
-        Assert.Equal(Core.Grading.Grade.G10, Grade(plain, f, washed: false).Grade);
+        Assert.Equal(Core.Grading.Grade.Iconic, o.Grade);
+        Assert.Equal("Your shirt has been photo-matched to Arsenal v Everton on 19 May 2024 in 3 match images and remains unwashed.",
+            GradeWording.Summary(o, Answers(false), "Saka", "2023-24"));
     }
 
     [Theory]
-    [InlineData(1, "1 match photo")]
-    [InlineData(2, "2 match photos")]
-    public void One_or_two_confirmed_photos_make_a_9(int count, string words)
+    [InlineData(1, "1 match image")]
+    [InlineData(2, "2 match images")]
+    public void One_or_two_confirmed_photos_unwashed_make_a_10_Proven(int count, string words)
     {
         var f = Features();
-        var o = Grade(Enumerable.Range(0, count).Select(_ => Photo(f, ReviewStatus.Confirmed)), f);
-        Assert.Equal(Core.Grading.Grade.G9, o.Grade);
-        Assert.Equal($"Your shirt has been photo-matched to Arsenal v Everton on 19 May 2024 in {words}, with nothing contradicting it.",
-            GradeWording.Summary(o, Answers(true), "Saka", "2023-24"));
+        var o = Grade(Enumerable.Range(0, count).Select(_ => Photo(f, ReviewStatus.Confirmed)), f, washed: false);
+        Assert.Equal(Core.Grading.Grade.Proven, o.Grade);
+        Assert.Equal($"Your shirt has been photo-matched to Arsenal v Everton on 19 May 2024 in {words} and remains unwashed.",
+            GradeWording.Summary(o, Answers(false), "Saka", "2023-24"));
     }
 
     [Fact]
@@ -102,16 +98,16 @@ public class ReviewedGradeTests
     {
         var f = Features();
         var photos = Enumerable.Range(0, 3).Select(_ => Photo(f, ReviewStatus.Confirmed)).ToList();
-        Assert.Equal(Core.Grading.Grade.G10, Grade(photos, f).Grade);
+        Assert.Equal(Core.Grading.Grade.Iconic, Grade(photos, f, washed: false).Grade);
 
         photos[0].Review = ReviewStatus.Rejected;
-        Assert.Equal(Core.Grading.Grade.G9, Grade(photos, f).Grade);
+        Assert.Equal(Core.Grading.Grade.Proven, Grade(photos, f, washed: false).Grade);
 
         photos[1].Review = ReviewStatus.Rejected;
         photos[2].Review = ReviewStatus.Rejected;
         var none = Grade(photos, f);
         Assert.Equal(PhotoMatchResult.No, none.PhotoMatch);
-        Assert.Equal(Core.Grading.Grade.G5, none.Grade);   // player spec, no photo match, no documents
+        Assert.Equal(Core.Grading.Grade.Issued, none.Grade);   // player issue, no photo match
     }
 
     [Fact]
@@ -119,7 +115,7 @@ public class ReviewedGradeTests
     {
         var f = Features();
         var photos = Enumerable.Range(0, 3).Select(_ => Photo(f)).ToList();
-        Assert.Equal(Core.Grading.Grade.G5, Grade(photos, f).Grade);
+        Assert.Equal(Core.Grading.Grade.Issued, Grade(photos, f).Grade);
     }
 
     [Fact]
@@ -128,8 +124,8 @@ public class ReviewedGradeTests
         var f = Features();
         var photos = Enumerable.Range(0, 3).Select(_ => Photo(f, ReviewStatus.Confirmed)).ToList();
         var label = InvestigationRunner.EventLabel(photos[0].Sighting!.SourceImage!);
-        Assert.Equal(Core.Grading.Grade.G5, Grade(photos, f, true, label).Grade);
-        Assert.Equal(Core.Grading.Grade.G10, Grade(photos, f).Grade);
+        Assert.Equal(Core.Grading.Grade.Issued, Grade(photos, f, true, label).Grade);
+        Assert.Equal(Core.Grading.Grade.Matched, Grade(photos, f).Grade);
     }
 
     [Fact]
@@ -140,11 +136,11 @@ public class ReviewedGradeTests
             .Append(Photo(f, ReviewStatus.Confirmed, game: "Chelsea v Spurs")).ToList();
         // Two games qualify: both are matched, and the stronger (3 confirmed photos) sets the grade.
         var both = Grade(photos, f);
-        Assert.Equal(Core.Grading.Grade.G10, both.Grade);
+        Assert.Equal(Core.Grading.Grade.Matched, both.Grade);
         Assert.Equal(Game, both.MatchedGame!.EventName);
 
         var other = InvestigationRunner.EventLabel(photos[^1].Sighting!.SourceImage!);
-        Assert.Equal(Core.Grading.Grade.G10, Grade(photos, f, true, other).Grade);
+        Assert.Equal(Core.Grading.Grade.Matched, Grade(photos, f, true, other).Grade);
     }
 
     [Fact]
@@ -153,18 +149,15 @@ public class ReviewedGradeTests
         var f = Features();
         var photos = Enumerable.Range(0, 3).Select(_ => Photo(f, ReviewStatus.Confirmed)).ToList();
         foreach (var p in photos) p.Sighting!.SourceImage!.PictureHash = 0x0F0F0F0F0F0F0F0FL;
-        Assert.Equal(Core.Grading.Grade.G10, Grade(photos, f).Grade);
+        Assert.Equal(Core.Grading.Grade.Iconic, Grade(photos, f, washed: false).Grade);
     }
 
     [Fact]
-    public void A_mud_match_the_ai_reads_does_not_give_10_star_until_the_examiner_confirms_it()
+    public void Ten_star_no_longer_needs_a_match_mark_to_line_up()
     {
         var f = Features();
         var photos = new[] { Photo(f, ReviewStatus.Confirmed, mudLinesUp: true), Photo(f, ReviewStatus.Confirmed), Photo(f, ReviewStatus.Confirmed) };
-        Assert.Equal(Core.Grading.Grade.G10, Grade(photos, f, washed: false).Grade);
-
-        photos[0].Findings.Single(x => f[x.ShirtFeatureId!.Value].Area == FeatureArea.MudAndStains).ExaminerAnswer = FeatureAnswer.Match;
-        Assert.Equal(Core.Grading.Grade.G10Star, Grade(photos, f, washed: false).Grade);
+        Assert.Equal(Core.Grading.Grade.Iconic, Grade(photos, f, washed: false).Grade);
     }
 
     /// <summary>A photo the AI reads clearly: every feature High certainty, matching or not.</summary>
@@ -184,10 +177,10 @@ public class ReviewedGradeTests
         var photos = Enumerable.Range(0, 3).Select(_ => Clear(f, FindingResult.Consistent)).ToList();
         var o = Grade(photos, f, washed: false);
         Assert.Equal(PhotoMatchResult.No, o.PhotoMatch);
-        Assert.Equal(Core.Grading.Grade.G5, o.Grade);
+        Assert.Equal(Core.Grading.Grade.Issued, o.Grade);
 
         photos[0].Review = ReviewStatus.Confirmed;
-        Assert.Equal(Core.Grading.Grade.G9, Grade(photos, f, washed: false).Grade);
+        Assert.Equal(Core.Grading.Grade.Proven, Grade(photos, f, washed: false).Grade);
     }
 
     [Fact]
@@ -196,7 +189,7 @@ public class ReviewedGradeTests
         var f = Features();
         var photos = Enumerable.Range(0, 3).Select(_ => Photo(f, ReviewStatus.Confirmed)).Append(Clear(f, FindingResult.Inconsistent)).ToList();
         // Only confirmed photos count: the AI's clear mismatch in a photo nobody confirmed doesn't rule the game out.
-        Assert.Equal(Core.Grading.Grade.G10, Grade(photos, f).Grade);
+        Assert.Equal(Core.Grading.Grade.Matched, Grade(photos, f).Grade);
     }
 
     [Fact]
@@ -209,7 +202,7 @@ public class ReviewedGradeTests
         Assert.Equal(PhotoMatchResult.No, Grade([photo], f).PhotoMatch);
         // Confirmed on the results page: it counts.
         photo.Review = ReviewStatus.Confirmed;
-        Assert.Equal(Core.Grading.Grade.G9, Grade([photo], f).Grade);
+        Assert.Equal(Core.Grading.Grade.Matched, Grade([photo], f).Grade);
     }
 
     [Fact]
@@ -221,11 +214,12 @@ public class ReviewedGradeTests
         pattern.ExaminerAnswer = FeatureAnswer.NoMatch;
         var o = Grade(photos, f);
         Assert.Equal(PhotoMatchResult.No, o.PhotoMatch);
-        Assert.NotEqual(Core.Grading.Grade.G10, o.Grade);
+        Assert.Equal(Core.Grading.Grade.Issued, o.Grade);
 
-        // Declared as the game it was worn in: the match photos contradict it, grade 2.
+        // Declared as the game it was worn in: the match photos contradict it, so it fails.
         var declared = GradeEngine.Evaluate(Answers(true) with { DeclaredGame = InvestigationRunner.EventLabel(photos[0].Sighting!.SourceImage!) },
             InvestigationRunner.ScoreGames(photos, f, washed: true, humanDecisions: true));
-        Assert.Equal(Core.Grading.Grade.G2, declared.Grade);
+        Assert.True(declared.Failed);
+        Assert.Null(declared.Grade);
     }
 }

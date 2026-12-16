@@ -2,27 +2,67 @@ using Wornprint.Core.Matching;
 
 namespace Wornprint.Core.Grading;
 
+/// <summary>How each grade is written: the same on the report, the certificate and the verify page.</summary>
 public static class Grades
 {
-    public static string Label(Grade g) => g == Grade.G10Star ? "10★" : ((int)g).ToString();
+    /// <summary>Photo-matched in at least this many match images (from one game) for 10★.</summary>
+    public const int IconicPhotos = GameScorer.FullMatchPhotos;
 
-    /// <summary>Passed = 4 to 10★. Not passed = 1 to 3.</summary>
-    public static bool Passed(Grade g) => g >= Grade.G4;
-
-    /// <param name="photos">For grade 9: the confirmed match photos it rests on, named instead of the scale's "1–2".</param>
-    public static string Name(Grade g, int? photos = null) => g switch
+    /// <summary>The grade as it is printed large: "10★", "10", "9", "8" or "AUTHENTIC".</summary>
+    public static string Label(Grade g) => g switch
     {
-        Grade.G9 when photos > 0 => $"Photo-matched, {photos} photo{(photos == 1 ? "" : "s")}",
-        Grade.G10Star => "Photo-matched, unwashed",
-        Grade.G10 => "Photo-matched",
-        Grade.G9 => "Photo-matched, 1–2 photos",
-        Grade.G8 => "Match worn, unwashed",
-        Grade.G7 => "Match worn, washed",
-        Grade.G6 => "Match issued",
-        Grade.G5 => "Player spec",
-        Grade.G4 => "Authentic, unconfirmed use",
-        Grade.G3 => "Inconsistencies found",
-        Grade.G2 => "Major inconsistencies",
-        _ => "Not genuine",
+        Grade.Iconic => "10★",
+        Grade.Proven => "10",
+        Grade.Matched => "9",
+        Grade.Issued => "8",
+        _ => "AUTHENTIC",
+    };
+
+    /// <summary>The grade's name on the scale: "Iconic", "Proven", "Matched", "Issued", or "Shirt" under AUTHENTIC.</summary>
+    public static string Name(Grade g) => g switch
+    {
+        Grade.Iconic => "Iconic",
+        Grade.Proven => "Proven",
+        Grade.Matched => "Matched",
+        Grade.Issued => "Issued",
+        _ => "Shirt",
+    };
+
+    /// <summary>The grade with its name, as in the Result table: "10★ Iconic", "Authentic · Shirt".</summary>
+    public static string Full(Grade g) => g == Grade.Authentic ? "Authentic · Shirt" : $"{Label(g)} {Name(g)}";
+
+    /// <summary>What the grade needs, in one line, as on the grading scale.</summary>
+    public static string Meaning(Grade g) => g switch
+    {
+        Grade.Iconic => "Photo-matched in 3 or more match images, and unwashed.",
+        Grade.Proven => "Photo-matched in 1 or 2 match images, and unwashed.",
+        Grade.Matched => "Match worn and photo-matched, but has since been washed.",
+        Grade.Issued => "Match issued or player issue: made for the player or a named game, not proven worn.",
+        _ => "A genuine shirt, checked and confirmed, with no player or match link proven.",
+    };
+
+    /// <summary>Every grade from the top of the scale down.</summary>
+    public static IReadOnlyList<Grade> Scale { get; } = [Grade.Iconic, Grade.Proven, Grade.Matched, Grade.Issued, Grade.Authentic];
+
+    /// <summary>A grade saved under the old 1 to 10★ scale, as the nearest grade on this one (null for a fail, 1 to 3).</summary>
+    public static Grade? FromStored(int value) => value switch
+    {
+        >= 11 => Grade.Iconic,
+        10 => Grade.Proven,
+        9 => Grade.Matched,
+        >= 5 => Grade.Issued,
+        4 => Grade.Authentic,
+        _ => null,
+    };
+
+    /// <summary>A grade from its printed label ("10★", "10", "9", "8", "AUTHENTIC"), or null.</summary>
+    public static Grade? FromLabel(string? label) => (label ?? "").Trim().ToUpperInvariant() switch
+    {
+        "10★" => Grade.Iconic,
+        "10" => Grade.Proven,
+        "9" => Grade.Matched,
+        "8" => Grade.Issued,
+        "AUTHENTIC" or "A" => Grade.Authentic,
+        _ => null,
     };
 }

@@ -14,5 +14,7 @@ namespace Wornprint.Core.Grading;
 /// <param name="ShirtImageId">Set when the feature was found on a different customer photo from the evidence photo's own
 /// (say a sponsor close-up): that photo, so the feature is still shown on the customer's shirt.</param>
 /// <param name="ShirtCrop">The crop of <paramref name="ShirtImageId"/> around the feature, in thousandths of that photo.</param>
+/// <param name="Detail">What was seen, in a short sentence from the comparison ("Crack in the second letter matches"), for the
+/// numbered list of matching features. Null when nothing was recorded.</param>
 public sealed record EvidenceMark(int Number, FeatureArea Area, bool Matches, string Caption, int[]? MatchBox, int[]? RefBox, bool Confirmed = false,
-    int? FeatureId = null, int? ShirtImageId = null, int[]? ShirtCrop = null);
+    int? FeatureId = null, int? ShirtImageId = null, int[]? ShirtCrop = null, string? Detail = null);

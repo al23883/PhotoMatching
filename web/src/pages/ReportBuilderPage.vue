@@ -464,7 +464,7 @@ async function generate() {
     const made = []
 
     generatingWhat.value = 'Making the report…'
-    const report = await pagesPdf(paperReport.value.pages(), pdfFooter())
+    const report = await pagesPdf(paperReport.value.pages(), null)
     report.save(`${name} - Authentication Report${showIssued.value ? ` ${sr.value.reference}` : ' (draft)'}.pdf`)
     made.push('report')
 

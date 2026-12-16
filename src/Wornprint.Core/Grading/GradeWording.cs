@@ -11,23 +11,50 @@ public static class GradeWording
     /// <param name="player">The player's name spelled exactly as on the shirt.</param>
     public static string Summary(GradeOutcome outcome, GradingAnswers answers, string? player, string? season)
     {
+        if (answers.Service == ReportService.SignatureOnly)
+            return outcome.SignaturePassed switch
+            {
+                true => "The signature has been checked and graded Authentic. This was a signature-only check: the shirt itself wasn't graded.",
+                false => "The signature did not pass. A failed signature gets no grade, report or certificate.",
+                _ => "Not graded yet.",
+            };
+        if (outcome.Failed)
+            return $"Your shirt did not pass authentication. Details were found that don't fit the claimed {(outcome.DoesNotFit.Count > 0 ? string.Join(" / ", outcome.DoesNotFit) : "shirt")}, so no grade is given.";
         if (outcome.Grade is not { } g) return "Not graded yet.";
         var game = outcome.MatchedGame?.EventName ?? outcome.MatchedGame?.Game ?? "the matched game";
         var date = outcome.MatchedGame?.EventDate is { } d ? d.ToString("d MMMM yyyy") : "an unconfirmed date";
         var photos = outcome.MatchedGame?.PhotosCombined ?? 0;
+        var images = $"{photos} match image{(photos == 1 ? "" : "s")}";
         return g switch
         {
-            Grade.G10Star => $"Your shirt has been photo-matched to {game} on {date} in 3 match photos and remains unwashed, with match marks visible in the photos.",
-            Grade.G10 => $"Your shirt has been photo-matched to {game} on {date} in 3 match photos.",
-            Grade.G9 => $"Your shirt has been photo-matched to {game} on {date} in {photos} match photo{(photos == 1 ? "" : "s")}, with nothing contradicting it.",
-            Grade.G8 => "Your shirt is match worn and unwashed, supported by documented provenance. No match photo has been found yet.",
-            Grade.G7 => "Your shirt is match worn, supported by documented provenance. It has been washed and no match photo has been found yet.",
-            Grade.G6 => $"Your shirt is a match-issued shirt prepared for {Or(answers.ProvenanceGame, "the documented game")}, confirmed by documented provenance, with no evidence it was worn.",
-            Grade.G5 => $"Your shirt is a confirmed player-spec shirt for {Or(player, "the player")}, {Or(season, "the season")}.",
-            Grade.G4 => "Your shirt is authentic, but player-spec or player use could not be confirmed.",
-            Grade.G3 => $"Your shirt did not pass. Details were found that don't fit the claimed {(outcome.DoesNotFit.Count > 0 ? string.Join(" / ", outcome.DoesNotFit) : "season")}.",
-            Grade.G2 => "Your shirt did not pass. Several details don't fit, or the match photos contradict it.",
-            _ => "Your shirt did not pass. It does not appear to be genuine.",
+            Grade.Iconic => $"Your shirt has been photo-matched to {game} on {date} in {images} and remains unwashed.",
+            Grade.Proven => $"Your shirt has been photo-matched to {game} on {date} in {images} and remains unwashed.",
+            Grade.Matched => answers.Alterations.Count > 0
+                ? $"Your shirt has been photo-matched to {game} on {date} in {images}. It has been altered since the match."
+                : $"Your shirt has been photo-matched to {game} on {date} in {images}. It has since been washed.",
+            Grade.Issued => answers.PlayerSpec == YesNoCantTell.Yes
+                ? $"Your shirt was made for {Or(player, "the player")}, {Or(season, "the season")}{(answers.ProvenanceLinksGame && !string.IsNullOrWhiteSpace(answers.ProvenanceGame) ? $", and is documented to {answers.ProvenanceGame.Trim()}" : "")}. It hasn't been proven worn."
+                : $"Your shirt is a match-issued shirt prepared for {Or(answers.ProvenanceGame, "a named game")}, confirmed by documented provenance. It hasn't been proven worn.",
+            _ => "Your shirt is a genuine shirt, checked and confirmed. No link to the player or a match has been proven.",
+        };
+    }
+
+    /// <summary>
+    /// The short line under the grade's name in the grade box: "Photo-matched in 3 images · Unwashed",
+    /// "Match issued · Signed · Not photo-matched", "Genuine shirt · No player or match link proven".
+    /// </summary>
+    public static string GradeSummary(GradeOutcome outcome, GradingAnswers answers)
+    {
+        if (answers.Service == ReportService.SignatureOnly) return "Signature checked · Shirt not graded";
+        if (outcome.Grade is not { } g) return "";
+        var photos = outcome.MatchedGame?.PhotosCombined ?? 0;
+        var signed = SignatureCheck.Of(answers) is var sr && SignatureCheck.Passes(sr) ? " · Signed" : "";
+        return g switch
+        {
+            Grade.Iconic or Grade.Proven => $"Photo-matched in {photos} image{(photos == 1 ? "" : "s")} · Unwashed{signed}",
+            Grade.Matched => answers.Alterations.Count > 0 && answers.Washed != true ? $"Photo-matched · Altered{signed}" : $"Photo-matched · Washed{signed}",
+            Grade.Issued => $"{(answers.PlayerSpec == YesNoCantTell.Yes && !answers.ProvenanceLinksGame ? "Player issue" : "Match issued")}{signed} · Not photo-matched",
+            _ => $"Genuine shirt{signed} · No player or match link proven",
         };
     }
 
@@ -36,12 +63,15 @@ public static class GradeWording
     {
         SignatureResult.NoSignature => null,
         SignatureResult.NotChecked => "This shirt carries a signature, which was not authenticated.",
-        _ => $"The signature has been authenticated as {SignatureLabel(result)} by {Or(authenticator, "our signature authenticator")}.",
+        SignatureResult.AuthenticPhotoMatched => $"The signature has been graded Authentic by {Or(authenticator, "our signature authenticator")}: it is photo-matched to the player signing this shirt.",
+        SignatureResult.Authentic => $"The signature has been graded Authentic by {Or(authenticator, "our signature authenticator")}.",
+        _ => $"The signature was checked by {Or(authenticator, "our signature authenticator")} and did not pass, so it is not graded.",
     };
 
     public static string SignatureLabel(SignatureResult r) => r switch
     {
-        SignatureResult.AuthenticPhotoMatched => "Authentic – photo-matched",
+        // A signature that passes is graded Authentic, however it was proven (the signature line says how).
+        SignatureResult.AuthenticPhotoMatched => "Authentic",
         SignatureResult.Authentic => "Authentic",
         SignatureResult.Inconclusive => "Inconclusive",
         SignatureResult.NotAuthentic => "Not authentic",
@@ -49,13 +79,13 @@ public static class GradeWording
         _ => "No signature",
     };
 
-    /// <param name="photos">The confirmed match photos behind a partial photo match, named instead of "1–2".</param>
-    public static string PhotoMatchLabel(PhotoMatchResult p, int? photos = null) => p switch
+    /// <summary>The Photo match row: "Yes, 1 game, 3 images", "Yes, 2 games", "No".</summary>
+    /// <param name="photos">The match images behind the grade's game.</param>
+    /// <param name="games">How many games the shirt is photo-matched to.</param>
+    public static string PhotoMatchLabel(PhotoMatchResult p, int? photos = null, int games = 1) => p switch
     {
-        PhotoMatchResult.SinglePhoto when photos > 0 => $"Yes ({photos} photo{(photos == 1 ? "" : "s")})",
-        PhotoMatchResult.ThreePhotos => "Yes (3 photos)",
-        PhotoMatchResult.SinglePhoto => "Yes (1–2 photos)",
-        _ => "No",
+        PhotoMatchResult.No => "No",
+        _ => $"Yes, {games} game{(games == 1 ? "" : "s")}" + (photos > 0 ? $", {photos} image{(photos == 1 ? "" : "s")}" : ""),
     };
 
     /// <summary>The fixed caption style of spec section 5, naming the feature by where it is: "Fabric pattern, left chest: matches".</summary>

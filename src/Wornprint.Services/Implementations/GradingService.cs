@@ -27,7 +27,8 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
         var shirt = await MyShirtAsync(shirtId);
         if (shirt is null) return ServiceError.NotFound();
         var saved = await db.ShirtGradings.FirstOrDefaultAsync(g => g.ShirtId == shirtId);
-        var lastGrade = saved?.Grade;
+        // A grade saved under the old 1 to 10★ scale reads as the nearest grade on the new one.
+        var lastGrade = saved?.Grade is { } sg ? Grades.FromStored((int)sg) : null;
         var response = await BuildAsync(shirt, saved, Parse(saved?.AnswersJson), lastGrade);
         // The grade moves with the examiner's decisions on the results (photos confirmed or rejected, games excluded),
         // not only with saved answers: remember the latest one, so it stays shown while a later change needs review.
@@ -60,10 +61,10 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
         var me = await db.Users.AsNoTracking().Where(u => u.Id == currentUser.Id).Select(u => new { u.DisplayName, u.Email }).FirstOrDefaultAsync();
         grading.UpdatedBy = me is null ? currentUser.Id : string.IsNullOrWhiteSpace(me.DisplayName) ? me.Email : $"{me.DisplayName} ({me.Email})";
 
-        var response = await BuildAsync(shirt, grading, answers, grading.Grade);
+        var response = await BuildAsync(shirt, grading, answers, grading.Grade is { } gg ? Grades.FromStored((int)gg) : null);
         // Keep the last grade given while the shirt can't be graded for now (e.g. results waiting for review).
         if (response.Result.Grade is { } label) grading.Grade = GradeFromLabel(label);
-        else if (response.Result.Missing.Count > 0) grading.Grade = null;
+        else if (response.Result.Missing.Count > 0 || response.Result.Passed == false) grading.Grade = null;
         grading.NeedsReview = response.Result.NeedsReview;
         await db.SaveChangesAsync();
         return response;
@@ -126,9 +127,9 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
         var latest = outcome.Grade ?? (outcome.Missing.Count > 0 ? null : lastGrade);
         var result = new ApiGradeResultResponse(
             outcome.Grade is { } g ? Grades.Label(g) : null,
-            outcome.Grade is { } n ? Grades.Name(n, outcome.MatchedGame?.PhotosCombined) : null,
+            outcome.Grade is { } n ? Grades.Name(n) : null,
             outcome.Passed,
-            GradeWording.PhotoMatchLabel(outcome.PhotoMatch, outcome.MatchedGame?.PhotosCombined),
+            GradeWording.PhotoMatchLabel(outcome.PhotoMatch, outcome.MatchedGame?.PhotosCombined, outcome.MatchedGame is null ? 0 : 1 + (outcome.AlsoMatched?.Count ?? 0)),
             outcome.MatchedGame?.Game,
             answers.Service == ReportService.QuickOpinion ? GradingReportBuilder.QuickOpinionSentence(answers, shirt)
                 : GradeWording.Summary(outcome, answers, PlayerOf(shirt), shirt.Season),
@@ -149,7 +150,7 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
         catch (JsonException) { return new GradingAnswers(); }
     }
 
-    private static Grade? GradeFromLabel(string label) => label == "10★" ? Grade.G10Star : int.TryParse(label, out var n) ? (Grade)n : null;
+    private static Grade? GradeFromLabel(string label) => Grades.FromLabel(label);
 
     /// <summary>Trims free-text answers and drops empty ones, so a blank line never counts as an alteration or inconsistency.</summary>
     private static GradingAnswers Clean(GradingAnswers a)
@@ -171,11 +172,17 @@ public sealed class GradingService(WornprintDbContext db, ICurrentUser currentUs
             Size = Text.Clean(a.Size, 20),
             Competition = Text.Clean(a.Competition, 100),
             Service = Enum.IsDefined(a.Service) ? a.Service : ReportService.Full,
-            SignatureAddOn = a.Signed == true && a.SignatureAddOn,
-            SignatureResult = a.Signed == true && a.SignatureAddOn && a.SignatureResult is { } sr && SignatureCheck.IsDecision(sr) ? sr : null,
-            SignatureAuthenticator = a.Signed == true && a.SignatureAddOn ? Text.Clean(a.SignatureAuthenticator, 200) : null,
+            // A signature-only check is always a signature check.
+            SignatureAddOn = a.Signed == true && (a.SignatureAddOn || a.Service == ReportService.SignatureOnly),
+            SignatureResult = a.Signed == true && (a.SignatureAddOn || a.Service == ReportService.SignatureOnly) && a.SignatureResult is { } sr && SignatureCheck.IsDecision(sr) ? sr : null,
+            SignatureAuthenticator = a.Signed == true && (a.SignatureAddOn || a.Service == ReportService.SignatureOnly) ? Text.Clean(a.SignatureAuthenticator, 200) : null,
             QuickOpinion = a.QuickOpinion is { } q && Enum.IsDefined(q) ? q : null,
             QuickOpinionConcerns = Lines(a.QuickOpinionConcerns),
+            HologramLocation = Text.Clean(a.HologramLocation, 100),
+            // Inspection rows: the check and its result are needed; blank rows are dropped.
+            Inspection = (a.Inspection ?? [])
+                .Select(r => r is null ? null : new InspectionCheck(Text.Clean(r.Check, 80) ?? "", Text.Clean(r.Result, 40) ?? "", Text.Clean(r.Found, MaxText), r.Ok))
+                .Where(r => r is { Check.Length: > 0, Result.Length: > 0 }).Select(r => r!).Take(MaxListItems).ToList(),
         };
     }
 }

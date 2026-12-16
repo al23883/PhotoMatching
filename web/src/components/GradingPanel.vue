@@ -28,7 +28,7 @@
     <template v-else>
       <!-- What was bought -->
       <q-card-section v-if="part !== 'grading'" class="q-pt-none">
-        <ChoiceTiles v-model="form.answers.service" compact :cols="2" :options="SERVICES" />
+        <ChoiceTiles v-model="form.answers.service" compact :cols="3" :options="SERVICES" />
       </q-card-section>
 
       <!-- The Questionnaire step: one flow, top to bottom, with its own section list and progress -->
@@ -45,23 +45,24 @@
             <div class="gp-medal" :class="heroClass">
               <div class="gp-medal-ring">
                 <q-icon v-if="isQuick" :name="quickIcon" size="40px" />
+                <q-icon v-else-if="isSigOnly" :name="result.passed ? 'verified' : 'draw'" size="40px" />
                 <span v-else class="gp-medal-grade">{{ result.grade ?? result.lastGrade ?? '–' }}</span>
               </div>
-              <div class="gp-medal-cap">{{ isQuick ? 'Opinion' : 'Grade' }}</div>
+              <div class="gp-medal-cap">{{ isQuick ? 'Opinion' : isSigOnly ? 'Signature' : 'Grade' }}</div>
             </div>
             <div class="col" style="min-width: 0">
               <div class="gp-hero-title">
-                {{ isQuick ? quickLabel : result.grade ? result.gradeName : result.lastGrade ? `${result.lastGradeName} (last grade)` : 'Not graded yet' }}
+                {{ isQuick ? quickLabel : isSigOnly ? (result.passed ? 'Signature: Authentic' : result.passed === false ? 'Signature failed: no grade' : 'Signature not graded yet') : result.grade ? result.gradeName : result.lastGrade ? `${result.lastGradeName} (last grade)` : 'Not graded yet' }}
               </div>
               <div class="gp-hero-sentence" :class="{ 'is-stale': serviceChanged }">{{ serviceChanged ? 'Updating the wording for this service…' : result.summary }}</div>
               <div class="gp-chips">
                 <span v-if="!isQuick && result.passed != null" class="gp-chip" :class="result.passed ? 'is-pass' : 'is-fail'">
-                  <q-icon :name="result.passed ? 'check_circle' : 'cancel'" />{{ result.passed ? 'Passed' : 'Not passed' }}</span>
-                <span v-if="!isQuick" class="gp-chip" :class="result.photoMatch.startsWith('Yes') ? 'is-pass' : ''">
+                  <q-icon :name="result.passed ? 'check_circle' : 'cancel'" />{{ result.passed ? 'Passed' : 'Failed: no grade' }}</span>
+                <span v-if="!isQuick && !isSigOnly" class="gp-chip" :class="result.photoMatch.startsWith('Yes') ? 'is-pass' : ''">
                   <q-icon name="photo_camera" />Photo match: {{ result.photoMatch }}</span>
-                <span v-if="!isQuick && form.answers.washed != null" class="gp-chip">
+                <span v-if="!isQuick && !isSigOnly && form.answers.washed != null" class="gp-chip">
                   <q-icon :name="form.answers.washed ? 'local_laundry_service' : 'water_drop'" />{{ form.answers.washed ? 'Washed' : 'Unwashed' }}</span>
-                <span v-if="!isQuick" class="gp-chip" :class="form.answers.provenanceDocuments.length ? 'is-pass' : ''">
+                <span v-if="!isQuick && !isSigOnly" class="gp-chip" :class="form.answers.provenanceDocuments.length ? 'is-pass' : ''">
                   <q-icon name="history_edu" />{{ form.answers.provenanceDocuments.length ? 'Documented' : 'No documents' }}</span>
                 <span v-if="signatureLabel" class="gp-chip is-gold"><q-icon name="draw" />Signature: {{ signatureLabel }}</span>
                 <span v-if="result.needsReview" class="gp-chip is-warn"><q-icon name="flag" />Human review</span>
@@ -69,7 +70,7 @@
             </div>
           </div>
 
-          <GradeLadder v-if="!isQuick" class="q-mt-md" :grade="result.grade" :caps="result.caps" />
+          <GradeLadder v-if="!isQuick && !isSigOnly" class="q-mt-md" :grade="result.grade" :passed="result.passed" :caps="result.caps" />
 
           <!-- How far through the questions -->
           <div class="gp-progress q-mt-md">
@@ -119,8 +120,27 @@
         </div>
       </q-card-section>
 
+      <!-- Signature only: the shirt isn't graded -->
+      <q-card-section v-if="isSigOnly && part === 'all'" class="row q-col-gutter-md">
+        <div class="col-12 col-md-6">
+          <div class="gp-sect">
+            <div class="gp-sect-head"><q-icon name="draw" /><div><div class="gp-sect-title">Signature</div>
+              <div class="gp-sect-sub">Only the signature is graded. The shirt itself is not graded.</div></div></div>
+            <SignatureAnswers v-model="form.answers" only />
+          </div>
+        </div>
+        <div class="col-12 col-md-6">
+          <div class="gp-sect">
+            <div class="gp-sect-head"><q-icon name="search" /><div><div class="gp-sect-title">Physical inspection</div>
+              <div class="gp-sect-sub">Each check becomes a row of the report's inspection table.</div></div></div>
+            <q-input dense outlined v-model="form.answers.hologramLocation" maxlength="100" label="Where the label is fixed" class="q-mb-sm" />
+            <InspectionList v-model="form.answers.inspection" :presets="SIGNATURE_INSPECTION_CHECKS" />
+          </div>
+        </div>
+      </q-card-section>
+
       <!-- Full authentication -->
-      <q-card-section v-if="!isQuick && part !== 'questions'" class="row q-col-gutter-md">
+      <q-card-section v-if="!isQuick && !isSigOnly && part !== 'questions'" class="row q-col-gutter-md">
         <!-- Confirm the photo match: only photos confirmed here count towards the grade -->
         <div v-if="part !== 'questions' && data.gradedRunId" class="col-12">
           <div class="gp-sect">
@@ -192,7 +212,7 @@
               <q-btn-toggle dense no-caps unelevated size="sm" v-model="form.answers.playerSpec" :options="YNC" class="gp-ync" />
             </div>
             <TextList class="q-mt-md" v-model="form.answers.alterations" label="Alterations after the match"
-                      hint="Replaced patch, reprinted name or number, repaired seam. Always disclosed; rules out 10★ and 10." />
+                      hint="Replaced patch, reprinted name or number, repaired seam. Always disclosed; rules out 10★ and 10 (graded 9 at best)." />
             <TextList class="q-mt-sm" v-model="form.answers.inconsistencies" label="Other details that don't fit"
                       hint="Anything not covered by the pre-checks that doesn't fit the claimed season, game or player." />
           </div>
@@ -212,6 +232,16 @@
               <q-btn-toggle dense no-caps unelevated size="sm" v-model="form.answers.provenanceFitsEvidence" :options="YNC" clearable class="gp-ync" />
             </div>
             <q-input dense outlined class="q-mt-sm" v-model="form.answers.provenanceNotes" type="textarea" autogrow label="Provenance notes" />
+          </div>
+        </div>
+
+        <!-- Physical inspection -->
+        <div v-if="part === 'all'" class="col-12">
+          <div class="gp-sect">
+            <div class="gp-sect-head"><q-icon name="search" /><div><div class="gp-sect-title">Physical inspection</div>
+              <div class="gp-sect-sub">Each check becomes a row of the report's inspection table.</div></div></div>
+            <q-input dense outlined v-model="form.answers.hologramLocation" maxlength="100" label="Where the label is fixed (e.g. inside wash label)" class="q-mb-sm" style="max-width: 420px" />
+            <InspectionList v-model="form.answers.inspection" :presets="INSPECTION_CHECKS" />
           </div>
         </div>
 
@@ -241,7 +271,8 @@ import TextList from './TextList.vue'
 import { gradingProgress } from '../gradingProgress.js'
 import ChoiceTiles from './ChoiceTiles.vue'
 import GradeLadder from './GradeLadder.vue'
-import { YNC, PRE_CHECKS, SERVICES, QUICK, WASHED, WEAR, DOCUMENTS, sizeOptions } from '../gradingOptions.js'
+import { YNC, PRE_CHECKS, SERVICES, QUICK, WASHED, WEAR, DOCUMENTS, INSPECTION_CHECKS, SIGNATURE_INSPECTION_CHECKS, sizeOptions } from '../gradingOptions.js'
+import InspectionList from './InspectionList.vue'
 import Questionnaire from './Questionnaire.vue'
 import GameMeter from './GameMeter.vue'
 import PhotoConfirm from './PhotoConfirm.vue'
@@ -261,6 +292,7 @@ const savedJson = ref('')
 
 const result = computed(() => data.value.result)
 const isQuick = computed(() => form.value?.answers.service === 'QuickOpinion')
+const isSigOnly = computed(() => form.value?.answers.service === 'SignatureOnly')
 const quickLabel = computed(() => ({ ConsistentWithPlayerSpec: 'Consistent with player spec', ConcernsFound: 'Concerns found' }[form.value?.answers.quickOpinion] || 'No opinion given yet'))
 const quickIcon = computed(() => ({ ConsistentWithPlayerSpec: 'thumb_up', ConcernsFound: 'report_problem' }[form.value?.answers.quickOpinion] || 'bolt'))
 const signatureLabel = computed(() => form.value ? signatureLabelOf(form.value.answers) : '')
@@ -278,6 +310,7 @@ const gameOptions = computed(() => data.value.games.map((g) => ({ label: g.game,
 const heroClass = computed(() => {
   if (isQuick.value) return form.value.answers.quickOpinion === 'ConcernsFound' ? 'is-fail' : form.value.answers.quickOpinion ? 'is-pass' : 'is-gold'
   if (result.value.grade === '10★') return 'is-star'
+  if (isSigOnly.value && result.value.passed) return 'is-pass'
   return result.value.passed == null ? 'is-none' : result.value.passed ? 'is-pass' : 'is-fail'
 })
 
@@ -301,7 +334,7 @@ watch([dirty, saving, () => data.value?.result, () => form.value && answered.val
     // For the setup footer's grade panel.
     caps: r?.caps ?? [], steps: r?.steps ?? [], needsReview: !!r?.needsReview, reviewReasons: r?.reviewReasons ?? [],
     washed: form.value?.answers.washed ?? null, documented: !!form.value?.answers.provenanceDocuments.length,
-    quick: isQuick.value, signature: signatureLabel.value })
+    quick: isQuick.value, sigOnly: isSigOnly.value, signature: signatureLabel.value })
 }, { immediate: true, deep: true })
 
 function fill(d) {
@@ -339,6 +372,8 @@ function fill(d) {
       quickOpinionConcerns: [...(a.quickOpinionConcerns || [])],
       size: a.size ?? '',
       competition: a.competition ?? '',
+      hologramLocation: a.hologramLocation ?? '',
+      inspection: (a.inspection || []).map((r) => ({ check: r.check ?? '', result: r.result ?? 'Correct', found: r.found ?? '', ok: r.ok !== false })),
     },
   }
   savedJson.value = JSON.stringify(form.value)

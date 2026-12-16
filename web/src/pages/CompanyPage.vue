@@ -255,7 +255,7 @@
     <!-- ===================== Report template ===================== -->
     <div v-else-if="tab === 'report'" class="row q-col-gutter-lg">
       <div class="col-12 col-lg-6 column" style="gap: 16px">
-        <TemplateSaveBar :dirty="templatesChanged" :can-manage="canManage" :saving="saving === 'templates'" @save="saveTemplates" @reset="resetTemplate('report')" />
+        <TemplateSaveBar :dirty="templatesChanged" :saved="justSaved" :can-manage="canManage" :saving="saving === 'templates'" @save="saveTemplates" @reset="resetTemplate('report')" />
 
         <q-card>
           <q-card-section>
@@ -276,8 +276,8 @@
             <div class="wp-csec-title"><q-icon name="format_paint" />Look</div>
             <q-select v-model="rt.coverStyle" :options="coverStyles" emit-value map-options outlined dense class="wp-field" label="Cover Background" :readonly="!canManage" />
             <div class="row q-col-gutter-sm">
-              <q-select v-model="rt.headingFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field col-12 col-sm-6" label="Heading Font" :readonly="!canManage" />
-              <q-select v-model="rt.bodyFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field col-12 col-sm-6" label="Text Font" :readonly="!canManage" />
+              <q-select v-model="rt.headingFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field col-12" label="Heading Font" :readonly="!canManage" />
+              <q-select v-model="rt.bodyFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field col-12" label="Text Font" :readonly="!canManage" />
             </div>
           </q-card-section>
         </q-card>
@@ -287,9 +287,9 @@
             <div class="wp-csec-title"><q-icon name="edit_note" />Wording</div>
             <PlaceholderHelp />
             <div class="row q-col-gutter-sm">
-              <q-input v-model="rt.kicker" class="wp-field col-12 col-sm-6" outlined dense label="Document Type Line" :readonly="!canManage" />
-              <q-input v-model="rt.preparedByLabel" class="wp-field col-12 col-sm-3" outlined dense label="“Prepared By” Label" :readonly="!canManage" />
-              <q-input v-model="rt.refPrefix" class="wp-field col-12 col-sm-3" outlined dense label="Reference Prefix" :readonly="!canManage" :hint="`e.g. ${rt.refPrefix}000123`" />
+              <q-input v-model="rt.kicker" class="wp-field col-12" outlined dense label="Document Type Line" :readonly="!canManage" />
+              <q-input v-model="rt.preparedByLabel" class="wp-field col-12" outlined dense label="“Prepared By” Label" :readonly="!canManage" />
+              <q-input v-model="rt.refPrefix" class="wp-field col-12" outlined dense label="Reference Prefix" :readonly="!canManage" :hint="`e.g. ${rt.refPrefix}000123`" />
             </div>
             <q-input v-model="rt.introText" class="wp-field" outlined dense autogrow type="textarea" label="Introduction Under The Title (Optional)" :readonly="!canManage" />
             <q-input v-model="rt.signatureStatement" class="wp-field" outlined dense autogrow type="textarea" label="Signature Statement (New Reports)" :readonly="!canManage" />
@@ -300,10 +300,59 @@
         </q-card>
 
         <q-card>
+          <q-card-section class="column" style="gap: 10px">
+            <div class="wp-csec-title"><q-icon name="workspace_premium" />Authentication Report (Graded)</div>
+            <div class="text-caption text-grey-7">The graded report, its certificate and the verify page carry your name, logo, colours and contact
+              details from these settings, so every partner issues under its own brand. The reference prefix above (e.g. IC-) is used for the report,
+              the certificate and the hologram label.</div>
+            <PlaceholderHelp />
+            <q-input v-model="rt.shortName" class="wp-field wp-required" outlined dense label="Short Name" :readonly="!canManage" :placeholder="form.name"
+              :hint="`{shortName} reads: ${rt.shortName?.trim() || form.name || 'your company name'}. Used where the full name is too long, e.g. “Iconic Grade”.`"
+              :error="gv.error('shortName')" :error-message="gv.message('shortName')" @blur="gv.touch('shortName')" />
+            <q-input v-model="rt.gradeKicker" class="wp-field wp-required" outlined dense label="Above The Grade" :readonly="!canManage" :hint="fillSample(rt.gradeKicker)"
+              :error="gv.error('gradeKicker')" :error-message="gv.message('gradeKicker')" @blur="gv.touch('gradeKicker')" />
+            <q-input v-model="rt.scaleTitle" class="wp-field wp-required" outlined dense label="Grading Scale Heading" :readonly="!canManage" :hint="fillSample(rt.scaleTitle)"
+              :error="gv.error('scaleTitle')" :error-message="gv.message('scaleTitle')" @blur="gv.touch('scaleTitle')" />
+            <q-input v-model="rt.verifyAddress" class="wp-field wp-required" outlined dense label="Your Own Verify Page" :readonly="!canManage"
+              placeholder="yoursite.co.uk/verify" hint="The QR code and address point here, followed by the reference."
+              :error="gv.error('verifyAddress')" :error-message="gv.message('verifyAddress')" @blur="gv.touch('verifyAddress')" />
+            <q-input v-model="rt.contactLabel" class="wp-field wp-required" outlined dense label="Contact Label" :readonly="!canManage"
+              placeholder="WhatsApp" :hint="contactHint"
+              :error="gv.error('contactLabel')" :error-message="gv.message('contactLabel')" @blur="gv.touch('contactLabel')" />
+            <div class="text-caption text-grey-7">The two boxes on the last page. Wrap words in **two asterisks** to print them in bold.</div>
+            <q-input v-model="rt.checkGenuineHeading" class="wp-field wp-required" outlined dense label="“Check It’s Genuine” Heading" :readonly="!canManage"
+              :error="gv.error('checkGenuineHeading')" :error-message="gv.message('checkGenuineHeading')" @blur="gv.touch('checkGenuineHeading')" />
+            <q-input v-model="rt.checkGenuineText" class="wp-field wp-required" outlined dense autogrow type="textarea" label="“Check It’s Genuine” Text" :readonly="!canManage"
+              :hint="fillSample(rt.checkGenuineText)"
+              :error="gv.error('checkGenuineText')" :error-message="gv.message('checkGenuineText')" @blur="gv.touch('checkGenuineText')" />
+            <q-input v-model="rt.hologramLine" class="wp-field wp-required" outlined dense autogrow type="textarea" label="Hologram Line" :readonly="!canManage"
+              :hint="fillSample(rt.hologramLine)"
+              :error="gv.error('hologramLine')" :error-message="gv.message('hologramLine')" @blur="gv.touch('hologramLine')" />
+            <q-input v-model="rt.questionsHeading" class="wp-field wp-required" outlined dense label="“Questions” Heading" :readonly="!canManage"
+              :error="gv.error('questionsHeading')" :error-message="gv.message('questionsHeading')" @blur="gv.touch('questionsHeading')" />
+            <q-input v-model="rt.questionsText" class="wp-field wp-required" outlined dense autogrow type="textarea" label="“Questions” Text" :readonly="!canManage"
+              :hint="fillSample(rt.questionsText)"
+              :error="gv.error('questionsText')" :error-message="gv.message('questionsText')" @blur="gv.touch('questionsText')" />
+            <q-input v-model="rt.reportSmallPrint" class="wp-field wp-required" outlined dense autogrow type="textarea" label="Small Print On The Last Page" :readonly="!canManage"
+              :error="gv.error('reportSmallPrint')" :error-message="gv.message('reportSmallPrint')" @blur="gv.touch('reportSmallPrint')" />
+            <q-input v-model="rt.coSignerName" class="wp-field wp-required" outlined dense label="Second Signatory" :readonly="!canManage"
+              hint="Printed beside the person who signs off each report"
+              :error="gv.error('coSignerName')" :error-message="gv.message('coSignerName')" @blur="gv.touch('coSignerName')" />
+            <q-input v-model="rt.coSignerRole" class="wp-field wp-required" outlined dense label="Their Role" :readonly="!canManage"
+              :error="gv.error('coSignerRole')" :error-message="gv.message('coSignerRole')" @blur="gv.touch('coSignerRole')" />
+            <q-input v-model="rt.highlightColor" class="wp-field" outlined dense label="Highlight Colour On Dark (Optional)" :readonly="!canManage"
+              placeholder="#F0C46E" hint="The light gold of the grade and page titles on the dark band. Empty: your primary colour, lightened." style="max-width: 360px">
+              <template #prepend><span class="wp-swatch" :style="{ background: rt.highlightColor || 'transparent' }" style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid #ccc; display: inline-block" /></template>
+            </q-input>
+            <q-toggle v-model="rt.showWatermark" :disable="!canManage" color="primary" label="Print “SAMPLE” Across Every Page" />
+          </q-card-section>
+        </q-card>
+
+        <q-card>
           <q-card-section>
             <div class="wp-csec-title"><q-icon name="title" />Section Headings</div>
             <div class="row q-col-gutter-sm">
-              <q-input v-for="h in headingFields" :key="h.key" v-model="rt.headings[h.key]" class="wp-field col-12 col-sm-6" outlined dense
+              <q-input v-for="h in headingFields" :key="h.key" v-model="rt.headings[h.key]" class="wp-field col-12" outlined dense
                 :label="h.label" :readonly="!canManage" />
             </div>
           </q-card-section>
@@ -320,75 +369,88 @@
     </div>
 
     <!-- ===================== Certificate template ===================== -->
-    <div v-else-if="tab === 'certificate'" class="wp-stack">
-      <div>
-        <div class="wp-csec-title"><q-icon name="visibility" />Preview <span class="text-caption text-grey-6 q-ml-sm">(with example content)</span></div>
-        <CertificateOfAuthenticity :branding="sampleDoc.branding" :cert="sampleDoc.certificate" :title="sampleDoc.title" :subtitle="sampleDoc.subtitle"
-          :signature="sampleDoc.signature" :image-id="null" :report-ref="reportRef(sampleRun, sampleDoc)" class="wp-cert-preview" />
+    <div v-else-if="tab === 'certificate'" class="row q-col-gutter-lg">
+      <div class="col-12 col-lg-6 column" style="gap: 16px">
+        <TemplateSaveBar :dirty="templatesChanged" :saved="justSaved" :can-manage="canManage" :saving="saving === 'templates'" @save="saveTemplates" @reset="resetTemplate('certificate')" />
+
+        <q-card>
+          <q-card-section>
+            <div class="wp-csec-title"><q-icon name="checklist" />What’s On The Certificate</div>
+            <div class="column">
+              <q-toggle v-model="ct.showLogo" :disable="!canManage" color="primary" label="Show The Company Logo" />
+              <q-toggle v-model="ct.showProductBrand" :disable="!canManage" color="primary" :label="`Show The ${PRODUCT.name} Brand`" />
+              <q-toggle v-model="ct.showPhoto" :disable="!canManage" color="primary" label="Show The Shirt Photo" />
+              <q-toggle v-model="ct.showSeal" :disable="!canManage" color="primary" label="Show The Seal" />
+              <q-toggle v-model="ct.showContact" :disable="!canManage" color="primary" label="Show Contact Details In The Small Print" />
+            </div>
+          </q-card-section>
+        </q-card>
+
+        <q-card>
+          <q-card-section class="column" style="gap: 10px">
+            <div class="wp-csec-title"><q-icon name="format_paint" />Look</div>
+            <q-input v-for="c in certColourFields" :key="c.key" v-model="ct[c.key]" class="wp-field" outlined dense :label="c.label" :readonly="!canManage">
+              <template #prepend><span class="wp-swatch" :style="{ background: ct[c.key] }" /></template>
+              <template v-if="canManage" #append>
+                <q-icon name="colorize" class="cursor-pointer">
+                  <q-popup-proxy cover transition-show="scale" transition-hide="scale">
+                    <q-color v-model="ct[c.key]" no-header-tabs format-model="hex" />
+                  </q-popup-proxy>
+                </q-icon>
+              </template>
+            </q-input>
+            <q-select v-model="ct.border" :options="borders" emit-value map-options outlined dense class="wp-field" label="Border" :readonly="!canManage" />
+            <q-select v-model="ct.photoShape" :options="photoShapes" emit-value map-options outlined dense class="wp-field" label="Photo Shape" :readonly="!canManage" />
+            <q-select v-model="ct.headingFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field" label="Heading Font" :readonly="!canManage" />
+            <q-select v-model="ct.bodyFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field" label="Text Font" :readonly="!canManage" />
+            <div class="text-caption text-grey-6">The seal and border use the company’s primary colour (Logo &amp; Colours tab).</div>
+          </q-card-section>
+        </q-card>
+
+        <q-card>
+          <q-card-section class="column" style="gap: 10px">
+            <div class="wp-csec-title"><q-icon name="edit_note" />Wording</div>
+            <PlaceholderHelp />
+            <q-input v-model="ct.title" class="wp-field" outlined dense label="Title" :readonly="!canManage" />
+            <q-input v-model="ct.kicker" class="wp-field" outlined dense label="Line Under The Title" :readonly="!canManage" />
+            <q-input v-model="ct.statement" class="wp-field" outlined dense autogrow type="textarea" label="Statement (New Certificates)" :readonly="!canManage"
+              hint="Each certificate can still be reworded in the report builder" />
+            <q-input v-model="ct.commentsLabel" class="wp-field" outlined dense label="Comments Label" :readonly="!canManage" />
+            <q-input v-model="ct.sealText" class="wp-field" outlined dense autogrow type="textarea" label="Seal Text" :readonly="!canManage" />
+            <q-input v-model="ct.signatureLabel" class="wp-field" outlined dense label="Signature Line (Unsigned)" :readonly="!canManage" />
+            <q-input v-model="ct.numberPrefix" class="wp-field" outlined dense label="Number Prefix" :readonly="!canManage" :hint="`e.g. ${ct.numberPrefix}000123`" />
+            <q-input v-model="ct.numberLabel" class="wp-field" outlined dense label="Number Label" :readonly="!canManage" />
+            <q-input v-model="ct.issuedLabel" class="wp-field" outlined dense label="Date Label" :readonly="!canManage" />
+            <q-input v-model="ct.reportLabel" class="wp-field" outlined dense label="Report Label" :readonly="!canManage" />
+            <q-input v-model="ct.smallPrint" class="wp-field" outlined dense autogrow type="textarea" label="Small Print" :readonly="!canManage" />
+          </q-card-section>
+        </q-card>
+
+        <q-card>
+          <q-card-section class="column" style="gap: 10px">
+            <div class="wp-csec-title"><q-icon name="workspace_premium" />Certificate Of A Graded Report</div>
+            <div class="text-caption text-grey-7">Uses the title above, the paper and text colours, your logo and primary colour. The grade, shirt, game,
+              signatories and reference come from the issued report.</div>
+            <PlaceholderHelp />
+            <q-input v-model="ct.inspectedText" class="wp-field" outlined dense label="“Inspected” Line" :readonly="!canManage" :hint="fillSample(ct.inspectedText)" />
+            <q-input v-model="ct.motto" class="wp-field" outlined dense label="Motto (Back)" :readonly="!canManage" />
+            <q-input v-model="ct.partnerLine" class="wp-field" outlined dense label="Line Beside The Motto (Optional)" :readonly="!canManage"
+              placeholder="Proud partner of …" />
+            <q-input v-model="ct.verifyHeading" class="wp-field" outlined dense label="“Check It’s Genuine” Heading (Back)" :readonly="!canManage" />
+            <q-input v-model="ct.verifyLead" class="wp-field" outlined dense label="Before The Verify Address" :readonly="!canManage" :hint="fillSample(ct.verifyLead)" />
+            <q-input v-model="ct.verifyText" class="wp-field" outlined dense autogrow type="textarea" label="Under The Verify Address" :readonly="!canManage"
+              :hint="fillSample(ct.verifyText)" />
+            <q-input v-model="ct.hologramText" class="wp-field" outlined dense autogrow type="textarea" label="Under The Hologram" :readonly="!canManage" />
+            <q-input v-model="ct.gradedSmallPrint" class="wp-field" outlined dense autogrow type="textarea" label="Small Print (Back)" :readonly="!canManage" :hint="fillSample(ct.gradedSmallPrint)" />
+            <q-input v-model="ct.questionsLine" class="wp-field" outlined dense label="“Questions” Line After The Small Print (Optional)" :readonly="!canManage"
+              :hint="fillSample(ct.questionsLine) || 'Left out'" />
+          </q-card-section>
+        </q-card>
       </div>
-      <TemplateSaveBar :dirty="templatesChanged" :can-manage="canManage" :saving="saving === 'templates'" @save="saveTemplates" @reset="resetTemplate('certificate')" />
-      <div class="row q-col-gutter-lg">
-        <div class="col-12 col-md-4 column" style="gap: 16px">
-          <q-card>
-            <q-card-section>
-              <div class="wp-csec-title"><q-icon name="checklist" />What’s On It</div>
-              <div class="column">
-                <q-toggle v-model="ct.showLogo" :disable="!canManage" color="primary" label="Company Logo" />
-                <q-toggle v-model="ct.showProductBrand" :disable="!canManage" color="primary" :label="`${PRODUCT.name} Brand`" />
-                <q-toggle v-model="ct.showPhoto" :disable="!canManage" color="primary" label="Shirt Photo" />
-                <q-toggle v-model="ct.showSeal" :disable="!canManage" color="primary" label="Seal" />
-                <q-toggle v-model="ct.showContact" :disable="!canManage" color="primary" label="Contact Details In The Small Print" />
-              </div>
-            </q-card-section>
-          </q-card>
-          <q-card>
-            <q-card-section class="column" style="gap: 10px">
-              <div class="wp-csec-title"><q-icon name="format_paint" />Look</div>
-              <div class="row q-col-gutter-sm">
-                <q-input v-for="c in certColourFields" :key="c.key" v-model="ct[c.key]" class="wp-field col-6" outlined dense :label="c.label" :readonly="!canManage">
-                  <template #prepend><span class="wp-swatch" :style="{ background: ct[c.key] }" /></template>
-                  <template v-if="canManage" #append>
-                    <q-icon name="colorize" class="cursor-pointer">
-                      <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                        <q-color v-model="ct[c.key]" no-header-tabs format-model="hex" />
-                      </q-popup-proxy>
-                    </q-icon>
-                  </template>
-                </q-input>
-              </div>
-              <q-select v-model="ct.border" :options="borders" emit-value map-options outlined dense class="wp-field" label="Border" :readonly="!canManage" />
-              <q-select v-model="ct.photoShape" :options="photoShapes" emit-value map-options outlined dense class="wp-field" label="Photo Shape" :readonly="!canManage" />
-              <q-select v-model="ct.headingFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field" label="Heading Font" :readonly="!canManage" />
-              <q-select v-model="ct.bodyFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field" label="Text Font" :readonly="!canManage" />
-              <div class="text-caption text-grey-6">The seal and border use the company’s primary colour (Logo &amp; Colours tab).</div>
-            </q-card-section>
-          </q-card>
-        </div>
-        <div class="col-12 col-md-8">
-          <q-card>
-            <q-card-section class="column" style="gap: 10px">
-              <div class="wp-csec-title"><q-icon name="edit_note" />Wording</div>
-              <PlaceholderHelp />
-              <div class="row q-col-gutter-sm">
-                <q-input v-model="ct.title" class="wp-field col-12 col-sm-7" outlined dense label="Title" :readonly="!canManage" />
-                <q-input v-model="ct.kicker" class="wp-field col-12 col-sm-5" outlined dense label="Line Under The Title" :readonly="!canManage" />
-              </div>
-              <q-input v-model="ct.statement" class="wp-field" outlined dense autogrow type="textarea" label="Statement (New Certificates)" :readonly="!canManage"
-                hint="Each certificate can still be reworded in the report builder" />
-              <div class="row q-col-gutter-sm">
-                <q-input v-model="ct.commentsLabel" class="wp-field col-12 col-sm-4" outlined dense label="Comments Label" :readonly="!canManage" />
-                <q-input v-model="ct.sealText" class="wp-field col-12 col-sm-4" outlined dense autogrow type="textarea" label="Seal Text" :readonly="!canManage" />
-                <q-input v-model="ct.signatureLabel" class="wp-field col-12 col-sm-4" outlined dense label="Signature Line (Unsigned)" :readonly="!canManage" />
-              </div>
-              <div class="row q-col-gutter-sm">
-                <q-input v-model="ct.numberPrefix" class="wp-field col-12 col-sm-3" outlined dense label="Number Prefix" :readonly="!canManage" :hint="`e.g. ${ct.numberPrefix}000123`" />
-                <q-input v-model="ct.numberLabel" class="wp-field col-12 col-sm-3" outlined dense label="Number Label" :readonly="!canManage" />
-                <q-input v-model="ct.issuedLabel" class="wp-field col-12 col-sm-3" outlined dense label="Date Label" :readonly="!canManage" />
-                <q-input v-model="ct.reportLabel" class="wp-field col-12 col-sm-3" outlined dense label="Report Label" :readonly="!canManage" />
-              </div>
-              <q-input v-model="ct.smallPrint" class="wp-field" outlined dense autogrow type="textarea" label="Small Print" :readonly="!canManage" />
-            </q-card-section>
-          </q-card>
+      <div class="col-12 col-lg-6">
+        <div class="wp-csec-title"><q-icon name="visibility" />Preview <span class="text-caption text-grey-6 q-ml-sm">(with example content)</span></div>
+        <div class="wp-preview-sticky">
+          <div class="wp-gc-preview"><GradedCertificate :branding="sampleDoc.branding" :data="sampleGradedCert" /></div>
         </div>
       </div>
     </div>
@@ -464,11 +526,13 @@ import { useQuasar, QBtn, QIcon, QBanner, QChip } from 'quasar'
 import { api, dialogButtons } from '../lib.js'
 import { auth, refreshMe, currentCompany } from '../auth.js'
 import { item, reportRef } from '../reportDoc.js'
-import { reportTemplate, certificateTemplate, reportDefaults, certificateDefaults, changedOnly, documentFonts, placeholders, fill,
+import { reportTemplate, certificateTemplate, reportDefaults, certificateDefaults, changedOnly, documentFonts, placeholders, fill, contactOf, bareUrl, richText, brandContext,
   appTheme, applyAppTheme, loadAppTheme, restoreAppTheme, docPrimary, isColour, contrast, APP_BG, APP_ACCENT, APP_HEADER, APP_HEADER_ACCENT } from '../branding.js'
 import FinalReport from '../components/FinalReport.vue'
 import CertificateOfAuthenticity from '../components/CertificateOfAuthenticity.vue'
+import GradedCertificate from '../components/GradedCertificate.vue'
 import PhotoCropper from '../components/PhotoCropper.vue'
+import { useValidation, required, scrollToFirstError } from '../validation.js'
 
 const props = defineProps({ id: String })
 const $q = useQuasar()
@@ -482,6 +546,15 @@ const form = ref({})
 const rt = ref(reportDefaults())      // report template being edited
 const ct = ref(certificateDefaults()) // certificate template being edited
 const savedTemplates = ref('')
+
+// Authentication Report (Graded): every field is required, checked like the shirt set-up steps.
+const GRADED_FIELDS = {
+  shortName: 'Short name', gradeKicker: 'Above the grade', scaleTitle: 'Grading scale heading', verifyAddress: 'Your own verify page',
+  contactLabel: 'Contact label', checkGenuineHeading: '“Check it’s genuine” heading', checkGenuineText: '“Check it’s genuine” text',
+  hologramLine: 'Hologram line', questionsHeading: '“Questions” heading', questionsText: '“Questions” text',
+  reportSmallPrint: 'Small print on the last page', coSignerName: 'Second signatory', coSignerRole: 'Their role',
+}
+const gv = useValidation(() => rt.value, Object.fromEntries(Object.entries(GRADED_FIELDS).map(([k, label]) => [k, [required(label)]])))
 const saving = ref(null)
 const canManage = computed(() => !!company.value?.canManage)
 
@@ -512,11 +585,12 @@ const PlaceholderHelp = defineComponent(() => () => h('div', { class: 'wp-placeh
 ]))
 // Save / reset bar for the templates.
 const TemplateSaveBar = defineComponent({
-  props: { dirty: Boolean, canManage: Boolean, saving: Boolean },
+  props: { dirty: Boolean, saved: Boolean, canManage: Boolean, saving: Boolean },
   emits: ['save', 'reset'],
-  setup: (p, { emit }) => () => p.canManage ? h(QBanner, { dense: true, rounded: true, class: p.dirty ? 'wp-savebar wp-savebar--dirty' : 'wp-savebar' }, {
-    avatar: () => h(QIcon, { name: p.dirty ? 'edit' : 'cloud_done', color: p.dirty ? 'warning' : 'positive' }),
-    default: () => (p.dirty ? 'You have unsaved changes to the templates.' : 'Templates saved. New reports and certificates use them.'),
+  setup: (p, { emit }) => () => p.canManage ? h(QBanner, { dense: true, rounded: true, inlineActions: true, class: ['wp-savebar', p.dirty && 'wp-savebar--dirty', !p.dirty && !p.saved && 'wp-savebar--idle'] }, {
+    // The message says what has happened: unsaved edits, or a save just made. On load there is nothing to say.
+    avatar: p.dirty || p.saved ? () => h(QIcon, { name: p.dirty ? 'edit' : 'cloud_done', color: p.dirty ? 'warning' : 'positive' }) : undefined,
+    default: () => (p.dirty ? 'You have unsaved changes to the templates.' : p.saved ? 'Templates saved. New reports and certificates use them.' : ''),
     action: () => [
       h(QBtn, { flat: true, noCaps: true, icon: 'restart_alt', label: 'Reset To Defaults', color: 'grey-6', onClick: () => emit('reset') }),
       h(QBtn, { unelevated: true, icon: 'save', label: 'Save Templates', color: 'primary', loading: p.saving, disable: !p.dirty, onClick: () => emit('save') }),
@@ -528,6 +602,9 @@ const logoUrl = computed(() => `/api/companies/${company.value?.id}/logo?v=${com
 const detailsChanged = computed(() => company.value && detailKeys.some((k) => (form.value[k] || '') !== (company.value[k] || '')))
 const templatesJson = () => JSON.stringify({ report: changedOnly(reportDefaults(), rt.value), certificate: changedOnly(certificateDefaults(), ct.value) })
 const templatesChanged = computed(() => templatesJson() !== savedTemplates.value)
+// True from a successful template save until the next edit.
+const justSaved = ref(false)
+watch(templatesChanged, (dirty) => { if (dirty) justSaved.value = false })
 
 function setCompany(c) {
   company.value = c
@@ -535,6 +612,7 @@ function setCompany(c) {
   rt.value = reportTemplate(c.reportTemplate)
   ct.value = certificateTemplate(c.certificateTemplate)
   savedTemplates.value = templatesJson()
+  gv.reset()
 }
 
 async function load() {
@@ -558,11 +636,18 @@ async function saveDetails() {
   } finally { saving.value = null }
 }
 async function saveTemplates() {
+  if (!gv.validate()) {
+    tab.value = 'report'
+    $q.notify({ type: 'negative', message: 'Fill in the required fields in Authentication Report (Graded) before saving.' })
+    scrollToFirstError()
+    return
+  }
   saving.value = 'templates'
   try {
     const keepForm = { ...form.value }
     setCompany(await api.put(`/api/companies/${props.id}/templates`, JSON.parse(templatesJson())))
     form.value = keepForm
+    justSaved.value = true
     $q.notify({ type: 'positive', icon: 'check', message: 'Templates saved. New reports will use them; use “Reload From Company” in the report builder to update an existing one.' })
   } finally { saving.value = null }
 }
@@ -664,6 +749,26 @@ function deleteCompany() {
 
 // ---- Previews: the documents with example content and the settings being edited ----
 const today = new Date().toISOString().slice(0, 10)
+// The partner wording as it will read, for the hints under its fields.
+const fillSample = (text) => richText(text, {
+  ...brandContext({ name: form.value.name || 'Your company', website: form.value.website, phone: form.value.phone, email: form.value.email, report: rt.value }),
+  reportRef: `${rt.value.refPrefix}000123`, certificateNumber: `${rt.value.refPrefix}000123`,
+  verifyUrl: `${bareUrl(rt.value.verifyAddress) || (bareUrl(form.value.website) ? `${bareUrl(form.value.website)}/verify` : 'this site/verify')}/${rt.value.refPrefix}000123`,
+  verifyAddress: bareUrl(rt.value.verifyAddress) || (bareUrl(form.value.website) ? `${bareUrl(form.value.website)}/verify` : 'this site/verify'),
+  hologram: `${rt.value.refPrefix}000123, inside wash label`,
+}).map((p) => p.t).join('')
+const contactHint = computed(() => {
+  const c = contactOf({ phone: form.value.phone, email: form.value.email, website: form.value.website, report: rt.value })
+  return c ? `{contact} reads: ${c}` : 'Add a phone or email on Details & Contact'
+})
+// The graded certificate with example content.
+const sampleGradedCert = computed(() => ({
+  grade: '10★', gradeName: 'Iconic', gradeSummary: 'Photo-matched in 3 images · Unwashed', signatureBadge: 'Authentic',
+  player: 'Sam Smith', shirtLine: ['Example FC', '2025/26', 'Home', 'Short sleeve', 'SMITH 9'],
+  matchedGame: 'Example FC v Sample Town', matchDate: '17 May 2026', signature: 'Authentic', issuedOn: today,
+  reference: `${rt.value.refPrefix}000123`, verifyUrl: '',
+  signers: [{ name: 'Alex Example', role: 'Head of Authentication' }, ...(rt.value.coSignerName ? [{ name: rt.value.coSignerName, role: rt.value.coSignerRole }] : [])],
+}))
 const sampleRun = { id: 123, companyId: null, finishedUtc: new Date().toISOString(), comparisons: [], games: [], referenceImages: [] }
 const sampleDoc = computed(() => {
   const branding = {
@@ -831,6 +936,7 @@ onBeforeUnmount(() => ro?.disconnect())
 .wp-swatch { display: inline-block; width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--wp-line-strong); }
 .wp-placeholders { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: -4px; }
 .wp-savebar { background: rgba(61, 214, 140, 0.08); border-left: 4px solid var(--q-positive); }
+.wp-savebar--idle { background: transparent; border-left-color: transparent; }
 .wp-savebar--dirty { background: rgba(245, 165, 36, 0.1); border-left-color: var(--q-warning); }
 /* The A4 report preview, shrunk to fit beside the settings. */
 .wp-preview-sticky { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow: auto; border-radius: 12px; background: #E9ECE6; padding: 14px; }
@@ -858,7 +964,8 @@ onBeforeUnmount(() => ro?.disconnect())
   font-weight: 600; padding: 2px 8px; border-radius: 6px; }
 .wp-app-sample-link { color: var(--s-accent); font-size: 13px; text-decoration: underline; }
 .wp-cert-preview :deep(.wp-cert) { width: min(100%, 1000px); }
+/* The graded certificate is laid out at full A4 (1123 px wide, two sides), shown scaled down. */
+.wp-gc-preview { zoom: 0.52; }
+.wp-gc-preview > * { width: 1123px; }
 /* Block layout: a flex column would squash the certificate preview (its height comes from its width). */
-.wp-stack > * + * { margin-top: 16px; }
-.wp-stack > .row { margin-top: 0; padding-top: 16px; }
 </style>

@@ -57,8 +57,10 @@ public sealed class ShirtReportService(
         }
 
         var issuedUtc = DateTime.UtcNow;
-        var companyName = await db.Companies.AsNoTracking().Where(c => c.Id == shirt.CompanyId).Select(c => c.Name).FirstAsync();
-        var built = Build(ctx, report.Reference, $"{signerName}, {signerRole}", issuedUtc, VerifyUrl(request.BaseUrl, report.Reference), companyName);
+        var companyName = await BrandNameAsync(shirt.CompanyId);
+        var verifyBase = await TemplateTextAsync(shirt.CompanyId, "verifyAddress", 200);
+        var built = Build(ctx, report.Reference, $"{signerName}, {signerRole}", issuedUtc, VerifyUrl(request.BaseUrl, report.Reference, verifyBase), companyName,
+            await HeroImageAsync(shirt.Id));
         var snapshot = JsonSerializer.Serialize(built, Json);
         var signatureResult = SignatureCheck.Of(ctx.Answers);
         var reviewNote = ctx.Outcome.NeedsReview ? Text.Clean(request.ReviewNote, 2000) : null;
@@ -137,10 +139,12 @@ public sealed class ShirtReportService(
         var r = await IssuedAsync(reference);
         if (r is null) return ServiceError.NotFound();
         var company = await db.Companies.AsNoTracking().Where(c => c.Id == r.CompanyId)
-            .Select(c => new { c.Name, HasLogo = c.LogoFileId != null, c.PrimaryColor, c.SecondaryColor, c.ReportTemplateJson }).FirstAsync();
+            .Select(c => new { c.Name, HasLogo = c.LogoFileId != null, c.PrimaryColor, c.SecondaryColor, c.ReportTemplateJson,
+                c.Website, c.Phone, c.Email, c.LegalName, c.CertificateTemplateJson }).FirstAsync();
         var report = JsonSerializer.Deserialize<GradingReport>(r.SnapshotJson, Json)!;
         return new ApiVerifyResponse(r.Reference, company.Name, company.HasLogo, report, r.IssuedUtc, r.Issue, await HistoryAsync(r.Id),
-            company.PrimaryColor, company.SecondaryColor, company.ReportTemplateJson);
+            company.PrimaryColor, company.SecondaryColor, company.ReportTemplateJson,
+            company.Website, company.Phone, company.Email, company.LegalName, company.CertificateTemplateJson);
     }
 
     public async Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side, int? mark = null)
@@ -148,6 +152,17 @@ public sealed class ShirtReportService(
         var r = await IssuedAsync(reference);
         if (r is null) return ServiceError.NotFound();
         var report = JsonSerializer.Deserialize<GradingReport>(r.SnapshotJson, Json)!;
+        // The shirt's main photo as shown on page 1 (n is ignored).
+        if (side == "hero")
+        {
+            if (report.ShirtImageId is not { } heroId) return ServiceError.NotFound();
+            var heroFile = await db.ShirtImages.AsNoTracking().Where(i => i.Id == heroId && i.ShirtId == r.ShirtId).Select(i => (int?)i.FileId).FirstOrDefaultAsync();
+            if (heroFile is not int hf) return ServiceError.NotFound();
+            PreparedImage hero;
+            try { hero = images.Crop(hf, [0, 0, 1000, 1000], enhance: false, minLongEdge: 900); }
+            catch (Wornprint.Core.Storage.StoredFileMissingException) { return ServiceError.NotFound(); }
+            return new ApiFileResponse(hero.MediaType, Content: Convert.FromBase64String(hero.Base64));
+        }
         if (n < 0 || n >= report.Evidence.Count) return ServiceError.NotFound();
         var e = report.Evidence[n];
         // Only the crops shown in the issued report, of photos belonging to the report's company and shirt.
@@ -221,12 +236,15 @@ public sealed class ShirtReportService(
         var ctx = await LoadAsync(shirt);
         var issued = await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(r => r.ShirtId == shirt.Id);
         var company = await db.Companies.AsNoTracking().Where(c => c.Id == shirt.CompanyId)
-            .Select(c => new { c.Name, HasLogo = c.LogoFileId != null, c.PrimaryColor, c.SecondaryColor, c.ReportTemplateJson }).FirstAsync();
+            .Select(c => new { c.Name, HasLogo = c.LogoFileId != null, c.PrimaryColor, c.SecondaryColor, c.ReportTemplateJson,
+                c.Website, c.Phone, c.Email, c.LegalName, c.CertificateTemplateJson }).FirstAsync();
         var isIssued = issued is { Issue: > 0 };
 
         var issuedReport = isIssued ? JsonSerializer.Deserialize<GradingReport>(issued!.SnapshotJson, Json) : null;
         // The draft carries the issued reference (a re-issue keeps it) but no signer or date until it is signed.
-        var draft = Build(ctx, isIssued ? issued!.Reference : null, null, null, isIssued ? VerifyUrl(baseUrl, issued!.Reference) : null, company.Name);
+        var verifyBase = await TemplateTextAsync(shirt.CompanyId, "verifyAddress", 200);
+        var draft = Build(ctx, isIssued ? issued!.Reference : null, null, null, isIssued ? VerifyUrl(baseUrl, issued!.Reference, verifyBase) : null, await BrandNameAsync(shirt.CompanyId),
+            await HeroImageAsync(shirt.Id));
         var differs = issuedReport is not null && (issuedReport.Kind != draft.Kind || issuedReport.Headline != draft.Headline
             || issuedReport.Sentence != draft.Sentence || !issuedReport.KeyEvidence.SequenceEqual(draft.KeyEvidence)
             || issuedReport.PhotosAsLinks != draft.PhotosAsLinks
@@ -244,17 +262,25 @@ public sealed class ShirtReportService(
             Blockers(ctx),
             [.. ctx.Outcome.ReviewReasons],
             isIssued ? await HistoryAsync(issued!.Id) : [],
-            company.PrimaryColor, company.SecondaryColor, company.ReportTemplateJson);
+            company.PrimaryColor, company.SecondaryColor, company.ReportTemplateJson,
+            company.Website, company.Phone, company.Email, company.LegalName, company.CertificateTemplateJson);
     }
 
     // The evidence as printed: the feature ids behind the circles (kept for adjusting them) are not part of it.
     private static List<EvidencePhoto> Comparable(IReadOnlyList<EvidencePhoto> evidence) =>
         [.. evidence.Select(e => e with { Marks = [.. e.Marks.Select(m => m with { FeatureId = null })] })];
 
-    private static GradingReport Build(GradingService.GradingContext ctx, string? reference, string? authenticatedBy, DateTime? issuedUtc, string? verifyUrl, string? companyName) =>
+    private static GradingReport Build(GradingService.GradingContext ctx, string? reference, string? authenticatedBy, DateTime? issuedUtc, string? verifyUrl,
+        string? companyName, int? shirtImageId) =>
         GradingReportBuilder.Build(new GradingReportInput(
             ctx.Shirt, ctx.Answers, ctx.Outcome, ctx.Games, ctx.Comparisons, ctx.Features,
-            ctx.Run?.ScannedImages ?? 0, reference, authenticatedBy, issuedUtc, verifyUrl, companyName));
+            ctx.Run?.ScannedImages ?? 0, reference, authenticatedBy, issuedUtc, verifyUrl, companyName, shirtImageId));
+
+    /// <summary>The shirt's main photo for the report and certificate: the one marked default, else the front, else the first.</summary>
+    private Task<int?> HeroImageAsync(int shirtId) =>
+        db.ShirtImages.AsNoTracking().Where(i => i.ShirtId == shirtId)
+            .OrderByDescending(i => i.IsDefault).ThenByDescending(i => i.View == ShirtView.Front).ThenBy(i => i.Id)
+            .Select(i => (int?)i.Id).FirstOrDefaultAsync();
 
     /// <summary>Why the report can't be issued yet (empty when it can).</summary>
     internal static List<string> Blockers(GradingService.GradingContext ctx)
@@ -269,29 +295,57 @@ public sealed class ShirtReportService(
                 list.Add("List the concerns found, so the customer knows what they are.");
         }
         else if (o.Missing.Count > 0) list.Add($"Answer every grading question first ({o.Missing.Count} still to answer).");
-        else if (o.Grade is null) list.Add("The rules can't give a grade yet: resolve the human-review points first.");
+        else if (o.Failed) list.Add(a.Service == ReportService.SignatureOnly
+            ? "The signature failed: a failed signature gets no grade, so no report or certificate is issued."
+            : "The shirt failed authentication: only shirts that pass are graded and given a report or certificate.");
+        else if (a.Service == ReportService.SignatureOnly && o.SignaturePassed is null) list.Add("Record the signature authenticator's result first.");
+        else if (o.Grade is null && a.Service != ReportService.SignatureOnly) list.Add("The rules can't give a grade yet: resolve the human-review points first.");
         if (SignatureCheck.Missing(a) is { Count: > 0 } sig)
             list.Add($"The signature add-on was bought: record the {string.Join(" and the ", sig).ToLowerInvariant()} first.");
         return list;
     }
 
-    /// <summary>The company's reference prefix (report template "refPrefix"), or TM-.</summary>
-    private async Task<string> PrefixAsync(int companyId)
+    /// <summary>
+    /// The name the report uses for the company in its own wording ("Physically inspected by Iconic"): the report
+    /// template's short name when set, otherwise the company's name.
+    /// </summary>
+    private async Task<string> BrandNameAsync(int companyId) =>
+        await TemplateTextAsync(companyId, "shortName", 100)
+        ?? await db.Companies.AsNoTracking().Where(c => c.Id == companyId).Select(c => c.Name).FirstAsync();
+
+    /// <summary>The company's reference prefix (report template "refPrefix", e.g. IC-), or TM-.</summary>
+    private async Task<string> PrefixAsync(int companyId) =>
+        (await TemplateTextAsync(companyId, "refPrefix", 10))?.ToUpperInvariant() ?? DefaultPrefix;
+
+    /// <summary>A text setting from the company's report template (JSON owned by the web app), or null when not set.</summary>
+    private async Task<string?> TemplateTextAsync(int companyId, string key, int max)
     {
         var json = await db.Companies.AsNoTracking().Where(c => c.Id == companyId).Select(c => c.ReportTemplateJson).FirstOrDefaultAsync();
-        if (string.IsNullOrWhiteSpace(json)) return DefaultPrefix;
+        if (string.IsNullOrWhiteSpace(json)) return null;
         try
         {
             using var doc = JsonDocument.Parse(json);
-            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("refPrefix", out var p)
-                && p.ValueKind == JsonValueKind.String && Text.Clean(p.GetString(), 10) is { } prefix ? prefix.ToUpperInvariant() : DefaultPrefix;
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty(key, out var p)
+                && p.ValueKind == JsonValueKind.String ? Text.Clean(p.GetString(), max) : null;
         }
-        catch (JsonException) { return DefaultPrefix; }
+        catch (JsonException) { return null; }
     }
 
-    /// <summary>The verification address printed on the report, from the site's own address.</summary>
-    private static string? VerifyUrl(string? baseUrl, string reference) =>
-        Uri.TryCreate(baseUrl, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
+    /// <summary>
+    /// The verification address printed on the report and in its QR code: the partner's own verify page when its report
+    /// template sets one ("verifyAddress", e.g. partner.co.uk/verify), otherwise this site's.
+    /// </summary>
+    internal static string? VerifyUrl(string? baseUrl, string reference, string? partnerAddress = null)
+    {
+        var partner = (partnerAddress ?? "").Trim().TrimEnd('/');
+        if (partner.Length > 0)
+        {
+            if (!partner.Contains("://")) partner = $"https://{partner}";
+            if (Uri.TryCreate(partner, UriKind.Absolute, out var p) && (p.Scheme == Uri.UriSchemeHttps || p.Scheme == Uri.UriSchemeHttp))
+                return $"{partner}/{Uri.EscapeDataString(reference)}";
+        }
+        return Uri.TryCreate(baseUrl, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
             ? $"{u.GetLeftPart(UriPartial.Authority)}/verify/{Uri.EscapeDataString(reference)}"
             : null;
+    }
 }

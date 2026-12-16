@@ -39,9 +39,10 @@ public class SignatureAndQuickOpinionTests
     public void The_signature_result_sits_beside_the_grade_with_its_own_line()
     {
         var r = Build(Graded() with { Signed = true, SignatureAddOn = true, SignatureResult = SignatureResult.Authentic, SignatureAuthenticator = "Jo Lee, Signature Authenticator" });
-        Assert.Equal("Grade 8 · Signature: Authentic", r.Headline);
-        Assert.Equal("Authentic", Field(r, "Signature"));
-        Assert.Equal("The signature has been authenticated as Authentic by Jo Lee, Signature Authenticator.", r.SignatureLine);
+        Assert.Equal("8 Issued · Signature: Authentic", r.Headline);
+        Assert.Equal("Authentic", r.Signature);
+        Assert.Equal("Signed, Authentic", Field(r, "Autograph"));
+        Assert.Equal("The signature has been graded Authentic by Jo Lee, Signature Authenticator.", r.SignatureLine);
         Assert.Equal("Sam Jones, Head of Authentication. Signature: Jo Lee, Signature Authenticator", Field(r, "Authenticated by"));
     }
 
@@ -49,9 +50,10 @@ public class SignatureAndQuickOpinionTests
     public void A_signature_without_the_add_on_is_not_checked()
     {
         var r = Build(Graded() with { Signed = true, SignatureResult = SignatureResult.Authentic });
-        Assert.Equal("Not checked", Field(r, "Signature"));
+        Assert.Equal("Signed, not checked", Field(r, "Autograph"));
         Assert.Equal("This shirt carries a signature, which was not authenticated.", r.SignatureLine);
-        Assert.Equal("Grade 8 · Signature: Not checked", r.Headline);
+        // Only a signature that passed gets a badge beside the grade.
+        Assert.Equal("8 Issued", r.Headline);
         Assert.Equal("Sam Jones, Head of Authentication", Field(r, "Authenticated by"));
     }
 
@@ -59,9 +61,9 @@ public class SignatureAndQuickOpinionTests
     public void An_unsigned_shirt_shows_no_signature_line()
     {
         var r = Build(Graded());
-        Assert.Equal("No signature", Field(r, "Signature"));
+        Assert.Equal("Not signed", Field(r, "Autograph"));
         Assert.Null(r.SignatureLine);
-        Assert.Equal("Grade 8", r.Headline);
+        Assert.Equal("8 Issued", r.Headline);
     }
 
     [Fact]

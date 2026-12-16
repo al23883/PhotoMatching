@@ -36,7 +36,7 @@
           <div class="wp-qn-label"><q-icon name="straighten" class="wp-qn-icon" />Size on the label<span class="wp-qn-req">*</span><small>As printed on the shirt's size label, or Unknown if there's no label or it can't be read. Shown on the report.</small><small v-if="err('size')" class="wp-qn-err"><q-icon name="error" />Choose a size, or Unknown</small></div>
           <q-select dense outlined v-model="a.size" :options="sizeOptions(a.size)" placeholder="Choose a size" class="wp-qn-input" :error="err('size')" hide-bottom-space />
         </div>
-        <div v-if="!quick" class="wp-qn-q">
+        <div v-if="!quick && !sigOnly" class="wp-qn-q">
           <div class="wp-qn-label"><q-icon name="texture" class="wp-qn-icon" />The kit's pattern falls differently on every shirt<small>Camouflage or sublimated designs. Only then do pattern details count as unique.</small></div>
           <q-toggle v-model="form.patternVaries" />
         </div>
@@ -61,7 +61,7 @@
         </section>
       </template>
 
-      <template v-else>
+      <template v-else-if="!sigOnly">
         <!-- Game details: the claim -->
         <section :id="anchor('claim')" class="wp-qn-sect">
           <header class="wp-qn-head"><span class="wp-qn-num">{{ num('claim') }}</span><div><h3>Game Details</h3>
@@ -152,7 +152,7 @@
           </div>
           <div class="wp-qn-q is-stacked">
             <TextList v-model="a.alterations" label="Alterations after the match"
-                      hint="Replaced patch, reprinted name or number, repaired seam. Always disclosed; rules out 10★ and 10." />
+                      hint="Replaced patch, reprinted name or number, repaired seam. Always disclosed; rules out 10★ and 10 (graded 9 at best)." />
           </div>
           <div class="wp-qn-q is-stacked">
             <TextList v-model="a.inconsistencies" label="Other details that don't fit"
@@ -187,13 +187,28 @@
         </section>
       </template>
 
-      <!-- Signature (last in both) -->
+      <!-- Physical inspection (full authentication and signature only): the report's inspection table and hologram label -->
+      <section v-if="!quick" :id="anchor('inspection')" class="wp-qn-sect">
+        <header class="wp-qn-head"><span class="wp-qn-num">{{ num('inspection') }}</span><div><h3>Physical Inspection</h3>
+          <p>Each check becomes a row of the report's inspection table. Optional, but the report is stronger with it.</p></div></header>
+        <div class="wp-qn-q">
+          <div class="wp-qn-label"><q-icon name="verified" class="wp-qn-icon" />Where the label is fixed<small>Shown with the report reference, e.g. “inside wash label”.</small></div>
+          <q-input dense outlined v-model="a.hologramLocation" maxlength="100" placeholder="inside wash label" class="wp-qn-input" />
+        </div>
+        <div class="wp-qn-q is-stacked">
+          <InspectionList v-model="a.inspection" :presets="sigOnly ? SIGNATURE_INSPECTION_CHECKS : INSPECTION_CHECKS" />
+        </div>
+      </section>
+
+      <!-- Signature (last in all) -->
       <section :id="anchor('signature')" class="wp-qn-sect">
         <header class="wp-qn-head"><span class="wp-qn-num">{{ num('signature') }}</span><div><h3>Signature</h3>
-          <p>Its own result, shown beside the {{ quick ? 'opinion' : 'grade' }}. It never raises or lowers the grade.</p></div></header>
-        <div class="wp-qn-q is-stacked" :class="{ 'is-error': err('signed') }">
-          <SignatureAnswers v-model="form.answers" />
+          <p v-if="sigOnly">Only the signature is graded. The shirt itself is not graded.</p>
+          <p v-else>Its own result, shown beside the {{ quick ? 'opinion' : 'grade' }}. It never raises or lowers the grade.</p></div></header>
+        <div class="wp-qn-q is-stacked" :class="{ 'is-error': err('signed') || err('signatureResult') || err('signatureAuthenticator') }">
+          <SignatureAnswers v-model="form.answers" :only="sigOnly" />
           <small v-if="err('signed')" class="wp-qn-err"><q-icon name="error" />Choose Signed or Not signed</small>
+          <small v-if="err('signatureResult') || err('signatureAuthenticator')" class="wp-qn-err"><q-icon name="error" />Record the result and the authenticator</small>
         </div>
       </section>
     </div>
@@ -205,7 +220,8 @@ import { ref, computed, useSlots } from 'vue'
 import ChoiceTiles from './ChoiceTiles.vue'
 import TextList from './TextList.vue'
 import SignatureAnswers, { signatureLabelOf } from './SignatureAnswers.vue'
-import { YNC, PRE_CHECKS, QUICK, WASHED, WEAR, DOCUMENTS, sizeOptions } from '../gradingOptions.js'
+import InspectionList from './InspectionList.vue'
+import { YNC, PRE_CHECKS, QUICK, WASHED, WEAR, DOCUMENTS, INSPECTION_CHECKS, SIGNATURE_INSPECTION_CHECKS, sizeOptions } from '../gradingOptions.js'
 import { gradingProgress, missingAnswers, PRE_CHECKS_REQUIRED } from '../gradingProgress.js'
 import { lookups } from '../lookups.js'
 
@@ -222,6 +238,7 @@ const hasDetails = computed(() => !!slots.details)
 
 const a = computed(() => props.form.answers)
 const quick = computed(() => a.value.service === 'QuickOpinion')
+const sigOnly = computed(() => a.value.service === 'SignatureOnly')
 const progress = computed(() => gradingProgress(a.value))
 const answered = computed(() => progress.value.answered)
 const required = computed(() => progress.value.required)
@@ -257,10 +274,13 @@ const sections = computed(() => {
   const m = missing.value
   const shirt = hasDetails.value ? [{ key: 'shirt', title: 'Shirt Details', icon: 'checkroom', done: !!props.detailsStatus?.done && !m.has('size'), status: props.detailsStatus?.status || '' }] : []
   // Signature: answered when unsigned, signed without the add-on, or the authenticator's result and name are in.
-  const sigDone = x.signed === false || (x.signed === true && (!x.signatureAddOn || (!!x.signatureResult && !!x.signatureAuthenticator?.trim())))
+  const sigDone = sigOnly.value ? x.signed === true && !!x.signatureResult && !!x.signatureAuthenticator?.trim() : x.signed === false || (x.signed === true && (!x.signatureAddOn || (!!x.signatureResult && !!x.signatureAuthenticator?.trim())))
   const sig = { key: 'signature', title: 'Signature', icon: 'draw', done: sigDone,
     status: x.signed == null ? 'To answer' : !x.signed ? 'Not signed' : !x.signatureAddOn ? 'Signed, not checked'
       : !x.signatureResult ? 'Result to record' : !x.signatureAuthenticator?.trim() ? 'Authenticator to add' : signatureLabelOf(x) }
+  const insp = { key: 'inspection', title: 'Physical Inspection', icon: 'search', done: !!x.inspection?.length,
+    status: x.inspection?.length ? `${x.inspection.length} check${x.inspection.length === 1 ? '' : 's'}` : 'Optional' }
+  if (sigOnly.value) return [...shirt, insp, sig]
   if (quick.value) return [
     ...shirt,
     { key: 'opinion', title: 'Quick opinion', icon: 'rate_review', done: !!x.quickOpinion && (hasDetails.value || !m.has('size')), status: x.quickOpinion ? 'Answered' : 'To answer' },
@@ -279,6 +299,7 @@ const sections = computed(() => {
     { key: 'authenticity', title: 'Authenticity', icon: 'verified_user', done: auth === 2, status: `${auth} of 2` },
     { key: 'provenance', title: 'Provenance', icon: 'history_edu', done: !m.has('provenanceDocuments') && !m.has('provenanceFitsEvidence'),
       status: x.provenanceDocuments.length ? `${x.provenanceDocuments.length} document${x.provenanceDocuments.length === 1 ? '' : 's'}` : x.noProvenanceDocuments ? 'None supplied' : 'To answer' },
+    insp,
     sig,
   ]
 })

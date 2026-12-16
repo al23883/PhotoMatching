@@ -34,4 +34,12 @@ public sealed record GradingReport(
     string? Headline = null,
     string? Signature = null,
     // Page 2 lists each photo's link instead of showing the photos (the shirt's report setting).
-    bool PhotosAsLinks = false);
+    bool PhotosAsLinks = false,
+    // The grade box: the short line under the grade's name ("Photo-matched in 3 images · Unwashed").
+    string? GradeSummary = null,
+    // A signature-only check: the grade shown is the signature's (AUTHENTIC, "Signature grade"), not the shirt's.
+    bool SignatureGrade = false,
+    // The physical inspection as recorded, one row per check (evidence page).
+    IReadOnlyList<InspectionCheck>? Inspection = null,
+    // The shirt's main photo, shown on page 1 and the certificate.
+    int? ShirtImageId = null);

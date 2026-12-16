@@ -18,4 +18,5 @@ public sealed record GradingReportInput(
     string? AuthenticatedBy,
     DateTime? IssuedUtc,
     string? VerifyUrl,
-    string? CompanyName = null);
+    string? CompanyName = null,
+    int? ShirtImageId = null);

@@ -24,11 +24,19 @@ export const documentFonts = [
 
 // Words that are replaced in any template text.
 export const placeholders = [
-  { key: '{company}', help: 'Your company name' },
+  { key: '{company}', help: 'Your company name (Details & Contact), e.g. Iconic Football Shirts' },
+  { key: '{shortName}', help: 'Your short name (Authentication Report settings), e.g. Iconic; your company name when not set' },
   { key: '{shirt}', help: 'The report title (usually the shirt)' },
   { key: '{reportRef}', help: 'The report reference, e.g. TM-000123' },
   { key: '{certificateNumber}', help: 'The certificate number' },
   { key: '{date}', help: 'Today’s date' },
+  { key: '{website}', help: 'Your website (Details & Contact)' },
+  { key: '{contact}', help: 'How to reach you: the contact label and phone (e.g. WhatsApp 07000 000000), or your email' },
+  { key: '{phone}', help: 'Your phone number (Details & Contact)' },
+  { key: '{verifyUrl}', help: 'This document’s verify address, e.g. yoursite.co.uk/verify/IC-500101' },
+  { key: '{verifyAddress}', help: 'Your verify page without the reference, e.g. yoursite.co.uk/verify' },
+  { key: '{hologram}', help: 'The hologram label number and where it is, e.g. IC-500101, inside wash label' },
+  { key: '**bold**', help: 'Wrap words in two asterisks to print them in bold' },
 ]
 
 export const reportDefaults = () => ({
@@ -68,6 +76,33 @@ export const reportDefaults = () => ({
     'should be checked by a person before being relied on.',
   disclaimer: '',            // small print at the very end
   footerText: '{company} · Photo-match evidence report {reportRef}', // printed at the foot of every PDF page
+
+  // ---- The graded authentication report (and its certificate). Everything partner-specific is here or on Details &
+  // Contact, never in the code, so any partner can issue reports under its own name. ----
+  // The short name used in the documents' own wording ("Iconic Grade", "Physically inspected by Iconic"), when the
+  // company's full name is longer (e.g. "Iconic Football Shirts"). Empty: the company name.
+  shortName: '',
+  gradeKicker: '{shortName} Grade',            // above the grade: "Iconic Grade"
+  scaleTitle: 'The {shortName} grading scale', // heading of the grading scale on the last page
+  // The partner's own verification page, e.g. "partner.co.uk/verify": the report's QR code and address then point
+  // there (followed by the reference). Empty uses this app's own verify page.
+  verifyAddress: '',
+  contactLabel: '',                          // how the phone is reached, e.g. "WhatsApp" ("message us on WhatsApp 07…")
+  // The last page's two boxes. {contact} prints the contact label with the phone number in bold.
+  checkGenuineHeading: 'Check it’s genuine',
+  checkGenuineText: 'Scan the QR code on page 1, or go to **{verifyUrl}**. The page should show the same grade, shirt and reference number as this report.',
+  hologramLine: 'The hologram label on the shirt carries the same number: **{hologram}**.',
+  questionsHeading: 'Questions',
+  questionsText: 'If anything doesn’t match the shirt in your hands, or you’d like us to talk you through the evidence, message us on {contact}.',
+  reportSmallPrint: 'This report records the opinion of {company}’s authentication team, based on a physical inspection of the shirt and the ' +
+    'evidence listed, on the date of issue. Match photos are credited to their owners and are shown under licence or linked to their source. ' +
+    'If the shirt is altered, washed or repaired after the date of issue, the grade may no longer apply. Report {reportRef}.',
+  // A second named signatory printed beside the person who signs off each report (e.g. the founder). Optional.
+  coSignerName: '',
+  coSignerRole: '',
+  showWatermark: false,                      // "SAMPLE" across every page, for samples and drafts
+  // The light gold used for text on the dark band and grade box (e.g. "#F0C46E"). Empty: the primary colour, lightened.
+  highlightColor: '',
 })
 
 export const certificateDefaults = () => ({
@@ -99,6 +134,19 @@ export const certificateDefaults = () => ({
   reportLabel: 'Evidence Report',
   signatureLabel: 'Signature',
   smallPrint: 'Based on the photo-match evidence in report {reportRef}, which sets out every photo and detail checked.',
+
+  // ---- The certificate made from a graded authentication report (front and back) ----
+  inspectedText: 'In person by {shortName}', // the "Inspected" line on the front
+  motto: 'Examined. Verified. Authenticated.', // across the foot of the back
+  partnerLine: '',                           // beside the motto, e.g. "Proud partner of …"
+  // The back: check it's genuine (verify heading, the line before the address, the text under it, the hologram) and questions.
+  verifyHeading: 'Verify this certificate',
+  verifyLead: 'Scan, or enter the reference at',
+  verifyText: 'The online record shows this shirt, the evidence we examined and the full authentication report.',
+  hologramText: 'The hologram label on the shirt carries the same number',
+  questionsLine: 'Questions: {contact}.',      // after the small print; empty leaves it out
+  gradedSmallPrint: 'This certificate records the opinion of {company} following a physical examination of the item and its supporting evidence. ' +
+    'It is valid only with a matching online record and hologram. Grades: 10★ Iconic, 10 Proven, 9 Matched, 8 Issued, Authentic.',
 })
 
 /** Saved values over the defaults (one level deep for nested groups such as headings). Unknown keys are dropped. */
@@ -128,6 +176,16 @@ export function changedOnly(defaults, value) {
   }
   return out
 }
+
+/** "{contactLabel} {phone}" (e.g. "WhatsApp 07000 000000"), else the email, else the website: what {contact} stands for. */
+export const contactOf = (br) => {
+  const phone = String(br?.phone || '').trim()
+  if (phone) return [br?.report?.contactLabel?.trim(), phone].filter(Boolean).join(' ')
+  return String(br?.email || bareUrl(br?.website)).trim()
+}
+
+/** A website as printed: no https:// and no trailing slash. */
+export const bareUrl = (u) => String(u || '').trim().replace(/^https?:\/\//i, '').replace(/\/$/, '')
 
 /** Replaces {company}, {reportRef}... in template text. */
 export function fill(text, ctx = {}) {
@@ -429,5 +487,48 @@ export function reportBranding(r) {
   if (!r) return null
   let report = null
   try { report = r.companyReportTemplate ? JSON.parse(r.companyReportTemplate) : null } catch { /* the defaults then */ }
-  return { primary: r.companyPrimaryColor || '', secondary: r.companySecondaryColor || '', report: reportTemplate(report) }
+  let certificate = null
+  try { certificate = r.companyCertificateTemplate ? JSON.parse(r.companyCertificateTemplate) : null } catch { /* the defaults then */ }
+  return {
+    primary: r.companyPrimaryColor || '', secondary: r.companySecondaryColor || '',
+    name: r.companyName || '', legalName: r.companyLegalName || '',
+    website: r.companyWebsite || '', phone: r.companyPhone || '', email: r.companyEmail || '',
+    report: reportTemplate(report), certificate: certificateTemplate(certificate),
+  }
+}
+
+/**
+ * The graded documents' colours from a brand: accent (the primary colour: rules, kickers, gradient start), gold (light
+ * text on dark: the template's highlight colour, or the accent lightened), pale (the gradient's end) and ink (the
+ * accent darkened to read on white).
+ */
+export function gradedTones(primary, highlight) {
+  const full = (c) => (c.length === 4 ? `#${[...c.slice(1)].map((x) => x + x).join('')}` : c)
+  const rgbOf = (h) => [1, 3, 5].map((i) => parseInt(full(h).slice(i, i + 2), 16))
+  const hexOf = (rgb) => `#${rgb.map((c) => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, '0')).join('')}`
+  const mix = (a, b, p) => hexOf(rgbOf(a).map((c, i) => c * (1 - p) + rgbOf(b)[i] * p))
+  const accent = full(isColour(primary) ? primary : '#E08A2A')
+  const gold = isColour(highlight) ? full(highlight) : mix(accent, '#FFF1C2', 0.45)
+  return { accent, gold, pale: mix(gold, '#FFF6BF', 0.6), ink: ensureContrast(mix(accent, '#000000', 0.31), '#FFFFFF', 4.5) }
+}
+
+/**
+ * Template text as printed: placeholders filled and **bold** marked, as parts [{ t, b }] for a template to render (no
+ * HTML from settings is ever trusted). {contact} prints the contact label with the phone number in bold.
+ */
+export function richText(text, ctx = {}) {
+  let src = String(text ?? '')
+  if (!ctx.contact) src = src.replace(/\s*\b(?:on|at|via)?\s*\*{0,2}\{contact\}\*{0,2}/g, '')
+  else if (!src.includes('**{contact}**')) src = src.replaceAll('{contact}', ctx.phone ? `${ctx.contactLabel ? `${ctx.contactLabel} ` : ''}**{phone}**` : '**{contact}**')
+  return fill(src, ctx).split('**').map((t, i) => ({ t, b: i % 2 === 1 })).filter((p) => p.t)
+}
+
+/** The placeholder values for a brand: {company}, {shortName}, {website}, {phone}, {contactLabel}, {contact}. */
+export function brandContext(br) {
+  const report = reportTemplate(br?.report || {})
+  const company = String(br?.name || '').trim()
+  return {
+    company, shortName: report.shortName?.trim() || company, website: bareUrl(br?.website),
+    phone: String(br?.phone || '').trim(), contactLabel: report.contactLabel?.trim() || '', contact: contactOf({ ...(br || {}), report }),
+  }
 }

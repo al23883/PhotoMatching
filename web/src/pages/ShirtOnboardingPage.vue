@@ -65,7 +65,7 @@
               </button>
             </Transition>
             <span v-if="gradeNow.passed != null" class="wp-gf-chip" :class="gradeNow.passed ? 'is-pass' : 'is-fail'">
-              <q-icon :name="gradeNow.passed ? 'check_circle' : 'cancel'" />{{ gradeNow.passed ? 'Passed' : 'Not passed' }}</span>
+              <q-icon :name="gradeNow.passed ? 'check_circle' : 'cancel'" />{{ gradeNow.passed ? 'Passed' : 'Failed: no grade' }}</span>
             <span v-if="gradeNow.photoMatch && !gradeNow.quick" class="wp-gf-chip" :class="gradeNow.photoMatch.startsWith('Yes') ? 'is-pass' : ''">
               <q-icon name="photo_camera" />Photo match: {{ gradeNow.photoMatch }}</span>
             <span v-if="gradeNow.washed != null" class="wp-gf-chip"><q-icon :name="gradeNow.washed ? 'local_laundry_service' : 'water_drop'" />{{ gradeNow.washed ? 'Washed' : 'Unwashed' }}</span>
@@ -77,7 +77,7 @@
             <span v-if="latestRun && !runFinished" class="wp-gf-chip"><q-icon name="hourglass_top" />Updates when the analysis finishes</span>
           </div>
         </div>
-        <GradeLadder v-if="!gradeNow.quick" compact class="wp-gf-ladder" :grade="gradeNow.grade" :caps="gradeNow.caps" :steps="gradeNow.steps" explain />
+        <GradeLadder v-if="!gradeNow.quick && !gradeNow.sigOnly" compact class="wp-gf-ladder" :grade="gradeNow.grade" :passed="gradeNow.passed" :caps="gradeNow.caps" :steps="gradeNow.steps" explain />
       </div>
       <div class="wp-ob-nav">
         <q-btn v-if="index > 0" flat no-caps icon="arrow_back" :label="`Back: ${steps[index - 1].label}`" :disable="busy" @click="go(steps[index - 1].key)" />
@@ -396,7 +396,7 @@ async function loadGrading() {
       lastGrade: r?.lastGrade ?? null, lastGradeName: r?.lastGradeName ?? null, resultsPending: !!r?.resultsPending,
       caps: r?.caps ?? [], steps: r?.steps ?? [], needsReview: !!r?.needsReview, reviewReasons: r?.reviewReasons ?? [],
       washed: d.answers?.washed ?? null, documented: !!d.answers?.provenanceDocuments?.length,
-      quick: d.answers?.service === 'QuickOpinion', noPhotoMatch: !!d.answers?.noPhotoMatch, signature: signatureLabelOf(d.answers || {}), matchedGames: r?.matchedGames ?? (r?.matchedGame ? [{ game: r.matchedGame, photos: null, setsGrade: true }] : []) }
+      quick: d.answers?.service === 'QuickOpinion', sigOnly: d.answers?.service === 'SignatureOnly', noPhotoMatch: !!d.answers?.noPhotoMatch, signature: signatureLabelOf(d.answers || {}), matchedGames: r?.matchedGames ?? (r?.matchedGame ? [{ game: r.matchedGame, photos: null, setsGrade: true }] : []) }
   } catch { grading.value = null }
 }
 // The candidate match for the footer: the closest game in the latest finished results, leaving out games excluded

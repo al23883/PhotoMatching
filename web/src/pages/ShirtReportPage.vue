@@ -237,7 +237,8 @@ async function download() {
     const pages = doc.value.pages()
     for (const p of pages) await imagesReady(p)
     const ref = shown.value.summary.find((f) => f.label === 'Report reference')?.value
-    const pdf = await pagesPdf(pages, `${r.value.companyName} · Authentication report ${r.value.issued && show.value === 'issued' ? r.value.reference : '(draft)'}`)
+    // The report prints its own footer (company, website, reference and page numbers) on every page.
+    const pdf = await pagesPdf(pages, null)
     pdf.save(`${fileName(r.value.shirtTitle)} - Authentication Report${show.value === 'issued' && ref ? ` ${ref}` : ' (draft)'}.pdf`)
   } catch (e) {
     $q.notify({ type: 'negative', message: `Couldn't make the PDF: ${e.message}` })
