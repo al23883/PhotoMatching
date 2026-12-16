@@ -34,7 +34,7 @@ public class FingerprintService(
             for (var i = 0; i < ordered.Count; i++)
             {
                 var img = ordered[i];
-                parts.Add(VisionPart.FromText($"Reference photo {i + 1} (zoom name \"ref{i + 1}\"): {ShirtViews.Describe(img.View)}{(string.IsNullOrWhiteSpace(img.Notes) ? "" : $" ({img.Notes})")}"));
+                parts.Add(VisionPart.FromText($"Reference photo {i + 1} {ViewMap.Label($"ref{i + 1}")} (zoom name \"ref{i + 1}\"): {ShirtViews.Describe(img.View)}{(string.IsNullOrWhiteSpace(img.Notes) ? "" : $" ({img.Notes})")}"));
                 parts.Add(VisionPart.FromImage(img.FileId));
             }
             var userFeatures = shirt.Features.Where(f => f.CreatedByUser && !f.Archived).ToList();
@@ -76,11 +76,17 @@ public class FingerprintService(
             }
 
             // If any box is out of range the model answered in pixels; keep the features but drop every box.
+            // Each box is given in the picture the feature was seen in (a reference photo or a zoom into one) and
+            // mapped onto that whole reference photo here.
             var useBoxes = !Boxes.LooksLikePixels(fp.Features.Select(x => (IReadOnlyList<int>?)x.Box));
+            var views = new ViewMap();
+            for (var i = 0; i < ordered.Count; i++) views.Add($"ref{i + 1}", $"ref{i + 1}");
+            views.AddZooms(result.ZoomViews);
             foreach (var f in fp.Features)
             {
-                var refImage = f.ReferencePhoto >= 1 && f.ReferencePhoto <= ordered.Count ? ordered[f.ReferencePhoto - 1] : null;
-                var box = refImage is null || !useBoxes ? null : Boxes.Format(f.Box);
+                var placed = useBoxes ? PlaceOnReference(f, views, ordered.Count) : null;
+                var refImage = placed is { } pl ? ordered[pl.Photo - 1] : null;
+                var box = placed?.Box;
                 shirt.Features.Add(new ShirtFeature
                 {
                     Category = Enum.TryParse<FeatureCategory>(f.Category, out var c) ? c : FeatureCategory.Other,
@@ -160,4 +166,16 @@ public class FingerprintService(
 
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) || s.Equals("unknown", StringComparison.OrdinalIgnoreCase) ? null : s.Trim();
     private static string Truncate(string s, int n) => s.Length <= n ? s : s[..n];
+
+    /// <summary>
+    /// Which reference photo (1-based) a feature's box is on, and the box on the whole of it. The box is given in the
+    /// picture boxIn names ("ref2", or a zoom such as "zoom-3", which belongs to the photo it was cut from); with no
+    /// boxIn, or an unknown one, it is a whole-photo box on referencePhoto. Null when there is no usable box.
+    /// </summary>
+    internal static (int Photo, string Box)? PlaceOnReference(FingerprintFeature f, ViewMap views, int photoCount)
+    {
+        if (views.Resolve(f.BoxIn, f.Box, $"ref{f.ReferencePhoto}") is not { } r) return null;
+        if (!r.Image.StartsWith("ref", StringComparison.Ordinal) || !int.TryParse(r.Image[3..], out var n) || n < 1 || n > photoCount) return null;
+        return Boxes.Format(r.Box) is { } box ? (n, box) : null;
+    }
 }

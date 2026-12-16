@@ -32,7 +32,7 @@ public static class Schemas
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["category","area","permanence","region","description","distinctiveness","bestViews","referencePhoto","box"],
+            "required": ["category","area","permanence","region","description","distinctiveness","bestViews","referencePhoto","boxIn","box"],
             "properties": {
               "category": { "type": "string", "enum": {{Categories}} },
               "area": { "type": "string", "enum": {{Areas}} },
@@ -42,6 +42,7 @@ public static class Schemas
               "distinctiveness": { "type": "integer" },
               "bestViews": { "type": "array", "items": { "type": "string", "enum": {{Views}} } },
               "referencePhoto": { "type": "integer" },
+              "boxIn": { "type": "string" },
               "box": { "type": "array", "items": { "type": "integer" } }
             }
           }
@@ -121,12 +122,13 @@ public static class Schemas
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["featureNumber","result","certainty","observation","box"],
+            "required": ["featureNumber","result","certainty","observation","boxIn","box"],
             "properties": {
               "featureNumber": { "type": "integer" },
               "result": { "type": "string", "enum": ["Consistent","Inconsistent","NotVisible"] },
               "certainty": { "type": "string", "enum": ["Low","Medium","High"] },
               "observation": { "type": "string" },
+              "boxIn": { "type": "string" },
               "box": { "type": "array", "items": { "type": "integer" } }
             }
           }

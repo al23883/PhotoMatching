@@ -48,6 +48,20 @@ public static class Boxes
         return cx >= area[0] - mx && cx <= area[0] + area[2] + mx && cy >= area[1] - my && cy <= area[1] + area[3] + my;
     }
 
+    /// <summary>
+    /// A box in thousandths of a picture cut from a photo (<paramref name="area"/>, thousandths of the photo), as
+    /// thousandths of the whole photo. Both edges are rounded. Null when the box is missing or out of range.
+    /// </summary>
+    public static List<int>? ToPhoto(IReadOnlyList<int>? box, IReadOnlyList<int> area)
+    {
+        if (box is not { Count: 4 } b || !InRange(b)) return null;
+        static int Map(int v, int start, int size) =>
+            (int)Math.Round(start + Math.Clamp(v, 0, 1000) * size / 1000.0, MidpointRounding.AwayFromZero);
+        int x0 = Map(b[0], area[0], area[2]), y0 = Map(b[1], area[1], area[3]);
+        int x1 = Map(b[0] + b[2], area[0], area[2]), y1 = Map(b[1] + b[3], area[1], area[3]);
+        return [x0, y0, Math.Max(1, x1 - x0), Math.Max(1, y1 - y0)];
+    }
+
     public static int[]? Parse(string? s)
     {
         if (string.IsNullOrWhiteSpace(s)) return null;

@@ -262,15 +262,7 @@ public partial class InvestigationRunner
     /// A box in thousandths of a close-up, as thousandths of the whole photo. Both edges are rounded (truncating
     /// pulled the box up and to the left). Null when empty or out of range.
     /// </summary>
-    internal static List<int>? ToPhotoBox(IReadOnlyList<int>? box, int[] area)
-    {
-        if (box is not { Count: 4 } b || !Boxes.InRange(b) || b[2] <= 0 || b[3] <= 0) return null;
-        static int Map(int v, int start, int size) =>
-            (int)Math.Round(start + Math.Clamp(v, 0, 1000) * size / 1000.0, MidpointRounding.AwayFromZero);
-        int x0 = Map(b[0], area[0], area[2]), y0 = Map(b[1], area[1], area[3]);
-        int x1 = Map(b[0] + b[2], area[0], area[2]), y1 = Map(b[1] + b[3], area[1], area[3]);
-        return [x0, y0, Math.Max(1, x1 - x0), Math.Max(1, y1 - y0)];
-    }
+    internal static List<int>? ToPhotoBox(IReadOnlyList<int>? box, int[] area) => Boxes.ToPhoto(box, area);
 
     /// <summary>The fine check's answers replace the first look's for the features it checked; the first look is kept in the note.</summary>
     internal static void ApplyFineCheck(Comparison c, FineCheckResult r, IReadOnlyDictionary<int, ShirtFeature> features)

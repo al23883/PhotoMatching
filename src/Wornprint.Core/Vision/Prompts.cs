@@ -124,9 +124,12 @@ public static class Prompts
           detail that is borderline generic.
         - bestViews: which views of a player the feature can be checked from.
         - referencePhoto: the number of the reference photo in which the feature is clearest.
-        - box: where the feature is in that reference photo, as [x, y, width, height] measured in thousandths of
-          the photo's width and height from its top-left corner (so [0,0,1000,1000] is the whole photo). These are
-          NOT pixels: x = 500 means halfway across whatever the photo's pixel size, and no value exceeds 1000. Draw it
+        - boxIn and box: where the feature is. Measure the box on the picture where you saw the feature most clearly
+          and name that picture in boxIn: a reference photo by its view name ("ref2"), or a zoom close-up by its
+          view name ("zoom-3"). Every picture is labelled [view "..."] just before it. The box is [x, y, width,
+          height] in thousandths of THAT picture's own width and height from its top-left corner ([0,0,1000,1000]
+          is the whole picture). Do not convert a close-up's position to the whole photo yourself: it is done for
+          you. These are NOT pixels: x = 500 means halfway across the picture, and no value exceeds 1000. Draw it
           tight around the feature, including the landmarks the description refers to. People use these boxes
           to see each feature highlighted.
         - Mud, stains or damage on the reference shirt are MatchSpecific unless clearly permanent (e.g. a repair).
@@ -248,11 +251,17 @@ public static class Prompts
           High = the detail is clearly resolved, in a close-up or zoom, and the call is unambiguous.
           Medium = the detail is visible but partly obscured, foreshortened or soft; the call is probably right.
           Low = the detail is at the limit of what can be seen; a judgement call that could go either way.
-        - box: where you checked the feature in the MATCH PHOTOGRAPH (not the reference photos), as
-          [x, y, width, height] in thousandths of the photograph's width and height from its top-left corner.
-          These are NOT pixels: x = 500 means halfway across whatever the photo's pixel size, and no value exceeds 1000.
-          Draw it tight around the feature and its landmarks. Use an empty array when the result is NotVisible.
-          People use these boxes to see the feature highlighted on the match photo next to the reference photo.
+        - boxIn and box: where you checked the feature on the MATCH shirt (never on a reference picture). Measure the
+          box on the picture of the match photograph where you saw the feature most clearly, and name that picture
+          in boxIn: "match" (the whole photograph), "closeup" (the close-up of the player's shirt), "feature-#N"
+          (the predicted-spot close-up of feature N), "landmark-logo", "landmark-crest" or "landmark-sponsor" (the
+          match shirt's landmark close-ups), or a zoom of the match photograph by its view name ("zoom-3"). Every
+          picture is labelled [view "..."] just before it. The box is [x, y, width, height] in thousandths of THAT
+          picture's own width and height from its top-left corner ([0,0,1000,1000] is the whole picture). Do not
+          convert a close-up's position to the whole photograph yourself: it is done for you. These are NOT pixels:
+          x = 500 means halfway across the picture, and no value exceeds 1000. Draw it tight around the feature and
+          its landmarks. Use an empty array (and boxIn "match") when the result is NotVisible. People use these
+          boxes to see the feature highlighted on the match photo next to the reference photo.
         - additionalObservations: marks on the shirt in the match photo that are not in the fingerprint (fresh
           mud, grass stains, tears, creases), up to 20 words each. These help link photos from the same match.
         - sightingConfirmed: whether the described player is really in the photo and wearing the target kit.

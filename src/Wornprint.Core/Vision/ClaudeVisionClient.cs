@@ -132,6 +132,7 @@ public class ClaudeVisionClient
         long input = 0, output = 0;
         decimal cost = 0;
         var zooms = 0;
+        var zoomViews = new List<ZoomView>();
         for (var turn = 0; ; turn++)
         {
             var system_ = new List<BetaTextBlockParam> { new() { Text = system, CacheControl = new BetaCacheControlEphemeral() } };
@@ -187,7 +188,7 @@ public class ClaudeVisionClient
                     {
                         assistant.Add(new BetaToolUseBlockParam { ID = tu.ID, Name = tu.Name, Input = tu.Input });
                         zooms++;
-                        results.Add(Zoom(tu, zoomable!, zooms > maxZooms, imageNotes));
+                        results.Add(Zoom(tu, zoomable!, zooms > maxZooms, imageNotes, zoomViews));
                     }
                 }
                 messages.Add(new BetaAssistantMessageParam { Content = assistant });
@@ -201,7 +202,7 @@ public class ClaudeVisionClient
             var value = JsonSerializer.Deserialize<T>(text, Json)
                 ?? throw new InvalidOperationException($"{stage}: empty response.");
             if (zooms > 0) _log.LogInformation("Claude {Stage}: answered after {Zooms} zoom(s)", stage, zooms);
-            return new VisionResult<T>(value, input, output, zooms, cost, callId);
+            return new VisionResult<T>(value, input, output, zooms, cost, callId, zoomViews);
         }
     }
 
@@ -445,7 +446,8 @@ public class ClaudeVisionClient
             "box is [x, y, width, height] in THOUSANDTHS of that photo's width and height from its top-left corner " +
             "(not pixels; [0,0,1000,1000] is the whole photo). Smaller boxes give a closer look; aim for boxes " +
             "between about 80 and 400 wide. Zoom into the matching region of the other photo too, so you compare " +
-            "like with like.",
+            "like with like. Each close-up comes back with its view name (zoom-1, zoom-2, ... in order), which you can " +
+            "give as a box's boxIn when you measure a box on that close-up.",
         InputSchema = new()
         {
             Properties = new Dictionary<string, JsonElement>
@@ -463,8 +465,10 @@ public class ClaudeVisionClient
         },
     };
 
+    /// <param name="zoomViews">Each close-up shown is added here as "zoom-K" (numbered from 1 per request), so boxes the
+    /// model gives in it can be mapped back onto the photo.</param>
     private BetaToolResultBlockParam Zoom(BetaToolUseBlock call, IReadOnlyDictionary<string, int> zoomable, bool overLimit,
-        Dictionary<string, string> imageNotes)
+        Dictionary<string, string> imageNotes, List<ZoomView> zoomViews)
     {
         BetaToolResultBlockParam Error(string message) => new() { ToolUseID = call.ID, Content = message, IsError = true };
 
@@ -487,7 +491,8 @@ public class ClaudeVisionClient
             var view = call.Input.TryGetValue("view", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             var (natural, enhancedView) = ZoomViews(view);
             var content = new List<Block>();
-            var where = $"Close-up of {name}, box [{string.Join(", ", box)}], at full resolution";
+            var viewName = $"zoom-{zoomViews.Count + 1}";
+            var where = $"{ViewMap.Label(viewName)} Close-up of {name}, box [{string.Join(", ", box)}], at full resolution";
             if (natural)
             {
                 var img = _images.Crop(fileId, box, enhance: false);
@@ -504,6 +509,8 @@ public class ClaudeVisionClient
                     : $"{where} ({enhanced.Width}x{enhanced.Height} px), pattern-enhanced (greyscale, fine detail amplified, broad shading removed):" });
                 content.Add(new BetaImageBlockParam { Source = new BetaBase64ImageSource { Data = enhanced.Base64, MediaType = enhanced.MediaType } });
             }
+            // Only once the close-up was made, so the numbering matches what the model saw.
+            zoomViews.Add(new ZoomView(viewName, name, box));
             return new BetaToolResultBlockParam { ToolUseID = call.ID, Content = content };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

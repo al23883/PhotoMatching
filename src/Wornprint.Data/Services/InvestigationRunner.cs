@@ -590,9 +590,12 @@ public partial class InvestigationRunner(
                 using var trace = AiTraceScope.Begin(new(SourceImageId: sighting.SourceImageId, SightingId: sighting.Id));
                 var matchFile = sighting.SourceImage!.FileId!.Value;
                 var aligned = AlignSighting(plan, sighting, plan is null ? null : imageLoader.AspectOf(matchFile));
+                // Every picture of the match photo is named, so the model can give each finding's box in the picture it
+                // saw the feature in; the box is mapped back onto the whole photo here, not by the model.
+                var views = new ViewMap().Add("match", "match");
                 var parts = new List<VisionPart>(prefix)
                 {
-                    VisionPart.FromText("MATCH PHOTOGRAPH TO CHECK (zoom name \"match\"):"),
+                    VisionPart.FromText($"MATCH PHOTOGRAPH TO CHECK {ViewMap.Label("match")} (zoom name \"match\"):"),
                     VisionPart.FromImage(matchFile, maxLongEdge: Opts.CompareMatchImageEdge),
                 };
                 // Always include a full-resolution close-up of the player's shirt: in a wide match photo the shirt
@@ -601,12 +604,14 @@ public partial class InvestigationRunner(
                 // pattern-enhanced copy of the whole shirt is left out (it's the most expensive picture here).
                 if (Boxes.Parse(sighting.ShirtBox) is { } shirtBox)
                 {
-                    parts.Add(VisionPart.FromText($"CLOSE-UP of the player's shirt from the match photograph at full resolution (match box [{string.Join(", ", Expand(shirtBox, 60))}]):"));
-                    parts.Add(VisionPart.FromCrop(matchFile, Expand(shirtBox, 60)));
+                    var closeUp = Expand(shirtBox, 60);
+                    views.Add("closeup", "match", closeUp);
+                    parts.Add(VisionPart.FromText($"CLOSE-UP of the player's shirt from the match photograph at full resolution {ViewMap.Label("closeup")} (match box [{string.Join(", ", closeUp)}]):"));
+                    parts.Add(VisionPart.FromCrop(matchFile, closeUp));
                     if (aligned.Count == 0)
                     {
-                        parts.Add(VisionPart.FromText("The same close-up, PATTERN-ENHANCED (greyscale, fine detail amplified, folds and shading removed) so the tonal fabric pattern shows as light lines:"));
-                        parts.Add(VisionPart.FromCrop(matchFile, Expand(shirtBox, 60), enhanced: true));
+                        parts.Add(VisionPart.FromText($"The same close-up {ViewMap.Label("closeup")}, PATTERN-ENHANCED (greyscale, fine detail amplified, folds and shading removed) so the tonal fabric pattern shows as light lines:"));
+                        parts.Add(VisionPart.FromCrop(matchFile, closeUp, enhanced: true));
                     }
                 }
                 if (aligned.Count > 0)
@@ -616,7 +621,9 @@ public partial class InvestigationRunner(
                         "close-up of the same feature. The prediction is approximate, so look around the spot; the box is given so you can zoom nearby."));
                     foreach (var (a, crop) in aligned)
                     {
-                        parts.Add(VisionPart.FromText($"Match, predicted spot of feature #{a.Feature.Id} (match box [{string.Join(", ", crop)}]) - {(a.Enhanced ? "pattern-enhanced" : "natural colour")}:"));
+                        var name = ViewMap.FeatureView(a.Feature.Id);
+                        views.Add(name, "match", crop);
+                        parts.Add(VisionPart.FromText($"Match, predicted spot of feature #{a.Feature.Id} {ViewMap.Label(name)} (match box [{string.Join(", ", crop)}]) - {(a.Enhanced ? "pattern-enhanced" : "natural colour")}:"));
                         parts.Add(VisionPart.FromCrop(matchFile, crop, enhanced: a.Enhanced, minLongEdge: Opts.AlignedCropEdge));
                     }
                 }
@@ -625,9 +632,11 @@ public partial class InvestigationRunner(
                 {
                     foreach (var (key, label, region) in matchLm.Regions())
                     {
-                        parts.Add(VisionPart.FromText($"Match shirt, {label} [{key}] - natural colour:"));
+                        var name = $"landmark-{key}";
+                        views.Add(name, "match", region);
+                        parts.Add(VisionPart.FromText($"Match shirt, {label} [{key}] {ViewMap.Label(name)} - natural colour:"));
                         parts.Add(VisionPart.FromCrop(matchFile, region));
-                        parts.Add(VisionPart.FromText($"Match shirt, {label} [{key}] - pattern-enhanced:"));
+                        parts.Add(VisionPart.FromText($"Match shirt, {label} [{key}] {ViewMap.Label(name)} - pattern-enhanced:"));
                         parts.Add(VisionPart.FromCrop(matchFile, region, enhanced: true));
                     }
                 }
@@ -648,7 +657,8 @@ public partial class InvestigationRunner(
                     var result = await GatedAsync(() => vision.RequestAsync<CompareResult>("compare", Prompts.Compare, parts, Schemas.Compare, Opts.CompareEffort,
                         zoomable, aligned.Count > 0 ? Math.Min(Opts.CompareMaxZooms, Opts.CompareMaxZoomsAligned) : Opts.CompareMaxZooms, token), token);
                     tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd; callId = result.CallId;
-                    comparison = BuildComparison(sighting.Id, result.Value, byId, shirtSleeve, Boxes.Parse(sighting.ShirtBox));
+                    comparison = BuildComparison(sighting.Id, result.Value, byId, shirtSleeve, Boxes.Parse(sighting.ShirtBox),
+                        views.AddZooms(result.ZoomViews));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -673,8 +683,10 @@ public partial class InvestigationRunner(
     public const string NoUniqueMatchNote = "Not a match automatically: no unique feature matched.";
 
     /// <param name="shirtBox">The player's shirt on the match photo (the scan's box); feature boxes far off it are dropped.</param>
+    /// <param name="views">The pictures of the match photo the model was shown (and its zooms), to map each box from the
+    /// picture it names onto the whole photo. Null: boxes are taken as whole-photo boxes.</param>
     internal static Comparison BuildComparison(int sightingId, CompareResult r, IReadOnlyDictionary<int, ShirtFeature> features, string? shirtSleeve = null,
-        int[]? shirtBox = null)
+        int[]? shirtBox = null, ViewMap? views = null)
     {
         var reported = r.Findings.Where(f => features.ContainsKey(f.FeatureNumber))
             .GroupBy(f => f.FeatureNumber).ToDictionary(g => g.Key, g => g.First());
@@ -685,9 +697,15 @@ public partial class InvestigationRunner(
                 : new ScoredFinding(f, FindingResult.NotVisible, "Low", "Not assessed."))
             .ToList();
 
-        // Boxes for the match photo. If any is out of range the model answered in pixels: drop them all.
+        // Boxes for the match photo. If any is out of range the model answered in pixels: drop them all. Checked on the
+        // boxes as given (every picture is measured in thousandths), before mapping puts them all in range.
         var boxes = reported.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<int>?)kv.Value.Box);
         if (Boxes.LooksLikePixels(boxes.Values)) boxes.Clear();
+        // Each box from the picture it was given in onto the whole match photo. One given in a zoom of a reference
+        // photo marks nothing on the match photo, so it is dropped.
+        if (views is not null)
+            foreach (var (id, b) in boxes.ToList())
+                boxes[id] = views.ResolveOn("match", reported[id].BoxIn, b);
         // A feature box whose centre is off the player's shirt marks the wrong place (the model misjudged where a
         // close-up sits in the photo, or looked at another player): drop that box, keep the finding.
         if (shirtBox is { Length: 4 } && Boxes.InRange(shirtBox))
