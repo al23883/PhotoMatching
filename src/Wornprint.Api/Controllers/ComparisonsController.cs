@@ -17,6 +17,10 @@ public sealed class ComparisonsController(IComparisonService comparisons) : ApiC
     public async Task<ActionResult<ApiFindingReviewResponse>> ReviewFinding(int id, int featureId, ApiFindingReviewRequest request) =>
         FromResult(await comparisons.ReviewFindingAsync(id, featureId, request));
 
+    [HttpPut("{id:int}/findings/{featureId:int}/text")]
+    public async Task<ActionResult<ApiFindingTextResponse>> SetFindingText(int id, int featureId, ApiFindingTextRequest request) =>
+        FromResult(await comparisons.SetFindingTextAsync(id, featureId, request));
+
     [HttpPut("{id:int}/findings/{featureId:int}/box")]
     public async Task<ActionResult> SetFindingBox(int id, int featureId, ApiFindingBoxRequest request) =>
         FromResult(await comparisons.SetFindingBoxAsync(id, featureId, request));

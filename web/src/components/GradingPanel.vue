@@ -1,15 +1,20 @@
 <template>
   <q-card class="wp-gp">
-    <q-card-section class="row items-center">
-      <div>
+    <q-card-section class="row items-center" :class="{ 'gp-head': part !== 'all' }" style="gap: 12px">
+      <!-- On the setup's steps: the same heading as every other step -->
+      <div v-if="part !== 'all'" class="wp-ob-head">
+        <span class="wp-sec-icon q-mr-md"><q-icon :name="part === 'questions' ? 'quiz' : 'workspace_premium'" /></span>
+        <div>
+          <div class="wp-ob-title">{{ part === 'questions' ? 'Questionnaire' : 'Grading' }}</div>
+          <div class="wp-ob-sub">{{ part === 'questions' ? 'The physical inspection: what was bought, the claim, condition, authenticity, provenance and signature. Answers save as you go.'
+            : 'The photo match from the results, and the grade it gives with the questionnaire answers.' }}</div>
+        </div>
+      </div>
+      <div v-else>
         <div class="text-subtitle1 text-weight-medium row items-center">
-          <span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon :name="part === 'questions' ? 'quiz' : 'workspace_premium'" /></span>{{ part === 'questions' ? 'Questionnaire' : 'Grading' }}
+          <span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="workspace_premium" /></span>Grading
         </div>
-        <div class="text-caption text-grey-6">
-          {{ part === 'questions' ? 'The physical inspection: what was bought, the claim, condition, authenticity, provenance and signature. Answers save as you go.'
-            : part === 'grading' ? 'The photo match from the results, and the grade it gives with the questionnaire answers.'
-            : 'Answered by the person inspecting the shirt. The grade comes only from these answers and the photo-match rules.' }}
-        </div>
+        <div class="text-caption text-grey-6">Answered by the person inspecting the shirt. The grade comes only from these answers and the photo-match rules.</div>
       </div>
       <q-space />
       <q-btn v-if="part === 'all' && REPORT_ENABLED" flat color="primary" icon="verified" label="Authentication Report" class="q-mr-sm" :to="`/shirts/${shirtId}/report`" />
@@ -33,8 +38,9 @@
 
       <!-- The Questionnaire step: one flow, top to bottom, with its own section list and progress -->
       <q-card-section v-if="part === 'questions'" class="q-pt-none">
-        <Questionnaire ref="questionnaire" :form="form" :run-options="runOptions" :game-options="gameOptions" :details-status="detailsStatus">
+        <Questionnaire ref="questionnaire" :form="form" :run-options="runOptions" :game-options="gameOptions" :details-status="detailsStatus" :document-count="documentCount" @check-details="emit('check-details')">
           <template v-if="$slots.details" #details><slot name="details" /></template>
+          <template v-if="$slots.documents" #documents><slot name="documents" /></template>
         </Questionnaire>
       </q-card-section>
 
@@ -108,7 +114,7 @@
             <ChoiceTiles v-model="form.answers.quickOpinion" clearable :cols="2" :options="QUICK" />
             <TextList v-if="form.answers.quickOpinion === 'ConcernsFound'" class="q-mt-md" v-model="form.answers.quickOpinionConcerns"
                       label="Concerns found" hint="One per line. Each becomes a line of the written opinion." />
-            <q-select class="q-mt-md" dense outlined v-model="form.answers.size" :options="sizeOptions(form.answers.size)" clearable label="Size on label" style="max-width: 200px" />
+            <q-select class="q-mt-md" outlined v-model="form.answers.size" :options="sizeOptions(form.answers.size)" clearable label="Size on label" style="max-width: 200px" />
           </div>
         </div>
         <div class="col-12 col-md-6">
@@ -133,7 +139,7 @@
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="search" /><div><div class="gp-sect-title">Physical inspection</div>
               <div class="gp-sect-sub">Each check becomes a row of the report's inspection table.</div></div></div>
-            <q-input dense outlined v-model="form.answers.hologramLocation" maxlength="100" label="Where the label is fixed" class="q-mb-sm" />
+            <q-input outlined v-model="form.answers.hologramLocation" maxlength="100" label="Where the label is fixed" class="q-mb-sm" />
             <InspectionList v-model="form.answers.inspection" :presets="SIGNATURE_INSPECTION_CHECKS" />
           </div>
         </div>
@@ -155,13 +161,13 @@
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="photo_camera" /><div><div class="gp-sect-title">Photo match</div>
               <div class="gp-sect-sub">3 photos, 4 unique features (2 not mud) and nothing contradicting.</div></div></div>
-            <q-select dense outlined v-model="form.runId" :options="runOptions" emit-value map-options label="Results whose photos are graded"
+            <q-select outlined v-model="form.runId" :options="runOptions" emit-value map-options label="Results whose photos are graded"
                       :hint="data.runs.length ? '' : 'No completed search yet: the grade is set without a photo match.'" />
-            <q-select dense outlined class="q-mt-sm" v-model="form.answers.declaredGame" :options="gameOptions" emit-value map-options clearable
+            <q-select outlined class="q-mt-sm" v-model="form.answers.declaredGame" :options="gameOptions" emit-value map-options clearable
                       label="Game the customer declared (optional)" />
             <div class="row q-col-gutter-sm q-mt-none">
-              <q-select class="col-4" dense outlined v-model="form.answers.size" :options="sizeOptions(form.answers.size)" clearable label="Size on label" />
-              <q-input class="col-8" dense outlined v-model="form.answers.competition" label="Competition (e.g. Premier League)" maxlength="100" />
+              <q-select class="col-4" outlined v-model="form.answers.size" :options="sizeOptions(form.answers.size)" clearable label="Size on label" />
+              <q-input class="col-8" outlined v-model="form.answers.competition" label="Competition (e.g. Premier League)" maxlength="100" />
             </div>
             <q-toggle class="q-mt-sm" v-model="form.patternVaries" label="The kit's pattern falls differently on every shirt">
               <q-tooltip max-width="280px">Pattern features only count as unique when it does (e.g. camouflage or sublimated designs).</q-tooltip>
@@ -225,13 +231,13 @@
               <div class="gp-sect-sub">A customer's word is not provenance. Tick every document supplied.</div></div></div>
             <ChoiceTiles v-model="form.answers.provenanceDocuments" multiple compact :cols="1" :options="DOCUMENTS" />
             <q-toggle class="q-mt-sm" v-model="form.answers.provenanceLinksGame" label="The documents link the shirt to a specific game" />
-            <q-input v-if="form.answers.provenanceLinksGame" dense outlined v-model="form.answers.provenanceGame" label="That game (Home v Away)" />
+            <q-input v-if="form.answers.provenanceLinksGame" outlined v-model="form.answers.provenanceGame" label="That game (Home v Away)" />
             <div class="gp-qrow q-mt-sm" :class="rowClass(form.answers.provenanceFitsEvidence)">
               <q-icon name="link" class="gp-qrow-icon" />
               <div class="col gp-qrow-text">The provenance fits the evidence</div>
               <q-btn-toggle dense no-caps unelevated size="sm" v-model="form.answers.provenanceFitsEvidence" :options="YNC" clearable class="gp-ync" />
             </div>
-            <q-input dense outlined class="q-mt-sm" v-model="form.answers.provenanceNotes" type="textarea" autogrow label="Provenance notes" />
+            <q-input outlined class="q-mt-sm" v-model="form.answers.provenanceNotes" type="textarea" autogrow label="Provenance notes" />
           </div>
         </div>
 
@@ -240,7 +246,7 @@
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="search" /><div><div class="gp-sect-title">Physical inspection</div>
               <div class="gp-sect-sub">Each check becomes a row of the report's inspection table.</div></div></div>
-            <q-input dense outlined v-model="form.answers.hologramLocation" maxlength="100" label="Where the label is fixed (e.g. inside wash label)" class="q-mb-sm" style="max-width: 420px" />
+            <q-input outlined v-model="form.answers.hologramLocation" maxlength="100" label="Where the label is fixed (e.g. inside wash label)" class="q-mb-sm" style="max-width: 420px" />
             <InspectionList v-model="form.answers.inspection" :presets="INSPECTION_CHECKS" />
           </div>
         </div>
@@ -281,7 +287,8 @@ import SignatureAnswers, { signatureLabelOf } from './SignatureAnswers.vue'
 
 // part: 'all' (the shirt page), 'questions' (the setup's Questionnaire step) or 'grading' (its Grading step).
 // detailsStatus and the details slot: the setup's Shirt Details, shown as the questionnaire's first section.
-const props = defineProps({ shirtId: { type: Number, required: true }, part: { type: String, default: 'all' }, detailsStatus: { type: Object, default: null } })
+const props = defineProps({ shirtId: { type: Number, required: true }, part: { type: String, default: 'all' }, detailsStatus: { type: Object, default: null },
+  documentCount: { type: Number, default: 0 } })
 const $q = useQuasar()
 
 
@@ -299,7 +306,7 @@ const signatureLabel = computed(() => form.value ? signatureLabelOf(form.value.a
 const serviceChanged = computed(() => form.value && (data.value.answers.service || 'Full') !== form.value.answers.service)
 const dirty = computed(() => form.value && JSON.stringify(form.value) !== savedJson.value)
 // Tells the page (the setup stepper) how grading stands: unsaved changes, the grade, and what's still unanswered.
-const emit = defineEmits(['status', 'questions'])
+const emit = defineEmits(['status', 'questions', 'check-details'])
 const runOptions = computed(() => [
   { label: 'Latest completed results', value: null },
   ...data.value.runs.map((r) => ({ label: `Results #${r.id} · ${r.libraryName} · ${fmtDate(r.createdUtc)}`, value: r.id })),
@@ -510,5 +517,7 @@ defineExpose({ reload: load, save, dirty, validate })
   .gp-chips { justify-content: center; }
   .gp-qrow { flex-wrap: wrap; }
 }
-.gp-autosave { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--wp-muted, #5E6B64); font-weight: 500; }
+.gp-head { flex-wrap: nowrap; }
+@media (max-width: 599px) { .gp-head { flex-wrap: wrap; } }
+.gp-autosave { flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--wp-muted, #5E6B64); font-weight: 500; }
 </style>

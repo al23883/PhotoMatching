@@ -4,8 +4,8 @@
     partner sample reports:
       Page 1  The grade box, how to verify it, the shirt photo, the player and shirt, the key evidence, the two
               signatories, and the Result and Shirt tables.
-      Evidence (one page, or more when the photos need them): the photo match with the matching features numbered on
-              both photos and listed, then the physical inspection table. A shirt with no photo match, or a
+      Evidence (one page, or more when the photos need them): the photo match, one close-up pair per matching
+              feature (your shirt beside the match photo, the feature ringed on both), then the physical inspection table. A shirt with no photo match, or a
               signature-only check, gets a panel saying so instead.
       Last    The grading scale with this shirt's row highlighted, signatures, how to check it's genuine, questions,
               and the small print.
@@ -123,19 +123,25 @@
             <p v-for="(t, n) in it.lines" :key="n">{{ t }}</p>
           </div>
 
-          <!-- One match photo beside the same view of our shirt, the matching features numbered on both -->
-          <div v-else-if="it.type === 'pair'" class="wp-ar-pair">
-            <div v-for="side in ['shirt', 'match']" :key="side" class="wp-ar-fig">
-              <div class="wp-ar-pic" :style="{ height: `${it.boxH}px` }">
-                <div v-if="pairSrc(it, side)" class="wp-ar-picwrap">
-                  <img :src="pairSrc(it, side)" :style="{ maxHeight: `${it.boxH - 2}px` }" alt="" />
-                  <span v-for="m in markersOn(it, side)" :key="m.n" class="wp-ar-marker" :class="{ bad: !m.ok }" :style="m.pos">{{ m.n }}</span>
+          <!-- One matching feature: the close-up of your shirt beside the close-up of the match photo, ringed on both -->
+          <div v-else-if="it.type === 'pair'" class="wp-ar-cmp">
+            <div v-if="it.title" class="wp-ar-feat wp-ar-cmphead">
+              <span class="wp-ar-fno" :class="{ bad: !it.mark.matches }">{{ it.no }}</span>
+              <div><div class="wp-ar-ft">{{ it.title }}</div><div v-if="it.detail" class="wp-ar-fd">{{ it.detail }}</div></div>
+            </div>
+            <div class="wp-ar-pair">
+              <div v-for="side in ['shirt', 'match']" :key="side" class="wp-ar-fig">
+                <div class="wp-ar-pic" :style="{ height: `${it.boxH}px` }">
+                  <div v-if="pairSrc(it, side)" class="wp-ar-picwrap">
+                    <img :src="pairSrc(it, side)" :style="{ maxHeight: `${it.boxH - 2}px` }" alt="" @load="(ev) => onPic(it, side, ev)" />
+                    <span v-if="ringOn(it, side)" class="wp-ar-ring" :class="{ bad: !it.mark.matches }" :style="ringOn(it, side)"><i /></span>
+                  </div>
+                  <div v-else class="wp-ar-phlabel">{{ side === 'shirt' ? 'Your photo' : 'Match photo' }}</div>
+                  <span class="wp-ar-chip">{{ side === 'shirt' ? 'Your shirt' : 'Match photo' }}</span>
                 </div>
-                <div v-else class="wp-ar-phlabel">{{ side === 'shirt' ? 'Our photo' : `Match photo ${it.no}` }}</div>
-                <span class="wp-ar-chip">{{ side === 'shirt' ? 'Our shirt' : 'Match photo' }}</span>
+                <div v-if="side === 'shirt'" class="wp-ar-cap">Your photo</div>
+                <div v-else class="wp-ar-cap wp-ar-cap--right">Match photo<template v-if="creditLine(it.e)">: <b>{{ creditLine(it.e) }}</b></template><template v-if="it.e.url"> · link in verify page</template></div>
               </div>
-              <div v-if="side === 'shirt'" class="wp-ar-cap">Our photo</div>
-              <div v-else class="wp-ar-cap wp-ar-cap--right">Match photo<template v-if="creditLine(it.e)">: <b>{{ creditLine(it.e) }}</b></template><template v-if="it.e.url"> · link in verify page</template></div>
             </div>
           </div>
 
@@ -236,6 +242,7 @@ import { ref, computed, watch } from 'vue'
 import QRCode from 'qrcode'
 import { GRADE_MEANINGS, SCALE_INTRO, SIGNED_SHIRTS, gradeRow } from '../gradingGuide.js'
 import { coverBackground, readableOn, isColour, reportTemplate, fill, bareUrl, gradedTones, brandContext } from '../branding.js'
+import { evidencePairs, closeUp, onPhoto, within, ringStyle } from '../evidencePairs.js'
 import RichText from './RichText.vue'
 
 const props = defineProps({
@@ -246,7 +253,8 @@ const props = defineProps({
   signatureUrl: { type: String, default: '' },
   signerName: { type: String, default: '' },
   signerRole: { type: String, default: '' },
-  // (n, side: 'shirt' | 'match' | 'hero', evidence, mark?) => image URL. Default: the signed-in endpoints.
+  // (n, side: 'shirt' | 'match' | 'hero', mark?, part?) => image URL. mark: set when the feature is on another of the
+  // customer's photos. part: the piece of the crop to show, in thousandths of it. Default: the signed-in endpoints.
   photoSrc: { type: Function, default: null },
   // The company's brand (reportBranding): colours, name, website, phone, email and its report template.
   branding: { type: Object, default: null },
@@ -322,7 +330,7 @@ const hologram = computed(() => { const h = field('Hologram label'); return blan
 // Reports issued before the shirt's main photo was kept show the first evidence photo of the shirt instead.
 const heroSrc = computed(() => {
   const r = props.report
-  if (r.shirtImageId) return props.photoSrc ? props.photoSrc(0, 'hero', null, null) : `/api/shirt-images/${r.shirtImageId}/file`
+  if (r.shirtImageId) return props.photoSrc ? props.photoSrc(0, 'hero') : `/api/shirt-images/${r.shirtImageId}/file`
   const i = (r.evidence || []).findIndex((e) => e.shirtImageId)
   return i < 0 ? '' : pairSrc({ e: r.evidence[i], src: i }, 'shirt')
 })
@@ -367,11 +375,29 @@ const shirtFields = computed(() => {
 
 // ---- Evidence ----
 const crop = (kind, id, box) => `/api/crop?kind=${kind}&id=${id}&box=${(box || [0, 0, 1000, 1000]).join(',')}`
+// What one side of a comparison shows: the crop it is cut from, the part of it round the feature, and the feature's box.
+function view(it, side) {
+  const { e, mark: m } = it
+  if (side === 'match') return { id: e.sourceImageId, crop: e.matchCrop, box: m?.matchBox, part: m?.matchBox ? closeUp(m.matchBox) : null }
+  // Found on another of the customer's photos: that photo, already cropped round the feature.
+  if (m?.shirtImageId && m.shirtCrop) return { id: m.shirtImageId, crop: m.shirtCrop, box: m.refBox, part: null, own: m }
+  // A confirmed photo with no detail answered in it has no close-up of the shirt: its main photo is shown, never a blank.
+  if (!e.shirtImageId && props.report.shirtImageId) return { id: props.report.shirtImageId, crop: null, box: null, part: null, hero: true }
+  return { id: e.shirtImageId, crop: e.shirtCrop, box: m?.refBox, part: m?.refBox ? closeUp(m.refBox) : null }
+}
 function pairSrc(it, side) {
-  const e = it.e
-  if (side === 'shirt' && !e.shirtImageId) return ''
-  if (props.photoSrc) return props.photoSrc(it.src, side, e, null)
-  return side === 'shirt' ? crop('shirt', e.shirtImageId, e.shirtCrop) : crop('source', e.sourceImageId, e.matchCrop)
+  const v = view(it, side)
+  if (!v.id) return ''
+  if (props.photoSrc) return v.hero ? props.photoSrc(0, 'hero') : props.photoSrc(it.src, side, v.own || null, v.part)
+  return crop(side === 'shirt' ? 'shirt' : 'source', v.id, v.part ? onPhoto(v.part, v.crop) : v.crop)
+}
+// The ring round the feature, drawn once the picture's shape is known (so it is a true circle).
+const shapes = ref({})
+const onPic = (it, side, ev) => { const i = ev.target; if (i.naturalHeight) shapes.value[`${it.key}:${side}`] = i.naturalWidth / i.naturalHeight }
+function ringOn(it, side) {
+  const { box, part } = view(it, side)
+  const shape = shapes.value[`${it.key}:${side}`]
+  return box && shape ? ringStyle(part ? within(box, part) : box, shape) : null
 }
 const featureTitle = (m) => String(m.caption || '').replace(/^\d+\.\s*/, '').replace(/:\s*(matches|does not match|doesn['’]t match|no match)\.?$/i, '').trim()
 // One number per feature across the whole report (the same feature on two photos keeps its number). Reports issued
@@ -400,16 +426,6 @@ const features = computed(() => {
   }
   return map
 })
-const numberOf = (m) => features.value.get(markKeys.value.get(m))?.n
-function markersOn(it, side) {
-  return (it.e.marks || []).map((m) => {
-    // Features found on another of the customer's photos aren't on this crop.
-    const box = side === 'shirt' ? (m.shirtImageId && m.shirtCrop ? null : m.refBox) : m.matchBox
-    if (!box) return null
-    const x = (box[0] + box[2] / 2) / 10, y = (box[1] + box[3] / 2) / 10
-    return { n: numberOf(m), ok: !!m.matches, pos: { left: `${x}%`, top: `${y}%` } }
-  }).filter(Boolean)
-}
 const matchDate = computed(() => { const d = field('Match date'); return blank(d) ? '' : d })
 const creditLine = (e) => [e.credit, matchDate.value].filter(Boolean).join(', ')
 
@@ -439,18 +455,24 @@ const evidencePages = computed(() => {
       h: 78 + ls.reduce((s, t) => s + lines(t, 110) * 22, 0) + 20 })
   } else if (!quick.value) {
     const ev = r.evidence || []
-    // Photo boxes: taller when there are only one or two pairs, as on the samples.
-    const boxH = ev.length <= 2 ? 205 : 117
+    const boxH = 205
+    // One comparison per matching feature, each with its own pair of photos.
+    const pairs = r.photosAsLinks ? [] : evidencePairs(ev, (m) => markKeys.value.get(m))
     const games = [...new Set(ev.map((e) => e.game))]
     for (const g of games) {
       head(`Photo match: ${g}${matchDate.value && games.length === 1 ? `, ${matchDate.value}` : ''}`, `h${g}`)
       ev.forEach((e, src) => {
         if (e.game !== g) return
         if (r.photosAsLinks) blocks.push({ type: 'link', key: `l${src}`, e, src, no: src + 1, h: 52 })
-        else blocks.push({ type: 'pair', key: `p${src}`, e, src, no: src + 1, boxH, h: boxH + 35 })
+      })
+      pairs.forEach((p, n) => {
+        if (p.e.game !== g) return
+        const title = p.mark ? featureTitle(p.mark) + (p.mark.matches ? '' : ': does not match') : '', detail = p.mark?.detail || ''
+        blocks.push({ type: 'pair', key: `p${n}`, ...p, title, detail, boxH, h: boxH + 35 + (title ? 8 + (lines(title, 105) + (detail ? lines(detail, 110) : 0)) * 16 : 0) })
       })
     }
-    const list = [...features.value.values()]
+    // Photos listed as links carry no pictures, so their features are listed instead.
+    const list = r.photosAsLinks ? [...features.value.values()] : []
     if (list.length) {
       head(`Matching features (${list.length})`, 'hfeat')
       for (let i = 0; i < list.length; i += 2) {
@@ -582,16 +604,19 @@ const pageCount = computed(() => 2 + evidencePages.value.length)
 
 /* Evidence */
 .wp-ar-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 14px; }
-.wp-ar-pair + .wp-ar-h { margin-top: 4px; }
+.wp-ar-cmp + .wp-ar-h { margin-top: 4px; }
 .wp-ar-pic { position: relative; background: var(--ar-beige); border: 1px solid var(--ar-beige-line); border-radius: 7px; overflow: hidden;
   display: flex; align-items: center; justify-content: center; }
 .wp-ar-picwrap { position: relative; display: inline-block; line-height: 0; }
 .wp-ar-picwrap img { display: block; max-width: 334px; }
 .wp-ar-chip { position: absolute; left: 7px; top: 8px; z-index: 2; background: var(--ar-black); color: var(--ar-gold); border-radius: 3px; padding: 4px 8px;
   font-family: var(--ar-cond); font-weight: 700; font-size: 9px; line-height: 1.2; letter-spacing: .12em; text-transform: uppercase; }
-.wp-ar-marker { position: absolute; width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; border-radius: 50%; background: var(--ar-black); color: #fff;
-  border: 1.5px solid var(--ar-gold); box-sizing: border-box; font-family: var(--ar-cond); font-weight: 700; font-size: 9.5px; line-height: 16px; text-align: center; }
-.wp-ar-marker.bad { border-color: #E5484D; }
+/* The ring: green where it matches, red where it doesn't, edged in white to read on any photo. Its middle is clear, so
+   the feature itself is never covered. No box-shadow: the PDF capture (html2canvas) would fill the circle in. */
+.wp-ar-ring { position: absolute; box-sizing: border-box; border: 4px solid rgba(255, 255, 255, .9); border-radius: 50%; background: transparent; }
+.wp-ar-ring i { position: absolute; inset: -3px; box-sizing: border-box; border: 2px solid #12A150; border-radius: 50%; background: transparent; }
+.wp-ar-ring.bad i { border-color: #E5484D; }
+.wp-ar-cmphead { margin-bottom: 8px; }
 .wp-ar-cap { font-size: 9.6px; color: var(--ar-muted); margin-top: 8px; line-height: 1.3; }
 .wp-ar-cap b { color: #161616; font-weight: 600; }
 .wp-ar-cap--right { text-align: right; }

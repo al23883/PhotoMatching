@@ -813,10 +813,11 @@ function colourNote(key) {
       ? 'Used for the header bar and the report cover.'
       : 'Used for the report cover. Too light for the header bar (white text wouldn’t read on it), so that stays black.'
   }
-  // Buttons and text on paper both sit on white, so one adjustment covers both.
+  // The app uses it as picked unless it's nearly white; text on paper needs more contrast.
+  const inApp = appTheme(v)['--q-primary']
   const adjusted = docPrimary({ primary: v })
   return adjusted.toUpperCase() !== v.toUpperCase()
-    ? `Darkened to ${adjusted} for buttons and text, so it reads on white. Fills like the seal use it as picked.`
+    ? `${inApp.toUpperCase() === v.toUpperCase() ? 'Used as picked in the app.' : `Darkened to ${inApp} in the app, so it shows on white.`} On documents it's darkened to ${adjusted} for text, so it reads on paper.`
     : 'Shown exactly as picked, in the app and on documents.'
 }
 

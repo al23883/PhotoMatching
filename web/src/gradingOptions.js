@@ -25,6 +25,13 @@ export const INSPECTION_CHECKS = [
   'Wash and size labels', 'Construction and fabric', 'Name and number', 'Badges and patches',
   'Match details', 'Wear and condition', 'Documents',
 ]
+// Each usual check's picture, on its add button and its row. A check typed in by hand gets the general one.
+const INSPECTION_ICONS = {
+  'Wash and size labels': 'local_laundry_service', 'Construction and fabric': 'texture', 'Name and number': 'pin',
+  'Badges and patches': 'shield', 'Match details': 'stadium', 'Wear and condition': 'sports_soccer', Documents: 'description',
+  'Ink and pen': 'edit', 'Flow and pressure': 'gesture', 'Letter forms': 'text_fields', Placement: 'place',
+}
+export const inspectionIcon = (check) => INSPECTION_ICONS[check] || 'fact_check'
 export const SIGNATURE_INSPECTION_CHECKS = ['Ink and pen', 'Flow and pressure', 'Letter forms', 'Placement']
 export const QUICK = [
   { value: 'ConsistentWithPlayerSpec', label: 'Consistent with player spec', icon: 'thumb_up', tone: 'gold' },

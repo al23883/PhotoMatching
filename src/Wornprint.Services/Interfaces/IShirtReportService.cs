@@ -26,7 +26,7 @@ public interface IShirtReportService
     Task<ServiceResult<ApiVerifyResponse>> VerifyAsync(string reference);
 
     /// <summary>An evidence image of an issued report: photo n (0-based), side "shirt" or "match", cropped as issued.</summary>
-    Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side, int? mark = null);
+    Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side, int? mark = null, string? part = null);
 
     Task<ServiceResult<ApiFileResponse>> VerifyLogoAsync(string reference);
 

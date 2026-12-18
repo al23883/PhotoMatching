@@ -337,15 +337,16 @@ const COVER_ACCENT = '#E9B949'
 const PAPER = '#FFFFFF'
 
 /**
- * The app in a company's colours: the primary colour becomes the accent (darkened if it wouldn't read on the
- * white pages), and a dark enough secondary colour becomes the header bar. Returns the CSS variables to put on
+ * The app in a company's colours: the primary colour becomes the accent exactly as picked (darkened only when it's so
+ * pale it would vanish on the white pages). Lettering on it, and button and step labels in it, turn dark when the
+ * colour is too light for them to read. A dark enough secondary colour becomes the header bar. Returns the CSS variables to put on
  * :root, or null for Wornsight's own pitch black and emerald.
  */
 export function appTheme(primary, secondary = null) {
   if (!isColour(primary) && !isColour(secondary)) return null
   const vars = {}
   if (isColour(primary)) {
-    const accent = ensureContrast(primary, APP_BG, 4.5)
+    const accent = ensureContrast(primary, APP_BG, 1.5)
     Object.assign(vars, {
       '--q-primary': accent,
       '--wp-lime': accent,
@@ -353,6 +354,7 @@ export function appTheme(primary, secondary = null) {
       '--wp-tint': rgba(accent, 0.10),
       '--wp-lime-soft': rgba(accent, 0.18),
       '--wp-ink': readableOn(accent),
+      '--wp-accent-text': contrast(accent, APP_BG) >= 4.5 ? accent : 'var(--wp-text)',
     })
   }
   // The header: the secondary colour when white text reads on it, otherwise the near-black.

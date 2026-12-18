@@ -10,16 +10,33 @@ export const aiAnswer = (f) => ((f.certainty === 'Medium' || f.certainty === 'Hi
 /** The answer that counts: 'Match', 'NoMatch' or 'CantSee' (taken out, or never seen clearly). */
 export const answerOf = (f) => (f.rejected ? 'CantSee' : f.examinerAnswer || aiAnswer(f))
 export const isMatch = (f) => answerOf(f) === 'Match'
+/**
+ * The answer as shown: always 'Match' or 'NoMatch', never neither. A detail not seen clearly (or taken out) shows as No
+ * match, but only a No match somebody actually gave counts against the shirt: see unproven.
+ */
+export const shownAnswer = (f) => (isMatch(f) ? 'Match' : 'NoMatch')
+/** Shown as No match only because nothing clear was seen: the grade doesn't hold it against the shirt. */
+export const unproven = (f) => answerOf(f) === 'CantSee'
+
+/** Saves a detail's words (what it is, what was seen). A blank observation puts the AI's text back. */
+export async function saveText(comparison, f, { description, observation }) {
+  const res = await api.put(`/api/comparisons/${comparison.id}/findings/${f.shirtFeatureId}/text`, { description, observation })
+  f.featureDescription = res.featureDescription
+  f.observation = res.observation
+  f.aiObservation = res.aiObservation
+}
 
 /**
  * Sets a detail to 'Match', 'NoMatch', or null (not counted either way). When the AI already reads it that way, its
  * reading simply stands; otherwise your answer replaces it. Returns the server's rescore of the photo.
+ * own: save it as your own answer even when the AI reads it the same way. The grade counts a No match, or a mud or
+ * stain mark lining up, only when a person said so.
  */
-export async function setAnswer(comparison, f, want) {
+export async function setAnswer(comparison, f, want, { own = false } = {}) {
   const ai = aiAnswer(f)
   const body = want === null
     ? (ai === 'CantSee' ? { rejected: false, answer: null } : { rejected: true, answer: null })
-    : { rejected: false, answer: ai === want ? null : want }
+    : { rejected: false, answer: ai === want && !own ? null : want }
   const res = await api.put(`/api/comparisons/${comparison.id}/findings/${f.shirtFeatureId}/review`, body)
   f.rejected = body.rejected
   f.examinerAnswer = body.answer
@@ -45,9 +62,8 @@ export function tallyOf(comparisons) {
   const t = { match: 0, noMatch: 0, total: 0 }
   for (const c of comparisons || []) for (const f of photoDetails(c)) {
     t.total++
-    const a = answerOf(f)
-    if (a === 'Match') t.match++
-    else if (a === 'NoMatch') t.noMatch++
+    if (isMatch(f)) t.match++
+    else t.noMatch++
   }
   return t
 }

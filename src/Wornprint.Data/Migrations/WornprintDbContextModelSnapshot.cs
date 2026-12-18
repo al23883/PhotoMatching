@@ -525,6 +525,10 @@ namespace Wornprint.Data.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<string>("ExaminerObservation")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("MatchBox")
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");

@@ -17,7 +17,7 @@
     <template v-if="modelValue.signed && (modelValue.signatureAddOn || only)">
       <div class="wp-sig-q">The signature authenticator's result</div>
       <ChoiceTiles :model-value="modelValue.signatureResult" clearable :options="RESULT_TILES" @update:model-value="set({ signatureResult: $event })" />
-      <q-input dense outlined class="q-mt-sm" :model-value="modelValue.signatureAuthenticator" maxlength="200"
+      <q-input outlined class="q-mt-md" :model-value="modelValue.signatureAuthenticator" maxlength="200"
                label="Signature authenticator (full name and role)" hint="The named person who made the final decision. The AI can help compare, but never decides."
                @update:model-value="set({ signatureAuthenticator: $event })" />
       <div v-if="modelValue.signatureResult === 'NotAuthentic'" class="wp-sig-warn">
@@ -68,8 +68,8 @@ const set = (patch) => emit('update:modelValue', { ...props.modelValue, ...patch
 
 <style scoped>
 /* One question per line: Is the shirt signed? above Signature authentication. */
-.wp-sig-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.wp-sig-q { font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+.wp-sig-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.wp-sig-q { font-size: 14px; font-weight: 500; margin: 16px 0 10px; }
 .wp-sig-grid .wp-sig-q { margin-top: 0; }
 .wp-sig-warn { margin-top: 10px; padding: 8px 12px; border-radius: 10px; font-size: 13px; background: rgba(179,38,30,.07); color: #9A2A22; }
 .wp-sig-note { margin-top: 10px; font-size: 12px; color: var(--wp-muted, #5E6B64); font-style: italic; }

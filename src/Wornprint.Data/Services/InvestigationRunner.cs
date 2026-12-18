@@ -408,7 +408,7 @@ public partial class InvestigationRunner(
             ReviewNote = c.ReviewNote,
             Findings = c.Findings.Select(f => new FeatureFinding
             {
-                ShirtFeatureId = f.ShirtFeatureId, Result = f.Result, Certainty = f.Certainty, Observation = f.Observation, Weight = f.Weight,
+                ShirtFeatureId = f.ShirtFeatureId, Result = f.Result, Certainty = f.Certainty, Observation = f.Observation, ExaminerObservation = f.ExaminerObservation, Weight = f.Weight,
                 MatchBox = f.MatchBox, Rejected = f.Rejected,
             }).ToList(),
         },
@@ -801,7 +801,7 @@ public partial class InvestigationRunner(
                 if (!string.IsNullOrWhiteSpace(c.Sighting.ContextClues)) sb.AppendLine($"  Photo context: {c.Sighting.ContextClues}");
                 sb.AppendLine($"  Assessment: {c.Assessment}");
                 foreach (var f in c.Findings.Where(f => f.Result != FindingResult.NotVisible && !f.Rejected).OrderByDescending(f => Math.Abs(f.Weight)).Take(8))
-                    sb.AppendLine($"  Feature #{f.ShirtFeatureId} [{(f.ShirtFeature is { } sf ? FeatureAreas.Label(FeatureAreas.Of(sf)) : "")}] {f.Result} ({f.Certainty}): {Cut(f.Observation, 300)}");
+                    sb.AppendLine($"  Feature #{f.ShirtFeatureId} [{(f.ShirtFeature is { } sf ? FeatureAreas.Label(FeatureAreas.Of(sf)) : "")}] {f.Result} ({f.Certainty}): {Cut(f.Wording, 300)}");
                 if (c.AdditionalObservationsJson != "[]")
                     sb.AppendLine($"  Other marks seen: {Cut(c.AdditionalObservationsJson, 600)}");
             }

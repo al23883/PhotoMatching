@@ -10,8 +10,8 @@
         Drop a parent folder, or several folders at once. Each top-level folder's sub-folders become the events / games.
       </div>
       <div class="row justify-center q-mt-sm" style="gap: 8px">
-        <q-btn outline no-caps color="primary" size="sm" icon="folder_open" label="Choose A Folder" @click="folderWindow = true" />
-        <q-btn flat no-caps color="primary" size="sm" icon="image" label="Choose Photos" @click="fileInput.click()" />
+        <q-btn unelevated no-caps color="primary" icon="folder_open" label="Choose A Folder" @click="folderWindow = true" />
+        <q-btn outline no-caps color="primary" icon="image" label="Choose Photos" @click="fileInput.click()" />
       </div>
     </div>
     <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onPick" />

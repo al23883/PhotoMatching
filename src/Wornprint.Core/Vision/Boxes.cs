@@ -72,4 +72,18 @@ public static class Boxes
             if (!int.TryParse(parts[i], out v[i])) return null;
         return v;
     }
+
+    /// <summary>
+    /// Part of a crop (in thousandths of the crop) as a box on the whole photo. It never reaches outside the crop: null
+    /// when the part itself doesn't lie inside it.
+    /// </summary>
+    public static int[]? PartOf(int[] crop, int[] part)
+    {
+        if (crop.Length != 4 || part.Length != 4 || part.Any(v => v is < 0 or > 1000) || part[2] < 1 || part[3] < 1
+            || part[0] + part[2] > 1000 || part[1] + part[3] > 1000) return null;
+        int At(int start, int size, int p) => start + (int)Math.Round(p * size / 1000.0);
+        int x0 = At(crop[0], crop[2], part[0]), y0 = At(crop[1], crop[3], part[1]);
+        int x1 = At(crop[0], crop[2], part[0] + part[2]), y1 = At(crop[1], crop[3], part[1] + part[3]);
+        return [x0, y0, Math.Max(1, x1 - x0), Math.Max(1, y1 - y0)];
+    }
 }

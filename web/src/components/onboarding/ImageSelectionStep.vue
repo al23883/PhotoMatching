@@ -59,7 +59,7 @@
           <div class="text-caption text-grey-5 q-ml-sm">
             {{ economy ? 'Cheaper batch processing; can take minutes to a few hours, good for overnight runs.' : 'Full analysis of every candidate, results in minutes. Best for most sets.' }}
           </div>
-          <q-input v-model.number="costCap" type="number" min="0" step="1" dense outlined clearable class="wp-field q-mt-md"
+          <q-input v-model.number="costCap" type="number" min="0" step="1" outlined clearable class="wp-field q-mt-md"
             :error="v.error('costCap')" :error-message="v.message('costCap')" @blur="v.touch('costCap')"
             label="Stop At This Cost (US $, Optional)" prefix="$"
             hint="When the run has spent this much, it stops scanning and comparing and writes the report from what it has." />

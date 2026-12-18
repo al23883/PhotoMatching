@@ -13,12 +13,16 @@
       <span v-if="b.label" class="wp-box-tag" :class="tagPlace(b)" :style="tagStyle(b)">{{ b.label }}</span>
       <q-tooltip v-if="b.tooltip && !dragKey" max-width="320px" class="pre-wrap" :delay="500">{{ b.tooltip }}{{ canMove(b) ? (canResize(b) ? '\n\nDrag the middle to move it, or its edge to resize it.' : '\n\nDrag to move it.') : '' }}</q-tooltip>
     </div>
+    <!-- Drawing a new circle: a sheet over the photo that takes the pointer until it is drawn. -->
+    <div v-if="drawing" class="wp-box-sheet" @pointerdown="startDraw" @pointermove="onDraw" @pointerup="endDraw" @pointercancel="drawn = null" @click.stop @dblclick.stop>
+      <div v-if="drawn" class="wp-box wp-box--circle active" :class="`wp-box--${drawTone}`" :style="geometry({ shape: 'circle', box: drawn.box })" />
+    </div>
   </div>
 </template>
 
 <script setup>
 // boxes: [{ key, label, box: [x,y,w,h], tone: 'match' | 'mismatch' | 'ref' | 'neutral', shape?: 'circle' | 'box', active?, tooltip? }]
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, watch } from 'vue'
 import { isLight } from '../branding.js'
 
 const props = defineProps({
@@ -38,8 +42,12 @@ const props = defineProps({
   resizable: { type: Boolean, default: false },
   // The colour of matching ("match") circles and boxes, e.g. "#0F7A52". Empty keeps the default green.
   ringColor: { type: String, default: '' },
+  // Draw a circle: press on the middle of the detail and drag outwards (a click gives a standard size). Emits "draw"
+  // with its feature box [x, y, w, h] in thousandths of the photo. drawTone: its colour while it is drawn.
+  drawing: { type: Boolean, default: false },
+  drawTone: { type: String, default: 'neutral' },
 })
-const emit = defineEmits(['select', 'load', 'move', 'change'])
+const emit = defineEmits(['select', 'load', 'move', 'change', 'draw'])
 
 // The photo's width / height. Boxes are in thousandths of each side, so a circle has to allow for the photo's
 // shape or it comes out as an oval (tall on portrait photos, wide on landscape ones).
@@ -83,7 +91,7 @@ function rgba(hex, a) {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
 }
 const coloured = (b) => (b.tone || 'neutral') === 'match' && HEX.test(props.ringColor || '')
-const toneStyle = (b) => (coloured(b) ? { borderColor: props.ringColor, background: rgba(props.ringColor, 0.08) } : null)
+const toneStyle = (b) => (coloured(b) ? { borderColor: props.ringColor, background: b.shape === 'circle' ? 'transparent' : rgba(props.ringColor, 0.08) } : null)
 const tagStyle = (b) => (coloured(b) ? { background: props.ringColor, color: isLight(props.ringColor) ? '#0E1012' : '#FFFFFF' } : null)
 
 // ---- Moving and resizing ----
@@ -206,6 +214,40 @@ function onClick(b) {
   emit('select', b.key)
 }
 
+// ---- Drawing ----
+const drawn = ref(null) // { box, start: [screen x, y], centre: [x, y] in thousandths, pointerId }
+const STANDARD = 60 // a click's circle: its feature box, in thousandths of the photo's width
+// The feature box of a circle this wide round a centre: the ring is drawn 1.3 times its box (see geometry), so the ring
+// comes out where it was drawn. Slid inwards where it would hang off the photo.
+function boxRound([cx, cy], width) {
+  const w = clamp(width, 10, Math.min(900, 900 / aspect.value)), h = Math.min(w * aspect.value, 900)
+  return [clamp(cx - w / 2, 0, 1000 - w), clamp(cy - h / 2, 0, 1000 - h), w, h].map(Math.round)
+}
+function startDraw(e) {
+  if (e.button !== 0) return
+  // Keep a surrounding ZoomPane from panning (the wheel still zooms).
+  e.stopPropagation()
+  e.preventDefault()
+  const r = root.value.getBoundingClientRect()
+  const centre = [(e.clientX - r.left) / r.width * 1000, (e.clientY - r.top) / r.height * 1000]
+  e.currentTarget.setPointerCapture?.(e.pointerId)
+  drawn.value = { pointerId: e.pointerId, start: [e.clientX, e.clientY], centre, box: boxRound(centre, STANDARD) }
+}
+function onDraw(e) {
+  const d = drawn.value
+  if (!d || e.pointerId !== d.pointerId) return
+  const reach = Math.hypot(e.clientX - d.start[0], e.clientY - d.start[1])
+  if (reach < 4) return // a click so far
+  d.box = boxRound(d.centre, reach * 2 / root.value.getBoundingClientRect().width * 1000 / 1.3)
+}
+function endDraw(e) {
+  const d = drawn.value
+  if (!d || e.pointerId !== d.pointerId) return
+  drawn.value = null
+  emit('draw', d.box)
+}
+watch(() => props.drawing, () => { drawn.value = null })
+
 // Where a label goes so it stays on the photo: above the shape normally, below it when the shape is at the top
 // edge, and just inside the ring when the ring fills the photo from top to bottom.
 function tagPlace(b) {
@@ -261,6 +303,8 @@ function tagPlace(b) {
     background: #2B59FF
 .wp-box--circle
   border-radius: 50%
+  // A clear middle: the ring never tints the detail inside it.
+  background: transparent
   border-width: calc(3px / var(--wp-zoom, 1))
   box-shadow: 0 0 0 calc(2px / var(--wp-zoom, 1)) rgba(255, 255, 255, 0.85), inset 0 0 0 calc(1px / var(--wp-zoom, 1)) rgba(255, 255, 255, 0.6)
   .wp-box-tag
@@ -275,6 +319,15 @@ function tagPlace(b) {
     &.within
       top: 6%
       transform: translate(-50%, 0)
+.wp-box-sheet
+  position: absolute
+  inset: 0
+  z-index: 4
+  cursor: crosshair
+  touch-action: none
+  .wp-box
+    pointer-events: none
+    transition: none
 .wp-box--movable
   cursor: grab
   touch-action: none

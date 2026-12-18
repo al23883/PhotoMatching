@@ -42,6 +42,28 @@ public sealed class ComparisonService(WornprintDbContext db, ICurrentUser curren
         return new ApiFindingReviewResponse(c.Verdict, c.Score, c.ScoringExplanation);
     }
 
+    public async Task<ServiceResult<ApiFindingTextResponse>> SetFindingTextAsync(int id, int featureId, ApiFindingTextRequest request)
+    {
+        var c = await db.Comparisons.Include(x => x.Findings).Include(x => x.Sighting!).ThenInclude(s => s.Run).FirstOrDefaultAsync(x => x.Id == id);
+        if (c is null || !await db.IsMemberAsync(currentUser.Id, c.Sighting!.Run!.CompanyId)) return ServiceError.NotFound();
+        var finding = c.Findings.FirstOrDefault(f => f.ShirtFeatureId == featureId);
+        var feature = await db.ShirtFeatures.FirstOrDefaultAsync(f => f.Id == featureId && f.ShirtId == c.Sighting.Run.ShirtId);
+        if (finding is null || feature is null) return ServiceError.NotFound();
+        if (request.Description is not null)
+        {
+            if (Text.Clean(request.Description, MaxText) is not { } description) return ServiceError.BadRequest("Say what the detail is.");
+            feature.Description = description;
+        }
+        // Blank, or the AI's own words unchanged: the AI's text stands.
+        var seen = Text.Clean(request.Observation, MaxText);
+        finding.ExaminerObservation = seen == finding.Observation.Trim() ? null : seen;
+        await db.SaveChangesAsync();
+        return new ApiFindingTextResponse(feature.Description, finding.Wording, finding.ExaminerObservation is null ? null : finding.Observation);
+    }
+
+    /// <summary>The longest text kept for a detail.</summary>
+    private const int MaxText = 1000;
+
     public async Task<ServiceResult> SetFindingBoxAsync(int id, int featureId, ApiFindingBoxRequest request)
     {
         var c = await db.Comparisons.Include(x => x.Findings).Include(x => x.Sighting!).ThenInclude(s => s.Run).FirstOrDefaultAsync(x => x.Id == id);

@@ -21,7 +21,7 @@
       <q-btn-toggle v-if="r.issued" v-model="show" unelevated toggle-color="primary"
         :options="[{ label: 'Issued', value: 'issued' }, { label: 'Current draft', value: 'draft' }]" />
       <q-space />
-      <q-btn flat color="grey-8" icon="picture_as_pdf" label="Download PDF" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
+      <q-btn outline color="primary" icon="picture_as_pdf" label="Download PDF" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
       <q-btn color="primary" unelevated icon="approval" :label="r.issued ? 'Re-issue' : 'Sign Off & Issue'"
         :disable="r.blockers.length > 0" @click="openIssue" />
     </div>
@@ -51,7 +51,7 @@
           <img :src="thumb(e)" class="wp-rep-link-thumb" alt="" />
           <div class="col" style="min-width: 0">
             <div class="text-weight-medium q-mb-xs">Photo {{ n + 1 }} · {{ e.game }}{{ e.credit ? ` · ${e.credit}` : '' }}</div>
-            <q-input v-model="opts.urls[e.sourceImageId]" dense outlined type="url" placeholder="http:// or https://… where this photo can be seen"
+            <q-input v-model="opts.urls[e.sourceImageId]" outlined type="url" placeholder="http:// or https://… where this photo can be seen"
               :rules="[(v) => isUrl(v) || 'Enter a web address, e.g. https://… or http://…']" lazy-rules
               @blur="saveOptions" @keyup.enter="saveOptions">
               <template #prepend><q-icon name="link" /></template>
@@ -115,7 +115,7 @@
           <div class="text-body2">
             {{ r.draft.headline }}{{ r.draft.gradeName ? ` · ${r.draft.gradeName}` : '' }}. Once issued, the report is frozen{{ r.reference ? ` and keeps reference ${r.reference}` : ' and given its reference' }}.
           </div>
-          <q-select v-model="form.signatureId" :options="sigOptions" emit-value map-options outlined dense label="Signature"
+          <q-select v-model="form.signatureId" :options="sigOptions" emit-value map-options outlined label="Signature"
             :hint="sigOptions.length ? 'Your saved signature, with your full name and role' : 'Add a signature in My Profile first'" />
         </q-card-section>
         <q-card-actions align="right">
@@ -250,7 +250,7 @@ onMounted(load)
 
 <style scoped>
 .wp-rep-card { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border: 1px solid var(--wp-line); border-radius: 12px; background: var(--wp-surface); }
-.wp-rep-medal { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--q-primary); color: #fff;
+.wp-rep-medal { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--q-primary); color: var(--wp-ink);
   font-family: var(--wp-display, inherit); font-weight: 800; font-size: 22px; }
 .wp-rep-medal.is-fail { background: #B3261E; }
 .wp-rep-name { font-size: 16px; font-weight: 700; }

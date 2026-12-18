@@ -22,7 +22,7 @@
     <PageHeader no-print :back="embedded ? undefined : '/results'" eyebrow="Results" icon="fact_check" :title="`Results #${run.id}`"
       :tab-title="`Results #${run.id}${run.shirt?.title ? ' · ' + run.shirt.title : ''}`"
       :subtitle="run.shirt?.title">
-      <q-btn v-if="finished" flat icon="delete" color="negative" label="Delete" @click="remove" />
+      <q-btn v-if="finished" outline icon="delete" color="negative" label="Delete" @click="remove" />
       <q-btn v-if="canManageCompany()" outline color="primary" icon="smart_toy" label="AI Log" @click="openAiLog()">
         <q-tooltip max-width="260px">Every request sent to the AI for these results (scans, comparisons, fine checks, the summary) and what came back.</q-tooltip>
       </q-btn>
@@ -326,7 +326,7 @@
               </div>
               <div class="wp-finding-desc">{{ f.featureDescription }}</div>
               <div class="wp-finding-meta">
-                <q-badge :color="answerColor(f.answer)">{{ answerLabel(f.answer) }}<template v-if="f.examinerAnswer || f.rejected"> (you)</template></q-badge>
+                <q-badge :color="answerColor(shownAnswer(f))">{{ answerLabel(shownAnswer(f)) }}<template v-if="f.examinerAnswer || f.rejected"> (you)</template></q-badge>
                 <span v-if="f.examinerAnswer || f.rejected" class="text-caption text-grey-5">AI said: {{ answerLabel(aiAnswer(f)) }}, {{ f.certainty }} certainty</span>
                 <span v-else class="text-caption text-grey-5">{{ f.certainty }} certainty</span>
                 <q-space />
@@ -377,6 +377,7 @@ import CloseUpGallery from '../components/CloseUpGallery.vue'
 import ClosestMatch from '../components/ClosestMatch.vue'
 import InconsistencyBanner from '../components/InconsistencyBanner.vue'
 import { rankGames, photoEvidence } from '../closestMatch.js'
+import { shownAnswer } from '../findingAnswer.js'
 import GradingEvidence from '../components/GradingEvidence.vue'
 import { REPORT_ENABLED } from '../features.js'
 import { api, verdictColor, verdictLabel, resultColor, confidenceColor, eventResult, splitWords, fmtDate, dialogButtons, toPoints, featureNo, numberFeatures, runFeatureIds, areaLabel, isUniqueMatch, isStandardArea, answerLabel, answerColor } from '../lib.js'

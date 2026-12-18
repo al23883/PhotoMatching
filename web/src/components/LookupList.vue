@@ -49,19 +49,32 @@
           <q-btn flat round dense icon="close" class="wp-form-close" v-close-popup />
         </div>
         <q-card-section class="wp-form-body column" style="gap: 12px">
-          <q-input class="wp-field" outlined v-model="form.value" label="Name" autofocus />
+          <q-input class="wp-field wp-required" outlined v-model="form.value" label="Name" autofocus
+            :error="v.error('value')" :error-message="v.message('value')" @blur="v.touch('value')" />
           <q-checkbox v-if="kind === 'ClubCountry'" v-model="form.isCountry" color="primary" label="This is a national team (country)" />
           <q-select v-if="kind === 'Competition' || (kind === 'ClubCountry' && !form.isCountry)" v-model="form.countryId" class="wp-field" outlined
             emit-value map-options clearable use-input input-debounce="0" label="Country (Optional)" :options="countryOptions"
             @filter="filterCountries" hint="A country from Clubs & Countries" />
-          <div v-if="kind === 'ClubCountry'" class="row no-wrap" style="gap: 12px">
-            <q-input class="col wp-field" outlined v-model="form.color1" label="Primary Colour" placeholder="#15502F" />
-            <q-input class="col wp-field" outlined v-model="form.color2" label="Secondary Colour" placeholder="#FFFFFF" />
+          <div v-if="kind === 'ClubCountry'" class="row no-wrap items-start" style="gap: 12px">
+            <q-input v-for="c in colourFields" :key="c.field" class="col wp-field" :class="{ 'wp-required': c.required }" outlined
+              v-model="form[c.field]" :label="c.label" :placeholder="c.placeholder"
+              :error="v.error(c.field)" :error-message="v.message(c.field)" @blur="v.touch(c.field)">
+              <template #append>
+                <span class="wp-colour-chip" :style="{ background: isHex(form[c.field]) ? form[c.field] : 'transparent' }">
+                  <q-icon v-if="!isHex(form[c.field])" name="palette" size="16px" color="grey-6" />
+                  <q-tooltip>Pick a colour</q-tooltip>
+                  <q-popup-proxy transition-show="scale" transition-hide="scale">
+                    <q-color :model-value="isHex(form[c.field]) ? form[c.field] : c.placeholder" format-model="hex" no-footer
+                      @update:model-value="(val) => { form[c.field] = val.toUpperCase(); v.touch(c.field) }" />
+                  </q-popup-proxy>
+                </span>
+              </template>
+            </q-input>
           </div>
         </q-card-section>
         <div class="wp-form-actions">
           <q-btn flat icon="close" label="Cancel" v-close-popup />
-          <q-btn color="primary" unelevated :icon="form.id ? 'save' : 'add'" :label="form.id ? 'Save' : 'Add'" :disable="!form.value" @click="save" />
+          <q-btn color="primary" unelevated :icon="form.id ? 'save' : 'add'" :label="form.id ? 'Save' : 'Add'" @click="save" />
         </div>
       </q-card>
     </q-dialog>
@@ -74,6 +87,7 @@ import { useQuasar } from 'quasar'
 import { api, dialogButtons } from '../lib.js'
 import { loadLookups } from '../lookups.js'
 import { dataKinds, dataKindBySlug } from '../dataKinds.js'
+import { useValidation, required, maxLength, pattern } from '../validation.js'
 
 const props = defineProps({ kind: { type: String, required: true } })
 const $q = useQuasar()
@@ -116,11 +130,28 @@ async function load() {
   try { all.value = await api.get('/api/admin/lookups') } finally { loading.value = false }
 }
 
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i
+const isHex = (val) => HEX.test(String(val ?? '').trim())
+const colourFields = [
+  { field: 'color1', label: 'Primary Colour', placeholder: '#15502F', required: true },
+  { field: 'color2', label: 'Secondary Colour', placeholder: '#FFFFFF', required: false },
+]
+const hexMessage = 'Enter a hex colour, e.g. #15502F'
+const v = useValidation(() => form.value, () => ({
+  value: [required('Name'), maxLength(120, 'Name')],
+  ...(isClub.value ? {
+    color1: [required('Primary colour'), pattern(HEX, hexMessage)],
+    color2: [pattern(HEX, hexMessage)],
+  } : {}),
+}))
+
 function edit(row) {
   form.value = row ? { ...row } : { value: '', color1: '', color2: '', isCountry: false, countryId: null }
+  v.reset()
   dialog.value = true
 }
 async function save() {
+  if (!v.validate()) return
   const f = form.value
   const body = { kind: kind.value, value: f.value, color1: f.color1, color2: f.color2, isCountry: !!f.isCountry, countryId: f.countryId || null }
   if (f.id) await api.put(`/api/admin/lookups/${f.id}`, body)
@@ -147,4 +178,6 @@ onMounted(load)
 
 <style scoped>
 .wp-data-search { width: 260px; max-width: 100%; }
+.wp-colour-chip { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.2); cursor: pointer; }
 </style>

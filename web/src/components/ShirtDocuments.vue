@@ -3,9 +3,11 @@
     A shirt's supporting documents: provenance letters, signed statements, auction records, photos of the player with
     the shirt. Stored in the database under the shirt and its company, with who uploaded each one.
   -->
-  <q-card>
+  <!-- bare: inside the questionnaire's Documents section, which gives it its heading and frame -->
+  <q-card :flat="bare" :class="{ 'wp-docs-bare': bare }">
     <q-card-section class="row items-center no-wrap wp-docs-bar">
-      <div class="col">
+      <q-space v-if="bare" />
+      <div v-else class="col">
         <div class="text-subtitle1 text-weight-medium row items-center">
           <span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="folder_open" /></span>Documents
         </div>
@@ -51,11 +53,13 @@ import { useQuasar } from 'quasar'
 import { api, fmtDate, dialogButtons } from '../lib.js'
 import EmptyState from './EmptyState.vue'
 
-const props = defineProps({ shirtId: { type: Number, required: true } })
+const props = defineProps({ shirtId: { type: Number, required: true }, bare: Boolean })
+const emit = defineEmits(['count'])
 const $q = useQuasar()
 const accept = '.pdf,.jpg,.jpeg,.png,.webp,.gif,.doc,.docx,.txt'
 
 const docs = ref([])
+watch(docs, (list) => emit('count', list.length))
 const loaded = ref(false)
 const uploading = ref(false)
 const fileInput = ref(null)
@@ -102,3 +106,8 @@ const size = (n) => n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 10
 onMounted(load)
 watch(() => props.shirtId, load)
 </script>
+
+<style scoped>
+.wp-docs-bare { border: 0; border-radius: 0; box-shadow: none; }
+.wp-docs-bare > .q-card__section { padding: 20px; }
+</style>

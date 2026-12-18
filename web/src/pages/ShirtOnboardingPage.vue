@@ -5,11 +5,13 @@
       :tab-title="`${current.label} · ${shirt?.title || 'New Shirt'}`"
       :subtitle="current.blurb">
       <template v-if="shirt">
-        <q-btn flat color="negative" icon="delete" label="Delete" @click="removeShirt" />
+        <q-btn outline color="negative" icon="delete" label="Delete" @click="removeShirt" />
         <q-btn v-if="canManageCompany()" outline color="primary" icon="smart_toy" label="AI Log" @click="aiLog = { shirtId: shirt.id }">
           <q-tooltip max-width="260px">Every request sent to the AI for this shirt (its fingerprint and all its results) and what came back.</q-tooltip>
         </q-btn>
       </template>
+      <!-- Help: always the last button here, so it's in the same place on every step; opens the guide to the step you're on -->
+      <q-btn :outline="!helpOpen" :unelevated="helpOpen" color="primary" icon="menu_book" label="Guide" @click="toggleStepGuide" />
     </PageHeader>
 
     <!-- Stays pinned under the app header while you scroll; each step's line updates as information comes in -->
@@ -17,18 +19,22 @@
       <OnboardingStepper :steps="stepsForBar" :model-value="step" @update:model-value="go" />
     </div>
 
+    <StepHelpDrawer v-model="helpOpen" v-model:topic="helpTopic" :step="step" :section-list="helpSections" />
+
     <PageSkeleton v-if="id && !shirt" bare />
     <template v-else>
       <!-- Step 1: the questionnaire, with the shirt's details as its first section. A new shirt shows only its
            details until it is created (the answers belong to a saved shirt). -->
       <template v-if="step === 'details'">
         <GradingPanel v-if="GRADING_ENABLED && shirt" key="questions" ref="stepRef" part="questions" :shirt-id="Number(shirt.id)"
-                      :details-status="detailsLine" @status="(v) => (live.grading = v)">
+                      :details-status="detailsLine" :document-count="documentCount" @check-details="detailsRef?.validate()" @status="(v) => (live.grading = v)">
           <template #details><ShirtDetailsStep ref="detailsRef" bare :shirt="shirt" @status="(v) => (live.details = v)" /></template>
+          <!-- Supporting documents (provenance letters, statements...): a section of its own -->
+          <template #documents><ShirtDocuments bare :shirt-id="Number(shirt.id)" @count="(n) => (documentCount = n)" /></template>
         </GradingPanel>
         <ShirtDetailsStep v-else ref="detailsRef" :shirt="shirt" @status="(v) => (live.details = v)" />
-        <!-- Supporting documents (provenance letters, statements...): once the shirt is saved -->
-        <ShirtDocuments v-if="shirt?.id" class="q-mt-md" :shirt-id="Number(shirt.id)" />
+        <!-- Without the questionnaire, the documents sit under the details once the shirt is saved -->
+        <ShirtDocuments v-if="!GRADING_ENABLED && shirt?.id" class="q-mt-md" :shirt-id="Number(shirt.id)" />
       </template>
       <ShirtPhotosStep v-else-if="step === 'photos'" ref="stepRef" :shirt="shirt" @changed="loadShirt" @status="(v) => (live.photos = v)" />
       <GradingPanel v-else-if="step === 'grading'" key="grading" ref="stepRef" part="grading" :shirt-id="Number(shirt.id)" @status="(v) => (live.grading = v)" @questions="go('details')" />
@@ -120,6 +126,7 @@ import ShirtDocuments from '../components/ShirtDocuments.vue'
 import RunPage from './RunPage.vue'
 import ReportBuilderPage from './ReportBuilderPage.vue'
 import AiLogDialog from '../components/AiLogDialog.vue'
+import StepHelpDrawer from '../components/onboarding/StepHelpDrawer.vue'
 import { canManageCompany } from '../auth.js'
 import { scrollToFirstError } from '../validation.js'
 import { missingDetails } from '../shirtDetails.js'
@@ -133,7 +140,22 @@ const shirt = ref(null)
 const runs = ref([])
 const stepRef = ref(null)
 const detailsRef = ref(null) // the details form on step 1
+const documentCount = ref(0) // the shirt's supporting documents, for the Documents section's tick
 const busy = ref(false)
+
+// The help drawer: the open step's guide, or (topic set) the guide to one questionnaire section on step 1.
+const helpOpen = ref(false)
+const helpTopic = ref(null)
+const helpSections = ref([])
+provide('stepHelp', {
+  isOpen: helpOpen, topic: helpTopic, sections: helpSections,
+  open: (topic) => { helpTopic.value = topic; helpOpen.value = true },
+})
+function toggleStepGuide() {
+  if (helpOpen.value && !helpTopic.value) { helpOpen.value = false; return }
+  helpTopic.value = null
+  helpOpen.value = true
+}
 
 const latestRun = computed(() => runs.value.reduce((a, r) => (!a || r.id > a.id ? r : a), null))
 const runFinished = computed(() => ['Completed', 'Failed'].includes(latestRun.value?.status))
@@ -179,6 +201,7 @@ const detailsLine = computed(() => {
   const d = live.details
   const missing = d ? d.missing : savedMissing.value
   return missing.length ? { done: false, status: `Missing: ${missing.join(', ')}` }
+    : d?.invalid ? { done: false, status: 'Something to correct' }
     : d?.dirty ? { done: true, status: 'Saving…' } : { done: true, status: 'Complete' }
 })
 // Beside the questionnaire (which saves as you go), the details save themselves too, a moment after each change.

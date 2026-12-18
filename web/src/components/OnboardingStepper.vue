@@ -59,7 +59,7 @@ defineEmits(['update:modelValue'])
   gap: 12px;
   flex: 1 1 0;
   min-width: 0;
-  padding: 6px 14px 6px 6px;
+  padding: 6px 10px 6px 6px;
   border-radius: 999px;
   cursor: pointer;
   transition: background 0.15s var(--wp-ease), transform 0.15s var(--wp-ease);
@@ -85,12 +85,12 @@ defineEmits(['update:modelValue'])
 .wp-stepper-step.is-done .wp-stepper-dot {
   background: var(--q-primary);
   border-color: var(--q-primary);
-  color: #fff;
+  color: var(--wp-ink);
 }
 .wp-stepper-step.is-active .wp-stepper-dot {
   background: var(--q-primary);
   border-color: var(--q-primary);
-  color: #fff;
+  color: var(--wp-ink);
   box-shadow: 0 0 0 5px var(--wp-lime-soft);
 }
 .wp-stepper-dot { flex: none; }
@@ -111,7 +111,7 @@ defineEmits(['update:modelValue'])
   text-overflow: ellipsis;
 }
 .wp-stepper-step.is-active .wp-stepper-num,
-.wp-stepper-step.is-active .wp-stepper-label { color: var(--q-primary); }
+.wp-stepper-step.is-active .wp-stepper-label { color: var(--wp-accent-text); }
 .wp-stepper-bar {
   flex: 0 0 18px;
   height: 4px;
@@ -123,7 +123,7 @@ defineEmits(['update:modelValue'])
 .wp-stepper-hint {
   display: flex; align-items: center; gap: 3px;
   font-size: 12px; font-weight: 500; color: var(--wp-muted);
-  white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;
+  max-width: 100%; margin-top: 2px;
 }
 .wp-stepper-step.is-attention .wp-stepper-hint { color: #B45309; }
 .wp-stepper-step.is-attention:not(.is-active) .wp-stepper-dot { border-color: #D97706; color: #B45309; background: #FFF7E6; }
@@ -134,7 +134,8 @@ defineEmits(['update:modelValue'])
   .wp-stepper { padding: 14px 16px; }
   .wp-stepper-step:not(.is-active) .wp-stepper-text { display: none; }
   .wp-stepper-step { padding-right: 6px; flex: 0 0 auto; }
-  .wp-stepper-step.is-active { flex: 1 1 auto; }
+  .wp-stepper-step.is-active { flex: 1 0 auto; }
+  .wp-stepper-hint { white-space: nowrap; }
   .wp-stepper-bar { flex: 1 1 12px; }
 }
 </style>

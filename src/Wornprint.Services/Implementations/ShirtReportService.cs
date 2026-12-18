@@ -147,7 +147,7 @@ public sealed class ShirtReportService(
             company.Website, company.Phone, company.Email, company.LegalName, company.CertificateTemplateJson);
     }
 
-    public async Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side, int? mark = null)
+    public async Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side, int? mark = null, string? part = null)
     {
         var r = await IssuedAsync(reference);
         if (r is null) return ServiceError.NotFound();
@@ -192,6 +192,12 @@ public sealed class ShirtReportService(
             box = e.ShirtCrop;
         }
         if (fileId is not int file || box is null) return ServiceError.NotFound();
+        // The close-up of one feature: always a piece of the crop as issued, never anything outside it.
+        if (part is not null)
+        {
+            if (Boxes.Parse(part) is not { } piece || Boxes.PartOf(box, piece) is not { } closeUp) return ServiceError.BadRequest("The close-up must be inside the photo as issued.");
+            box = closeUp;
+        }
         PreparedImage img;
         try { img = images.Crop(file, box, enhance: false, minLongEdge: 900); }
         catch (Wornprint.Core.Storage.StoredFileMissingException) { return ServiceError.NotFound(); }

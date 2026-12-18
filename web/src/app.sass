@@ -17,6 +17,10 @@
   --wp-lime-soft: rgba(15, 122, 82, 0.18)
   // Text on the accent.
   --wp-ink: #FFFFFF
+  // Labels in the accent on white (outlined buttons, the active step): dark when a company's colour is too light to read.
+  --wp-accent-text: var(--wp-lime)
+  // Chosen tiles and toggles: the same blue for every company, so a choice never looks like just another button.
+  --wp-selected: #2563EB
   // The header bar: near-black pitch, with a floodlight-gold highlight.
   --wp-header: #0A1410
   --wp-header-accent: #E9B949
@@ -922,9 +926,9 @@ body
   color: var(--wp-text)
 
 // Solid fills carry white text; the gold and amber ones carry navy.
-.bg-primary, .bg-positive, .bg-negative, .bg-info, .bg-primary.text-white, .bg-positive.text-white
+.bg-primary, .bg-primary.text-white
   color: var(--wp-ink) !important
-.bg-positive, .bg-negative, .bg-info
+.bg-positive, .bg-negative, .bg-info, .bg-positive.text-white
   color: #FFFFFF !important
 .bg-accent, .bg-warning
   color: var(--wp-text) !important
@@ -1061,6 +1065,10 @@ body
 // Buttons and fields
 .q-btn
   border-radius: 8px
+// Outlined and flat buttons: the border and icon in the brand colour, the label readable on white.
+.q-btn--outline.text-primary, .q-btn--flat.text-primary
+  .q-btn__content > .block
+    color: var(--wp-accent-text)
 .q-btn.bg-primary
   font-weight: 700
 .q-btn.bg-primary:hover
@@ -2182,6 +2190,62 @@ body
   margin: 0 0 20px
   padding-top: 8px
   background: var(--wp-bg)
+// One look for every setup step: the same button height, corners, borders and card padding throughout.
+// Fields 56px, buttons and toggles 44px; corners 10px on controls, 12px on boxes; borders --wp-line-strong on controls.
+.wp-ob-page
+  .q-btn--rectangle:not(.q-btn--dense)
+    min-height: 44px
+    font-size: 14px
+    font-weight: 600
+  .q-btn--rectangle
+    border-radius: 10px
+  .q-btn-group
+    border-radius: 10px
+    > .q-btn
+      border-radius: 0
+    // The chosen option (Yes / No and Correct / Concern keep their own green and red)
+    > .q-btn.bg-primary
+      background: var(--wp-selected) !important
+      color: #FFFFFF !important
+  .q-btn--outline:before
+    border-color: currentColor
+  .q-field--outlined .q-field__control
+    border-radius: 10px
+    background: var(--wp-surface)
+  .wp-field .q-field__control
+    min-height: 56px
+  .wp-view-toggle
+    border-color: var(--wp-line-strong)
+  .wp-gp, .wp-ob-card
+    border-radius: 12px
+    > .q-card__section
+      padding: 20px 24px
+      @media (max-width: 599px)
+        padding: 16px
+      &.q-pt-none
+        padding-top: 0
+  .wp-ob-card--framed
+    border: 1px solid var(--wp-line)
+  // Every step's heading, the questionnaire's and grading's included
+  .wp-ob-title
+    font-size: 20px
+    line-height: 1.2
+  .wp-ob-sub
+    font-size: 14px
+    line-height: 1.45
+  .wp-ob-head
+    align-items: center
+  .wp-ob-empty, .wp-empty, .wp-upload-drop
+    border: 1.5px dashed var(--wp-line-strong)
+    border-radius: 12px
+    padding: 36px 20px
+    background: var(--wp-surface-2)
+  .wp-panel, .wp-estimate, .wp-photo-advice, .wp-ob-note, .wp-pending
+    border-radius: 12px !important
+    padding: 14px 16px
+  .wp-panel
+    padding: 4px
+    border-color: var(--wp-line-strong)
 // The setup footer (pinned to the bottom of the screen): a small grade panel above the back / next buttons.
 .wp-ob-footer
   flex-direction: column

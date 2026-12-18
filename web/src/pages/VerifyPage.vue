@@ -41,7 +41,7 @@
       <div class="q-mt-lg wp-verify-doc">
         <AuthenticationReport :report="v.report" :company-name="v.companyName" shirt-title=""
           :logo-url="v.companyHasLogo ? `${base}/logo` : ''" :signature-url="`${base}/signature`"
-          :signer-name="signer.name" :signer-role="signer.role" :photo-src="(n, side, e, m) => `${base}/photos/${n}/${side}${m ? `?mark=${m.number}` : ''}`" :branding="reportBranding(v)" />
+          :signer-name="signer.name" :signer-role="signer.role" :photo-src="photoSrc" :branding="reportBranding(v)" />
       </div>
     </template>
   </div>
@@ -62,6 +62,11 @@ const loading = ref(false)
 const notFound = ref(false)
 
 const base = computed(() => `/api/verify/${encodeURIComponent(v.value?.reference || '')}`)
+// An issued evidence photo: its whole crop, or (part) the close-up of one feature in it.
+function photoSrc(n, side, mark, part) {
+  const q = [mark && `mark=${mark.number}`, part && `part=${part.join(',')}`].filter(Boolean).join('&')
+  return `${base.value}/photos/${n}/${side}${q ? `?${q}` : ''}`
+}
 const signer = computed(() => {
   const h = v.value?.history?.find((x) => x.issue === v.value.issue)
   return { name: h?.signerName || '', role: h?.signerRole || '' }

@@ -55,7 +55,7 @@
 import { computed, ref } from 'vue'
 import BoxOverlay from './BoxOverlay.vue'
 import { featureNo, areaLabel, splitWords } from '../lib.js'
-import { aiAnswer, answerOf, isMatch, setAnswer, photoDetails, tallyOf } from '../findingAnswer.js'
+import { aiAnswer, isMatch, unproven, setAnswer, photoDetails, tallyOf } from '../findingAnswer.js'
 
 // comparison: one checked photo (with its findings). shirtLandmarks: your shirt's pattern areas, for the pattern cards.
 const props = defineProps({ comparison: { type: Object, required: true }, shirtLandmarks: { type: Object, default: null } })
@@ -80,10 +80,10 @@ const inside = (b, [rx, ry, rw, rh]) => [(b[0] - rx) / rw * 1000, (b[1] - ry) / 
 
 const cards = computed(() => {
   const out = details.value.map((f) => {
-    const a = answerOf(f)
-    const match = a === 'Match'
-    const tone = match ? 'match' : a === 'NoMatch' ? 'nomatch' : 'off'
-    const ring = (b, w) => [{ key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), tone: match ? 'match' : tone === 'off' ? 'neutral' : 'mismatch', shape: 'circle', box: inside(b, w) }]
+    // Match or No match, never neither.
+    const match = isMatch(f)
+    const tone = match ? 'match' : 'nomatch'
+    const ring = (b, w) => [{ key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), tone: match ? 'match' : 'mismatch', shape: 'circle', box: inside(b, w) }]
     // Your shirt: the detail where it was recorded. The match photo: the detail where the AI found it, else the
     // player's shirt (or the whole photo) to look at.
     const rb = parse(f.refBox)
@@ -92,8 +92,8 @@ const cards = computed(() => {
     const shirt = props.comparison.sighting?.shirtBox ? parse(props.comparison.sighting.shirtBox) : [0, 0, 1000, 1000]
     return {
       key: `f-${f.shirtFeatureId}`, finding: f, featureId: f.shirtFeatureId, no: featureNo(f.shirtFeatureId),
-      title: areaLabel(f.area) || splitWords(f.category), tone, pill: match ? 'Match' : a === 'NoMatch' ? 'Doesn’t match' : f.rejected ? 'Not counted' : 'Not seen clearly',
-      tip: [f.featureDescription, f.observation].filter(Boolean).join(' · '), note: f.observation,
+      title: areaLabel(f.area) || splitWords(f.category), tone, pill: match ? 'Match' : 'No match',
+      tip: [f.featureDescription, f.observation, unproven(f) && 'Not seen clearly, so it isn’t held against the shirt'].filter(Boolean).join(' · '), note: f.observation,
       ref: { imageId: f.refImageId, box: rw, rings: ring(rb, rw) },
       match: mb ? { box: mw, rings: ring(mb, mw), located: true } : { box: shirt, rings: [], located: false },
     }

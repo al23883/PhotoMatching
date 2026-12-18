@@ -18,9 +18,9 @@
         <q-icon name="file_upload" size="40px" />
         <div class="text-weight-bold q-mt-sm">Drop photos to add them</div>
       </div>
-      <div class="row items-center q-gutter-sm q-mb-md">
-        <q-select dense outlined v-model="uploadView" :options="views" :option-label="viewLabel" label="View" style="width: 190px" options-dense />
-        <q-btn color="primary" unelevated icon="add_photo_alternate" label="Add Photos" @click="fileInput.click()" />
+      <div class="row items-center q-mb-md" style="gap: 12px">
+        <q-select outlined v-model="uploadView" :options="views" :option-label="viewLabel" label="View" style="width: 190px" options-dense />
+        <q-btn color="primary" unelevated no-caps icon="add_photo_alternate" label="Add Photos" @click="fileInput.click()" />
         <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="queuePhotos" />
         <span class="text-caption text-grey-7 gt-xs">or drag and drop photos here</span>
       </div>
@@ -57,7 +57,7 @@
       <div v-if="photoAdvice.length" class="wp-photo-advice q-mb-md">
         <div class="row items-center q-mb-xs">
           <q-icon name="tips_and_updates" color="warning" size="20px" class="q-mr-sm" />
-          <div class="text-weight-bold">Better Photos Mean Better Matching</div>
+          <div class="text-weight-bold">Photo Check: Worth Fixing</div>
         </div>
         <ul class="q-my-none q-pl-lg">
           <li v-for="(a, i) in photoAdvice" :key="i" class="text-body2">{{ a }}</li>

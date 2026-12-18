@@ -131,12 +131,12 @@ async function download() {
 </script>
 
 <style scoped>
-.wp-docs-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
-.wp-docs-num { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px;
+.wp-docs-head { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+.wp-docs-num { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 18px;
   border: 2px solid var(--q-primary); color: var(--q-primary); }
-.wp-docs-title { font-size: 17px; font-weight: 700; line-height: 1.2; }
-.wp-docs-sub { font-size: 12.5px; color: var(--wp-muted); }
-.wp-docs-empty { display: flex; align-items: center; gap: 10px; padding: 24px; border: 1px dashed var(--wp-line); border-radius: 12px;
+.wp-docs-title { font-family: var(--wp-display); font-size: 20px; font-weight: 700; line-height: 1.2; }
+.wp-docs-sub { margin-top: 2px; font-size: 14px; line-height: 1.45; color: var(--wp-muted); }
+.wp-docs-empty { display: flex; align-items: center; gap: 10px; padding: 24px; border: 1.5px dashed var(--wp-line-strong); border-radius: 12px; background: var(--wp-surface-2);
   color: var(--wp-muted); font-size: 14px; }
 /* The certificate is laid out at full A4 size, shown scaled down to fit the card. */
 .wp-docs-cert { overflow: hidden; height: calc((794px * 2 + 24px) * 0.6); }

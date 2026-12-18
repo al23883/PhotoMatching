@@ -9,66 +9,92 @@
       </div>
     </q-card-section>
 
-    <q-card-section :class="bare ? '' : 'q-pt-none'">
-      <!-- Club or national team: drives which list the dropdown below offers -->
-      <q-checkbox v-model="form.isCountry" color="primary" class="q-mb-sm"
-        label="This is a national team (country) shirt" @update:model-value="clubOrCountryChanged" />
-      <div class="row q-col-gutter-md">
-        <q-select class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.club" :label="form.isCountry ? 'Country' : 'Club'"
-          :error="v.error('club')" :error-message="v.message('club')" @blur="v.touch('club')" @update:model-value="v.touch('club')"
-          use-input input-debounce="0" :options="clubOptions" @filter="filterClubs"
-          new-value-mode="add-unique" fill-input hide-selected clearable autofocus
-          :hint="form.isCountry ? 'Type to search the national teams' : 'Type to search or add your own'">
-          <template #prepend><ClubSwatch v-if="form.club" :club="form.club" /></template>
-          <template #option="scope">
-            <q-item v-bind="scope.itemProps">
-              <q-item-section avatar style="min-width: 0"><ClubSwatch :club="scope.opt" /></q-item-section>
-              <q-item-section>{{ scope.opt }}</q-item-section>
-            </q-item>
-          </template>
-        </q-select>
-        <q-select class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.season" label="Season"
-          :error="v.error('season')" :error-message="v.message('season')" @blur="v.touch('season')" @update:model-value="v.touch('season')"
-          :options="seasons" clearable options-dense />
-        <q-select class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.kitType" label="Kit"
-          :error="v.error('kitType')" :error-message="v.message('kitType')" @blur="v.touch('kitType')" @update:model-value="v.touch('kitType')"
-          :options="lookups.kitTypes" clearable />
-        <q-select class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.manufacturer" label="Manufacturer"
-          :error="v.error('manufacturer')" :error-message="v.message('manufacturer')" @blur="v.touch('manufacturer')" @update:model-value="v.touch('manufacturer')"
-          use-input input-debounce="0" :options="mfrOptions" @filter="filterMfr"
-          new-value-mode="add-unique" fill-input hide-selected clearable />
-        <q-select class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.sleeveLength" label="Sleeves"
-          :error="v.error('sleeveLength')" :error-message="v.message('sleeveLength')" @blur="v.touch('sleeveLength')" @update:model-value="v.touch('sleeveLength')"
-          :options="sleeveOptions" emit-value map-options clearable />
-        <q-input class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.playerName" label="Player" maxlength="100"
-          :error="v.error('playerName')" :error-message="v.message('playerName')" @blur="v.touch('playerName')" />
-        <q-input class="col-12 col-sm-6 wp-field wp-required" outlined v-model="form.squadNumber" label="No." maxlength="3" inputmode="numeric"
-          :error="v.error('squadNumber')" :error-message="v.message('squadNumber')" @blur="v.touch('squadNumber')" />
-        <div class="col-12 col-sm-6">
-          <q-input class="wp-field wp-required" outlined v-model="form.nameOnBack" label="Nameset" maxlength="60"
-                   :error="v.error('nameOnBack')" :error-message="v.message('nameOnBack')" @blur="v.touch('nameOnBack')"
-                   :hint="nameAuto && form.nameOnBack ? 'Worked out from the player’s name: change it if the shirt says something else' : ''" />
-          <!-- Other ways the name could be printed (a spaced double-barrel, or the plain surname) -->
-          <div v-if="otherNamesets.length" class="wp-ns-chips">
-            <span class="text-caption text-grey-7">Or:</span>
-            <q-chip v-for="s in otherNamesets" :key="s" dense clickable outline color="primary" icon="badge" @click="pickNameset(s)">{{ s }}</q-chip>
-          </div>
+    <q-card-section :class="bare ? 'wp-sd-body' : 'q-pt-none'">
+      <!-- The team and its kit. Club or national team decides which list the team dropdown offers. -->
+      <div class="wp-sd-group">
+        <div class="wp-sd-group-head">
+          <span class="wp-sd-group-title"><q-icon name="shield" />Team &amp; Kit</span>
+          <q-btn-toggle v-model="form.isCountry" no-caps unelevated toggle-color="primary" color="transparent" text-color="grey-8"
+            class="wp-sd-type" :options="TEAM_TYPES" @update:model-value="clubOrCountryChanged" />
         </div>
-        <q-input class="col-12 col-sm-6 wp-field" outlined v-model="form.title" label="Title" maxlength="200"
-        :error="v.error('title')" :error-message="v.message('title')" @blur="v.touch('title')"
-        :placeholder="autoTitle" stack-label hint="Leave blank to use the title built from the details above" />
-        <q-select class="col-12 col-sm-6 wp-field" outlined v-model="form.matchOn" :options="matchTargets"
-        multiple emit-value map-options use-chips options-dense label="What Should The Analyser Match On?"
-        hint="Optional — leave empty to weigh every kind of detail evenly">
-        <template #selected-item="scope">
-          <q-chip dense removable color="primary" text-color="white" class="wp-match-chip"
-            @remove="scope.removeAtIndex(scope.index)">{{ scope.opt.label }}</q-chip>
-        </template>
-      </q-select>
+        <div class="row q-col-gutter-md">
+          <q-select class="col-12 col-md-8 wp-field wp-required" outlined hide-bottom-space v-model="form.club" :label="form.isCountry ? 'Country' : 'Club'"
+            :error="v.error('club')" :error-message="v.message('club')" @blur="v.touch('club')" @update:model-value="v.touch('club')"
+            use-input input-debounce="0" :options="clubOptions" @filter="filterClubs"
+            new-value-mode="add-unique" fill-input hide-selected clearable autofocus>
+            <template #prepend><ClubSwatch v-if="form.club" :club="form.club" /><q-icon v-else name="search" size="20px" /></template>
+            <template #option="scope">
+              <q-item v-bind="scope.itemProps">
+                <q-item-section avatar style="min-width: 0"><ClubSwatch :club="scope.opt" /></q-item-section>
+                <q-item-section>{{ scope.opt }}</q-item-section>
+              </q-item>
+            </template>
+          </q-select>
+          <q-select class="col-12 col-sm-6 col-md-4 wp-field wp-required" outlined hide-bottom-space v-model="form.season" label="Season"
+            :error="v.error('season')" :error-message="v.message('season')" @blur="v.touch('season')" @update:model-value="v.touch('season')"
+            :options="seasons" clearable options-dense />
+          <q-select class="col-12 col-sm-6 col-md-4 wp-field wp-required" outlined hide-bottom-space v-model="form.kitType" label="Kit"
+            :error="v.error('kitType')" :error-message="v.message('kitType')" @blur="v.touch('kitType')" @update:model-value="v.touch('kitType')"
+            :options="lookups.kitTypes" clearable />
+          <q-select class="col-12 col-sm-6 col-md-4 wp-field wp-required" outlined hide-bottom-space v-model="form.manufacturer" label="Manufacturer"
+            :error="v.error('manufacturer')" :error-message="v.message('manufacturer')" @blur="v.touch('manufacturer')" @update:model-value="v.touch('manufacturer')"
+            use-input input-debounce="0" :options="mfrOptions" @filter="filterMfr"
+            new-value-mode="add-unique" fill-input hide-selected clearable />
+          <q-select class="col-12 col-sm-6 col-md-4 wp-field wp-required" outlined hide-bottom-space v-model="form.sleeveLength" label="Sleeves"
+            :error="v.error('sleeveLength')" :error-message="v.message('sleeveLength')" @blur="v.touch('sleeveLength')" @update:model-value="v.touch('sleeveLength')"
+            :options="sleeveOptions" emit-value map-options clearable />
+        </div>
       </div>
 
-      <q-input class="wp-field q-mt-md" outlined v-model="form.notes" label="Info for AI prompt" type="textarea" autogrow
-        hint="Anything the AI should know when it reads your photos and checks matches, e.g. provenance, repairs, which game you think it is from. Sent with every AI step." />
+      <!-- The player, and the name printed on the back -->
+      <div class="wp-sd-group">
+        <div class="wp-sd-group-head">
+          <span class="wp-sd-group-title"><q-icon name="person" />Player</span>
+        </div>
+        <div class="row q-col-gutter-md">
+          <q-input class="col-12 col-sm-8 col-md-5 wp-field wp-required" outlined hide-bottom-space v-model="form.playerName" label="Player" maxlength="100"
+            :error="v.error('playerName')" :error-message="v.message('playerName')" @blur="v.touch('playerName')" />
+          <q-input class="col-12 col-sm-4 col-md-2 wp-field wp-required" outlined hide-bottom-space v-model="form.squadNumber" label="No." maxlength="3" inputmode="numeric"
+            :error="v.error('squadNumber')" :error-message="v.message('squadNumber')" @blur="v.touch('squadNumber')" />
+          <div class="col-12 col-md-5">
+            <q-input class="wp-field wp-required" outlined hide-bottom-space v-model="form.nameOnBack" label="Nameset" maxlength="60"
+                     :error="v.error('nameOnBack')" :error-message="v.message('nameOnBack')" @blur="v.touch('nameOnBack')">
+              <template v-if="nameAuto && form.nameOnBack" #append>
+                <q-badge outline color="grey-7" label="Auto" class="wp-sd-auto">
+                  <q-tooltip max-width="240px">Worked out from the player’s name: change it if the shirt says something else</q-tooltip>
+                </q-badge>
+              </template>
+            </q-input>
+            <!-- Other ways the name could be printed (a spaced double-barrel, or the plain surname) -->
+            <div v-if="otherNamesets.length" class="wp-ns-chips">
+              <span class="text-caption text-grey-7">Or:</span>
+              <q-chip v-for="s in otherNamesets" :key="s" dense clickable outline color="primary" icon="badge" @click="pickNameset(s)">{{ s }}</q-chip>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optional -->
+      <div class="wp-sd-group">
+        <div class="wp-sd-group-head">
+          <span class="wp-sd-group-title"><q-icon name="edit_note" />Title &amp; Notes</span>
+        </div>
+        <div class="row q-col-gutter-md">
+          <q-input class="col-12 col-md-6 wp-field" outlined v-model="form.title" label="Title" maxlength="200"
+            :error="v.error('title')" :error-message="v.message('title')" @blur="v.touch('title')"
+            :placeholder="autoTitle" stack-label hint="Leave blank to use the one built from the details" />
+          <q-select class="col-12 col-md-6 wp-field" outlined v-model="form.matchOn" :options="matchTargets"
+            multiple emit-value map-options use-chips options-dense label="Match On" stack-label
+            :placeholder="form.matchOn?.length ? '' : 'Every kind of detail, evenly'" hint="What the analyser should concentrate on">
+            <template #selected-item="scope">
+              <q-chip dense removable color="primary" text-color="white" class="wp-match-chip"
+                @remove="scope.removeAtIndex(scope.index)">{{ scope.opt.label }}</q-chip>
+            </template>
+          </q-select>
+          <q-input class="col-12 wp-field" outlined v-model="form.notes" label="Notes For The AI" type="textarea" autogrow
+            hint="Provenance, repairs, the game you think it’s from… Sent with every AI step." />
+        </div>
+      </div>
     </q-card-section>
   </q-card>
 </template>
@@ -123,6 +149,7 @@ const otherNamesets = computed(() => namesetSuggestions(form.value.playerName).f
 function pickNameset(s) { form.value.nameOnBack = s; nameAuto.value = false }
 
 const sleeveOptions = [{ value: 'Short', label: 'Short-Sleeved' }, { value: 'Long', label: 'Long-Sleeved' }]
+const TEAM_TYPES = [{ label: 'Club', value: false, icon: 'shield' }, { label: 'National Team', value: true, icon: 'flag' }]
 
 const clubOptions = ref([])
 function filterClubs(val, update) {
@@ -177,6 +204,16 @@ defineExpose({ submit, validate: v.validate })
 </script>
 
 <style scoped>
-.wp-sd-bare { background: transparent; }
+.wp-sd-bare { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.wp-sd-body { padding: 20px; }
 .wp-ns-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin-top: 4px; }
+.wp-sd-group + .wp-sd-group { margin-top: 24px; }
+.wp-sd-group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.wp-sd-group-title { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--wp-muted); }
+.wp-sd-group-title .q-icon { font-size: 18px; color: var(--q-primary); }
+.wp-sd-type { border: 1px solid var(--wp-line-strong); border-radius: 10px; overflow: hidden; }
+.wp-sd-type :deep(.q-btn) { border-radius: 0; padding: 6px 18px; font-weight: 600; }
+.wp-sd-type :deep(.q-btn + .q-btn) { border-left: 1px solid var(--wp-line-strong); }
+.wp-sd-auto { font-size: 11px; }
 </style>

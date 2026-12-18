@@ -234,7 +234,7 @@ public sealed class RunService(
                     return new[]
                     {
                         c.Sighting!.SourceImageId.ToString(), f.ShirtFeatureId is { } n ? $"#{n}" : "", feat?.Category.ToString() ?? "", feat?.Permanence.ToString() ?? "",
-                        feat?.Distinctiveness.ToString() ?? "", f.Result.ToString(), f.Certainty, f.Weight.ToString("0.##"), f.Observation, f.MatchBox ?? "",
+                        feat?.Distinctiveness.ToString() ?? "", f.Result.ToString(), f.Certainty, f.Weight.ToString("0.##"), f.Wording, f.MatchBox ?? "",
                     };
                 }))));
 

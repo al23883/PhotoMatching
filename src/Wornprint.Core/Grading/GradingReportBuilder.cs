@@ -336,10 +336,10 @@ public static class GradingReportBuilder
             var confirmed = FeatureAreas.IsConfirmed(f, area);
             if (matches && answer == FeatureAnswer.Match && (confirmed || FeatureAreas.IsUnique(area, i.Shirt.PatternVaries, i.Answers.Washed)))
                 list.Add(new EvidenceMark(fid, area, true, GradeWording.Caption(area, true, location: Location(feature)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed,
-                    Detail: Detail(f.Observation)));
+                    Detail: Seen(f)));
             else if (!matches && answer == FeatureAnswer.NoMatch && (confirmed || (area is not FeatureArea.NotCompared && !FeatureAreas.IsMud(area))))
-                list.Add(new EvidenceMark(fid, area, false, GradeWording.Caption(area, false, Reason(f.Observation), Location(feature)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed,
-                    Detail: Detail(f.Observation)));
+                list.Add(new EvidenceMark(fid, area, false, GradeWording.Caption(area, false, Reason(f.Wording), Location(feature)), Boxes.Parse(f.MatchBox), Boxes.Parse(feature.RefBox), confirmed,
+                    Detail: Seen(f)));
         }
         return list;
     }
@@ -629,6 +629,11 @@ public static class GradingReportBuilder
         text = text.Length > 0 ? char.ToLowerInvariant(text[0]) + text[1..] : "it differs from your shirt";
         return text;
     }
+
+    /// <summary>What was seen: the examiner's own wording in full, or the first sentence of the AI's.</summary>
+    internal static string? Seen(FeatureFinding f) =>
+        f.ExaminerObservation is null ? Detail(f.Observation)
+            : Clean(f.ExaminerObservation) is { Length: > 0 } t ? char.ToUpperInvariant(t[0]) + t[1..] : null;
 
     /// <summary>
     /// What was seen, as a line under a feature's name: the observation's first sentence, in full and never shortened.
