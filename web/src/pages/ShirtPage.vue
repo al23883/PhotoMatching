@@ -121,7 +121,7 @@
               <div v-for="(img, i) in shirt.images" :key="img.id" class="col-6 col-sm-4 col-md-3">
                 <div class="wp-photo-tile cursor-pointer" style="position: relative" @click="viewerIndex = i">
                   <q-badge v-if="img.id === defaultImageId" color="primary" label="Thumbnail" style="position: absolute; top: 6px; left: 6px; z-index: 1" />
-                  <q-badge v-if="problemsFor(img.id).length" color="warning" text-color="black" style="position: absolute; top: 6px; right: 6px; z-index: 1">
+                  <q-badge v-if="problemsFor(img.id).length" color="warning" text-color="white" style="position: absolute; top: 6px; right: 6px; z-index: 1">
                     <q-icon name="warning" size="14px" class="q-mr-xs" />Check
                     <q-tooltip max-width="280px"><div v-for="(p, k) in problemsFor(img.id)" :key="k">{{ p }}</div></q-tooltip>
                   </q-badge>
@@ -181,7 +181,7 @@
               <q-td :props="p" style="white-space: normal; min-width: 320px" :class="{ 'text-strike text-grey-6': p.row.disabled }">
                 {{ p.value }}
                 <q-icon v-if="p.row.userVerified" name="verified" color="positive" class="q-ml-xs"><q-tooltip>Verified by examiner</q-tooltip></q-icon>
-                <q-icon v-if="p.row.createdByUser" name="person" color="info" class="q-ml-xs"><q-tooltip>Added by hand</q-tooltip></q-icon>
+                <q-icon v-if="p.row.createdByUser" name="person" color="primary" class="q-ml-xs"><q-tooltip>Added by hand</q-tooltip></q-icon>
               </q-td>
             </template>
             <template #body-cell-actions="p">
@@ -463,7 +463,7 @@ async function checkPhotos() {
 }
 
 const reports = ref([])
-const reportStatusColor = (s) => ({ Completed: 'positive', Failed: 'negative', Queued: 'grey-6' }[s] || 'info')
+const reportStatusColor = (s) => ({ Completed: 'positive', Failed: 'negative', Queued: 'grey-7' }[s] || 'info')
 const reportFinished = (r) => r.status === 'Completed' || r.status === 'Failed'
 const reportColumns = [
   { name: 'id', label: 'Results', field: 'id', align: 'left', sortable: true },

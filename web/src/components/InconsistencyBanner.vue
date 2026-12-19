@@ -22,7 +22,7 @@
         Grading step: your decision overrides the AI. If they really aren't this shirt, mark them Not a match.
       </div>
     </div>
-    <q-btn v-if="shirtId" unelevated no-caps color="warning" text-color="dark" icon="fact_check" label="Review on the Grading step"
+    <q-btn v-if="shirtId" unelevated no-caps color="warning" text-color="white" icon="fact_check" label="Review on the Grading step"
            :to="`/shirts/${shirtId}/setup/grading`" class="wp-inc-btn" />
   </div>
 </template>
@@ -78,17 +78,17 @@ const fileName = (p) => (p.image?.externalKey || p.image?.fileName || `Photo ${p
 
 <style scoped>
 .wp-inc { display: flex; align-items: flex-start; gap: 14px; padding: 14px 18px; margin: 0 0 16px; border-radius: 12px;
-  background: #FFF6E0; border: 1px solid #F0D79A; border-left: 5px solid #C98A12; color: #5E3F08; }
-.wp-inc-icon { color: #C98A12; flex: none; margin-top: 2px; }
+  background: var(--wp-warn-bg); border: 1px solid var(--wp-warn-line); border-left: 5px solid var(--wp-warn); color: var(--wp-warn-text); }
+.wp-inc-icon { color: var(--wp-warn); flex: none; margin-top: 2px; }
 .wp-inc-body { flex: 1; min-width: 0; }
-.wp-inc-title { font-weight: 700; font-size: 16px; margin-bottom: 4px; color: #4A3206; }
+.wp-inc-title { font-weight: 700; font-size: 16px; margin-bottom: 4px; color: var(--wp-warn-text); }
 .wp-inc-line { font-size: 14px; margin-top: 2px; }
 .wp-inc-game { margin-top: 8px; font-size: 13.5px; }
 .wp-inc-game-name { font-weight: 700; }
 .wp-inc-game ul { margin: 4px 0 0; padding-left: 18px; }
 .wp-inc-game li { margin: 2px 0; }
 .wp-inc-photo { font-family: ui-monospace, monospace; font-size: 12px; }
-.wp-inc-how { margin-top: 10px; font-size: 13px; color: #6B4E10; }
+.wp-inc-how { margin-top: 10px; font-size: 13px; color: var(--wp-warn-text); }
 .wp-inc-btn { flex: none; align-self: center; }
 @media (max-width: 700px) { .wp-inc { flex-wrap: wrap; } .wp-inc-btn { width: 100%; } }
 </style>

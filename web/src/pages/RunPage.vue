@@ -3,8 +3,7 @@
     <!-- Branded cover, print only -->
     <div class="wp-print-cover print-only" v-if="run.report">
       <div class="wp-print-cover-brand">
-        <WornsightMark :size="60" tone="onDark" />
-        <div class="wp-print-cover-word">{{ PRODUCT_WORD }}</div>
+        <BrandLogo :height="58" />
       </div>
       <div>
         <div class="wp-print-cover-kicker">Photo-Match Results</div>
@@ -47,10 +46,9 @@
     <!-- Print-only header: brand, ref, title, shirt facts (the hero below is screen-only) -->
     <div v-if="run.report" class="wp-report-head print-only-block q-mb-md" style="padding: 16px 18px">
       <div class="row items-center no-wrap q-mb-md">
-        <WornsightMark :size="30" tone="onLight" />
-        <div class="q-ml-sm">
-          <div class="font-display text-weight-bold" style="letter-spacing: 0.18em; color: var(--wp-text)">{{ PRODUCT_WORD }}</div>
-          <div class="wp-eyebrow" style="font-size: 10px">Photo-Match Results</div>
+        <div>
+          <BrandLogo :height="30" tone="onLight" />
+          <div class="wp-eyebrow q-mt-xs" style="font-size: 10px">Photo-Match Results</div>
         </div>
         <q-space />
         <div class="wp-ref text-right">Results #{{ run.id }}<br />{{ fmtDate(run.finishedUtc || run.createdUtc) }}</div>
@@ -120,7 +118,7 @@
     <q-card v-if="!finished || run.status === 'Failed'" class="q-mb-md no-print">
       <q-card-section>
         <div class="row items-center no-wrap q-mb-sm">
-          <WornsightMark :size="26" tone="onLight" />
+          <BrandMark :height="26" tone="onLight" />
           <div class="q-ml-sm wp-title" style="font-size: 24px">{{ run.shirt.title }}</div>
           <q-space />
           <div class="wp-ref text-right">Results #{{ run.id }}</div>
@@ -215,7 +213,7 @@
 
 
 
-    <!-- Evidence: each game's photos in full. Hidden for now: the games list above, with More info, is the results. -->
+    <!-- Evidence: each game's photos in full. Hidden for now: the games list above, with Details, is the results. -->
     <div v-if="SHOW_EVIDENCE" class="wp-evidence">
     <div class="row items-center q-mb-sm q-mt-lg" v-if="reportable.length">
       <div class="wp-sec-head">
@@ -296,10 +294,7 @@
 
           <div v-if="c.reviewNote" class="text-caption q-mt-sm"><b>Examiner note:</b> {{ c.reviewNote }}</div>
           <div v-if="c.review !== 'Unreviewed' && c.reviewedBy" class="text-caption text-grey-6 q-mt-xs">{{ c.review === 'Confirmed' ? 'Confirmed' : 'Rejected' }} by {{ c.reviewedBy }}<span v-if="c.reviewedUtc"> on {{ fmtDate(c.reviewedUtc) }}</span></div>
-          <div class="wp-detail-toggle no-print" @click="toggleDetail(c.id)">
-            <q-icon :name="expanded.has(c.id) ? 'expand_less' : 'expand_more'" size="18px" />
-            {{ expanded.has(c.id) ? 'Hide written findings' : 'Show written findings' }}
-          </div>
+          <DetailsButton class="q-mt-md" :open="expanded.has(c.id)" @click="toggleDetail(c.id)" />
         </q-card-section>
 
         <!-- Written findings: collapsed on screen, always shown when printing -->
@@ -361,12 +356,12 @@
 </template>
 
 <script setup>
-import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { noteCandidate } from '../candidate.js'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
-import WornsightMark from '../components/WornsightMark.vue'
+import BrandLogo from '../components/BrandLogo.vue'
+import BrandMark from '../components/BrandMark.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
 import ZoomPane from '../components/ZoomPane.vue'
 import BoxOverlay from '../components/BoxOverlay.vue'
@@ -375,6 +370,7 @@ import AiLogDialog from '../components/AiLogDialog.vue'
 import { canManageCompany } from '../auth.js'
 import CloseUpGallery from '../components/CloseUpGallery.vue'
 import ClosestMatch from '../components/ClosestMatch.vue'
+import DetailsButton from '../components/DetailsButton.vue'
 import InconsistencyBanner from '../components/InconsistencyBanner.vue'
 import { rankGames, photoEvidence } from '../closestMatch.js'
 import { shownAnswer } from '../findingAnswer.js'
@@ -385,7 +381,7 @@ import PointList from '../components/PointList.vue'
 import { loadBuilder, saveBuilder, groupByGame, isGameExcluded, eventExcluded, setGameExcluded, refreshScores, refreshFromReport, UNKNOWN_GAME } from '../reportDoc.js'
 
 const props = defineProps({ id: String, embedded: Boolean })
-// The photo-by-photo evidence under the games list. Off for now: the results show as games, with More info on each.
+// The photo-by-photo evidence under the games list. Off for now: the results show as games, with Details on each.
 const SHOW_EVIDENCE = false
 const emit = defineEmits(['restarted'])
 const router = useRouter()
@@ -466,7 +462,7 @@ const liveGroups = computed(() => {
     .sort((a, b) => b.items.length - a.items.length || a.game.localeCompare(b.game))
 })
 const DIAL_C = 2 * Math.PI * 62
-const dialColor = '#E9B949'
+const dialColor = '#0B7A46'
 const dialOffset = computed(() => DIAL_C * (1 - Math.min(1, (overallScore.value ?? 0) / 3)))
 
 // Index into the evidence photos currently shown (null = viewer closed); previous/next steps through them in order.

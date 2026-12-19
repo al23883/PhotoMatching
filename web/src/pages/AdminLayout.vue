@@ -13,7 +13,12 @@
       </div>
     </nav>
     <main class="wp-admin-main">
-      <router-view />
+      <!-- Only the page changes; the side menu stays put -->
+      <router-view v-slot="{ Component, route: r }">
+        <transition name="wp-page" mode="out-in" @before-leave="pageLeaving" @after-leave="pageLeft" @leave-cancelled="pageLeft">
+          <component :is="Component" :key="r.path" />
+        </transition>
+      </router-view>
     </main>
   </div>
 </template>
@@ -23,6 +28,7 @@ import { reactive, provide, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../lib.js'
 import { adminNav } from '../adminNav.js'
+import { pageLeaving, pageLeft } from '../pageTransition.js'
 
 const route = useRoute()
 const counts = reactive({})

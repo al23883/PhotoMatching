@@ -2,7 +2,7 @@
   <div class="page" v-if="profile">
     <Breadcrumbs :items="[{ label: 'My Profile' }]" />
     <PageHeader eyebrow="Account" icon="badge" title="My Profile"
-      subtitle="Your details and your signatures. Your company’s logo, colours and templates are in its settings." />
+      subtitle="Your details, password and signatures. Your company’s logo, colours and templates are in its settings." />
 
     <div class="row q-col-gutter-lg">
       <!-- ===== Details + how things are used ===== -->
@@ -19,6 +19,8 @@
             </q-form>
           </q-card-section>
         </q-card>
+
+        <ChangePasswordCard class="q-mb-lg" />
 
         <q-card>
           <q-card-section>
@@ -156,6 +158,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api, dialogButtons } from '../lib.js'
 import { auth, currentCompany } from '../auth.js'
+import ChangePasswordCard from '../components/ChangePasswordCard.vue'
 import SignaturePad from '../components/SignaturePad.vue'
 import PhotoCropper from '../components/PhotoCropper.vue'
 

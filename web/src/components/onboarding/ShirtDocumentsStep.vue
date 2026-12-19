@@ -142,6 +142,6 @@ async function download() {
 .wp-docs-cert { overflow: hidden; height: calc((794px * 2 + 24px) * 0.6); }
 .wp-docs-cert > * { transform: scale(0.6); transform-origin: top left; width: 1123px; }
 .wp-pdf-stage { position: absolute; left: 0; top: 0; width: 1200px; pointer-events: none; z-index: 0; }
-.wp-pdf-overlay { position: fixed; inset: 0; z-index: 7000; background: var(--wp-bg, #F3EFE2); display: flex; flex-direction: column;
+.wp-pdf-overlay { position: fixed; inset: 0; z-index: 7000; background: var(--wp-bg, #F4F7F5); display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 14px; font-weight: 600; color: var(--q-primary); }
 </style>

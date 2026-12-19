@@ -125,13 +125,13 @@ const neighbours = computed(() => {
   border-radius: 10px;
   font-size: 13.5px;
   line-height: 1.5;
-  background: color-mix(in srgb, var(--wp-teal, #D9A93A) 12%, var(--wp-surface, #fff));
-  border: 1px solid color-mix(in srgb, var(--wp-teal, #D9A93A) 45%, transparent);
+  background: color-mix(in srgb, var(--wp-teal, #0B7A46) 12%, var(--wp-surface, #fff));
+  border: 1px solid color-mix(in srgb, var(--wp-teal, #0B7A46) 45%, transparent);
 }
 .wp-help-key > .q-icon {
   flex: none;
   font-size: 20px;
-  color: var(--wp-teal-deep, #A9842F);
+  color: var(--wp-teal-deep, #0B7A46);
 }
 .wp-help-sect + .wp-help-sect {
   margin-top: 20px;
@@ -230,6 +230,6 @@ const neighbours = computed(() => {
 .wp-help-note .q-icon {
   flex: none;
   font-size: 18px;
-  color: var(--wp-teal-deep, #A9842F);
+  color: var(--wp-teal-deep, #0B7A46);
 }
 </style>

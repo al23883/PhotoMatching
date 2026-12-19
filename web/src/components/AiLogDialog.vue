@@ -208,14 +208,12 @@ const shortModel = (m) => (m || '').replace(/^claude-/, '')
   text-transform: uppercase
   padding: 1px 7px
   border-radius: 4px
-  background: var(--wp-surface-2)
-  border: 1px solid var(--wp-line-strong)
+  color: #FFFFFF
+  background: var(--wp-chip-neutral)
 .wp-ailog-stage--compare, .wp-ailog-stage--finecheck
-  background: var(--wp-tint)
-  border-color: var(--wp-lime-soft)
+  background: var(--wp-chip)
 .wp-ailog-stage--report, .wp-ailog-stage--fingerprint
-  background: var(--wp-teal-soft)
-  border-color: var(--wp-teal-soft)
+  background: #0E2A24
 .wp-ailog-turn
   font-size: 11px
   color: var(--wp-muted)

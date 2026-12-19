@@ -86,6 +86,6 @@ onMounted(async () => {
 <style scoped>
 /* The A4 layouts sit at the top-left of the page, under a full-screen overlay, while the PDF is captured. */
 .wp-pdf-stage { position: absolute; left: 0; top: 0; width: 1200px; pointer-events: none; z-index: 0; }
-.wp-pdf-overlay { position: fixed; inset: 0; z-index: 7000; background: var(--wp-bg, #F3EFE2); display: flex; flex-direction: column;
+.wp-pdf-overlay { position: fixed; inset: 0; z-index: 7000; background: var(--wp-bg, #F4F7F5); display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 14px; font-weight: 600; color: var(--q-primary); }
 </style>

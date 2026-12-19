@@ -38,7 +38,7 @@ public interface ICompanyService
 
     Task<ServiceResult<List<ApiCompanyMemberResponse>>> ListMembersAsync(int id);
 
-    /// <summary>Adds someone who already has an account (they sign up first, then an admin adds them by email).</summary>
+    /// <summary>Adds someone who already has an account (a site admin creates it first, then they're added by email).</summary>
     Task<ServiceResult<List<ApiCompanyMemberResponse>>> AddMemberAsync(int id, ApiAddMemberRequest request);
 
     Task<ServiceResult<List<ApiCompanyMemberResponse>>> UpdateMemberRoleAsync(int id, string userId, ApiMemberRoleRequest request);

@@ -14,7 +14,7 @@
       <q-tab name="certificate" icon="workspace_premium" label="Certificate Template" />
       <q-tab name="members" icon="group" :label="`Members${members.length ? ` (${members.length})` : ''}`" />
       <q-tab name="ai" icon="auto_awesome" label="AI">
-        <q-badge v-if="!company.hasClaudeApiKey" color="warning" text-color="black" floating rounded label="!" />
+        <q-badge v-if="!company.hasClaudeApiKey" color="warning" text-color="white" floating rounded label="!" />
       </q-tab>
     </q-tabs>
 
@@ -156,7 +156,7 @@
           <q-card-section>
             <div class="wp-csec-title"><q-icon name="palette" />Brand Colours</div>
             <div class="text-caption text-grey-6 q-mb-md">
-              <b>Primary</b> is your main colour: buttons and highlights in the app, headings, borders and badges on reports, and
+              These colour your reports and certificates. <b>Primary</b> is your main colour: headings, borders and badges on reports, and
               the certificate seal. <b>Secondary</b> is the report cover. Colours are adjusted automatically where they’d be hard
               to read, so pick the colours you actually use. Leave both blank for {{ PRODUCT.name }}’s colours.
             </div>
@@ -221,25 +221,11 @@
         </q-card>
       </div>
 
-      <!-- ===== Previews: the app, the report cover and the certificate in these colours ===== -->
+      <!-- ===== Previews: the report cover and the certificate in these colours ===== -->
       <div class="col-12 col-lg-6">
         <div class="wp-csec-title"><q-icon name="visibility" />How It Looks</div>
 
-        <div class="text-caption text-weight-bold q-mb-xs">In The App</div>
-        <div class="wp-app-sample" :style="appSampleStyle">
-          <div class="wp-app-sample-bar">
-            <span class="wp-app-sample-tab wp-app-sample-tab--on">Shirts</span>
-            <span class="wp-app-sample-tab">Photo Libraries</span>
-            <span class="wp-app-sample-tab">Reports</span>
-          </div>
-          <div class="row items-center q-pa-md" style="gap: 10px; background: #fff; margin: 12px; border-radius: 8px; border: 1px solid var(--wp-line)">
-            <span class="wp-app-sample-btn">Start Investigation</span>
-            <span class="wp-app-sample-badge">Match · 92</span>
-            <span class="wp-app-sample-link">View report</span>
-          </div>
-        </div>
-
-        <div class="text-caption text-weight-bold q-mt-md q-mb-xs">Report Cover And First Page</div>
+        <div class="text-caption text-weight-bold q-mb-xs">Report Cover And First Page</div>
         <div ref="coverBox" class="wp-preview-fit">
           <div :style="{ zoom: coverZoom }">
             <FinalReport :run="sampleRun" :b="{ ...sampleDoc, includeCover: true }" paper class="wp-preview-cover" />
@@ -466,11 +452,11 @@
         <div class="text-caption text-grey-6 q-mb-md">
           Everyone here shares the company’s shirts, photo libraries and reports. <b>Admins</b> and <b>owners</b> can also change
           the branding and templates and manage members; only owners can delete the company. To add someone, they need an
-          account first: ask them to sign up, then add them by email.
+          account first: ask a site administrator to create one, then add them by email.
         </div>
         <q-list separator bordered class="rounded-borders">
           <q-item v-for="m in members" :key="m.userId">
-            <q-item-section avatar><q-avatar color="primary" text-color="black" size="34px">{{ (m.displayName || m.email || '?')[0].toUpperCase() }}</q-avatar></q-item-section>
+            <q-item-section avatar><q-avatar color="primary" text-color="white" size="34px">{{ (m.displayName || m.email || '?')[0].toUpperCase() }}</q-avatar></q-item-section>
             <q-item-section>
               <q-item-label>{{ m.displayName || m.email }} <span v-if="m.userId === auth.user.id" class="text-grey-6">(you)</span></q-item-label>
               <q-item-label caption>{{ m.email }} · joined {{ new Date(m.joinedUtc).toLocaleDateString('en-GB', { dateStyle: 'medium' }) }}</q-item-label>
@@ -519,7 +505,7 @@
 </template>
 
 <script setup>
-import { PRODUCT, PRODUCT_WORD } from '../product.js'
+import { PRODUCT } from '../product.js'
 import { ref, computed, watch, onMounted, onBeforeUnmount, defineComponent, h } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar, QBtn, QIcon, QBanner, QChip } from 'quasar'
@@ -527,7 +513,7 @@ import { api, dialogButtons } from '../lib.js'
 import { auth, refreshMe, currentCompany } from '../auth.js'
 import { item, reportRef } from '../reportDoc.js'
 import { reportTemplate, certificateTemplate, reportDefaults, certificateDefaults, changedOnly, documentFonts, placeholders, fill, contactOf, bareUrl, richText, brandContext,
-  appTheme, applyAppTheme, loadAppTheme, restoreAppTheme, docPrimary, isColour, contrast, APP_BG, APP_ACCENT, APP_HEADER, APP_HEADER_ACCENT } from '../branding.js'
+  docPrimary, isColour, contrast } from '../branding.js'
 import FinalReport from '../components/FinalReport.vue'
 import CertificateOfAuthenticity from '../components/CertificateOfAuthenticity.vue'
 import GradedCertificate from '../components/GradedCertificate.vue'
@@ -560,13 +546,13 @@ const canManage = computed(() => !!company.value?.canManage)
 
 const detailKeys = ['name', 'legalName', 'tagline', 'registrationNumber', 'email', 'phone', 'website', 'address', 'primaryColor', 'secondaryColor']
 const colourFields = [
-  { key: 'primaryColor', label: 'Primary Colour', fallback: '#0F7A52' },
-  { key: 'secondaryColor', label: 'Secondary Colour', fallback: '#0A1410' },
+  { key: 'primaryColor', label: 'Primary Colour', fallback: '#0B7A46' },
+  { key: 'secondaryColor', label: 'Secondary Colour', fallback: '#0E2A24' },
 ]
 const certColourFields = [{ key: 'paperColor', label: 'Paper' }, { key: 'inkColor', label: 'Text' }]
 const coverStyles = [
   { value: 'secondary', label: 'Secondary Brand Colour' }, { value: 'primary', label: 'Primary Brand Colour' },
-  { value: 'dark', label: `${PRODUCT.name} Black` }, { value: 'light', label: 'White' },
+  { value: 'dark', label: 'Dark' }, { value: 'light', label: 'White' },
 ]
 const borders = [{ value: 'double', label: 'Double Line' }, { value: 'single', label: 'Single Line' }, { value: 'none', label: 'No Border' }]
 const photoShapes = [{ value: 'circle', label: 'Circle' }, { value: 'rounded', label: 'Rounded Square' }, { value: 'square', label: 'Square' }]
@@ -631,7 +617,6 @@ async function saveDetails() {
     // Unsaved template edits survive saving the details.
     rt.value = keepTemplates.rt; ct.value = keepTemplates.ct
     refreshMe()
-    if (isCurrentCompany.value) loadAppTheme(company.value.id)
     $q.notify({ type: 'positive', icon: 'check', message: 'Saved' })
   } finally { saving.value = null }
 }
@@ -804,21 +789,17 @@ const normaliseHex = (v) => {
 const colourChanged = computed(() => !!company.value && ((form.value.primaryColor || '') !== (company.value.primaryColor || '')
   || (form.value.secondaryColor || '') !== (company.value.secondaryColor || '')))
 
-// What happens to each colour, so nobody wonders why the app's button isn't exactly their colour.
+// What happens to each colour on the documents.
 function colourNote(key) {
   const v = form.value[key]
-  if (!isColour(v)) return key === 'primaryColor' ? `Not set: ${PRODUCT.name} emerald in the app, pitch green on documents.` : `Not set: the header and cover use ${PRODUCT.name} black (or your primary colour on the cover).`
   if (key === 'secondaryColor') {
-    return appTheme(null, v)['--wp-header'].toUpperCase() === v.toUpperCase()
-      ? 'Used for the header bar and the report cover.'
-      : 'Used for the report cover. Too light for the header bar (white text wouldn’t read on it), so that stays black.'
+    if (isColour(v)) return 'Used for the report cover.'
+    return `Not set: the cover uses your primary colour if it’s dark enough, otherwise ${isColour(form.value.primaryColor) ? 'black' : `${PRODUCT.name}’s deep green`}.`
   }
-  // The app uses it as picked unless it's nearly white; text on paper needs more contrast.
-  const inApp = appTheme(v)['--q-primary']
+  if (!isColour(v)) return `Not set: documents use your secondary colour, or ${PRODUCT.name} green if there isn’t one.`
+  // Text on paper needs more contrast than a logo does.
   const adjusted = docPrimary({ primary: v })
-  return adjusted.toUpperCase() !== v.toUpperCase()
-    ? `${inApp.toUpperCase() === v.toUpperCase() ? 'Used as picked in the app.' : `Darkened to ${inApp} in the app, so it shows on white.`} On documents it's darkened to ${adjusted} for text, so it reads on paper.`
-    : 'Shown exactly as picked, in the app and on documents.'
+  return adjusted.toUpperCase() !== v.toUpperCase() ? `Darkened to ${adjusted} for text, so it reads on paper.` : 'Shown exactly as picked.'
 }
 
 const presets = [
@@ -839,7 +820,7 @@ const presets = [
   { name: 'Forest & Cream', primary: '#2E6B3E', secondary: '#13331F' },
   { name: 'Monochrome', primary: '#2B2B2B', secondary: '#111111' },
   { name: 'Crimson & Navy', primary: '#B01030', secondary: '#101B3A' },
-  { name: 'Emerald', primary: '#0F7A52', secondary: '#0A1410' },
+  { name: 'Veriworn Green', primary: '#0B7A46', secondary: '#0E2A24' },
 ]
 
 // The logo's main colours (ignoring white, black, greys and transparency), most used first.
@@ -891,20 +872,6 @@ function useLogoPair() {
 }
 watch(() => [company.value?.id, company.value?.logoVersion, company.value?.hasLogo], readLogoColours)
 
-// The app sample uses the colours being edited; when it's the company you're working in, the whole app previews
-// them too, and goes back to the saved colour if you leave without saving.
-const appSampleStyle = computed(() => {
-  const t = { '--wp-lime': APP_ACCENT, '--wp-ink': '#FFFFFF', '--wp-lime-rgb': '15, 122, 82', '--wp-header': APP_HEADER, '--wp-header-accent': APP_HEADER_ACCENT,
-    ...(appTheme(form.value.primaryColor, form.value.secondaryColor) || {}) }
-  return { '--s-accent': t['--wp-lime'], '--s-ink': t['--wp-ink'], '--s-rgb': t['--wp-lime-rgb'], '--s-bg': APP_BG,
-    '--s-header': t['--wp-header'], '--s-header-accent': t['--wp-header-accent'] }
-})
-const isCurrentCompany = computed(() => company.value && company.value.id === auth.user?.currentCompanyId)
-watch(() => [form.value.primaryColor, form.value.secondaryColor], ([p, s]) => {
-  if (isCurrentCompany.value && (!p || isColour(p)) && (!s || isColour(s))) applyAppTheme(p, s)
-})
-onBeforeUnmount(restoreAppTheme)
-
 // The A4 cover preview, shrunk to fit its column.
 const coverBox = ref(null)
 const coverZoom = ref(0.6)
@@ -920,7 +887,7 @@ onBeforeUnmount(() => ro?.disconnect())
 
 <style scoped>
 .wp-key-ok { border-left: 4px solid var(--q-positive); background: #EEF8F1; color: #14532D; }
-.wp-key-missing { border-left: 4px solid #D9A400; background: #FFF8E1; color: #6B4E00; }
+.wp-key-missing { border-left: 4px solid var(--wp-warn); background: var(--wp-warn-bg); color: var(--wp-warn-text); }
 .wp-key-guide { width: 600px; max-width: 94vw; border-radius: 14px; }
 .wp-key-steps { margin: 0 0 12px; padding-left: 20px; line-height: 1.55; }
 .wp-key-steps li { margin-bottom: 8px; }
@@ -938,7 +905,7 @@ onBeforeUnmount(() => ro?.disconnect())
 .wp-placeholders { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: -4px; }
 .wp-savebar { background: rgba(61, 214, 140, 0.08); border-left: 4px solid var(--q-positive); }
 .wp-savebar--idle { background: transparent; border-left-color: transparent; }
-.wp-savebar--dirty { background: rgba(245, 165, 36, 0.1); border-left-color: var(--q-warning); }
+.wp-savebar--dirty { background: rgba(217, 119, 6, 0.1); border-left-color: var(--q-warning); }
 /* The A4 report preview, shrunk to fit beside the settings. */
 .wp-preview-sticky { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow: auto; border-radius: 12px; background: #E9ECE6; padding: 14px; }
 .wp-preview-scale { zoom: 0.62; }
@@ -954,16 +921,6 @@ onBeforeUnmount(() => ro?.disconnect())
   border: 1px solid var(--wp-line-strong); background: var(--wp-surface-2); color: var(--wp-text); cursor: pointer; }
 .wp-preset:hover { border-color: var(--q-primary); }
 .wp-preset-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--wp-line-strong); }
-/* A miniature of the app in the colours being edited */
-.wp-app-sample { border-radius: 12px; overflow: hidden; background: #F3F5F9; border: 1px solid var(--wp-line); }
-.wp-app-sample-bar { display: flex; gap: 18px; padding: 10px 16px 0; background: var(--s-header); }
-.wp-app-sample-tab { padding-bottom: 8px; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.68); border-bottom: 3px solid transparent; }
-.wp-app-sample-tab--on { color: #fff; border-bottom-color: var(--s-header-accent); }
-.wp-app-sample-btn { background: var(--s-accent); color: var(--s-ink); font-weight: 700; font-size: 13px; padding: 7px 16px; border-radius: 8px;
-}
-.wp-app-sample-badge { background: rgba(var(--s-rgb), 0.16); color: var(--s-accent); border: 1px solid rgba(var(--s-rgb), 0.4); font-size: 12px;
-  font-weight: 600; padding: 2px 8px; border-radius: 6px; }
-.wp-app-sample-link { color: var(--s-accent); font-size: 13px; text-decoration: underline; }
 .wp-cert-preview :deep(.wp-cert) { width: min(100%, 1000px); }
 /* The graded certificate is laid out at full A4 (1123 px wide, two sides), shown scaled down. */
 .wp-gc-preview { zoom: 0.52; }

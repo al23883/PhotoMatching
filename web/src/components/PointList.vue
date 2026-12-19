@@ -30,7 +30,7 @@ function toggle(i, p) {
 .wp-point { display: flex; align-items: flex-start; gap: 10px; padding: 4px 6px; margin: 0 -6px; border-radius: 8px; line-height: 1.45; }
 .has-detail > .wp-point { cursor: pointer; }
 .has-detail > .wp-point:hover, .has-detail > .wp-point:focus-visible { background: var(--wp-surface-2); outline: none; }
-.wp-point-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--q-primary); margin-top: 0.55em; }
+.wp-point-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--wp-fill); margin-top: 0.55em; }
 .wp-point-text { flex: 1; }
 .wp-point-chev { flex: none; color: var(--wp-muted); transition: transform 0.2s; margin-top: 1px; }
 .is-open .wp-point-chev { transform: rotate(180deg); }

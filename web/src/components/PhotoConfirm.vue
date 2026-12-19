@@ -294,29 +294,29 @@ function confirmAll(g) {
 .wp-nomatch.is-on { border-style: solid; border-color: #2E9E5B; background: #F1FAF4; color: #1F7A43; }
 .wp-nomatch-text { flex: 1; font-size: 13.5px; }
 .wp-pc-name { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.wp-pc-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--q-primary); color: var(--wp-ink); }
+.wp-pc-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--wp-chip); color: #fff; }
 .wp-pc-meta { font-size: 12.5px; color: var(--wp-muted); }
 /* One photo per row, spread across the whole card: photo | evidence | actions on the right. */
 .wp-pc-photos { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .wp-pc-photo { display: flex; align-items: center; gap: 14px; padding: 8px 12px 8px 8px; border-radius: 8px; border: 1px solid var(--wp-line); background: var(--wp-surface-2); }
-.wp-pc-photo.is-confirmed { border-color: #0F7A52; box-shadow: 0 0 0 1px #0F7A52 inset; background: #EAF6EF; }
-.wp-pc-photo.is-confirmed .wp-pc-img { outline: 3px solid #0F7A52; outline-offset: -3px; }
+.wp-pc-photo.is-confirmed { border-color: #0B7A46; box-shadow: 0 0 0 1px #0B7A46 inset; background: #EAF6EF; }
+.wp-pc-photo.is-confirmed .wp-pc-img { outline: 3px solid #0B7A46; outline-offset: -3px; }
 .wp-pc-toggle { font-size: 13px; font-weight: 600; color: var(--wp-muted); white-space: nowrap; }
-.wp-pc-toggle.is-confirmed { color: #0F7A52; }
+.wp-pc-toggle.is-confirmed { color: #0B7A46; }
 .wp-pc-toggle.is-rejected { color: #B3261E; }
 .wp-pc-issue { display: flex; gap: 6px; align-items: flex-start; padding: 6px 10px; border-radius: 8px; font-size: 12.5px;
-  background: #FFF6E0; border: 1px solid #F0D79A; color: #5E3F08; }
-.wp-pc-issue .q-icon { color: #C98A12; margin-top: 1px; flex: none; }
-.wp-pc-issue-how { color: #7A5A1A; }
+  background: var(--wp-warn-bg); border: 1px solid var(--wp-warn-line); color: var(--wp-warn-text); }
+.wp-pc-issue .q-icon { color: var(--wp-warn); margin-top: 1px; flex: none; }
+.wp-pc-issue-how { color: var(--wp-warn-text); }
 .wp-pc-issue-link { color: #B3261E; font-weight: 600; }
 .wp-pc-confirmed { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px;
-  background: #0F7A52; color: #fff; font-size: 12.5px; font-weight: 700; }
+  background: #0B7A46; color: #fff; font-size: 12.5px; font-weight: 700; }
 /* A confirmed game: green all round, with the badge in green. */
-.wp-pc-game.is-confirmed { border: 2px solid #0F7A52; background: #F4FBF7; }
-.wp-pc-badge.is-confirmed { background: #0F7A52; display: inline-flex; align-items: center; gap: 4px; }
+.wp-pc-game.is-confirmed { border: 2px solid #0B7A46; background: #F4FBF7; }
+.wp-pc-badge.is-confirmed { background: #0B7A46; color: #fff; display: inline-flex; align-items: center; gap: 4px; }
 /* The confirmed match summary at the top */
 .wp-pc-summary { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 12px; border-radius: 12px;
-  background: linear-gradient(135deg, #0F7A52, #15995F); color: #fff; box-shadow: 0 6px 18px rgba(15, 122, 82, .25); }
+  background: #0B7A46; color: #fff; box-shadow: 0 6px 18px rgba(11, 122, 70, .25); }
 .wp-pc-summary-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; opacity: .85; }
 .wp-pc-summary-game { font-size: 18px; font-weight: 700; line-height: 1.25; }
 .wp-pc-summary-game span { font-size: 13.5px; font-weight: 500; opacity: .9; }
@@ -328,14 +328,14 @@ function confirmAll(g) {
 .wp-pc-facts { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 13px; color: var(--wp-text); }
 .wp-pc-areas { display: flex; flex-wrap: wrap; gap: 4px; }
 .wp-pc-area { border: 0; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px;
-  background: color-mix(in srgb, #0F7A52 12%, transparent); color: #15803D; }
-.wp-pc-area.is-no { background: color-mix(in srgb, #B3261E 10%, transparent); color: #B3261E; }
+  background: var(--wp-chip); color: #fff; }
+.wp-pc-area.is-no { background: var(--wp-chip-fail); }
 .wp-pc-area:hover { text-decoration: underline; }
 .wp-pc-mark { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 2px 8px; border-radius: 6px;
-  background: #FBF3E2; border: 1px solid #EBD6A8; color: #6B4E10; }
+  background: var(--wp-warn-bg); border: 1px solid var(--wp-warn-line); color: var(--wp-warn-text); }
 .wp-pc-mark.is-on { background: #E7F5EC; border-color: #BFE3CD; color: #1E5E3A; }
 .wp-pc-mark-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wp-pc-star { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 12px; font-weight: 600; color: #8A6516; }
+.wp-pc-star { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--wp-gold-text); }
 .wp-pc-actions { flex: none; display: flex; align-items: center; gap: 8px; }
 @media (max-width: 700px) {
   .wp-pc-photo { flex-wrap: wrap; }

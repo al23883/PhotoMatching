@@ -95,7 +95,7 @@
           </q-td>
         </template>
         <template #body-cell-size="p">
-          <q-td :props="p"><q-badge color="grey-3" text-color="grey-9" class="text-weight-bold">{{ p.value }}</q-badge></q-td>
+          <q-td :props="p"><q-badge color="grey-7" text-color="white" class="text-weight-bold">{{ p.value }}</q-badge></q-td>
         </template>
         <template #body-cell-team="p">
           <q-td :props="p">
@@ -126,7 +126,7 @@
         </template>
         <template #body-cell-sizes="p">
           <q-td :props="p">
-            <q-badge v-for="s in p.row.sizes" :key="s" color="grey-3" text-color="grey-9" class="q-mr-xs text-weight-bold">{{ s }}</q-badge>
+            <q-badge v-for="s in p.row.sizes" :key="s" color="grey-7" text-color="white" class="q-mr-xs text-weight-bold">{{ s }}</q-badge>
           </q-td>
         </template>
         <template #body-cell-teams="p">
@@ -143,7 +143,7 @@
         <template #body-cell-status="p">
           <q-td :props="p">
             <q-badge :color="statusColor(p.row.status)" :label="p.row.status" />
-            <q-badge v-if="p.row.fromScratch" color="grey-5" label="From scratch" class="q-ml-xs" />
+            <q-badge v-if="p.row.fromScratch" color="grey-7" label="From scratch" class="q-ml-xs" />
           </q-td>
         </template>
         <template #body-cell-counts="p">
@@ -216,7 +216,7 @@ const refreshAdminCounts = inject('refreshAdminCounts', () => {})
 const $q = useQuasar()
 const nf = new Intl.NumberFormat('en-GB')
 const statusColor = (s) => ({ Completed: 'positive', Stopped: 'grey-7', Running: 'warning', Blocked: 'negative', Failed: 'negative' })[s] || 'grey'
-const pageColor = (s) => ({ Done: 'positive', Skipped: 'grey-6', Failed: 'negative', Pending: 'blue-grey-4' })[s] || 'grey'
+const pageColor = (s) => ({ Done: 'positive', Skipped: 'grey-7', Failed: 'negative', Pending: 'grey-7' })[s] || 'grey'
 const safeUrl = (u) => (u && /^https?:\/\//i.test(u) ? u : null)
 const shortUrl = (u) => (u || '').replace(/^https?:\/\/[^/]+/, '')
 

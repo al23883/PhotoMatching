@@ -91,7 +91,7 @@ const columns = [
   { name: 'status', label: 'Status', field: 'fingerprintStatus', align: 'left', sortable: true },
 ]
 
-const fpColor = (s) => ({ Ready: 'positive', Building: 'info', Failed: 'negative' }[s] || 'grey-6')
+const fpColor = (s) => ({ Ready: 'positive', Building: 'info', Failed: 'negative' }[s] || 'grey-7')
 const fpLabel = (s) => ({ Ready: 'Ready', Building: 'Analysing…', Failed: 'Needs attention' }[s] || 'Not analysed yet')
 
 const loaded = ref(false)

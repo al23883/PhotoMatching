@@ -25,7 +25,7 @@
         </template>
         <template #body-cell-sizes="p">
           <q-td :props="p">
-            <q-badge v-for="s in p.row.sizes" :key="s" color="grey-3" text-color="grey-9" class="text-weight-bold q-mr-xs">{{ s }}</q-badge>
+            <q-badge v-for="s in p.row.sizes" :key="s" color="grey-7" text-color="white" class="text-weight-bold q-mr-xs">{{ s }}</q-badge>
             <span v-if="!p.row.sizes.length" class="text-grey-6">—</span>
           </q-td>
         </template>

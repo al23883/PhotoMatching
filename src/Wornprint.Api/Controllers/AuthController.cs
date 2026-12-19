@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wornprint.Services.Interfaces;
 using Wornprint.Services.Models.Auth;
@@ -7,6 +8,9 @@ namespace Wornprint.Api.Controllers;
 [Route("api/auth")]
 public sealed class AuthController(IAuthService auth) : ApiControllerBase
 {
+    [HttpGet("setup")]
+    public Task<ApiSetupResponse> Setup() => auth.GetSetupAsync();
+
     [HttpPost("register")]
     public async Task<ActionResult<ApiMeResponse>> Register(ApiRegisterRequest request) => FromResult(await auth.RegisterAsync(request));
 
@@ -19,6 +23,10 @@ public sealed class AuthController(IAuthService auth) : ApiControllerBase
         await auth.LogoutAsync();
         return NoContent();
     }
+
+    [Authorize]
+    [HttpPost("password")]
+    public async Task<ActionResult> ChangePassword(ApiChangePasswordRequest request) => FromResult(await auth.ChangePasswordAsync(request));
 
     [HttpGet("me")]
     public async Task<ActionResult<ApiMeResponse>> Me() => FromResult(await auth.GetMeAsync());

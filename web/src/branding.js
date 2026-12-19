@@ -43,7 +43,7 @@ export const reportDefaults = () => ({
   // What's shown
   showLogo: true,            // the company logo on the cover and at the top
   showCompanyName: true,     // the company name next to the logo
-  showProductBrand: true,    // the Wornsight mark and name
+  showProductBrand: true,    // the Veriworn mark and name
   showContact: true,         // contact details at the end of the report
   includeCover: true,        // new reports start with a cover page
   includeMethod: true,       // new reports end with "How this works"
@@ -326,47 +326,27 @@ export const readableOn = (bg) => (contrast('#FFFFFF', bg) >= contrast('#121614'
 export const isLight = (bg) => readableOn(bg) !== '#FFFFFF'
 export const isColour = (s) => !!hex(s)
 
-// Wornsight's own colours (black pitch, emerald and floodlight gold), used when a company hasn't picked any.
-export const APP_BG = '#FFFFFF'         // cards and fields: what the accent has to read against
-export const APP_ACCENT = '#0F7A52'     // emerald: buttons, links, focus
-export const APP_HEADER = '#0A1410'     // the near-black header bar
-export const APP_HEADER_ACCENT = '#E9B949'
-const DOC_DEFAULT = '#0F3324'           // pitch green: headings, borders and the seal on paper
-const COVER_DEFAULT = '#0A1410'
-const COVER_ACCENT = '#E9B949'
-const PAPER = '#FFFFFF'
-
-/**
- * The app in a company's colours: the primary colour becomes the accent exactly as picked (darkened only when it's so
- * pale it would vanish on the white pages). Lettering on it, and button and step labels in it, turn dark when the
- * colour is too light for them to read. A dark enough secondary colour becomes the header bar. Returns the CSS variables to put on
- * :root, or null for Wornsight's own pitch black and emerald.
- */
-export function appTheme(primary, secondary = null) {
-  if (!isColour(primary) && !isColour(secondary)) return null
-  const vars = {}
-  if (isColour(primary)) {
-    const accent = ensureContrast(primary, APP_BG, 1.5)
-    Object.assign(vars, {
-      '--q-primary': accent,
-      '--wp-lime': accent,
-      '--wp-lime-rgb': rgbList(accent),
-      '--wp-tint': rgba(accent, 0.10),
-      '--wp-lime-soft': rgba(accent, 0.18),
-      '--wp-ink': readableOn(accent),
-      '--wp-accent-text': contrast(accent, APP_BG) >= 4.5 ? accent : 'var(--wp-text)',
-    })
-  }
-  // The header: the secondary colour when white text reads on it, otherwise the near-black.
-  const header = isColour(secondary) && readableOn(secondary) === '#FFFFFF' ? toHex(hex(secondary)) : APP_HEADER
-  const headerAccent = ensureContrast([primary, APP_HEADER_ACCENT].find((c) => isColour(c) && contrast(c, header) >= 3) || primary || APP_HEADER_ACCENT, header, 3)
-  Object.assign(vars, { '--wp-header': header, '--wp-header-accent': headerAccent })
-  return vars
+const BRAND_TICK = '#12B76A'
+/** Which version of the logo reads on a background: the two-colour one, or plain white or black where its green tick would be lost. */
+export function brandTone(bg) {
+  const shows = contrast(BRAND_TICK, bg)
+  if (isLight(bg)) return shows >= 2 ? 'onLight' : 'black'
+  return shows >= 3 ? 'onDark' : 'white'
 }
+
+// Veriworn's own colours (the logo's greens), used on documents when a company hasn't picked any. The app itself always
+// uses them: see the variables at the top of app.sass.
+const DEEP_GREEN = '#0E2A24'
+const DOC_DEFAULT = '#0E2A24'           // headings, borders and the seal on paper
+const NEUTRAL_DARK = '#0A1410'          // behind a company's own colour, where deep green could clash with it
+const COVER_ACCENT = '#12B76A'
+const darkFor = (...colours) => (colours.some(isColour) ? NEUTRAL_DARK : DEEP_GREEN)
+const PAPER = '#FFFFFF'
 
 /** The colour a document uses for headings, borders and badges on paper (the company's, made readable). */
 export function docPrimary(br, paper = PAPER) {
-  return isColour(br?.primary) ? ensureContrast(br.primary, paper, 4.5) : DOC_DEFAULT
+  const own = [br?.primary, br?.secondary].find(isColour)   // only a company with neither gets the default
+  return own ? ensureContrast(own, paper, 4.5) : DOC_DEFAULT
 }
 
 /** The cover's background, from the template's cover style, falling back sensibly when a colour isn't set. */
@@ -374,13 +354,14 @@ export function coverBackground(br) {
   const t = br?.report || reportDefaults()
   const primary = isColour(br?.primary) ? br.primary : null
   const secondary = isColour(br?.secondary) ? br.secondary : null
+  const dark = darkFor(primary, secondary)
   switch (t.coverStyle) {
-    case 'dark': return COVER_DEFAULT
+    case 'dark': return dark
     case 'light': return '#FFFFFF'
-    case 'primary': return primary || secondary || COVER_DEFAULT
+    case 'primary': return primary || secondary || dark
     // 'secondary' (the default): the second colour; with only one colour, use it when it's deep enough to carry
     // white text, otherwise keep the dark cover and let the colour be its accent.
-    default: return secondary || (primary && readableOn(primary) === '#FFFFFF' ? primary : COVER_DEFAULT)
+    default: return secondary || (primary && readableOn(primary) === '#FFFFFF' ? primary : dark)
   }
 }
 
@@ -399,9 +380,9 @@ export function reportStyle(br) {
   const bg = coverBackground(br)
   const ink = readableOn(bg)
   // The cover's accent (kicker, verdict rule, "prepared by"): whichever brand colour stands out on the cover; if
-  // neither does (e.g. the cover is the only brand colour), a lighter/darker shade of it. Lime only for no brand.
+  // neither does (e.g. the cover is the only brand colour), a lighter/darker shade of it. The logo's green only for no brand.
   const brand = [br?.primary, br?.secondary].filter(isColour)
-  const fallback = brand.length ? (bg === COVER_DEFAULT || bg === '#FFFFFF' ? brand[0] : bg) : (ink === '#FFFFFF' ? COVER_ACCENT : DOC_DEFAULT)
+  const fallback = brand.length ? (bg === NEUTRAL_DARK || bg === '#FFFFFF' ? brand[0] : bg) : (ink === '#FFFFFF' ? COVER_ACCENT : DOC_DEFAULT)
   const accent = ensureContrast(brand.find((c) => contrast(c, bg) >= 3) || fallback, bg, 3)
   Object.assign(style, {
     '--doc-cover-bg': bg,
@@ -409,7 +390,7 @@ export function reportStyle(br) {
     '--doc-cover-title': ink,
     '--doc-cover-muted': ink === '#FFFFFF' ? 'rgba(255, 255, 255, 0.78)' : 'rgba(18, 22, 20, 0.7)',
     '--doc-cover-accent': accent,
-    '--doc-cover-glow': rgba(accent, bg === COVER_DEFAULT ? 0.22 : 0.18),
+    '--doc-cover-glow': rgba(accent, bg === NEUTRAL_DARK || bg === DEEP_GREEN ? 0.22 : 0.18),
   })
   return style
 }
@@ -433,56 +414,6 @@ export function certificateStyle(br) {
   if (t.bodyFont) style.fontFamily = t.bodyFont
   return style
 }
-
-/**
- * Colours the app in a company's brand: its primary colour becomes the accent (buttons, tabs, highlights) and a
- * dark secondary colour the header bar.
- * Screen only, so printing keeps its own colours. No colours puts back Wornsight's own colours.
- */
-export function applyAppTheme(primary, secondary = null) {
-  let el = document.getElementById('wp-company-theme')
-  const vars = appTheme(primary, secondary)
-  if (!vars) { el?.remove(); return }
-  if (!el) {
-    el = document.createElement('style')
-    el.id = 'wp-company-theme'
-    document.head.appendChild(el)
-  }
-  el.textContent = `@media screen { :root { ${Object.entries(vars).map(([k, v]) => `${k}: ${v};`).join(' ')} } }`
-}
-
-// The colours of the company the user is working in, as saved (the company page previews unsaved ones on top).
-let savedTheme = { primary: null, secondary: null }
-// The last company's brand is remembered so the public sign-in page can show it too.
-const BRAND_KEY = 'wp_brand'
-function persistBrand(t) {
-  try {
-    if (isColour(t.primary) || isColour(t.secondary)) localStorage.setItem(BRAND_KEY, JSON.stringify({ primary: t.primary ?? null, secondary: t.secondary ?? null }))
-    else localStorage.removeItem(BRAND_KEY)
-  } catch { /* storage may be unavailable */ }
-}
-/** The remembered brand from the last company worked in, or null. */
-export function readPersistedBrand() {
-  try { const s = localStorage.getItem(BRAND_KEY); return s ? JSON.parse(s) : null } catch { return null }
-}
-/** Loads the company's colours and themes the app with them; with no company, shows the last remembered brand. */
-export async function loadAppTheme(companyId) {
-  savedTheme = { primary: null, secondary: null }
-  if (companyId) {
-    try {
-      const c = await loadCompany(companyId)
-      savedTheme = { primary: c.primaryColor, secondary: c.secondaryColor }
-      persistBrand(savedTheme)
-    } catch { /* keep Wornsight's colours */ }
-    applyAppTheme(savedTheme.primary, savedTheme.secondary)
-  } else {
-    // The sign-in page (not in a company yet): brand it with the last company worked in, if any.
-    const b = readPersistedBrand()
-    applyAppTheme(b?.primary ?? null, b?.secondary ?? null)
-  }
-}
-/** Puts back the saved colours after a preview. */
-export const restoreAppTheme = () => applyAppTheme(savedTheme.primary, savedTheme.secondary)
 
 /** The brand for the authentication report from a report or verification response (its company's colours and report template). */
 export function reportBranding(r) {

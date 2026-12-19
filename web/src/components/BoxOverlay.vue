@@ -40,7 +40,7 @@ const props = defineProps({
   // Movable circles can also be resized, by a handle on the ring. Every move or resize also emits "change" with the
   // circle's key and its new feature box [x, y, w, h] in thousandths of the photo.
   resizable: { type: Boolean, default: false },
-  // The colour of matching ("match") circles and boxes, e.g. "#0F7A52". Empty keeps the default green.
+  // The colour of matching ("match") circles and boxes, e.g. "#0B7A46". Empty keeps the default green.
   ringColor: { type: String, default: '' },
   // Draw a circle: press on the middle of the detail and drag outwards (a click gives a standard size). Emits "draw"
   // with its feature box [x, y, w, h] in thousandths of the photo. drawTone: its colour while it is drawn.
@@ -287,10 +287,10 @@ function tagPlace(b) {
   &:hover
     border-width: 3px
 .wp-box--match
-  border-color: #0F7A52
-  background: rgba(15, 122, 82, 0.08)
+  border-color: #0B7A46
+  background: rgba(11, 122, 70, 0.08)
   .wp-box-tag
-    background: #0F7A52
+    background: #0B7A46
 .wp-box--mismatch
   border-color: #E5484D
   background: rgba(229, 72, 77, 0.08)

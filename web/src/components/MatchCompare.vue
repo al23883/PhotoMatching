@@ -425,8 +425,8 @@ watch(() => props.comparison, (c) => {
   background: #fff
   color: #0E1012
   &.is-match
-    background: #0F7A52
-    border-color: #0F7A52
+    background: #0B7A46
+    border-color: #0B7A46
     color: #fff
   &.is-mismatch
     background: #E5484D
@@ -466,9 +466,9 @@ watch(() => props.comparison, (c) => {
   border-radius: 8px
   padding: 2px 10px
   &.is-yes
-    background: #0F7A52 !important
+    background: #0B7A46 !important
     color: #fff !important
-    border-color: #0F7A52
+    border-color: #0B7A46
   &.is-no
     background: #B3261E !important
     color: #fff !important

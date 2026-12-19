@@ -1,4 +1,4 @@
-# Wornsight
+# Veriworn
 
 **Seen. Matched. Proven.** Photo-matches a physical football shirt against match photography to work out which match(es) it was worn in, and
 writes a report explaining, feature by feature, why each photo does or doesn't match.
@@ -50,7 +50,9 @@ New migration: `dotnet ef migrations add <Name> --project src/Wornprint.Data --s
 
 Shirts, photo libraries and reports belong to a **company**, not a user. Every user belongs to one or more companies
 (roles: Member, Admin, Owner) and works in one at a time (the switcher in the header). Lists show the current company;
-a single item opens for any member of its company. Sign-up creates a company the new user owns; admins and owners add
+a single item opens for any member of its company. There is no public sign-up: site admins
+create accounts in Admin > Users, joining a company or starting a new one. On a new, empty database the sign-in page opens a
+one-time setup page (`/setup`) instead, which creates the first account as the admin. Admins and owners add
 existing accounts by email on the company's Members tab. Site admins manage every company from Admin > Companies.
 
 Each company has its details, contact information, logo, primary/secondary colours, and a **report template** and
@@ -123,7 +125,7 @@ player, size, team, competition, stage, season, game and date. It lives under **
 - Reads robots.txt first and never requests a URL it disallows; a Crawl-delay there raises the wait.
 - One request at a time, with a random wait of 6 to 12 seconds between requests (configurable, never under 3 in the
   console app). The full site takes many hours; that's intended.
-- One fixed, honest User-Agent (`WornprintSizeBot/1.0 ...`). No rotating user agents, no browser disguise, no proxies,
+- One fixed, honest User-Agent (`VeriwornSizeBot/1.0 ...`). No rotating user agents, no browser disguise, no proxies,
   no cookies.
 - On 429 or 503 it waits the Retry-After time, or 2, 4, then 8 minutes, and after three in a row stops with status
   Blocked. On 401/403 or a bot-challenge page it stops at once as Blocked and records why. It never tries to get past a
@@ -155,18 +157,17 @@ compare the verdicts. Treat its output as a strong shortlist for an examiner, no
 
 ## Brand
 
-Black pitch, emerald and floodlight gold. Page `#F3F4F0`, cards white, text `#0F1C16`, muted `#5E6B64`. A near-black
-header `#0A1410` with a floodlight-gold highlight `#E9B949` and a gold hairline; buttons, links and focus in emerald
-`#0F7A52` with white text. Type: Space Grotesk (titles), Barlow Condensed 800 (the wordmark), Inter (UI), JetBrains Mono (references and
+Page `#F4F7F5`, cards white, text `#0F1C16`, muted `#5E6B64`. The header is the logo's deep green `#0E2A24`; buttons, chips,
+links, icons and focus all use `#0B7A46`, with white text on fills. The brighter tick green `#12B76A` is only in the logo itself
+(and on report covers for a company with no colours). Gold (`--wp-gold`) is kept for grades and amber (`--wp-warn`) for warnings. Type: Figtree (UI and titles), JetBrains Mono (references and
 numbers); documents keep Barlow Condensed for headlines. The tokens are the `:root` variables at the top of
 `web/src/app.sass` and `web/src/quasar-variables.sass`.
 
-A company's colours re-theme the app at runtime (`applyAppTheme` in `web/src/branding.js`): its primary colour becomes
-the accent (darkened if it wouldn't read on white) and a dark secondary colour becomes the header.
+A company's colours are for its documents only (reports and certificates, styled by `web/src/branding.js`); the app itself always
+wears Veriworn's greens.
 
-The product name and tagline live in `web/src/product.js`; change them there to rename the app. The wordmark
-(`web/src/components/BrandWord.vue`) sets the name in Barlow Condensed: its O is drawn as a magnifying glass (white lens, gold handle), SIGHT is gold and its final T is a gold t-shirt;
-WORN is white on dark and black on light. The mark (a shirt whose fabric
-becomes a fingerprint whorl, with a focal point at its centre) is `web/src/components/WornsightMark.vue`; its `framed`
-version sets it in a black tile inside gold viewfinder corners and matches the favicon, `web/public/favicon.svg`. The
+The product name and tagline live in `web/src/product.js`; change them there to rename the app. The logo artwork
+is in `web/src/assets/brand`, used as supplied: `BrandLogo.vue` shows the full logo and `BrandMark.vue` the shirt on its own, in
+two colours or plain white or black (`brandTone` in `branding.js` picks the one that reads on a background). The browser icons are
+in `web/public`. The
 code, projects and database keep the original `Wornprint` names.

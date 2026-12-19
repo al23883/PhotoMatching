@@ -229,7 +229,7 @@ async function browse(lib) {
 }
 
 function remove(lib) {
-  $q.dialog({ title: `Remove "${lib.name}"?`, message: 'Reports using this library are deleted, and so are its photos stored in Wornsight. A linked folder on this computer is left as it is.', ...dialogButtons('Remove', 'delete', 'negative') })
+  $q.dialog({ title: `Remove "${lib.name}"?`, message: 'Reports using this library are deleted, and so are its photos stored in Veriworn. A linked folder on this computer is left as it is.', ...dialogButtons('Remove', 'delete', 'negative') })
     .onOk(async () => { await api.del(`/api/libraries/${lib.id}`); await load() })
 }
 

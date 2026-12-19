@@ -250,12 +250,12 @@ onMounted(load)
 
 <style scoped>
 .wp-rep-card { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border: 1px solid var(--wp-line); border-radius: 12px; background: var(--wp-surface); }
-.wp-rep-medal { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--q-primary); color: var(--wp-ink);
+.wp-rep-medal { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--wp-fill); color: var(--wp-ink);
   font-family: var(--wp-display, inherit); font-weight: 800; font-size: 22px; }
 .wp-rep-medal.is-fail { background: #B3261E; }
 .wp-rep-name { font-size: 16px; font-weight: 700; }
 .wp-rep-meta { font-size: 12.5px; color: var(--wp-muted); }
-.wp-rep-preview { background: #E9E6DD; }
+.wp-rep-preview { background: #E3E9E6; }
 .wp-rep-preview-bar { height: 48px; background: var(--wp-surface); border-bottom: 1px solid var(--wp-line); font-weight: 600; }
 .wp-rep-preview-body { height: calc(100% - 48px); overflow: auto; padding: 24px; }
 .wp-pdf-stage { position: absolute; left: 0; top: 0; width: 900px; pointer-events: none; z-index: 0; }
@@ -265,6 +265,6 @@ onMounted(load)
 .wp-rep-link { display: flex; align-items: flex-start; gap: 12px; }
 .wp-rep-link-thumb { flex: none; width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: var(--wp-surface-2); }
 .wp-rep-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.wp-pdf-overlay { position: fixed; inset: 0; z-index: 7000; background: var(--wp-bg, #F3EFE2); display: flex; flex-direction: column;
+.wp-pdf-overlay { position: fixed; inset: 0; z-index: 7000; background: var(--wp-bg, #F4F7F5); display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 14px; font-weight: 600; color: var(--q-primary); }
 </style>

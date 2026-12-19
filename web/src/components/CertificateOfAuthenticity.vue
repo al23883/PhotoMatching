@@ -11,8 +11,7 @@
         <div class="wp-cert-head" :class="{ 'wp-cert-head--issuer': showIssuer && t.showProductBrand }">
           <span v-if="showIssuer && t.showProductBrand" />
           <span v-if="t.showProductBrand" class="wp-cert-head-brand">
-            <WornsightMark :size="28" tone="onLight" class="wp-cert-mark" />
-            <span class="wp-cert-brand">{{ PRODUCT_WORD }}</span>
+            <BrandLogo :tone="paperTone" class="wp-cert-logo" />
           </span>
           <!-- Who issued it: the company's logo (no name at the top) -->
           <span v-if="showIssuer" class="wp-cert-issuer" :class="{ 'wp-cert-issuer--centre': !t.showProductBrand }">
@@ -48,7 +47,7 @@
           </div>
           <div v-if="t.showSeal" class="wp-cert-seal">
             <img v-if="!t.showProductBrand && br.logo" :src="br.logo" alt="" class="wp-cert-seal-logo" />
-            <WornsightMark v-else :size="26" tone="onDark" class="wp-cert-seal-mark" />
+            <BrandMark v-else :tone="sealTone" class="wp-cert-seal-mark" />
             <div class="wp-cert-seal-text pre-wrap">{{ t.sealText }}</div>
           </div>
           <div v-else />
@@ -72,10 +71,10 @@
 </template>
 
 <script setup>
-import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed } from 'vue'
-import WornsightMark from './WornsightMark.vue'
-import { normalizeBranding, certificateStyle, contactLines, fill } from '../branding.js'
+import BrandLogo from './BrandLogo.vue'
+import BrandMark from './BrandMark.vue'
+import { normalizeBranding, certificateStyle, contactLines, fill, brandTone } from '../branding.js'
 
 const props = defineProps({
   cert: { type: Object, required: true }, // { number, issuedOn, game, statement }
@@ -93,6 +92,8 @@ defineExpose({ card })
 const br = computed(() => normalizeBranding(props.branding))
 const t = computed(() => br.value.certificate)
 const certStyle = computed(() => certificateStyle(br.value))
+const sealTone = computed(() => brandTone(certStyle.value['--q-primary']))
+const paperTone = computed(() => brandTone(certStyle.value['--cert-paper']))
 const showLogo = computed(() => !!(t.value.showLogo && br.value.logo))
 const showIssuer = computed(() => showLogo.value)
 const contact = computed(() => [br.value.legalName && br.value.legalName !== br.value.name ? br.value.legalName : '',
@@ -112,8 +113,7 @@ const issued = computed(() => props.cert.issuedOn
   border: 0.25cqw solid var(--q-primary); outline: 0.1cqw solid var(--q-primary); outline-offset: -1cqw; border-radius: 0.6cqw;
   padding: 2.6cqw 4.2cqw 1.8cqw; background: radial-gradient(60% 40% at 50% 0%, rgba(18, 61, 38, 0.06) 0%, rgba(18, 61, 38, 0) 70%); }
 .wp-cert-head { display: flex; align-items: center; justify-content: center; gap: 0.9cqw; }
-.wp-cert-mark { width: 3cqw !important; height: auto !important; }
-.wp-cert-brand { font-weight: 700; letter-spacing: 0.24em; font-size: 1.25cqw; }
+.wp-cert-logo { width: 15cqw !important; }
 .wp-cert-title { font-family: var(--wp-display); font-size: 3.9cqw; line-height: 1.1; margin-top: 1.4cqw; color: var(--q-primary); }
 .wp-cert-kicker { font-size: 0.95cqw; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--cert-muted, #6B6F63); margin-top: 0.6cqw; }
 
@@ -139,7 +139,7 @@ const issued = computed(() => props.cert.issuedOn
 .wp-cert-mono { font-family: 'JetBrains Mono', monospace; font-size: 1.05cqw; }
 .wp-cert-seal { width: 9cqw; height: 9cqw; border-radius: 50%; background: var(--q-primary); color: var(--cert-seal-ink, #F3EFE2); display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 0.2cqw; box-shadow: 0 0 0 0.4cqw var(--cert-paper, #FBF8EF), 0 0 0 0.6cqw var(--q-primary); }
-.wp-cert-seal-mark { width: 2.8cqw !important; height: auto !important; }
+.wp-cert-seal-mark { width: 2.8cqw !important; }
 .wp-cert-seal-text { font-size: 0.8cqw; font-weight: 700; letter-spacing: 0.18em; line-height: 1.2; }
 .wp-cert-sign { text-align: right; }
 .wp-cert-sign-img { display: block; height: 5.5cqw; width: 100%; object-fit: contain; object-position: right bottom; }
@@ -163,7 +163,7 @@ const issued = computed(() => props.cert.issuedOn
 .wp-cert-head--issuer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .wp-cert-issuer { display: flex; align-items: center; justify-content: flex-end; gap: 0.8cqw; min-width: 0; }
 .wp-cert-issuer-logo { height: 4.2cqw; max-width: 14cqw; object-fit: contain; }
-/* No Wornsight brand: the issuer takes the middle of the header. */
+/* No Veriworn brand: the issuer takes the middle of the header. */
 .wp-cert-issuer--centre { justify-content: center; }
 /* Border styles */
 .wp-cert-frame--single { outline: none; }

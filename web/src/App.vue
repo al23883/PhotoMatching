@@ -5,7 +5,7 @@
         <router-link to="/" class="row items-center no-wrap" style="text-decoration: none">
           <div>
             <div class="row items-center no-wrap" style="gap: 8px">
-              <BrandWord class="wp-wordmark" :size="34" />
+              <BrandLogo :height="42" tone="onDark" />
               <span class="wp-beta">BETA</span>
             </div>
             <div class="wp-tagline gt-sm">{{ PRODUCT.tagline }}</div>
@@ -78,8 +78,8 @@
     </q-header>
     <q-page-container>
       <router-view v-slot="{ Component, route }">
-        <transition name="wp-fade" mode="out-in">
-          <component :is="Component" :key="`${route.path}#${auth.user?.currentCompanyId ?? ''}`" />
+        <transition :name="pageTransition" mode="out-in" @before-leave="pageLeaving" @after-leave="pageLeft" @leave-cancelled="pageLeft">
+          <component :is="Component" :key="`${pageKey(route.path)}#${auth.user?.currentCompanyId ?? ''}`" />
         </transition>
       </router-view>
     </q-page-container>
@@ -88,13 +88,13 @@
 
 <script setup>
 import { PRODUCT } from './product.js'
+import { pageTransition, pageKey, pageLeaving, pageLeft } from './pageTransition.js'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api, dialogButtons } from './lib.js'
 import { auth, logout, currentCompany, canManageCompany, switchCompany } from './auth.js'
-import BrandWord from './components/BrandWord.vue'
-import { loadAppTheme } from './branding.js'
+import BrandLogo from './components/BrandLogo.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -106,8 +106,6 @@ const initials = computed(() => {
   const parts = n.includes('@') ? [n] : n.split(/\s+/)
   return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase()
 })
-// The app takes on the current company's primary colour.
-watch(() => [auth.user?.currentCompanyId, company.value?.primaryColor], ([id]) => loadAppTheme(id), { immediate: true })
 
 // Pages that list the company's things just reload; anything else (one shirt or report) belongs to the old
 // company, so go to the shirts list.
@@ -156,6 +154,6 @@ async function signOut() {
 .wp-company-active { color: inherit; background: rgba(var(--wp-lime-rgb), 0.08); }
 .wp-account-btn { padding: 4px 6px 4px 4px !important; border-radius: 999px; }
 .wp-account-avatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
-  background: var(--wp-header-accent); color: var(--wp-header); font: 700 14px/1 var(--wp-display); letter-spacing: 0.02em; }
+  background: var(--wp-header-accent); color: #FFFFFF; font: 700 14px/1 var(--wp-display); letter-spacing: 0.02em; }
 .wp-account-avatar--lg { width: 44px; height: 44px; font-size: 16px; }
 </style>

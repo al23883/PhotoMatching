@@ -34,7 +34,7 @@
               <template #prepend><q-icon name="search" /></template>
             </q-input>
             <q-space />
-            <q-btn color="primary" unelevated icon="person_add" label="Add User" @click="editUser()" />
+            <q-btn color="primary" unelevated icon="person_add" label="Create Account" @click="createDialog = true" />
           </q-card-section>
           <q-table flat class="wp-table" :rows="users" :columns="userCols" row-key="id" :filter="userSearch" :filter-method="filterUsers"
             :pagination="{ rowsPerPage: 10, sortBy: 'name' }" :rows-per-page-options="[10, 25, 50, 0]"
@@ -46,7 +46,7 @@
                   <div style="min-width: 0">
                     <div class="text-weight-medium ellipsis">
                       {{ p.row.displayName || '—' }}
-                      <q-badge v-if="p.row.id === auth.user?.id" color="grey-3" text-color="grey-8" class="q-ml-xs">You</q-badge>
+                      <q-badge v-if="p.row.id === auth.user?.id" color="grey-7" text-color="white" class="q-ml-xs">You</q-badge>
                     </div>
                     <div class="text-caption text-grey-7 ellipsis">{{ p.row.email }}</div>
                   </div>
@@ -70,8 +70,8 @@
             </template>
             <template #body-cell-companies="p">
               <q-td :props="p">
-                <q-chip v-for="c in p.row.companies" :key="c.id" dense square size="sm" clickable @click="$router.push(`/company/${c.id}`)">
-                  {{ c.name }}<span v-if="c.role !== 'Member'" class="text-grey-6 q-ml-xs">· {{ c.role }}</span>
+                <q-chip v-for="c in p.row.companies" :key="c.id" dense square size="sm" color="grey-7" text-color="white" clickable @click="$router.push(`/company/${c.id}`)">
+                  {{ c.name }}<span v-if="c.role !== 'Member'" class="q-ml-xs">· {{ c.role }}</span>
                 </q-chip>
                 <span v-if="!p.row.companies.length" class="text-negative text-caption">None</span>
               </q-td>
@@ -133,11 +133,13 @@
       </q-tab-panel>
     </q-tab-panels>
 
-    <!-- Add / edit user -->
+    <CreateAccountDialog v-model="createDialog" :companies="companies" @created="reloadUsers" />
+
+    <!-- Edit user -->
     <q-dialog v-model="userDialog">
       <q-card class="wp-form-card" style="width: 440px; max-width: 94vw">
         <div class="wp-form-head">
-          <div class="wp-form-title">{{ userForm.id ? 'Edit User' : 'Add User' }}</div>
+          <div class="wp-form-title">Edit User</div>
           <q-btn flat round dense icon="close" class="wp-form-close" v-close-popup />
         </div>
         <q-form @submit.prevent="saveUser">
@@ -145,22 +147,12 @@
             <q-input class="wp-field" outlined v-model="userForm.email" type="email" label="Email" autofocus
               :rules="[(v) => /.+@.+\..+/.test(v || '') || 'Enter a valid email']" hide-bottom-space />
             <q-input class="wp-field" outlined v-model="userForm.displayName" label="Display Name (Optional)" />
-            <q-input v-if="!userForm.id" class="wp-field" outlined v-model="userForm.password" :type="showPw ? 'text' : 'password'" label="Password"
-              hint="At least 8 characters" :rules="[(v) => (v || '').length >= 8 || 'At least 8 characters']">
-              <template #append><q-icon :name="showPw ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="showPw = !showPw" /></template>
-            </q-input>
             <q-toggle v-model="userForm.isAdmin" color="primary" label="Administrator" :disable="userForm.id === auth.user?.id" />
-            <template v-if="!userForm.id">
-              <q-select v-model="userForm.companyId" class="wp-field" outlined emit-value map-options clearable label="Company"
-                :options="companies.map((c) => ({ label: c.name, value: c.id }))" hint="Leave empty to start a new company for them" />
-              <q-select v-if="userForm.companyId" v-model="userForm.companyRole" class="wp-field" outlined label="Role In The Company" :options="['Member', 'Admin', 'Owner']" />
-              <q-input v-else v-model="userForm.newCompanyName" class="wp-field" outlined label="New Company Name" :placeholder="userForm.displayName || userForm.email" />
-            </template>
-            <div v-else class="text-caption text-grey-6">To change which companies they belong to, open the company from Companies.</div>
+            <div class="text-caption text-grey-6">To change which companies they belong to, open the company from Companies.</div>
           </q-card-section>
           <div class="wp-form-actions">
             <q-btn flat icon="close" label="Cancel" v-close-popup />
-            <q-btn type="submit" color="primary" unelevated :icon="userForm.id ? 'save' : 'person_add'" :label="userForm.id ? 'Save' : 'Add User'" :loading="saving" />
+            <q-btn type="submit" color="primary" unelevated icon="save" label="Save" :loading="saving" />
           </div>
         </q-form>
       </q-card>
@@ -173,6 +165,7 @@ import { ref, computed, inject, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api, fmtDate, dialogButtons } from '../lib.js'
 import { auth } from '../auth.js'
+import CreateAccountDialog from '../components/CreateAccountDialog.vue'
 
 const $q = useQuasar()
 // Which page of Administration this is (overview, users or companies), from the address.
@@ -184,7 +177,7 @@ const refreshAdminCounts = inject('refreshAdminCounts', () => {})
 const tabLabels = { overview: 'Overview', users: 'Users', companies: 'Companies' }
 const tabSubs = {
   overview: 'How the site is being used: people, shirts, libraries, reports and Claude usage at a glance.',
-  users: 'Everyone who can sign in. Add, edit or remove people and choose who is an admin.',
+  users: 'Everyone who can sign in. Create accounts, edit or remove people and choose who is an admin.',
   companies: 'Every company: who owns it and what it holds. Open one to change its branding and members.',
 }
 const overview = ref(null)
@@ -194,7 +187,7 @@ const companySearch = ref('')
 const userSearch = ref('')
 const userDialog = ref(false)
 const userForm = ref({})
-const showPw = ref(false)
+const createDialog = ref(false)
 const saving = ref(false)
 
 const nf = new Intl.NumberFormat('en-GB')
@@ -250,7 +243,7 @@ const companyCols = [
   { name: 'actions', label: '', field: 'id', align: 'right' },
 ]
 function addCompany() {
-  $q.dialog({ title: 'Add A Company', message: 'Its owner must already have an account. They can add others from the company’s settings.',
+  $q.dialog({ title: 'Add A Company', message: 'Its owner must already have an account (create it from Users). They can add others from the company’s settings.',
     prompt: { model: '', type: 'text', label: 'Company Name', isValid: (v) => !!v.trim() }, ...dialogButtons('Next', 'arrow_forward') })
     .onOk((name) => $q.dialog({ title: `Owner Of ${name}`, message: 'The email of the person who will own it.',
       prompt: { model: auth.user?.email || '', type: 'email', label: 'Owner Email', isValid: (v) => /.+@.+\..+/.test(v) }, ...dialogButtons('Add Company', 'add_business') })
@@ -262,23 +255,19 @@ function addCompany() {
 }
 
 // ---- users ----
+const reloadUsers = () => Promise.all([loadUsers(), loadOverview(), loadCompanies()])
 function editUser(row) {
-  userForm.value = row
-    ? { id: row.id, email: row.email, displayName: row.displayName || '', isAdmin: row.isAdmin }
-    : { email: '', displayName: '', password: '', isAdmin: false, companyId: null, companyRole: 'Member', newCompanyName: '' }
-  showPw.value = false
+  userForm.value = { id: row.id, email: row.email, displayName: row.displayName || '', isAdmin: row.isAdmin }
   userDialog.value = true
 }
 async function saveUser() {
   saving.value = true
   try {
     const f = userForm.value
-    if (f.id) await api.put(`/api/admin/users/${f.id}`, { email: f.email, displayName: f.displayName, isAdmin: f.isAdmin })
-    else await api.post('/api/admin/users', { email: f.email, password: f.password, displayName: f.displayName, isAdmin: f.isAdmin,
-      companyId: f.companyId || null, companyRole: f.companyRole, newCompanyName: f.newCompanyName })
-    $q.notify({ type: 'positive', message: f.id ? 'User updated' : `Added ${f.email}` })
+    await api.put(`/api/admin/users/${f.id}`, { email: f.email, displayName: f.displayName, isAdmin: f.isAdmin })
+    $q.notify({ type: 'positive', message: 'User updated' })
     userDialog.value = false
-    await Promise.all([loadUsers(), loadOverview(), loadCompanies()])
+    await reloadUsers()
   } catch { /* api() already shows the error */ } finally { saving.value = false }
 }
 async function setAdmin(u, v) {

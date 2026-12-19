@@ -46,7 +46,7 @@
       </template>
       <template #body-cell-actions="p">
         <q-td :props="p" class="text-right no-wrap">
-          <q-btn dense no-caps size="sm" icon="info" label="Details" color="primary" outline class="q-mr-xs q-px-sm" @click.stop="details = p.row" />
+          <DetailsButton class="q-mr-xs" @click.stop="details = p.row" />
           <q-btn flat round dense size="sm" icon="chevron_right" color="primary" :to="`/results/${p.row.id}`" @click.stop><q-tooltip>Open the report</q-tooltip></q-btn>
         </q-td>
       </template>
@@ -95,6 +95,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
+import DetailsButton from '../components/DetailsButton.vue'
 import { api, fmtDate } from '../lib.js'
 
 const runs = ref([])
@@ -107,7 +108,7 @@ const columns = [
   { name: 'matches', label: 'Matches', field: 'matches', align: 'center', sortable: true },
   { name: 'actions', label: '', field: 'id', align: 'right' },
 ]
-const statusColor = (s) => ({ Completed: 'positive', Failed: 'negative', Queued: 'grey-6' }[s] || 'info')
+const statusColor = (s) => ({ Completed: 'positive', Failed: 'negative', Queued: 'grey-7' }[s] || 'info')
 const finished = (r) => r.status === 'Completed' || r.status === 'Failed'
 const fmtDay = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 

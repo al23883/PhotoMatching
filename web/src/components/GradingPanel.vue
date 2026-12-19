@@ -19,7 +19,7 @@
       <q-space />
       <q-btn v-if="part === 'all' && REPORT_ENABLED" flat color="primary" icon="verified" label="Authentication Report" class="q-mr-sm" :to="`/shirts/${shirtId}/report`" />
       <!-- Answers save themselves as you go; each save brings back the recalculated grade -->
-      <div v-if="data" class="gp-autosave">
+      <div v-if="data && shirtId" class="gp-autosave">
         <template v-if="saveError"><q-icon name="error" color="negative" />Not saved, retrying…</template>
         <template v-else-if="saving || dirty"><q-spinner size="14px" />Saving…</template>
         <template v-else><q-icon name="cloud_done" color="positive" />All answers saved</template>
@@ -287,7 +287,8 @@ import SignatureAnswers, { signatureLabelOf } from './SignatureAnswers.vue'
 
 // part: 'all' (the shirt page), 'questions' (the setup's Questionnaire step) or 'grading' (its Grading step).
 // detailsStatus and the details slot: the setup's Shirt Details, shown as the questionnaire's first section.
-const props = defineProps({ shirtId: { type: Number, required: true }, part: { type: String, default: 'all' }, detailsStatus: { type: Object, default: null },
+// shirtId: null while a new shirt is being filled in: nothing is loaded or saved until it's created (see saveTo).
+const props = defineProps({ shirtId: { type: Number, default: null }, part: { type: String, default: 'all' }, detailsStatus: { type: Object, default: null },
   documentCount: { type: Number, default: 0 } })
 const $q = useQuasar()
 
@@ -386,7 +387,12 @@ function fill(d) {
   savedJson.value = JSON.stringify(form.value)
 }
 
-async function load() { fill(await api.get(`/api/shirts/${props.shirtId}/grading`)) }
+async function load() {
+  fill(props.shirtId ? await api.get(`/api/shirts/${props.shirtId}/grading`)
+    : { runId: null, patternVaries: false, answers: {}, result: null, runs: [], games: [] })
+}
+// A new shirt has just been created: its first answers are saved to it.
+const saveTo = (id) => api.put(`/api/shirts/${id}/grading`, form.value)
 
 // Autosave: a short pause after each change saves the answers, and the response carries the recalculated grade.
 // The form isn't replaced by the response, so anything typed while a save is in flight is kept and saved next.
@@ -395,6 +401,7 @@ let saveTimer = null
 let inFlight = null
 async function save() {
   clearTimeout(saveTimer)
+  if (!props.shirtId) return
   if (inFlight) await inFlight.catch(() => {})
   if (!form.value || !dirty.value) return
   const sent = JSON.stringify(form.value)
@@ -422,7 +429,7 @@ onMounted(load)
 // Results changed elsewhere (a photo confirmed, a feature answered, another tab): reload the grade, but never over
 // answers being typed or saved here. The panel's own saves already bring back the new grade.
 const stopSync = onDataChanged(({ url, remote }) => {
-  if (dirty.value || saving.value || inFlight) return
+  if (!props.shirtId || dirty.value || saving.value || inFlight) return
   if (!remote && url === `/api/shirts/${props.shirtId}/grading`) return
   load()
 })
@@ -431,7 +438,8 @@ watch(() => props.shirtId, load)
 // validate: on the Questionnaire step, highlights the unanswered required questions and returns whether all are answered.
 const questionnaire = ref(null)
 const validate = () => questionnaire.value?.validate() ?? true
-defineExpose({ reload: load, save, dirty, validate })
+const validateShirt = () => questionnaire.value?.validateShirt() ?? true
+defineExpose({ reload: load, save, saveTo, dirty, validate, validateShirt })
 </script>
 
 <style scoped>
@@ -439,9 +447,12 @@ defineExpose({ reload: load, save, dirty, validate })
 .gp-hero { --tone: #8A948E; position: relative; border-radius: 16px; padding: 18px 20px; overflow: hidden;
   background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 10%, #fff) 0%, #fff 60%);
   border: 1px solid color-mix(in srgb, var(--tone) 25%, transparent); }
-.gp-hero.is-pass, .gp-medal.is-pass { --tone: #0F7A52; }
+.gp-hero.is-pass, .gp-medal.is-pass { --tone: #0B7A46; }
 .gp-hero.is-fail, .gp-medal.is-fail { --tone: #B3261E; }
-.gp-hero.is-gold, .gp-medal.is-gold, .gp-hero.is-star, .gp-medal.is-star { --tone: #C9982E; }
+.gp-hero.is-gold, .gp-medal.is-gold, .gp-hero.is-star, .gp-medal.is-star { --tone: var(--wp-gold); }
+/* White is too faint on gold, so gold medals carry dark lettering. */
+.gp-medal.is-gold .gp-medal-ring, .gp-medal.is-star .gp-medal-ring { color: #2E2205; }
+.gp-medal.is-gold .gp-medal-cap, .gp-medal.is-star .gp-medal-cap { color: var(--wp-gold-text); }
 .gp-hero-row { display: flex; align-items: center; gap: 20px; }
 
 .gp-medal { --tone: #8A948E; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -449,8 +460,7 @@ defineExpose({ reload: load, save, dirty, validate })
   background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--tone) 70%, #fff) 0%, var(--tone) 55%, color-mix(in srgb, var(--tone) 75%, #000) 100%);
   box-shadow: 0 0 0 5px #fff, 0 0 0 7px color-mix(in srgb, var(--tone) 40%, transparent), 0 10px 24px color-mix(in srgb, var(--tone) 35%, transparent); }
 .gp-medal.is-none .gp-medal-ring { background: #EEF0EC; color: #8A948E; box-shadow: 0 0 0 5px #fff, 0 0 0 7px rgba(0,0,0,.06); }
-.gp-medal.is-star .gp-medal-ring { background: conic-gradient(from 210deg, #F5D77A, #C9982E, #8E6A1C, #E8C25A, #F5D77A);
-  text-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.gp-medal.is-star .gp-medal-ring { background: conic-gradient(from 210deg, #F5D77A, var(--wp-gold), #C08F26, #E8C25A, #F5D77A); }
 .gp-medal-grade { font-family: var(--wp-display, 'Barlow Condensed'), sans-serif; font-weight: 800; font-size: 50px; line-height: 1; letter-spacing: -.01em; }
 .gp-medal-cap { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; color: var(--tone); }
 .gp-hero-title { font-family: var(--wp-display, 'Barlow Condensed'), sans-serif; font-size: 28px; font-weight: 700; line-height: 1.1; }
@@ -459,18 +469,18 @@ defineExpose({ reload: load, save, dirty, validate })
 
 .gp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .gp-chip { --c: #5E6B64; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
-  color: var(--c); background: color-mix(in srgb, var(--c) 10%, #fff); border: 1px solid color-mix(in srgb, var(--c) 22%, transparent); }
+  color: #fff; background: var(--c); }
 .gp-chip .q-icon { font-size: 15px; }
-.gp-chip.is-pass { --c: #0F7A52; } .gp-chip.is-fail { --c: #B3261E; } .gp-chip.is-warn { --c: #9A6A12; } .gp-chip.is-gold { --c: #A9842F; }
+.gp-chip.is-pass { --c: #0B7A46; } .gp-chip.is-fail { --c: #B3261E; } .gp-chip.is-warn { --c: var(--wp-warn-strong); } .gp-chip.is-gold { --c: var(--wp-chip-gold); }
 
 .gp-progress-text { display: flex; justify-content: space-between; font-size: 12px; color: var(--wp-muted, #5E6B64); margin-bottom: 5px; }
-.gp-unsaved { color: #9A6A12; font-weight: 600; }
+.gp-unsaved { color: var(--wp-warn-strong); font-weight: 600; }
 .gp-progress-bar { height: 6px; border-radius: 999px; background: rgba(0,0,0,.07); overflow: hidden; }
 .gp-progress-bar > div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 70%, #fff), var(--tone));
   transition: width .35s var(--wp-ease); }
 
 .gp-callout { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 8px 12px; border-radius: 10px; font-size: 13px; }
-.gp-callout.is-warn { background: #FFF6E0; color: #7A5410; border: 1px solid #F0D79A; }
+.gp-callout.is-warn { background: var(--wp-warn-bg); color: var(--wp-warn-text); border: 1px solid var(--wp-warn-line); }
 .gp-callout .q-icon { font-size: 18px; margin-top: 1px; }
 .gp-missing { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
 .gp-missing-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--wp-muted, #5E6B64); margin-right: 2px; }
@@ -496,7 +506,7 @@ defineExpose({ reload: load, save, dirty, validate })
 
 .gp-tally { display: flex; gap: 6px; }
 .gp-tally span { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; font-size: 13px; padding: 2px 8px; border-radius: 999px; }
-.gp-tally .is-pass { color: #0F7A52; background: rgba(15,122,82,.10); }
+.gp-tally .is-pass { color: #0B7A46; background: rgba(11, 122, 70,.10); }
 .gp-tally .is-fail { color: #B3261E; background: rgba(179,38,30,.10); }
 .gp-tally .is-neutral { color: #5E6B64; background: rgba(0,0,0,.06); }
 
@@ -505,8 +515,8 @@ defineExpose({ reload: load, save, dirty, validate })
 .gp-qrow + .gp-qrow { margin-top: 2px; }
 .gp-qrow-icon { font-size: 18px; color: #8A948E; }
 .gp-qrow-text { font-size: 13px; line-height: 1.3; }
-.gp-qrow.is-yes { background: rgba(15,122,82,.05); border-left-color: #0F7A52; }
-.gp-qrow.is-yes .gp-qrow-icon { color: #0F7A52; }
+.gp-qrow.is-yes { background: rgba(11, 122, 70,.05); border-left-color: #0B7A46; }
+.gp-qrow.is-yes .gp-qrow-icon { color: #0B7A46; }
 .gp-qrow.is-no { background: rgba(179,38,30,.06); border-left-color: #B3261E; }
 .gp-qrow.is-no .gp-qrow-icon { color: #B3261E; }
 .gp-qrow.is-unsure { background: rgba(0,0,0,.03); border-left-color: #8A948E; }

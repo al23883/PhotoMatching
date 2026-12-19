@@ -28,7 +28,7 @@ async function request(method, url, body, isForm = false) {
       const text = await res.text()
       try {
         const j = JSON.parse(text)
-        msg = j.detail || j.title || text
+        msg = typeof j === 'string' ? j : j.detail || j.title || text
       } catch { if (text) msg = text }
     } catch { /* ignore */ }
     Notify.create({ type: 'negative', message: msg, timeout: 6000 })
@@ -103,7 +103,7 @@ export async function uploadPhotoSet(name, photos, onProgress = () => {}) {
     // Check the views picked were really saved before a run is paid for: without them every photo is compared with the
     // whole shirt. (An API that hasn't been restarted since an update ignores them without an error.)
     if (photos.some((p) => p.view) && !(await api.get(`/api/libraries/${id}/images`)).some((i) => i.view)) {
-      const message = 'The views you picked weren’t saved, so nothing was started. Restart the Wornsight API, then try again.'
+      const message = 'The views you picked weren’t saved, so nothing was started. Restart the Veriworn API, then try again.'
       Notify.create({ type: 'negative', message, timeout: 10000 })
       throw new Error(message)
     }
@@ -185,7 +185,7 @@ export const parseBox = (s) => {
   return v.length === 4 && v.every(Number.isFinite) ? v : null
 }
 
-// Names the browser tab: "Shirts · Wornsight".
+// Names the browser tab: "Shirts · Veriworn".
 export const setTabTitle = (t) => { document.title = t ? `${t} · ${PRODUCT.name}` : `${PRODUCT.name} — ${PRODUCT.tagline}` }
 
 /** Fetches an image as a data URL, so it can be stored inside a report and the PDFs never depend on the original later. */
@@ -263,4 +263,4 @@ export const isStandardArea = (a) => a === 'KitDesign' || a === 'NotCompared'
 /** A finding that counts towards a photo match: a clear Match on a unique feature. */
 export const isUniqueMatch = (f) => !f.rejected && f.answer === 'Match' && !isStandardArea(f.area)
 export const answerLabel = (a) => ({ Match: 'Match', NoMatch: 'No match', CantSee: 'Can’t see' }[a] || a)
-export const answerColor = (a) => ({ Match: 'positive', NoMatch: 'negative', CantSee: 'grey-6' }[a] || 'grey')
+export const answerColor = (a) => ({ Match: 'positive', NoMatch: 'negative', CantSee: 'grey-7' }[a] || 'grey')

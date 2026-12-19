@@ -36,9 +36,9 @@
               <q-icon name="warning" size="14px" /> Sleeve length differs from the one recorded for your shirt in {{ photos(g.sleeveDiffers) }}. Check the shirt's details are right.
             </div>
           </div>
-          <q-btn outline no-caps color="primary" icon="info" label="More info" class="no-print wp-cm-more" @click.stop="info = g">
+          <DetailsButton @click.stop="info = g">
             <q-tooltip>The details of your shirt that matched in this game's photos, and what the AI saw</q-tooltip>
-          </q-btn>
+          </DetailsButton>
           <q-icon :name="open.has(g.game) ? 'expand_less' : 'expand_more'" size="20px" color="grey-6" class="no-print" />
         </div>
 
@@ -78,7 +78,7 @@
     <PhotoViewer :photos="viewing" v-model:index="viewIndex" />
     <!-- Side by side: the match photo next to your shirt's photos, feature by feature -->
     <MatchCompare :comparison="compare?.c ?? null" :initial-feature="compare?.featureId ?? null" :reference-images="referenceImages" @close="compare = null" />
-    <!-- More info: the details of the shirt that matched in one game's photos, with what the AI saw -->
+    <!-- Details: the details of the shirt that matched in one game's photos, with what the AI saw -->
     <q-dialog :model-value="!!info" @update:model-value="(v) => !v && (info = null)">
       <q-card v-if="info" class="wp-cm-info">
         <q-card-section class="wp-cm-info-head">
@@ -116,6 +116,7 @@ import PhotoViewer from './PhotoViewer.vue'
 import BoxOverlay from './BoxOverlay.vue'
 import MatchCompare from './MatchCompare.vue'
 import PhotoDetails from './PhotoDetails.vue'
+import DetailsButton from './DetailsButton.vue'
 import { tallyOf } from '../findingAnswer.js'
 import { featureNo, splitWords, isUniqueMatch } from '../lib.js'
 
@@ -128,7 +129,7 @@ const emit = defineEmits([])
 const LIMIT = 5
 const allGames = computed(() => rankGames(props.comparisons))
 const all = ref(false)
-const info = ref(null) // the game whose details are open in the More info window
+const info = ref(null) // the game whose details are open in the Details window
 const compare = ref(null) // { c, featureId }: the photo open side by side with your shirt
 // The photo viewer, opened from a game's photos.
 const viewing = ref([])
@@ -182,21 +183,20 @@ function tip(x) {
 .wp-cm-game.is-top { border-color: var(--wp-lime); box-shadow: 0 0 0 1px var(--wp-lime) inset; }
 .wp-cm-head { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .wp-cm-rank { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
-  font-size: 13px; background: var(--wp-surface-2); color: var(--wp-text); border: 1px solid var(--wp-line); }
-.is-top .wp-cm-rank { background: var(--wp-lime); color: var(--wp-ink); border-color: var(--wp-lime); }
+  font-size: 13px; background: var(--wp-chip-neutral); color: #fff; border: 1px solid transparent; }
+.is-top .wp-cm-rank { background: var(--wp-fill); color: var(--wp-ink); border-color: var(--wp-fill); }
 .wp-cm-name { font-weight: 600; color: var(--wp-text); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wp-cm-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px;
-  border-radius: 999px; background: var(--wp-tint); color: var(--wp-lime); }
+  border-radius: 999px; background: var(--wp-chip); color: #fff; }
 .wp-cm-meta { font-size: 12.5px; color: var(--wp-muted); }
 .wp-cm-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .wp-cm-item { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px;
-  font-weight: 600; border: 1px solid var(--wp-line); background: var(--wp-surface-2); color: var(--wp-muted); }
-.wp-cm-item.is-match { background: var(--wp-tint); color: var(--wp-lime); border-color: transparent; }
-.wp-cm-item.is-nomatch { background: #FBEAE8; color: #C0392B; border-color: transparent; }
-.wp-cm-item.is-mixed { background: #FFF4E0; color: #B26A00; border-color: transparent; }
-.wp-cm-item.is-none { opacity: 0.45; }
+  font-weight: 600; background: var(--wp-chip-neutral); color: #fff; }
+.wp-cm-item.is-match { background: var(--wp-chip); }
+.wp-cm-item.is-nomatch { background: var(--wp-chip-fail); }
+.wp-cm-item.is-mixed { background: var(--wp-chip-warn); }
+.wp-cm-item.is-none { opacity: 0.6; }
 .wp-cm-compare { position: absolute; top: 6px; right: 6px; z-index: 3; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
-.wp-cm-more { font-weight: 600; padding: 4px 14px; border-radius: 8px; }
 .wp-cm-photos { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
 /* One photo per row: the match photo in a fixed frame on the left, its details in an even grid on the right. */
 .wp-cm-row { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 14px; align-items: start; padding: 12px; border: 1px solid var(--wp-line); border-radius: 10px; background: var(--wp-surface); }
@@ -207,14 +207,14 @@ function tip(x) {
 .wp-cm-photo :deep(.wp-boxes) { max-width: 100cqw; max-height: 100cqh; }
 .wp-cm-photo :deep(.wp-boxes img) { display: block; max-width: 100cqw; max-height: 100cqh; width: auto; height: auto; }
 .wp-cm-photo-tag { position: absolute; left: 6px; bottom: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(0,0,0,.6); color: #fff; }
-.wp-cm-photo-tag.is-met { background: #0F7A52; }
+.wp-cm-photo-tag.is-met { background: #0B7A46; }
 .wp-cm-details { margin-top: 10px; border-top: 1px dashed var(--wp-line); padding-top: 8px; }
 .wp-cm-detail { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; padding: 10px 0; color: var(--wp-text); }
 .wp-cm-detail + .wp-cm-detail { border-top: 1px solid var(--wp-line); }
 .wp-cm-detail-title { font-weight: 700; }
 .wp-cm-detail-ref { margin-top: 2px; line-height: 1.45; }
 .wp-cm-detail-seen { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--wp-surface-2); font-size: 13px; line-height: 1.45; color: var(--wp-muted); }
-.wp-cm-detail-seen b { color: #0F7A52; }
+.wp-cm-detail-seen b { color: #0B7A46; }
 .wp-cm-info { width: 760px; max-width: 94vw; border-radius: 14px; }
 .wp-cm-info-head { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--wp-line); }
 .wp-cm-info-title { font-size: 18px; font-weight: 700; }

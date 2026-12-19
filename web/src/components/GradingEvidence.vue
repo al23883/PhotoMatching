@@ -75,7 +75,7 @@ const rows = computed(() => {
 .wp-ge-need { font-weight: 500; font-size: 12px; color: var(--wp-muted); }
 .wp-ge-label { font-size: 12px; line-height: 1.3; color: var(--wp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Ticks are always green (the theme's lime can be near-black); info icons follow the brand colour, like the stepper. */
-.wp-ge-row.is-met .q-icon { color: #0F7A52; }
+.wp-ge-row.is-met .q-icon { color: #0B7A46; }
 .wp-ge-row.is-short .q-icon { color: var(--wp-muted); }
 .wp-ge-row.is-bad .q-icon, .wp-ge-row.is-bad .wp-ge-value { color: #C0392B; }
 .wp-ge-row.is-info .q-icon { color: var(--q-primary); }

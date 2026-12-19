@@ -22,15 +22,16 @@
     <StepHelpDrawer v-model="helpOpen" v-model:topic="helpTopic" :step="step" :section-list="helpSections" />
 
     <PageSkeleton v-if="id && !shirt" bare />
-    <template v-else>
-      <!-- Step 1: the questionnaire, with the shirt's details as its first section. A new shirt shows only its
-           details until it is created (the answers belong to a saved shirt). -->
+    <!-- Each step slides in: from the right going on, from the left going back -->
+    <div v-else :key="step" class="wp-step-in" :class="{ 'is-back': goingBack }">
+      <!-- Step 1: the questionnaire, with the shirt's details as its first section. A new shirt starts there too,
+           with the other sections locked until it is created (the answers belong to a saved shirt). -->
       <template v-if="step === 'details'">
-        <GradingPanel v-if="GRADING_ENABLED && shirt" key="questions" ref="stepRef" part="questions" :shirt-id="Number(shirt.id)"
-                      :details-status="detailsLine" :document-count="documentCount" @check-details="detailsRef?.validate()" @status="(v) => (live.grading = v)">
+        <GradingPanel v-if="GRADING_ENABLED" key="questions" ref="stepRef" part="questions" :shirt-id="shirt ? Number(shirt.id) : null"
+                      :details-status="detailsLine" :document-count="documentCount" @check-details="shirt ? detailsRef?.validate() : next()" @status="(v) => (live.grading = v)">
           <template #details><ShirtDetailsStep ref="detailsRef" bare :shirt="shirt" @status="(v) => (live.details = v)" /></template>
           <!-- Supporting documents (provenance letters, statements...): a section of its own -->
-          <template #documents><ShirtDocuments bare :shirt-id="Number(shirt.id)" @count="(n) => (documentCount = n)" /></template>
+          <template #documents><ShirtDocuments v-if="shirt" bare :shirt-id="Number(shirt.id)" @count="(n) => (documentCount = n)" /></template>
         </GradingPanel>
         <ShirtDetailsStep v-else ref="detailsRef" :shirt="shirt" @status="(v) => (live.details = v)" />
         <!-- Without the questionnaire, the documents sit under the details once the shirt is saved -->
@@ -44,7 +45,7 @@
       <template v-else-if="step === 'report'">
         <ReportBuilderPage :key="`builder-${latestRun.id}`" :id="String(latestRun.id)" embedded />
       </template>
-    </template>
+    </div>
 
     <!-- Fixed to the bottom of the screen: a small version of the grade panel (live while answering and confirming),
          then back / next. The next button does the step's work (create, upload, save, start) before moving on. -->
@@ -170,7 +171,9 @@ const index = computed(() => ORDER.indexOf(step.value))
 
 // Live status from the step that's open (what's typed or chosen but not saved yet). The other steps use saved data.
 const live = reactive({ details: null, photos: null, grading: null, images: null })
+const goingBack = ref(false)
 watch(() => step.value, (s, old) => {
+  goingBack.value = ORDER.indexOf(s) < ORDER.indexOf(old)
   // Leaving a step: forget its unsaved state, and refresh what was saved.
   if (old === 'details') live.details = null
   if (old === 'photos') live.photos = null
@@ -178,6 +181,8 @@ watch(() => step.value, (s, old) => {
   if (old === 'grading' || old === 'details') { if (live.grading?.loaded) grading.value = { ...live.grading, dirty: false }; live.grading = null; setTimeout(loadGrading, 1500) }
   if (s === 'report' || old === 'report' || s === 'documents' || old === 'documents') loadReport()
   if (s === 'result' || s === 'images') loadGrading()
+  // The page stays open from step to step, so each one starts from what's saved now.
+  loadShirt(); loadRuns()
 })
 
 // The side drawer's grade: live from the Grading step while it's open, otherwise the saved one.
@@ -200,6 +205,8 @@ const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 const detailsLine = computed(() => {
   const d = live.details
   const missing = d ? d.missing : savedMissing.value
+  // Not created yet: never done, which keeps the other sections locked until it is.
+  if (!shirt.value) return { done: false, status: missing.length ? `Missing: ${missing.join(', ')}` : 'Ready to create' }
   return missing.length ? { done: false, status: `Missing: ${missing.join(', ')}` }
     : d?.invalid ? { done: false, status: 'Something to correct' }
     : d?.dirty ? { done: true, status: 'Saving…' } : { done: true, status: 'Complete' }
@@ -273,7 +280,7 @@ const steps = computed(() => {
 
   return [
     { key: 'details', label: 'Shirt Details', locked: false, ...first,
-      blurb: GRADING_ENABLED && shirt.value
+      blurb: GRADING_ENABLED
         ? 'Tell us about the shirt, then answer the inspection questions: condition, authenticity, provenance and signature.'
         : 'Tell us about the shirt: club, season, kit, player and number.' },
     { key: 'photos', label: 'Shirt Photos', locked: !shirt.value, lockedHint: 'Save the shirt details first', ...photoStep,
@@ -358,18 +365,24 @@ async function setNoPhotoMatch(on) {
   } finally { savingNoMatch.value = false }
 }
 async function next() {
+  if (busy.value) return
   busy.value = true
   try {
     switch (step.value) {
       case 'details': {
-        // A new shirt is created and stays on step 1, where its questionnaire opens below the details.
+        // A new shirt is created from the first section and stays on step 1, where the next section opens.
         clearTimeout(detailsTimer)
         // The details, and (once the shirt exists) the questionnaire below them: both are checked so every gap shows.
         const detailsOk = detailsRef.value.validate()
-        const questionsOk = !shirt.value || (stepRef.value?.validate?.() ?? true)
+        const questionsOk = (shirt.value ? stepRef.value?.validate?.() : stepRef.value?.validateShirt?.()) ?? true
         if (!detailsOk || !questionsOk) return scrollToFirstError()
         const id = await detailsRef.value.submit()
-        if (!shirt.value) { await router.replace(`/shirts/${id}/setup/${GRADING_ENABLED ? 'details' : 'photos'}`); return }
+        if (!shirt.value) {
+          // The shirt exists now, so a failure here mustn't stop the move to it (trying again would create a second one).
+          try { await stepRef.value?.saveTo?.(id) } catch (e) { $q.notify({ type: 'negative', message: `The shirt was created, but its first answers couldn't be saved: ${e.message}` }) }
+          await router.replace(`/shirts/${id}/setup/${GRADING_ENABLED ? 'details' : 'photos'}`)
+          return
+        }
         if (stepRef.value?.dirty) await stepRef.value.save()
         await loadShirt()
         return go('photos')

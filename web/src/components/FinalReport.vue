@@ -10,10 +10,7 @@
            only when there is no company logo -->
       <div class="wp-print-cover-brand">
         <span v-if="showLogo" class="wp-final-logo-tile"><img :src="br.logo" alt="" /></span>
-        <template v-else-if="t.showProductBrand">
-          <WornsightMark :size="60" :tone="coverDark ? 'onDark' : 'onLight'" />
-          <div class="wp-print-cover-word">{{ PRODUCT_WORD }}</div>
-        </template>
+        <BrandLogo v-else-if="t.showProductBrand" :height="58" :tone="coverTone" />
       </div>
       <div>
         <div class="wp-print-cover-kicker">{{ fillT(t.kicker) }}</div>
@@ -40,10 +37,9 @@
             <div class="wp-eyebrow q-ml-sm" style="font-size: 10px">{{ fillT(t.kicker) }}</div>
           </template>
           <template v-else-if="t.showProductBrand">
-            <WornsightMark :size="30" tone="onLight" />
-            <div class="q-ml-sm">
-              <div class="font-display text-weight-bold" style="letter-spacing: 0.18em">{{ PRODUCT_WORD }}</div>
-              <div class="wp-eyebrow" style="font-size: 10px">{{ fillT(t.kicker) }}</div>
+            <div>
+              <BrandLogo :height="30" tone="onLight" />
+              <div class="wp-eyebrow q-mt-xs" style="font-size: 10px">{{ fillT(t.kicker) }}</div>
             </div>
           </template>
           <div v-else class="wp-eyebrow" style="font-size: 11px">{{ fillT(t.kicker) }}</div>
@@ -188,12 +184,11 @@
 </template>
 
 <script setup>
-import { PRODUCT, PRODUCT_WORD } from '../product.js'
 import { ref, computed } from 'vue'
 import { viewLabel, fmtDate, verdictColor, verdictLabel, confidenceColor, eventResult, splitWords } from '../lib.js'
 import { on, reportHelpers, reportRef, groupByGame, templateContext, shirtFacts, shirtPhotos, eventExcluded, photoExcluded } from '../reportDoc.js'
-import { normalizeBranding, reportStyle, contactLines, fill, isLight } from '../branding.js'
-import WornsightMark from './WornsightMark.vue'
+import { normalizeBranding, reportStyle, contactLines, fill, brandTone } from '../branding.js'
+import BrandLogo from './BrandLogo.vue'
 import { auth } from '../auth.js'
 import CloseUpGallery from './CloseUpGallery.vue'
 
@@ -205,7 +200,7 @@ const br = computed(() => normalizeBranding(props.b.branding))
 const t = computed(() => br.value.report)
 const hd = computed(() => t.value.headings)
 const docStyle = computed(() => reportStyle(br.value))
-const coverDark = computed(() => !isLight(docStyle.value['--doc-cover-bg'] || '#0A1410'))
+const coverTone = computed(() => brandTone(docStyle.value['--doc-cover-bg'] || '#0E2A24'))
 const showLogo = computed(() => !!(t.value.showLogo && br.value.logo))
 const companyName = computed(() => (t.value.showCompanyName ? br.value.name : ''))
 // The person who prepared the report: whoever signs it, else the signed-in user.
@@ -286,8 +281,8 @@ defineExpose({ cover, sheet })
 .wp-final-issuer-name { font-weight: 600; font-size: 13px; max-width: 180px; line-height: 1.25; }
 .wp-final-logo-tile { display: inline-flex; align-items: center; }
 .wp-final-logo-tile img { height: 64px; max-width: 240px; object-fit: contain; display: block; }
-.wp-final-prepared { margin-top: 10px; font-size: 15px; font-weight: 600; color: var(--doc-cover-accent, #E9B949); text-transform: uppercase; letter-spacing: 0.08em; }
-.wp-final-prepared .wp-final-issuer-by { margin-right: 8px; color: var(--doc-cover-accent, #E9B949); }
+.wp-final-prepared { margin-top: 10px; font-size: 15px; font-weight: 600; color: var(--doc-cover-accent, #12B76A); text-transform: uppercase; letter-spacing: 0.08em; }
+.wp-final-prepared .wp-final-issuer-by { margin-right: 8px; color: var(--doc-cover-accent, #12B76A); }
 .wp-final-prepared-tag { font-weight: 400; opacity: 0.8; }
 .wp-final-issuer-by { font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
 .wp-print-cover-brand { width: 100%; }

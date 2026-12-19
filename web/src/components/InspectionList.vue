@@ -75,10 +75,10 @@ const remove = (i) => set(rows.value.filter((_, j) => j !== i))
   border: 1.5px solid color-mix(in srgb, var(--q-primary) 45%, transparent); background: color-mix(in srgb, var(--q-primary) 9%, var(--wp-surface));
   transition: background .15s, border-color .15s, color .15s, box-shadow .15s, transform .15s; }
 .wp-insp-addicon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; font-size: 22px;
-  background: var(--q-primary); color: var(--wp-ink); }
+  background: var(--wp-fill); color: var(--wp-ink); }
 .wp-insp-addlabel { flex: 1; min-width: 0; line-height: 1.25; }
 .wp-insp-plus { flex: none; font-size: 22px; color: var(--q-primary); }
-.wp-insp-addbtn:hover { background: var(--q-primary); border-color: var(--q-primary); color: var(--wp-ink); transform: translateY(-1px);
+.wp-insp-addbtn:hover { background: var(--wp-fill); border-color: var(--wp-fill); color: var(--wp-ink); transform: translateY(-1px);
   box-shadow: 0 6px 16px color-mix(in srgb, var(--q-primary) 35%, transparent); }
 .wp-insp-addbtn:hover .wp-insp-plus { color: var(--wp-ink); }
 .wp-insp-addbtn:focus-visible { outline: 2px solid var(--q-primary); outline-offset: 2px; }

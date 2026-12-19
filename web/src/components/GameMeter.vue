@@ -51,7 +51,7 @@ const meters = computed(() => [
 .wp-gm { --tone: #5E6B64; border: 1px solid var(--wp-line, rgba(0,0,0,.08)); border-left: 4px solid var(--tone); border-radius: 12px;
   padding: 10px 12px; background: var(--wp-surface, #fff); }
 .wp-gm + .wp-gm { margin-top: 8px; }
-.wp-gm--pass { --tone: #0F7A52; } .wp-gm--part { --tone: #A9842F; } .wp-gm--fail { --tone: #B3261E; } .wp-gm--none { --tone: #8A948E; }
+.wp-gm--pass { --tone: #0B7A46; } .wp-gm--part { --tone: var(--wp-warn-strong); } .wp-gm--fail { --tone: #B3261E; } .wp-gm--none { --tone: #8A948E; }
 .wp-gm-head { display: flex; align-items: center; gap: 8px; }
 .wp-gm-icon { color: var(--tone); font-size: 20px; }
 .wp-gm-title { flex: 1; min-width: 0; font-weight: 600; }
@@ -64,5 +64,5 @@ const meters = computed(() => [
 .wp-gm-dot.is-on { background: var(--tone); border-color: var(--tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 15%, transparent); }
 .wp-gm-extra { font-size: 11px; font-weight: 700; color: var(--tone); }
 .wp-gm-label { font-size: 11px; color: var(--wp-muted, #5E6B64); margin-top: 4px; }
-.wp-gm-warn { margin-top: 8px; font-size: 12px; color: #9A6A12; }
+.wp-gm-warn { margin-top: 8px; font-size: 12px; color: var(--wp-warn-strong); }
 </style>

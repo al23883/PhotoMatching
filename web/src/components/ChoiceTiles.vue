@@ -43,11 +43,11 @@ function pick(v) {
 /* Narrower screens: at most 2 tiles a row, then 1, so labels never squash. */
 @media (max-width: 1100px) { .wp-tiles:not(.is-blocks):not([style*="--cols: 0"]) { grid-template-columns: repeat(min(var(--cols), 2), minmax(0, 1fr)); } }
 @media (max-width: 600px) { .wp-tiles:not(.is-blocks):not([style*="--cols: 0"]) { grid-template-columns: minmax(0, 1fr); } }
-.wp-tile { --tone: var(--wp-lime, #0F7A52); --on: var(--wp-ink, #fff); position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+.wp-tile { --tone: var(--wp-lime, #0B7A46); --on: #fff; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 4px; padding: 12px 8px 10px; min-height: 88px; border-radius: 10px; border: 1px solid var(--wp-line-strong, rgba(0,0,0,.2));
   background: var(--wp-surface, #fff); color: var(--wp-text, #121614); font: inherit; cursor: pointer; text-align: center;
   transition: border-color .15s var(--wp-ease), background .15s var(--wp-ease), transform .15s var(--wp-ease), box-shadow .15s var(--wp-ease); }
-.wp-tile:hover { border-color: var(--tone); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(10, 20, 16, .08); }
+.wp-tile:hover { border-color: var(--tone); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(14, 42, 36, .08); }
 .wp-tile:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
 .wp-tile.is-compact { min-height: 48px; flex-direction: row; justify-content: flex-start; padding: 9px 12px; gap: 8px; text-align: left; }
 .wp-tile-icon { font-size: 26px; color: var(--tone); transition: color .15s; }
@@ -57,8 +57,8 @@ function pick(v) {
 .wp-tile-hint { font-size: 11px; color: var(--wp-muted, #5E6B64); line-height: 1.25; }
 .wp-tile-tick { position: absolute; top: 6px; right: 6px; font-size: 16px; color: var(--on); }
 .wp-tile.is-compact .wp-tile-tick { position: static; margin-left: auto; }
-/* Chosen: always the selection blue, whatever the tile's own tone */
-.wp-tile.is-on { --tone: var(--wp-selected); --on: #fff; background: var(--tone); border-color: var(--tone); color: var(--on); box-shadow: 0 6px 16px color-mix(in srgb, var(--tone) 35%, transparent); }
+/* Chosen: always the brand green, whatever the tile's own tone */
+.wp-tile.is-on { --tone: var(--wp-selected); --on: var(--wp-ink); background: var(--tone); border-color: var(--tone); color: var(--on); box-shadow: 0 6px 16px color-mix(in srgb, var(--tone) 35%, transparent); }
 .wp-tile.is-on .wp-tile-icon, .wp-tile.is-on .wp-tile-hint { color: var(--on); }
 .wp-tiles.is-blocks { grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
 .wp-tile.is-block { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 64px; padding: 10px 14px 10px 10px; text-align: left;
@@ -68,9 +68,9 @@ function pick(v) {
 .wp-tile.is-block .wp-tile-label { flex: 1; min-width: 0; font-size: 15px; }
 .wp-tile.is-block .wp-tile-tick { position: static; flex: none; font-size: 22px; }
 .wp-tile.is-block.is-on { background: var(--tone); border-color: var(--tone); }
-.wp-tile--pass { --on: #fff; --tone: #0F7A52; }
+.wp-tile--pass { --on: #fff; --tone: #0B7A46; }
 .wp-tile--fail { --on: #fff; --tone: #B3261E; }
-.wp-tile--warn { --on: #fff; --tone: #B7791F; }
+.wp-tile--warn { --on: #fff; --tone: var(--wp-warn-strong); }
 .wp-tile--neutral { --on: #fff; --tone: #5E6B64; }
-.wp-tile--gold { --tone: var(--q-primary, #A9842F); }
+.wp-tile--gold { --tone: var(--wp-lime); }
 </style>

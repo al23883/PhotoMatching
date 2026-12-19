@@ -68,7 +68,7 @@
         <div v-for="img in images" :key="img.id" class="col-6 col-sm-4 col-md-3 col-lg-2">
           <div class="wp-photo-tile" style="position: relative">
             <q-badge v-if="img.id === defaultImageId" color="primary" label="Thumbnail" style="position: absolute; top: 6px; left: 6px; z-index: 1" />
-            <q-badge v-if="problemsFor(img.id).length" color="warning" text-color="black" style="position: absolute; top: 6px; right: 6px; z-index: 1">
+            <q-badge v-if="problemsFor(img.id).length" color="warning" text-color="white" style="position: absolute; top: 6px; right: 6px; z-index: 1">
               <q-icon name="warning" size="14px" class="q-mr-xs" />Check
               <q-tooltip max-width="280px"><div v-for="(p, k) in problemsFor(img.id)" :key="k">{{ p }}</div></q-tooltip>
             </q-badge>

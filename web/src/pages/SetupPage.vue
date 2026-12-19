@@ -4,10 +4,10 @@
     <div class="wp-auth-side">
     <q-card class="wp-auth-card">
       <div class="wp-auth-brand">
-        <BrandWord class="wp-auth-word" tone="onLight" :size="26" />
+        <BrandLogo tone="onLight" :height="36" />
       </div>
-      <div class="wp-auth-title"><q-icon name="person_add" class="wp-title-icon" />Create Your Account</div>
-      <div class="wp-auth-sub">It takes a minute. Your shirts and reports are private to your company.</div>
+      <div class="wp-auth-title"><q-icon name="person_add" class="wp-title-icon" />Set Up {{ PRODUCT.name }}</div>
+      <div class="wp-auth-sub">Create the first account. It’s the administrator, and creates everyone else’s.</div>
 
       <q-form ref="formRef" class="wp-auth-form" greedy no-error-focus @submit.prevent="submit">
         <q-input class="wp-field" outlined v-model="displayName" label="Your Name" autocomplete="name" autofocus
@@ -16,7 +16,7 @@
         </q-input>
 
         <q-input class="wp-field" outlined v-model="companyName" label="Company Name (Optional)" autocomplete="organization"
-          hint="Your business. You can join other companies later, or invite people to this one">
+          hint="Your business. You can add more companies later">
           <template #prepend><q-icon name="business" /></template>
         </q-input>
 
@@ -53,7 +53,6 @@
           <template #loading><q-spinner size="18px" class="q-mr-sm" />Creating Your Account…</template>
         </q-btn>
       </q-form>
-      <div class="wp-auth-foot">Already have an account? <router-link :to="{ path: '/login' }">Sign in</router-link></div>
     </q-card>
     </div>
   </div>
@@ -64,7 +63,7 @@ import { PRODUCT } from '../product.js'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { register, passwordRules, isEmail } from '../auth.js'
-import BrandWord from '../components/BrandWord.vue'
+import BrandLogo from '../components/BrandLogo.vue'
 import AuthShowcase from '../components/AuthShowcase.vue'
 
 const router = useRouter()

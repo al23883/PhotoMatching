@@ -179,7 +179,7 @@ public sealed partial class CompanyService(
         if (request.Role == CompanyRole.Owner && access != CompanyRole.Owner && !currentUser.IsSiteAdmin)
             return ServiceError.BadRequest("Only an owner can add another owner.");
         var target = await users.FindByEmailAsync(request.Email?.Trim() ?? "");
-        if (target is null) return ServiceError.BadRequest("There's no account with that email. Ask them to sign up first, then add them here.");
+        if (target is null) return ServiceError.BadRequest("There's no account with that email. Ask an administrator to create one first, then add them here.");
         if (await db.IsMemberAsync(target.Id, id)) return ServiceError.BadRequest("They're already a member of this company.");
         db.CompanyMembers.Add(new CompanyMember { CompanyId = id, UserId = target.Id, Role = request.Role });
         await db.SaveChangesAsync();

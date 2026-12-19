@@ -1,39 +1,58 @@
-// ---- Brand: Wornsight — black pitch, emerald and floodlight gold: light pages, a near-black header, gold highlights ----
-// A company's own colours replace the accent and the header at runtime (applyAppTheme in branding.js); every
-// accent-coloured thing below reads these variables, so it follows.
+// ---- Brand: Veriworn — light pages, a deep green header, and one green (#0B7A46) for buttons, links and highlights ----
+// The app always wears these. A company's own colours are for its documents (reports and certificates): see branding.js.
 :root
-  --wp-bg: #F3F4F0
+  --wp-bg: #F4F7F5
   --wp-surface: #FFFFFF
-  --wp-surface-2: #F8F9F6
+  --wp-surface-2: #F8FAF9
   --wp-text: #0F1C16
   --wp-muted: #5E6B64
-  --wp-line: rgba(10, 20, 16, 0.10)
-  --wp-line-strong: rgba(10, 20, 16, 0.20)
-  // The accent (buttons, links, focus, active tab). Named "lime" for history: it was the old floodlight green.
-  --wp-lime: #0F7A52
+  --wp-line: rgba(14, 42, 36, 0.10)
+  --wp-line-strong: rgba(14, 42, 36, 0.20)
+  // The accent (buttons, links, focus, active tab): the app's green. Named "lime" for history.
+  --wp-lime: #0B7A46
   // The same colour as "r, g, b", so tints and washes follow a company's brand colour.
-  --wp-lime-rgb: 15, 122, 82
-  --wp-tint: rgba(15, 122, 82, 0.10)
-  --wp-lime-soft: rgba(15, 122, 82, 0.18)
-  // Text on the accent.
+  --wp-lime-rgb: 11, 122, 70
+  --wp-tint: rgba(11, 122, 70, 0.10)
+  --wp-lime-soft: rgba(11, 122, 70, 0.18)
+  // Solid fills (buttons, badges, done steps): the same green, with white text on it.
+  --wp-fill: #0B7A46
   --wp-ink: #FFFFFF
-  // Labels in the accent on white (outlined buttons, the active step): dark when a company's colour is too light to read.
+  // Labels in the accent on white (outlined buttons, the active step).
   --wp-accent-text: var(--wp-lime)
-  // Chosen tiles and toggles: the same blue for every company, so a choice never looks like just another button.
-  --wp-selected: #2563EB
-  // The header bar: near-black pitch, with a floodlight-gold highlight.
-  --wp-header: #0A1410
-  --wp-header-accent: #E9B949
+  // Chosen tiles and toggles.
+  --wp-selected: var(--wp-fill)
+  // Chips, badges and tags: solid, always with white text.
+  --wp-chip: #0B7A46
+  --wp-chip-neutral: #5E6B64
+  --wp-chip-fail: #B3261E
+  --wp-chip-warn: #B45309
+  --wp-chip-gold: #8F6610
+  // The header bar: the logo's deep green. The accent is for lines and fills there; it's too dark for text on it.
+  --wp-header: #0E2A24
+  --wp-header-accent: #0B7A46
   --wp-header-text: #FFFFFF
   --wp-header-muted: rgba(255, 255, 255, 0.64)
   --wp-display: 'Figtree Variable', system-ui, sans-serif
-  // Second accent: gold — kept for the occasional medal-like signal.
-  --wp-teal: #D9A93A
-  --wp-teal-deep: #A9842F
-  --wp-teal-tint: #EFE3C4
-  --wp-teal-soft: rgba(200, 162, 74, 0.22)
+  // Second accent: the same green. (Named "teal" for history.)
+  --wp-teal: #0B7A46
+  --wp-teal-deep: #0B7A46
+  --wp-teal-tint: #D5F2E3
+  --wp-teal-soft: rgba(11, 122, 70, 0.22)
+  // Gold: grades and signatures only. --wp-gold-text is the shade that reads as text on white.
+  --wp-gold: #D9A93A
+  --wp-gold-text: #7A5A12
+  --wp-gold-bg: #FBF5E6
+  --wp-gold-line: #EBD9A8
+  // Amber: warnings only. "strong" is for short labels and icons, "text" for sentences on the amber background.
+  --wp-warn: #D97706
+  --wp-warn-strong: #B45309
+  --wp-warn-text: #7C4208
+  --wp-warn-bg: #FEF5E7
+  --wp-warn-line: #F3D9AE
   --wp-red: #C0392B
   --wp-ease: cubic-bezier(0.2, 0.8, 0.2, 1)
+  // Gentler at the start than --wp-ease, so a whole page can be seen to move.
+  --wp-page-ease: cubic-bezier(0.25, 0.6, 0.3, 1)
 
 body
   background: var(--wp-bg)
@@ -143,11 +162,6 @@ body
   padding: 3px 9px
   font-weight: 600
   letter-spacing: 0.02em
-// Confidence signals (Fingerprinted / Match / Completed) carry the gold accent, like a medal.
-.q-badge.bg-accent
-  background: var(--wp-teal) !important
-  color: #3E3008 !important
-
 // All outlined fields get the finzite polish: defined border, bold accent focus.
 .q-field--outlined .q-field__control
   border-radius: 10px
@@ -315,7 +329,7 @@ body
   inset: 0
   display: grid
   place-items: center
-  background: rgba(10, 20, 16, 0.45)
+  background: rgba(14, 42, 36, 0.45)
   pointer-events: none
 .wp-cand-img
   width: 100%
@@ -331,7 +345,7 @@ body
   min-height: 34px
 
 // ---- Auth pages (login / sign up) -------------------------------------------
-// Sign-in / sign-up: explainer panel on the left, form on the right (stacked on small screens)
+// Sign-in and first-time setup: explainer panel on the left, form on the right (stacked on small screens)
 .wp-auth
   min-height: 100vh
   display: grid
@@ -344,7 +358,7 @@ body
   align-items: center
   justify-content: center
   padding: 40px 24px
-  background: radial-gradient(60% 50% at 50% 0%, rgba(18, 61, 38, 0.08) 0%, rgba(18, 61, 38, 0) 60%), var(--wp-bg)
+  background: radial-gradient(60% 50% at 50% 0%, rgba(14, 42, 36, 0.08) 0%, rgba(14, 42, 36, 0) 60%), var(--wp-bg)
 .wp-auth-card
   width: 420px
   max-width: 100%
@@ -360,12 +374,6 @@ body
   align-items: center
   gap: 12px
   margin-bottom: 18px
-.wp-auth-word
-  font-family: var(--wp-display)
-  font-weight: 700
-  font-size: 15px
-  letter-spacing: 0.18em
-  color: var(--wp-text)
 .wp-auth-title
   font-family: var(--wp-display)
   font-weight: 600
@@ -398,8 +406,8 @@ body
   font-size: 10px
   line-height: 1
   letter-spacing: 0.14em
-  color: #0A1410
-  background: var(--wp-header-accent)
+  color: #FFFFFF
+  background: var(--wp-chip)
   padding: 3px 7px
   border-radius: 5px
   align-self: center
@@ -415,13 +423,6 @@ body
   border-bottom: 1px solid rgba(0, 0, 0, 0.2)
   color: #F3EFE2
 
-.wp-wordmark
-  font-family: var(--wp-display)
-  font-weight: 700
-  font-size: 16px
-  line-height: 1.1
-  letter-spacing: 0.18em
-  color: #FFFFFF
 
 .wp-tagline
   font-size: 10px
@@ -468,7 +469,7 @@ body
   border-radius: 24px
   padding: 56px 48px
   border: 1px solid var(--wp-line)
-  background: radial-gradient(55% 80% at 88% 12%, rgba(18, 61, 38, 0.14) 0%, rgba(18, 61, 38, 0) 58%), radial-gradient(48% 70% at 6% 98%, rgba(200, 162, 74, 0.20) 0%, rgba(200, 162, 74, 0) 60%), #FFFFFF
+  background: radial-gradient(55% 80% at 88% 12%, rgba(14, 42, 36, 0.14) 0%, rgba(14, 42, 36, 0) 58%), radial-gradient(48% 70% at 6% 98%, rgba(11, 122, 70, 0.12) 0%, rgba(11, 122, 70, 0) 60%), #FFFFFF
   color: var(--wp-text)
   box-shadow: 0 1px 2px rgba(14, 16, 18, 0.04)
 .wp-hero::before
@@ -626,13 +627,45 @@ body
 .wp-swap-leave-to
   opacity: 0
   transform: translateY(-6px)
-.wp-fade-enter-active, .wp-fade-leave-active
-  transition: opacity 0.22s var(--wp-ease), transform 0.22s var(--wp-ease)
-.wp-fade-enter-from
+// One page giving way to the next (pageTransition.js picks which): the old one goes quickly, the new one settles in.
+.wp-page-leave-active, .wp-page-forward-leave-active, .wp-page-back-leave-active
+  transition: opacity 0.18s ease-in, transform 0.18s ease-in
+  pointer-events: none
+.wp-page-enter-active, .wp-page-forward-enter-active, .wp-page-back-enter-active
+  transition: opacity 0.45s ease-out, transform 0.55s var(--wp-page-ease)
+.wp-page-enter-from, .wp-page-leave-to, .wp-page-forward-enter-from, .wp-page-forward-leave-to, .wp-page-back-enter-from, .wp-page-back-leave-to
   opacity: 0
-  transform: translateY(8px)
-.wp-fade-leave-to
-  opacity: 0
+.wp-page-enter-from
+  transform: translateY(36px)
+.wp-page-leave-to
+  transform: translateY(-14px)
+.wp-page-forward-enter-from
+  transform: translateX(80px)
+.wp-page-forward-leave-to
+  transform: translateX(-32px)
+.wp-page-back-enter-from
+  transform: translateX(-80px)
+.wp-page-back-leave-to
+  transform: translateX(32px)
+// The setup's steps, sliding in under a heading and step bar that stay where they are.
+.wp-step-in
+  --wp-step-from: 80px
+  animation: wp-step-in 0.55s var(--wp-page-ease) backwards
+  &.is-back
+    --wp-step-from: -80px
+@keyframes wp-step-in
+  from
+    opacity: 0
+    transform: translateX(var(--wp-step-from))
+// A page sliding in from the side never brings up a sideways scrollbar (clip, unlike hidden, leaves sticky parts alone).
+.q-page-container
+  overflow-x: clip
+// The header arriving after signing in.
+.wp-header
+  animation: wp-header-in 0.4s ease-out backwards
+@keyframes wp-header-in
+  from
+    opacity: 0
 
 @media (prefers-reduced-motion: reduce)
   *, *::before, *::after
@@ -656,12 +689,6 @@ body
   display: flex
   align-items: center
   gap: 14px
-.wp-print-cover-word
-  font-family: var(--wp-display)
-  font-weight: 700
-  font-size: 22px
-  letter-spacing: 0.2em
-  color: #FFFFFF
 .wp-print-cover-kicker
   font-size: 12px
   letter-spacing: 0.22em
@@ -743,7 +770,7 @@ body
   width: 1.7em
   height: 1.7em
   border-radius: 0.4em
-  background: rgba(18, 61, 38, 0.1)
+  background: rgba(14, 42, 36, 0.1)
   color: var(--q-primary)
   margin-right: 0.45em
   vertical-align: middle
@@ -925,23 +952,33 @@ body
   background: var(--wp-bg)
   color: var(--wp-text)
 
-// Solid fills carry white text; the gold and amber ones carry navy.
+// Solid fills carry white text; see below for buttons and chips.
 .bg-primary, .bg-primary.text-white
+  background: var(--wp-fill) !important
   color: var(--wp-ink) !important
 .bg-positive, .bg-negative, .bg-info, .bg-positive.text-white
   color: #FFFFFF !important
 .bg-accent, .bg-warning
   color: var(--wp-text) !important
-.q-badge.bg-accent
-  background: var(--wp-teal) !important
-  color: #3E3008 !important
+// A filled button never has dark lettering, whatever its colour; amber ones deepen so the white reads.
+.q-btn.bg-accent, .q-btn.bg-warning
+  color: #FFFFFF !important
+  font-weight: 700
+.q-btn.bg-warning
+  background: var(--wp-warn-strong) !important
+.q-badge.bg-primary, .q-chip.bg-primary, .q-badge.bg-accent, .q-chip.bg-accent
+  background: var(--wp-chip) !important
+  color: #FFFFFF !important
+.q-badge.bg-warning, .q-chip.bg-warning
+  background: var(--wp-chip-warn) !important
+  color: #FFFFFF !important
 .text-grey-6, .text-grey-7, .text-grey-8
   color: var(--wp-muted) !important
 .q-btn-group .q-btn.bg-white
   background: var(--wp-surface) !important
   color: var(--wp-muted) !important
 .q-skeleton
-  background: rgba(10, 20, 16, 0.07)
+  background: rgba(14, 42, 36, 0.07)
 
 // Titles: a clean, confident sans.
 .font-display, .text-h4, .text-h5, .text-h6, .wp-title, .wp-form-title, .wp-auth-title, .wp-empty-title,
@@ -969,7 +1006,7 @@ body
   background: var(--wp-header)
   color: var(--wp-header-text)
   border-bottom: none
-  box-shadow: 0 4px 18px rgba(10, 20, 16, 0.18)
+  box-shadow: 0 4px 18px rgba(14, 42, 36, 0.18)
 .wp-header::after
   content: ''
   position: absolute
@@ -979,19 +1016,13 @@ body
   height: 2px
   background: linear-gradient(90deg, transparent 0%, var(--wp-header-accent) 18%, var(--wp-header-accent) 82%, transparent 100%)
   opacity: 0.85
-.wp-wordmark
-  font-family: var(--wp-display)
-  font-weight: 700
-  font-size: 19px
-  line-height: 1.05
-  letter-spacing: 0.16em
 .wp-tagline
   font-size: 10px
   font-weight: 600
   letter-spacing: 0.24em
   text-transform: uppercase
   color: var(--wp-header-muted)
-  margin-top: 3px
+  margin-top: 7px
 .wp-tabs .q-tab
   font-weight: 600
   color: var(--wp-header-muted)
@@ -1020,7 +1051,7 @@ body
   width: 6px
   height: 6px
   border-radius: 50%
-  background: var(--wp-lime)
+  background: var(--wp-fill)
 
 // Title icons: a soft accent tile.
 .wp-title-icon
@@ -1043,13 +1074,13 @@ body
   background: var(--wp-surface)
   border: 1px solid var(--wp-line)
   border-radius: 12px
-  box-shadow: 0 1px 2px rgba(10, 20, 16, 0.05)
+  box-shadow: 0 1px 2px rgba(14, 42, 36, 0.05)
 .q-dialog .q-card
   border: none
-  box-shadow: 0 24px 64px rgba(10, 20, 16, 0.25)
+  box-shadow: 0 24px 64px rgba(14, 42, 36, 0.25)
 .q-card.cursor-pointer:hover
   border-color: rgba(var(--wp-lime-rgb), 0.5)
-  box-shadow: 0 0 0 3px var(--wp-lime-soft), 0 14px 32px rgba(10, 20, 16, 0.12)
+  box-shadow: 0 0 0 3px var(--wp-lime-soft), 0 14px 32px rgba(14, 42, 36, 0.12)
 .q-table thead tr
   background: var(--wp-surface-2)
 .q-table tbody tr:hover
@@ -1119,7 +1150,7 @@ body
   color: #FFFFFF
 .wp-hero h1 em
   font-style: normal
-  color: var(--wp-header-accent)
+  color: #FFFFFF
   background: none
 .wp-hero p
   color: rgba(255, 255, 255, 0.78)
@@ -1132,7 +1163,7 @@ body
   font-weight: 800
   font-size: 14px
   background: var(--wp-header-accent)
-  color: var(--wp-header)
+  color: #FFFFFF
 
 // Sign-in
 .wp-auth-side
@@ -1141,12 +1172,7 @@ body
   background: var(--wp-surface)
   border: 1px solid var(--wp-line)
   border-radius: 14px
-  box-shadow: 0 24px 64px rgba(10, 20, 16, 0.14) !important
-.wp-auth-word
-  font-family: var(--wp-display)
-  font-weight: 800
-  font-size: 20px
-  letter-spacing: 0.08em
+  box-shadow: 0 24px 64px rgba(14, 42, 36, 0.14) !important
 .wp-auth-btn
   border-radius: 8px
 
@@ -1154,17 +1180,20 @@ body
 .wp-closeup-grid .wp-boxes
   background: var(--wp-surface-2)
 .wp-closeup-card--on
-  background: rgba(15, 122, 82, 0.06)
+  background: rgba(11, 122, 70, 0.06)
 // ---- Paper: the report, certificate and anything printed stay black ink on white ----
 .wp-final, .wp-cert-wrap, .wp-pdf-stage
   --q-primary: #0E1512
+  // Documents fill with their own (the company's) colour, never the app's.
+  --wp-fill: var(--q-primary)
+  --wp-chip: var(--q-primary)
   // Documents keep their condensed headline face (a company can pick another in its templates).
   --wp-display: 'Barlow Condensed', 'Arial Narrow', sans-serif
   --wp-bg: #FFFFFF
-  --q-positive: #0F7A52
+  --q-positive: #0B7A46
   --q-negative: #E5484D
   --wp-surface: #FFFFFF
-  --wp-surface-2: #F4F6F2
+  --wp-surface-2: #F4F7F5
   --wp-text: #121614
   --wp-muted: #5B655F
   --wp-line: rgba(0, 0, 0, 0.08)
@@ -1179,18 +1208,13 @@ body
   .wp-score
     text-shadow: none
 
-// Printed / PDF cover: near-black pitch, with a floodlight-gold accent.
+// Printed / PDF cover: the logo's two greens.
 // A company's brand can override these through --doc-* variables set on the document (see branding.js).
 .wp-print-cover
-  background: radial-gradient(70% 60% at 80% 0%, var(--doc-cover-glow, rgba(233, 185, 73, 0.20)) 0%, rgba(0, 0, 0, 0) 60%), var(--doc-cover-bg, #0A1410) !important
+  background: radial-gradient(70% 60% at 80% 0%, var(--doc-cover-glow, rgba(18, 183, 106, 0.20)) 0%, rgba(0, 0, 0, 0) 60%), var(--doc-cover-bg, #0E2A24) !important
   color: var(--doc-cover-text, #EEF3EE)
-.wp-print-cover-word
-  font-family: var(--wp-display)
-  font-weight: 800
-  font-size: 30px
-  letter-spacing: 0.06em
 .wp-print-cover-kicker
-  color: var(--doc-cover-accent, #E9B949)
+  color: var(--doc-cover-accent, #12B76A)
   font-weight: 700
 .wp-print-cover-title
   font-weight: 800
@@ -1198,16 +1222,18 @@ body
   line-height: 0.98
   color: var(--doc-cover-title, #FFFFFF)
 .wp-print-cover-verdict
-  border-left-color: var(--doc-cover-accent, #E9B949)
+  border-left-color: var(--doc-cover-accent, #12B76A)
 
 @media print
   :root
     --q-dark: #FFFFFF
     --q-dark-page: #FFFFFF
     --q-primary: #0E1512
+    --wp-fill: var(--q-primary)
+    --wp-chip: var(--q-primary)
     --wp-bg: #FFFFFF
     --wp-surface: #FFFFFF
-    --wp-surface-2: #F4F6F2
+    --wp-surface-2: #F4F7F5
     --wp-text: #121614
     --wp-muted: #5B655F
     --wp-line: rgba(0, 0, 0, 0.08)
@@ -1271,8 +1297,8 @@ body
   top: 10px
   left: 10px
   background: rgba(6, 10, 8, 0.78) !important
-  color: var(--wp-lime) !important
-  border: 1px solid rgba(var(--wp-lime-rgb), 0.35)
+  color: #FFFFFF !important
+  border: 1px solid rgba(255, 255, 255, 0.35)
   backdrop-filter: blur(4px)
 .wp-lib-open
   position: absolute
@@ -1355,7 +1381,7 @@ body
   width: 52px
   height: 52px
   border-radius: 14px
-  background: var(--wp-lime)
+  background: var(--wp-fill)
   color: var(--wp-ink)
   font-size: 28px
   box-shadow: 0 0 30px rgba(var(--wp-lime-rgb), 0.35)
@@ -1428,7 +1454,7 @@ body
 .q-field input::-ms-reveal, .q-field input::-ms-clear
   display: none
 
-// ---- Sign-in and sign-up: a bigger, roomier card ------------------------------------
+// ---- Sign-in and first-time setup: a bigger, roomier card ------------------------------------
 .wp-auth
   grid-template-columns: minmax(0, 1.15fr) minmax(480px, 1fr)
   // One column on tablets and phones, with the form first so you can sign in without scrolling past the explainer.
@@ -1623,18 +1649,15 @@ body
   border-radius: 50%
   background: currentColor
   opacity: 0.85
-.wp-pill--match
-  background: var(--wp-tint)
-  color: var(--wp-lime)
-.wp-pill--probable
-  background: #E8F3EC
-  color: #15803D
+.wp-pill--match, .wp-pill--probable
+  background: var(--wp-chip)
+  color: #FFFFFF
 .wp-pill--inconc
-  background: var(--wp-surface-2)
-  color: var(--wp-muted)
+  background: var(--wp-chip-neutral)
+  color: #FFFFFF
 .wp-pill--notmatch
-  background: #FBEAE8
-  color: #C0392B
+  background: var(--wp-chip-fail)
+  color: #FFFFFF
 
 // Section header with an accent icon tile (Where worn, Evidence, Method).
 .wp-sec-head
@@ -1730,12 +1753,12 @@ body
   text-transform: uppercase
   color: var(--wp-muted)
   margin-top: 7px
-// The icon in front of each figure: in the stepper gold, a touch smaller than the number.
+// The icon in front of each figure: in the accent, a touch smaller than the number.
 .wp-stat-icon
   font-size: 22px
   color: var(--q-primary)
   flex: none
-// The API cost: gold, so it stands out from the counts beside it.
+// The API cost: tinted, so it stands out from the counts beside it.
 .wp-stat--cost
   background: color-mix(in srgb, var(--q-primary) 12%, var(--wp-surface))
   border: 1px solid var(--q-primary)
@@ -1763,7 +1786,7 @@ body
   content: ''
   position: absolute
   inset: 0
-  background: radial-gradient(70% 60% at 80% 0%, rgba(233, 185, 73, 0.18), transparent 60%)
+  background: radial-gradient(70% 60% at 80% 0%, rgba(11, 122, 70, 0.18), transparent 60%)
 .wp-dial
   position: relative
   width: 150px
@@ -1792,7 +1815,7 @@ body
   font-weight: 700
   letter-spacing: 0.14em
   text-transform: uppercase
-  color: var(--wp-header-accent)
+  color: rgba(255, 255, 255, 0.82)
 
 // ---- The short answer: tick cards -------------------------------------------------
 .wp-pt-cards
@@ -1915,17 +1938,14 @@ body
   border-radius: 999px
   font-size: 12.5px
   font-weight: 600
-  background: var(--wp-tint)
-  color: var(--wp-lime)
+  background: var(--wp-chip)
+  color: #FFFFFF
   .q-icon
     font-size: 14px
 .wp-chip--neutral
-  background: var(--wp-surface-2)
-  color: var(--wp-muted)
-  border: 1px solid var(--wp-line)
+  background: var(--wp-chip-neutral)
 .wp-chip--neg
-  background: #FBEAE8
-  color: #C0392B
+  background: var(--wp-chip-fail)
 // AI "second opinion" chip: dashed border marks it as advisory, separate from the fixed-rule verdict.
 .wp-ai-chip
   display: inline-flex
@@ -1935,32 +1955,16 @@ body
   border-radius: 999px
   font-size: 12px
   font-weight: 600
-  background: var(--wp-surface-2)
-  color: var(--wp-muted)
-  border: 1px dashed var(--wp-line-strong)
+  background: var(--wp-chip-neutral)
+  color: #FFFFFF
+  border: 1px dashed rgba(255, 255, 255, 0.6)
   white-space: nowrap
   cursor: default
   .q-icon
     font-size: 14px
-    color: var(--wp-lime)
 // Only when the AI and the fixed rules point opposite ways: the same chip turns amber (no extra UI).
 .wp-ai-chip--warn
-  background: #FBF0DA
-  color: #8A5A00
-  border-color: #D9A93A
-  .q-icon
-    color: #B4791B
-.wp-detail-toggle
-  margin-top: 14px
-  padding-top: 12px
-  border-top: 1px solid var(--wp-line)
-  font-size: 13px
-  font-weight: 600
-  color: var(--wp-lime)
-  cursor: pointer
-  display: inline-flex
-  align-items: center
-  gap: 6px
+  background: var(--wp-chip-warn)
 
 // Evidence card: slim verdict/score/action bar, then the main photo beside its close-up thumbnail panel.
 .wp-ev-head
@@ -2206,7 +2210,7 @@ body
     // The chosen option (Yes / No and Correct / Concern keep their own green and red)
     > .q-btn.bg-primary
       background: var(--wp-selected) !important
-      color: #FFFFFF !important
+      color: var(--wp-ink) !important
   .q-btn--outline:before
     border-color: currentColor
   .q-field--outlined .q-field__control
@@ -2262,9 +2266,9 @@ body
   border-radius: 8px
   margin-left: 8px
   &.is-pass
-    color: #0F7A52
-    background: rgba(15, 122, 82, 0.08)
-    border-color: rgba(15, 122, 82, 0.35)
+    color: #0B7A46
+    background: rgba(11, 122, 70, 0.08)
+    border-color: rgba(11, 122, 70, 0.35)
   &.is-fail
     color: #B3261E
     background: rgba(179, 38, 30, 0.07)
@@ -2280,7 +2284,7 @@ body
   border: 1px solid color-mix(in srgb, var(--gf-tone) 25%, transparent)
   background: linear-gradient(135deg, color-mix(in srgb, var(--gf-tone) 9%, #fff) 0%, #fff 70%)
   &.is-pass
-    --gf-tone: #0F7A52
+    --gf-tone: #0B7A46
   &.is-fail
     --gf-tone: #B3261E
 // The grade panel's close cross, top right
@@ -2331,27 +2335,19 @@ body
   border-radius: 999px
   font-size: 11.5px
   font-weight: 600
-  background: var(--wp-surface-2)
-  border: 1px solid var(--wp-line)
-  color: var(--wp-text)
+  background: var(--wp-chip-neutral)
+  border: 1px solid transparent
+  color: #FFFFFF
   .q-icon
     font-size: 13px
   &.is-pass
-    background: #E7F5EC
-    border-color: #BFE3CD
-    color: #1E7A44
+    background: var(--wp-chip)
   &.is-fail
-    background: #FBEAEA
-    border-color: #F0C7C3
-    color: #A93226
+    background: var(--wp-chip-fail)
   &.is-warn
-    background: #FEF5E1
-    border-color: #F3DDA8
-    color: #8A5A00
+    background: var(--wp-chip-warn)
   &.is-gold
-    background: #FBF3E2
-    border-color: #EBD6A8
-    color: #8A6516
+    background: var(--wp-chip-gold)
 .wp-gf-cand
   font: inherit
   font-size: 11.5px

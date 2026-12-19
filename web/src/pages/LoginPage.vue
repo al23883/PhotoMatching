@@ -4,7 +4,7 @@
     <div class="wp-auth-side">
     <q-card class="wp-auth-card">
       <div class="wp-auth-brand">
-        <BrandWord class="wp-auth-word" tone="onLight" :size="26" />
+        <BrandLogo tone="onLight" :height="36" />
         <span class="wp-beta">BETA</span>
       </div>
       <div class="wp-auth-title"><q-icon name="login" class="wp-title-icon" />{{ remembered ? 'Welcome Back' : 'Sign In' }}</div>
@@ -12,7 +12,7 @@
 
       <q-form ref="formRef" class="wp-auth-form" greedy no-error-focus @submit.prevent="submit">
         <q-input ref="emailRef" class="wp-field" outlined v-model="email" type="email" label="Email" autocomplete="username"
-          :autofocus="!remembered" lazy-rules :rules="[(v) => !!String(v).trim() || 'Enter the email you signed up with', (v) => isEmail(v) || 'That doesn’t look like an email address. Check for typos']"
+          :autofocus="!remembered" lazy-rules :rules="[(v) => !!String(v).trim() || 'Enter your email', (v) => isEmail(v) || 'That doesn’t look like an email address. Check for typos']"
           @update:model-value="error = null">
           <template #prepend><q-icon name="mail" /></template>
         </q-input>
@@ -36,7 +36,7 @@
           <span class="text-caption text-grey-6 cursor-pointer" @click="forgotOpen = !forgotOpen">Forgotten your password?</span>
         </div>
         <div v-if="forgotOpen" class="text-caption text-grey-5 q-mb-xs">
-          Ask the person who runs your {{ PRODUCT.name }} account to reset it for you from the Admin page.
+          Ask your {{ PRODUCT.name }} administrator to set a new one for you.
         </div>
 
         <div v-if="error" class="wp-auth-alert" role="alert">
@@ -48,7 +48,6 @@
           <template #loading><q-spinner size="18px" class="q-mr-sm" />Signing In…</template>
         </q-btn>
       </q-form>
-      <div class="wp-auth-foot">New to {{ PRODUCT.name }}? <router-link to="/signup">Create a free account</router-link></div>
     </q-card>
     </div>
   </div>
@@ -59,7 +58,7 @@ import { PRODUCT } from '../product.js'
 import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { login, isEmail } from '../auth.js'
-import BrandWord from '../components/BrandWord.vue'
+import BrandLogo from '../components/BrandLogo.vue'
 import AuthShowcase from '../components/AuthShowcase.vue'
 
 const router = useRouter()

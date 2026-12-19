@@ -24,6 +24,12 @@ class AuthError extends Error {
 const OFFLINE = `We couldn’t reach ${PRODUCT.name}. Check your internet connection and try again.`
 const SERVER = 'Something went wrong on our side. Please try again in a moment.'
 
+// The server sends its messages as JSON text, in quotes.
+async function errorText(res) {
+  const text = await res.text()
+  try { const j = JSON.parse(text); return typeof j === 'string' ? j : j.detail || j.title || text } catch { return text }
+}
+
 async function post(url, body) {
   let res
   try {
@@ -32,7 +38,7 @@ async function post(url, body) {
     throw new AuthError('offline', OFFLINE)
   }
   if (res.status >= 500) throw new AuthError('server', SERVER)
-  if (!res.ok) throw new AuthError(res.status === 401 ? 'credentials' : 'invalid', (await res.text()) || '')
+  if (!res.ok) throw new AuthError(res.status === 401 ? 'credentials' : 'invalid', await errorText(res))
   return res.json()
 }
 
@@ -41,7 +47,7 @@ export async function login(email, password, rememberMe = true) {
     auth.user = await post('/api/auth/login', { email: email.trim(), password, rememberMe })
   } catch (e) {
     if (e.kind === 'credentials' || e.kind === 'invalid')
-      throw new AuthError('credentials', 'That email and password don’t match an account. Check for typos (passwords are case-sensitive), or create an account if you’re new.')
+      throw new AuthError('credentials', 'That email and password don’t match an account. Check for typos (passwords are case-sensitive), or ask your administrator if you need an account.')
     throw e
   }
   return auth.user
@@ -49,12 +55,21 @@ export async function login(email, password, rememberMe = true) {
 
 // Turns the server's account-creation errors into plain English.
 function friendlyRegisterError(text) {
-  if (/already taken/i.test(text)) return { field: 'email', message: 'There’s already an account with this email. Sign in instead?' }
+  if (/already taken/i.test(text)) return { field: 'email', message: 'There’s already an account with this email.' }
   if (/email.*invalid/i.test(text)) return { field: 'email', message: 'That doesn’t look like a valid email address.' }
   if (/password/i.test(text)) return { field: 'password', message: 'That password isn’t strong enough. Use at least 8 characters, with a lowercase letter and a number.' }
   return { field: null, message: text || 'We couldn’t create your account. Please check your details and try again.' }
 }
 
+/** True on a new installation with no accounts yet: the first one is created at /setup. */
+export async function needsSetup() {
+  try {
+    const res = await fetch('/api/auth/setup')
+    return res.ok && (await res.json()).needsSetup === true
+  } catch { return false }
+}
+
+/** Creates the first account (the admin). The server refuses once any account exists. */
 export async function register(email, password, displayName, companyName = '') {
   try {
     auth.user = await post('/api/auth/register', { email: email.trim(), password, displayName: displayName.trim(), companyName: companyName.trim() })
@@ -68,7 +83,7 @@ export async function register(email, password, displayName, companyName = '') {
   return auth.user
 }
 
-// Live checks for the sign-up password, matching the server's rules (8+ characters, a lowercase letter, a number).
+// Live checks for a new account's password, matching the server's rules (8+ characters, a lowercase letter, a number).
 export const passwordRules = [
   { key: 'length', label: '8+ characters', test: (p) => p.length >= 8 },
   { key: 'lower', label: 'A lowercase letter', test: (p) => /[a-z]/.test(p) },

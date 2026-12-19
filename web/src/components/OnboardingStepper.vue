@@ -83,13 +83,13 @@ defineEmits(['update:modelValue'])
   transition: all 0.2s var(--wp-ease);
 }
 .wp-stepper-step.is-done .wp-stepper-dot {
-  background: var(--q-primary);
-  border-color: var(--q-primary);
+  background: var(--wp-fill);
+  border-color: var(--wp-fill);
   color: var(--wp-ink);
 }
 .wp-stepper-step.is-active .wp-stepper-dot {
-  background: var(--q-primary);
-  border-color: var(--q-primary);
+  background: var(--wp-fill);
+  border-color: var(--wp-fill);
   color: var(--wp-ink);
   box-shadow: 0 0 0 5px var(--wp-lime-soft);
 }
@@ -118,15 +118,15 @@ defineEmits(['update:modelValue'])
   border-radius: 4px;
   background: var(--wp-line-strong);
 }
-.wp-stepper-bar.is-done { background: var(--q-primary); }
+.wp-stepper-bar.is-done { background: var(--wp-fill); }
 
 .wp-stepper-hint {
   display: flex; align-items: center; gap: 3px;
   font-size: 12px; font-weight: 500; color: var(--wp-muted);
   max-width: 100%; margin-top: 2px;
 }
-.wp-stepper-step.is-attention .wp-stepper-hint { color: #B45309; }
-.wp-stepper-step.is-attention:not(.is-active) .wp-stepper-dot { border-color: #D97706; color: #B45309; background: #FFF7E6; }
+.wp-stepper-step.is-attention .wp-stepper-hint { color: var(--wp-warn-strong); }
+.wp-stepper-step.is-attention:not(.is-active) .wp-stepper-dot { border-color: var(--wp-warn); color: var(--wp-warn-strong); background: var(--wp-warn-bg); }
 .wp-stepper-step.is-busy:not(.is-active) .wp-stepper-dot { border-color: var(--q-primary); color: var(--q-primary); }
 
 /* Narrow screens: numbers only, with the active step's label kept. */

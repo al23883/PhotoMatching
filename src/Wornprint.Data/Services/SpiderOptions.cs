@@ -13,7 +13,7 @@ public sealed class SpiderOptions
     /// <summary>The DataSources name the records are filed under.</summary>
     public string SourceName { get; set; } = "mws.com";
     /// <summary>One fixed, honest User-Agent naming the bot. Never rotated or disguised as a browser.</summary>
-    public string UserAgent { get; set; } = "WornprintSizeBot/1.0 (shirt size research; one request every few seconds)";
+    public string UserAgent { get; set; } = "VeriwornSizeBot/1.0 (shirt size research; one request every few seconds)";
     /// <summary>The wait between requests is picked at random between these (seconds); robots.txt Crawl-delay raises the minimum.</summary>
     public double MinDelaySeconds { get; set; } = 6;
     public double MaxDelaySeconds { get; set; } = 12;

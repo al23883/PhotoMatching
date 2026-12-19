@@ -499,7 +499,7 @@ onMounted(async () => {
 /* Fixed action bar at the bottom of the builder */
 .wp-builder-page { padding-bottom: 92px; }
 .wp-builder-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2000; background: var(--wp-surface);
-  border-top: 1px solid var(--wp-line); box-shadow: 0 -4px 18px rgba(10, 20, 16, 0.07); }
+  border-top: 1px solid var(--wp-line); box-shadow: 0 -4px 18px rgba(14, 42, 36, 0.07); }
 .wp-builder-foot-inner { display: flex; align-items: center; gap: 10px; padding: 10px clamp(16px, 3vw, 48px); }
 .wp-builder-foot-save { min-width: 0; }
 @media (max-width: 599px) { .wp-builder-foot-inner .q-btn { padding: 6px 12px; } }
@@ -534,7 +534,7 @@ onMounted(async () => {
 
 /* The A4 layouts sit at the top-left of the page, under a full-screen overlay, while the PDF is captured. */
 .wp-pdf-stage { position: absolute; left: 0; top: 0; width: 1200px; pointer-events: none; z-index: 0; }
-.wp-pdf-overlay { position: fixed; inset: 0; z-index: 7000; background: var(--wp-bg, #F3EFE2); display: flex; flex-direction: column;
+.wp-pdf-overlay { position: fixed; inset: 0; z-index: 7000; background: var(--wp-bg, #F4F7F5); display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 14px; font-weight: 600; color: var(--q-primary); }
 /* Logo and chosen signature shown on white, the way they print */
 .wp-brand-paper { height: 110px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 12px; border: 1px solid var(--wp-line); }
@@ -553,17 +553,17 @@ onMounted(async () => {
 .wp-sig-option-label { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; padding: 0 2px 2px; }
 /* The final grade, at the top of the builder */
 .wp-grade-card { border-left: 6px solid var(--wp-line-strong); }
-.wp-grade-card.is-pass { border-left-color: #0F7A52; }
+.wp-grade-card.is-pass { border-left-color: #0B7A46; }
 .wp-grade-card.is-fail { border-left-color: #C62828; }
 .wp-grade-medal { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; flex-shrink: 0;
   border: 4px solid var(--wp-line-strong); background: var(--wp-surface); }
-.is-pass .wp-grade-medal { border-color: #0F7A52; }
+.is-pass .wp-grade-medal { border-color: #0B7A46; }
 .is-fail .wp-grade-medal { border-color: #C62828; }
 .wp-grade-num { font-family: var(--wp-display); font-size: 34px; font-weight: 800; line-height: 1; margin-top: 8px; }
 .wp-grade-cap { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--wp-muted); margin-bottom: 8px; }
 .wp-grade-name { font-family: var(--wp-display); font-size: 20px; font-weight: 700; }
 .wp-grade-result { color: var(--wp-muted); font-weight: 600; font-size: 13px; }
 .wp-grade-sentence { margin-top: 6px; }
-.wp-grade-flag { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: #B45309; font-size: 13px; }
+.wp-grade-flag { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--wp-warn-strong); font-size: 13px; }
 @media (max-width: 700px) { .wp-grade-card .q-card__section { flex-wrap: wrap; } }
 </style>

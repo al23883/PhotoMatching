@@ -10,7 +10,7 @@ import { blankBranding, normalizeBranding, brandFromCompany, loadCompany, fill, 
 export { imageDataUrl }
 export const on = (list) => (list || []).filter((i) => i.include)
 /** The colour matching details are circled in, unless the report picks another. */
-export const DEFAULT_CIRCLE_COLOR = '#0F7A52'
+export const DEFAULT_CIRCLE_COLOR = '#0B7A46'
 export const uid = () => Math.random().toString(36).slice(2, 10)
 export const item = (title, text, extra = {}) => ({ id: uid(), include: true, title, text, original: { title, text }, ...extra })
 const today = () => new Date().toISOString().slice(0, 10)
@@ -116,9 +116,14 @@ export async function applyNewReportDefaults(b, run, profile, company) {
   }
 }
 
+// True for a brand that never came from a company (no company, name or colours): the results page used to save these.
+const isUnbranded = (br) => !br.companyId && !br.stamp && !br.name && !br.organisation && !br.primary && !br.secondary
+
 // Loads a report's builder document (or starts one from the report), bringing older saved ones up to date.
 export async function loadBuilder(run, profile = null, company = null) {
   const saved = await api.get(`/api/runs/${run.id}/builder`)
+  // Every page gets the company's brand, whether or not it passed the company in.
+  company ||= await loadRunCompany(run)
   const b = saved && saved.version ? saved : builderFromReport(run)
   if (!b.certificate) b.certificate = newCertificate(run, b.branding)
   if (b.certificate.game === undefined) b.certificate.game = ''
@@ -127,7 +132,11 @@ export async function loadBuilder(run, profile = null, company = null) {
   if (!saved) await applyNewReportDefaults(b, run, profile, company)
   // Reports saved before branding existed pick up the company's brand once; older brands are brought up to date.
   else if (!b.branding) await applyCompanyBranding(b, run, company)
-  else b.branding = normalizeBranding(b.branding)
+  else if (company && isUnbranded(b.branding)) {
+    const { logo, customLogo } = b.branding
+    await applyCompanyBranding(b, run, company)
+    if (customLogo) Object.assign(b.branding, { logo: logo || '', customLogo })
+  } else b.branding = normalizeBranding(b.branding)
   // The logo always follows the company's Logo & Colours, unless one was picked for this report only.
   await syncCompanyLogo(b.branding, company)
   if (b.signature && b.signature.savedId === undefined) b.signature.savedId = null

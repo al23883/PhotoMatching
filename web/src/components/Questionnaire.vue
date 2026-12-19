@@ -284,7 +284,12 @@ function validate() {
   if (first) openKey.value = first.key
   return missing.value.size === 0
 }
-defineExpose({ validate })
+// validateShirt: just the Shirt Details section, which is all a new shirt needs to be created.
+function validateShirt() {
+  checkedSections.value.add('shirt')
+  return !missing.value.has('size')
+}
+defineExpose({ validate, validateShirt })
 
 // Competitions come from the reference data (Admin, Reference Data, Competitions). A competition saved before this
 // was a list still shows, so it can be kept.
@@ -433,8 +438,8 @@ const docs = computed({
 /* The section you're on stands out; the next one to answer only has a dashed outline. */
 .wp-qn-link.is-next { border: 1px dashed color-mix(in srgb, var(--q-primary) 60%, transparent); }
 .wp-qn-link.is-open { background: color-mix(in srgb, var(--wp-selected) 10%, transparent); border-color: var(--wp-selected); }
-.wp-qn-link.is-open .wp-qn-link-icon, .wp-qn-link.is-done .wp-qn-link-icon { color: var(--wp-selected); }
-.wp-qn-link.is-open:not(.is-done) .wp-qn-num { border-color: var(--wp-selected); color: var(--wp-selected); }
+.wp-qn-link.is-open .wp-qn-link-icon, .wp-qn-link.is-done .wp-qn-link-icon { color: var(--q-primary); }
+.wp-qn-link.is-open:not(.is-done) .wp-qn-num { border-color: var(--q-primary); color: var(--q-primary); }
 .wp-qn-link.is-locked { opacity: .45; filter: grayscale(1); cursor: not-allowed; }
 .wp-qn-link.is-locked:hover { background: none; }
 .wp-qn-link.is-locked .wp-qn-num { background: var(--wp-surface); border-color: var(--wp-muted); color: var(--wp-muted); }
@@ -442,12 +447,12 @@ const docs = computed({
 .wp-qn-link-icon { flex: none; font-size: 18px; color: var(--q-primary); }
 .wp-qn-link-text { display: flex; flex-direction: column; min-width: 0; }
 .wp-qn-link-status { font-size: 11.5px; color: var(--wp-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wp-qn-link.is-done .wp-qn-link-status { color: #0F7A52; }
+.wp-qn-link.is-done .wp-qn-link-status { color: #0B7A46; }
 .wp-qn-link-title { font-weight: 600; font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wp-qn-num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px;
   border: 2px solid var(--q-primary); color: var(--q-primary); background: var(--wp-surface); }
-/* Finished sections: the same blue as every other chosen block */
-.is-done .wp-qn-num { background: var(--wp-selected); border-color: var(--wp-selected); color: #fff; }
+/* Finished sections: the same green as every other chosen block */
+.is-done .wp-qn-num { background: var(--wp-selected); border-color: var(--wp-selected); color: var(--wp-ink); }
 
 /* Sections */
 .wp-qn-body { display: flex; flex-direction: column; gap: 16px; }
@@ -472,8 +477,8 @@ const docs = computed({
 .wp-qn-ync :deep(.q-btn) { padding: 6px 18px; min-height: 44px; border-radius: 0; font-size: 14px; font-weight: 600; }
 .wp-qn-ync :deep(.q-btn + .q-btn) { border-left: 1px solid var(--wp-line-strong); }
 .wp-qn-ync :deep(.q-icon) { font-size: 18px; }
-.wp-qn-q.is-yes { border-left-color: #0F7A52; background: rgba(15, 122, 82, .04); }
-.wp-qn-q.is-yes .wp-qn-icon { color: #0F7A52; }
+.wp-qn-q.is-yes { border-left-color: #0B7A46; background: rgba(11, 122, 70, .04); }
+.wp-qn-q.is-yes .wp-qn-icon { color: #0B7A46; }
 .wp-qn-q.is-no { border-left-color: #B3261E; background: rgba(179, 38, 30, .05); }
 .wp-qn-q.is-no .wp-qn-icon { color: #B3261E; }
 .wp-qn-q.is-unsure { border-left-color: #8A948E; }
