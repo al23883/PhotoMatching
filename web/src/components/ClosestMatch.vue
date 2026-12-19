@@ -11,26 +11,29 @@
       </div>
       <div class="text-caption text-grey-6 q-mb-md">
         The games ranked by how many of your shirt's features match in their photos, closest first. Only clear readings count
-        (the AI at medium or high certainty, or your own answer); photos you marked not a match are left out.
+        (the AI at medium or high certainty, or your own answer). Every game is listed; games whose photos you marked not a match come last.
       </div>
 
       <div v-if="!allGames.length" class="text-grey-6">No photo has been checked against your shirt yet.</div>
 
       <!-- The games slide into their new places when the ranking changes (a detail unticked, a photo rejected). -->
       <TransitionGroup name="wp-cm-move" tag="div" class="wp-cm-games">
-      <div v-for="(g, i) in shownGames" :key="g.game" class="wp-cm-game" :class="{ 'is-top': i === 0 && !g.rejected && g.attributesMatched > 0, 'is-rejected': g.rejected }">
+      <div v-for="(g, i) in shownGames" :key="g.game" class="wp-cm-game" :class="{ 'is-top': i === 0 }">
         <div class="wp-cm-head" @click="toggle(g.game)">
           <span class="wp-cm-rank">{{ i + 1 }}</span>
           <div style="min-width: 0; flex: 1">
             <div class="wp-cm-name">
               {{ g.game }}
-              <span v-if="i === 0 && !g.rejected && g.attributesMatched > 0" class="wp-cm-badge"><q-icon name="emoji_events" size="13px" />Candidate match</span>
+              <span v-if="i === 0" class="wp-cm-badge"><q-icon name="emoji_events" size="13px" />{{ g.attributesMatched ? 'Candidate match' : 'Closest game' }}</span>
             </div>
             <div class="wp-cm-meta">
               <b>{{ g.attributesMatched }} of {{ g.attributesChecked }}</b> features match {{ inPhotos(g) }}
               · <b>{{ tallyOf(g.photos).match }} of {{ tallyOf(g.photos).total }}</b> image matches
               <span v-if="g.attributesContradicted" class="text-negative"> · {{ g.attributesContradicted }} {{ g.attributesContradicted === 1 ? 'doesn’t' : 'don’t' }} match</span>
               <span v-if="g.attributesMixed" class="text-orange-9"> · {{ g.attributesMixed }} match in some photos but not others</span>
+            </div>
+            <div v-if="g.sleeveDiffers" class="wp-cm-meta text-orange-9">
+              <q-icon name="warning" size="14px" /> Sleeve length differs from the one recorded for your shirt in {{ photos(g.sleeveDiffers) }}. Check the shirt's details are right.
             </div>
           </div>
           <q-btn outline no-caps color="primary" icon="info" label="More info" class="no-print wp-cm-more" @click.stop="info = g">
@@ -123,7 +126,7 @@ const props = defineProps({ comparisons: { type: Array, default: () => [] }, ref
 const emit = defineEmits([])
 
 const LIMIT = 5
-const ranked = computed(() => rankGames(props.comparisons))
+const allGames = computed(() => rankGames(props.comparisons))
 const all = ref(false)
 const info = ref(null) // the game whose details are open in the More info window
 const compare = ref(null) // { c, featureId }: the photo open side by side with your shirt
@@ -141,15 +144,6 @@ function view(g, i) {
     subtitle: [c.image.event, c.image.externalKey].filter(Boolean).join(' · '), boxes: circles(c) }))
   viewIndex.value = i
 }
-// Games marked not a match stay on screen, after the others: ranked as if undecided, so they can be looked at again.
-// Each photo keeps a link to the real one (`orig`), which is what gets saved.
-const rejectedGames = computed(() => {
-  const live = new Set(ranked.value.map((g) => g.game))
-  const out = (props.comparisons || []).filter((c) => c.review === 'Rejected')
-    .map((c) => ({ ...c, review: 'Unreviewed', orig: c }))
-  return rankGames(out).filter((g) => !live.has(g.game)).map((g) => ({ ...g, rejected: true }))
-})
-const allGames = computed(() => [...ranked.value, ...rejectedGames.value])
 const shownGames = computed(() => (all.value ? allGames.value : allGames.value.slice(0, LIMIT)))
 
 // Every game starts closed: open one to see its photos.

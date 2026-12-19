@@ -18,10 +18,23 @@ public static class Boxes
 
     /// <summary>
     /// True when a set of boxes from one answer looks like it was given in pixels (any box out of range).
-    /// Callers then drop every box in that answer, since the in-range ones are probably pixels too.
+    /// The in-range ones are then probably pixels too: they are converted when the picture's size is known
+    /// (<see cref="ViewMap.InThousandths"/>), otherwise dropped.
     /// </summary>
     public static bool LooksLikePixels(IEnumerable<IReadOnlyList<int>?> boxes) =>
         boxes.Any(b => b is { Count: 4 } && !InRange(b));
+
+    /// <summary>
+    /// A box in pixels of a picture this size, in thousandths of it. A box hanging over the edge is cut off there; null
+    /// when it isn't a box or none of it is on the picture.
+    /// </summary>
+    public static List<int>? FromPixels(IReadOnlyList<int>? box, int width, int height)
+    {
+        if (box is not { Count: 4 } || box[2] <= 0 || box[3] <= 0 || width <= 0 || height <= 0) return null;
+        static int At(int v, int size) => (int)Math.Round(Math.Clamp(v, 0, size) * 1000.0 / size);
+        int x0 = At(box[0], width), y0 = At(box[1], height), x1 = At(box[0] + box[2], width), y1 = At(box[1] + box[3], height);
+        return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : null;
+    }
 
     /// <summary>Validates a model-supplied box; null if it isn't a usable box in thousandths.</summary>
     public static string? Format(IReadOnlyList<int>? box)

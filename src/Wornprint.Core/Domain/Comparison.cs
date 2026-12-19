@@ -25,6 +25,9 @@ public class Comparison
     public string ScoringExplanation { get; set; } = "";
     /// <summary>JSON array of extra marks seen in this photo that aren't in the fingerprint (e.g. fresh mud).</summary>
     public string AdditionalObservationsJson { get; set; } = "[]";
+    /// <summary>The view picked for the photo when it was compared (<see cref="SourceImage.View"/>): a later run can only reuse this
+    /// comparison while the photo still has a view of the same side.</summary>
+    public ShirtView? ComparedView { get; set; }
     public ReviewStatus Review { get; set; } = ReviewStatus.Unreviewed;
     public string? ReviewNote { get; set; }
     /// <summary>Who last confirmed or rejected this photo (display name and email), and when.</summary>

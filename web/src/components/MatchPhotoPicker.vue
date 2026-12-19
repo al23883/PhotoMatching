@@ -26,6 +26,10 @@
         <q-space />
         <q-btn flat dense no-caps size="sm" color="grey-7" icon="clear_all" label="Clear All" @click="clearAll" />
       </div>
+      <div class="text-caption text-grey-7 q-mb-xs">
+        Open a game to pick the view each photo shows (front, back, side), so it's compared only with the same side of your shirt.
+        <b>{{ viewsSet }} of {{ modelValue.length }} set.</b>
+      </div>
       <q-list bordered separator class="rounded-borders wp-photo-tree">
         <q-expansion-item v-for="t in tree" :key="t.key" dense dense-toggle :default-opened="tree.length === 1"
           :icon="t.name ? 'folder' : 'photo_library'" header-class="text-weight-medium">
@@ -54,6 +58,7 @@
                   <q-btn round dense unelevated size="xs" icon="close" color="negative" class="wp-thumb-del"
                     @click.stop="removePhoto(p)"><q-tooltip>Remove this photo</q-tooltip></q-btn>
                   <div class="wp-thumb-name ellipsis">{{ p.file.name }}</div>
+                  <PhotoViewSelect :model-value="p.view" @update:model-value="(v) => setView(p, v)" />
                 </div>
                 <q-btn v-if="e.photos.length > shown(t, e)" flat dense no-caps size="sm" color="primary" icon="expand_more" class="wp-thumb-more"
                   :label="`Show ${Math.min(120, e.photos.length - shown(t, e))} More`" @click="more[evKey(t, e)] = shown(t, e) + 120" />
@@ -164,11 +169,12 @@
 import { ref, reactive, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
 import PhotoCropper from './PhotoCropper.vue'
+import PhotoViewSelect from './PhotoViewSelect.vue'
 import { dialogButtons } from '../lib.js'
 
 // confirm: dropped or picked photos are shown in a dialog to add or cancel, and a toast says what was added. Every page that
 // takes match photos turns it on (Library Images, Photo Libraries, the shirt page).
-const props = defineProps({ modelValue: { type: Array, default: () => [] }, confirm: Boolean }) // [{ file, path, top, event }]
+const props = defineProps({ modelValue: { type: Array, default: () => [] }, confirm: Boolean }) // [{ file, path, top, event, view }]
 const emit = defineEmits(['update:modelValue'])
 
 const over = ref(false)
@@ -319,6 +325,11 @@ function cropped(file) {
   emit('update:modelValue', props.modelValue.map((p) => (p === old ? next : p)))
   if (preview.value === old) preview.value = next
 }
+// The side of the shirt the photo shows, uploaded with it.
+const viewsSet = computed(() => props.modelValue.filter((p) => p.view).length)
+function setView(photo, view) {
+  emit('update:modelValue', props.modelValue.map((p) => (p === photo ? { ...p, view } : p)))
+}
 function removePhoto(photo) {
   forget(photo)
   emit('update:modelValue', props.modelValue.filter((p) => p !== photo))
@@ -370,7 +381,7 @@ const eventCount = computed(() => tree.value.reduce((n, t) => n + t.events.lengt
 .wp-upload-drop { cursor: default; }
 .wp-upload-drop--over { border-color: var(--wp-lime); background: var(--wp-surface-2); }
 .wp-photo-tree { max-height: 360px; overflow: auto; }
-.wp-thumb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.wp-thumb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .wp-thumb { position: relative; border-radius: 8px; overflow: hidden; background: var(--wp-surface-2); border: 1px solid var(--wp-line); }
 .wp-thumb img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; cursor: zoom-in; }
 .wp-thumb-del { position: absolute; top: 4px; right: 4px; opacity: 0; transition: opacity 0.15s; }

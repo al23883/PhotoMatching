@@ -20,7 +20,7 @@ public static class FormRequestMapper
 
     /// <summary>Each file's relative path is in the "paths" field, in the same order as the files.</summary>
     public static ApiLibraryFilesRequest ToLibraryFilesRequest(this IFormCollection form) =>
-        new(form.Files, form["paths"].ToArray());
+        new(form.Files, form["paths"].ToArray(), form["views"].ToArray());
 
     /// <summary>The background is removed unless "removeBackground" is "false"; the signature becomes the default only when "isDefault" is "true".</summary>
     public static ApiAddSignatureRequest ToAddSignatureRequest(this IFormCollection form) => new(

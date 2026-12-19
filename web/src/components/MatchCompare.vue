@@ -270,13 +270,14 @@ function toggle(id) {
   else select(id)
 }
 
-// On open: start on the requested feature, else the strongest located agreement.
+// On open: start on the requested feature, else the strongest located agreement, else any detail circled on the match photo.
 watch(() => props.comparison, (c) => {
   if (!c) return
   // Start on the reference photo holding the most features located on both photos; none if no photo has any.
   refId.value = [...props.referenceImages].sort((a, b) => onBoth(b.id) - onBoth(a.id)).find((r) => onBoth(r.id) > 0)?.id ?? null
   const start = props.initialFeature
     ?? located.value.find((f) => f.result === 'Consistent' && f.matchBox && f.refBox)?.shirtFeatureId
+    ?? located.value.find((f) => f.matchBox)?.shirtFeatureId
     ?? located.value[0]?.shirtFeatureId ?? null
   selected.value = null
   focusAt.value = null

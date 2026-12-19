@@ -48,7 +48,7 @@ public sealed class LibraryService(
         var lib = new ImageLibrary { Name = UploadName(request.Name), Kind = LibraryKind.Uploaded, Location = "", OwnerId = currentUser.Id, CompanyId = cid };
         db.Libraries.Add(lib);
         await db.SaveChangesAsync(ct);
-        await AddPhotosAsync(lib, request.Files.Select(f => (f, (string?)null)).ToList(), ct);
+        await AddPhotosAsync(lib, request.Files.Select(f => (f, (string?)null, (ShirtView?)null)).ToList(), ct);
         var summary = await indexer.IndexAsync(lib.Id, ct);
         return new ApiLibraryUploadedResponse(lib.Id, lib.Name, summary.ToResponse());
     }
@@ -69,7 +69,8 @@ public sealed class LibraryService(
         if (lib is null) return ServiceError.NotFound();
         if (lib.Kind != LibraryKind.Uploaded) return ServiceError.BadRequest("Photos can only be added to an uploaded photo set.");
         var saved = await AddPhotosAsync(lib,
-            request.Files.Select((f, i) => (f, i < request.Paths.Count ? request.Paths[i] : null)).ToList(), ct);
+            request.Files.Select((f, i) => (f, i < request.Paths.Count ? request.Paths[i] : null,
+                i < request.Views.Count && Enum.TryParse<ShirtView>(request.Views[i], out var view) && Enum.IsDefined(view) ? view : (ShirtView?)null)).ToList(), ct);
         return new ApiLibraryFilesSavedResponse(saved);
     }
 
@@ -77,12 +78,12 @@ public sealed class LibraryService(
     /// Stores uploaded match photos in the database, under the library and its company. Each photo keeps its path
     /// within the uploaded folder ("2024-05-19 Arsenal v Everton/photo.jpg"), and its folder names the game.
     /// </summary>
-    private async Task<int> AddPhotosAsync(ImageLibrary lib, List<(IFormFile File, string? Path)> uploads, CancellationToken ct)
+    private async Task<int> AddPhotosAsync(ImageLibrary lib, List<(IFormFile File, string? Path, ShirtView? View)> uploads, CancellationToken ct)
     {
         var keys = (await db.SourceImages.Where(i => i.LibraryId == lib.Id).Select(i => i.ExternalKey).ToListAsync(ct))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var saved = 0;
-        foreach (var (file, path) in uploads)
+        foreach (var (file, path, view) in uploads)
         {
             if (!ImageLoader.IsSupported(file.FileName)) continue;
             byte[] bytes;
@@ -99,6 +100,7 @@ public sealed class LibraryService(
                 PictureHash = ImageLoader.PictureHash(bytes),
                 EventName = eventName,
                 EventDate = eventDate,
+                View = view,
             });
             saved++;
         }

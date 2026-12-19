@@ -114,13 +114,8 @@
           <q-btn flat round dense icon="close" v-close-popup />
         </q-card-section>
         <q-separator />
-        <q-card-section class="row q-col-gutter-sm scroll" style="max-height: 75vh">
-          <div v-for="(img, i) in images" :key="img.id" class="col-6 col-sm-3 col-md-2">
-            <div class="wp-photo-tile cursor-pointer" @click="viewerIndex = i">
-              <q-img :src="`/api/source-images/${img.id}/file`" ratio="1" fit="contain" class="wp-photo-tile-img" loading="lazy" />
-              <div class="text-caption q-px-sm q-py-xs ellipsis">{{ img.eventName || img.externalKey }}</div>
-            </div>
-          </div>
+        <q-card-section class="scroll" style="max-height: 75vh">
+          <LibraryPhotoGrid :images="images" @open="(i) => (viewerIndex = i)" />
         </q-card-section>
       </q-card>
     </q-dialog>
@@ -136,6 +131,7 @@ import { api, fmtDate, uploadPhotoSet, photoSetLabel, dialogButtons } from '../l
 import { useValidation, required, maxLength, scrollToFirstError } from '../validation.js'
 import PhotoViewer from '../components/PhotoViewer.vue'
 import MatchPhotoPicker from '../components/MatchPhotoPicker.vue'
+import LibraryPhotoGrid from '../components/LibraryPhotoGrid.vue'
 
 const $q = useQuasar()
 const libraries = ref([])

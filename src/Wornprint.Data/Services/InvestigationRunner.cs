@@ -68,7 +68,11 @@ public partial class InvestigationRunner(
             var scanPrefix = BuildScanPrefix(shirt);
             // Feature alignment needs the scan's landmark boxes, which economy scans don't keep, so economy runs skip it.
             var alignPlan = Opts.AlignedCloseUps && !run.Economy ? PlanAlignment(shirt, features, Opts.AlignedMaxFeatures, imageLoader.AspectOf) : null;
-            var comparePrefix = BuildComparePrefix(shirt, features, alignPlan, Opts.AlignedCropEdge);
+            // A photo with a view picked is compared only with that side of the shirt. The key covers the whole shirt; the
+            // side each earlier comparison was made against is checked photo by photo (ReuseEarlierScansAsync).
+            var compareSets = Enum.GetValues<ShirtView>().Select(v => CompareSides.Of(v)).Append(CompareSide.All).Distinct()
+                .ToDictionary(side => side, side => BuildCompareSet(shirt, features, side, alignPlan, Opts.AlignedCropEdge));
+            var comparePrefix = compareSets[CompareSide.All].Prefix;
             // Economy runs scan with a different model, so their scans are kept apart from full-price ones.
             run.ScanKey = run.Economy
                 ? Key("scan", "economy-no-landmarks", Opts.EconomyScanModel, Opts.EconomyScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge))
@@ -84,9 +88,8 @@ public partial class InvestigationRunner(
             // 3 + 4. Scan every photo (duplicates of the same photo only once), and compare each candidate in detail.
             var images = (await db.SourceImages.Where(i => i.LibraryId == run.LibraryId && !i.Missing && i.FileId != null)
                     .OrderBy(i => i.ExternalKey).ToListAsync(ct))
-                .GroupBy(i => i.ContentHash).Select(g => g.First()).ToList();
+                .GroupBy(i => i.ContentHash).Select(g => g.FirstOrDefault(i => i.View is not null) ?? g.First()).ToList();
             run.TotalImages = images.Count;
-            var refImages = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).Select((img, i) => (Name: $"ref{i + 1}", img.FileId)).ToList();
             // A run resumed after a restart keeps what it had already done: those photos aren't scanned again, and
             // candidates found but not yet compared are compared now.
             var (alreadyScanned, pending) = await PrepareResumeAsync(run, ct);
@@ -113,7 +116,7 @@ public partial class InvestigationRunner(
                     toCompare.AddRange(await PrescreenAsync(run, shirt, toPrescreen, ct));
                 await SetStatus(run, RunStatus.Comparing, $"Comparing {toCompare.Count} candidate sightings feature by feature" +
                     (run.ComparedCount > 0 ? $" ({run.ComparedCount} reused from earlier runs)..." : "..."), ct);
-                await CompareAsync(run, features, AsAsync(toCompare), comparePrefix, refImages, alignPlan, shirt.SleeveLength, ct);
+                await CompareAsync(run, AsAsync(toCompare), compareSets, shirt.SleeveLength, ct);
             }
             else
             {
@@ -121,7 +124,7 @@ public partial class InvestigationRunner(
                 // scanning instead of waiting for the last photo. One gate (MaxParallelRequests) covers both stages.
                 var found = Channel.CreateUnbounded<Sighting>(new UnboundedChannelOptions { SingleReader = false, SingleWriter = false });
                 foreach (var p in pending) found.Writer.TryWrite(p);
-                var comparing = CompareAsync(run, features, found.Reader.ReadAllAsync(ct), comparePrefix, refImages, alignPlan, shirt.SleeveLength, ct);
+                var comparing = CompareAsync(run, found.Reader.ReadAllAsync(ct), compareSets, shirt.SleeveLength, ct);
                 try
                 {
                     await ScanAsync(run, toScan, scanPrefix, features.ToDictionary(f => f.Id), shirt.SleeveLength, found.Writer, ct);
@@ -141,7 +144,7 @@ public partial class InvestigationRunner(
             }
 
             // 4b. Fine check: the photos still in the running, side by side with the reference at the same scale.
-            await FineCheckAsync(run, shirt, features, refImages, ct);
+            await FineCheckAsync(run, shirt, features, compareSets, ct);
 
             // 5. Report
             await SetStatus(run, RunStatus.Reporting, "Writing the report...", ct);
@@ -290,7 +293,8 @@ public partial class InvestigationRunner(
             {
                 // A comparison the fine check rewrote is only reused by runs that use the fine check too; any other run
                 // compares the photo afresh, so turning the fine check off really does bring back the plain comparison.
-                var reuseThis = reuseComparison && (Opts.FineCheck || old.Comparison is null || !WasFineChecked(old.Comparison));
+                // Nor is one made against another side of the shirt than the view now picked for the photo.
+                var reuseThis = reuseComparison && CompareSides.Of(old.Comparison?.ComparedView) == CompareSides.Of(image.View) && (Opts.FineCheck || old.Comparison is null || !WasFineChecked(old.Comparison));
                 var copy = CloneSighting(old, run.Id, image.Id, reuseThis, features);
                 copy.SourceImage = image;
                 if (copy.Comparison is not null) run.ReusedComparisons++;
@@ -403,6 +407,7 @@ public partial class InvestigationRunner(
             Assessment = c.Assessment,
             ScoringExplanation = c.ScoringExplanation,
             AdditionalObservationsJson = c.AdditionalObservationsJson,
+            ComparedView = c.ComparedView,
             // An examiner's confirm/reject is about this photo against this shirt, so it carries over too.
             Review = c.Review,
             ReviewNote = c.ReviewNote,
@@ -485,22 +490,33 @@ public partial class InvestigationRunner(
 
     // ---- Stage 4 ------------------------------------------------------------------------------
 
+    /// <summary>What a match photo showing this side is compared with. <see cref="CompareSide.All"/> is the whole shirt.</summary>
+    internal static CompareSet BuildCompareSet(Shirt shirt, List<ShirtFeature> features, CompareSide side, AlignmentPlan? plan, int cropEdge)
+    {
+        var refs = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).Select((img, i) => (Name: $"ref{i + 1}", Image: img))
+            .Where(r => CompareSides.CanCompare(side, CompareSides.Of(r.Image.View))).ToList();
+        var ofSide = features.Where(f => CompareSides.CanCompare(side, CompareSides.Of(f, shirt.Images))).ToList();
+        // The features lined up are all on one reference photo: no use to a photo of the other side.
+        var sidePlan = plan is not null && refs.Any(r => r.Image.FileId == plan.RefFileId) ? plan : null;
+        return new CompareSet(side, ofSide, refs, sidePlan, BuildComparePrefix(shirt, ofSide, refs, sidePlan, cropEdge));
+    }
+
     /// <summary>
-    /// Everything up to and including the last reference photo is identical for every comparison in the run,
+    /// Everything up to and including the last reference photo is identical for every comparison of one side in the run,
     /// so it is cached after the first call and later calls only pay for the match photo.
     /// </summary>
-    private static List<VisionPart> BuildComparePrefix(Shirt shirt, List<ShirtFeature> features, AlignmentPlan? plan, int cropEdge)
+    private static List<VisionPart> BuildComparePrefix(Shirt shirt, List<ShirtFeature> features, List<(string Name, ShirtImage Image)> refs,
+        AlignmentPlan? plan, int cropEdge)
     {
         var prefix = new List<VisionPart> { VisionPart.FromText(FingerprintText(shirt, features)) };
-        var refs = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).ToList();
-        for (var i = 0; i < refs.Count; i++)
+        foreach (var (name, image) in refs)
         {
-            prefix.Add(VisionPart.FromText($"Reference photo ref{i + 1} of the target shirt: {ShirtViews.Describe(refs[i].View)} (zoom name \"ref{i + 1}\")."));
-            prefix.Add(VisionPart.FromImage(refs[i].FileId, cacheAfter: false));
+            prefix.Add(VisionPart.FromText($"Reference photo {name} of the target shirt: {ShirtViews.Describe(image.View)} (zoom name \"{name}\")."));
+            prefix.Add(VisionPart.FromImage(image.FileId, cacheAfter: false));
         }
         // Full-resolution close-ups of the reference shirt around its fixed landmarks, natural and pattern-enhanced.
         // Each comparison gets the same areas of the match shirt, so like is compared with like.
-        if (LandmarkSet.Parse(shirt.LandmarksJson) is { ImageId: { } lmId } lm && refs.FirstOrDefault(r => r.Id == lmId) is { } lmImage)
+        if (LandmarkSet.Parse(shirt.LandmarksJson) is { ImageId: { } lmId } lm && refs.FirstOrDefault(r => r.Image.Id == lmId).Image is { } lmImage)
         {
             prefix.Add(VisionPart.FromText("REFERENCE SHIRT CLOSE-UPS around the fixed landmarks (the match shirt's matching close-ups follow the match photograph):"));
             foreach (var (key, label, region) in lm.Regions())
@@ -577,23 +593,36 @@ public partial class InvestigationRunner(
     }
 
     /// <summary>Compares candidates as they arrive (from a list, or from the scans while they are still running).</summary>
-    private async Task CompareAsync(InvestigationRun run, List<ShirtFeature> features, IAsyncEnumerable<Sighting> candidates, List<VisionPart> prefix,
-        List<(string Name, int FileId)> refImages, AlignmentPlan? plan, string? shirtSleeve, CancellationToken ct)
+    private async Task CompareAsync(InvestigationRun run, IAsyncEnumerable<Sighting> candidates,
+        IReadOnlyDictionary<CompareSide, CompareSet> sets, string? shirtSleeve, CancellationToken ct)
     {
-        var byId = features.ToDictionary(f => f.Id);
-
-        await WarmThenParallelAsync(candidates, ct,
-            async (sighting, token) =>
+        await WarmThenParallelAsync(candidates, ct, async (sighting, token) =>
+        {
+            var set = sets[CompareSides.Of(sighting.SourceImage!.View)];
+            // Nothing recorded on this side of the shirt: no AI request, but the photo (and its game) still gets a result.
+            if (set.Features.Count == 0)
+            {
+                var notCompared = NothingToCompare(sighting, shirtSleeve, set.Side);
+                await WithDb(async () =>
+                {
+                    db.Comparisons.Add(notCompared);
+                    run.ComparedCount++;
+                    run.StatusMessage = Progress(run, scanning: run.Status == RunStatus.Scanning);
+                    await db.SaveChangesAsync(CancellationToken.None);
+                });
+                return;
+            }
+            await set.WarmFirstAsync(async () =>
             {
                 // Over the run's cost cap: leave this candidate unchecked (the report says how many were left).
                 if (OverCap(run)) { run.CostCapReached = true; return; }
                 using var trace = AiTraceScope.Begin(new(SourceImageId: sighting.SourceImageId, SightingId: sighting.Id));
                 var matchFile = sighting.SourceImage!.FileId!.Value;
-                var aligned = AlignSighting(plan, sighting, plan is null ? null : imageLoader.AspectOf(matchFile));
+                var aligned = AlignSighting(set.Plan, sighting, set.Plan is null ? null : imageLoader.AspectOf(matchFile));
                 // Every picture of the match photo is named, so the model can give each finding's box in the picture it
                 // saw the feature in; the box is mapped back onto the whole photo here, not by the model.
-                var views = new ViewMap().Add("match", "match");
-                var parts = new List<VisionPart>(prefix)
+                var views = new ViewMap().Add("match", "match", size: imageLoader.ShownSize(matchFile, maxEdge: Opts.CompareMatchImageEdge));
+                var parts = new List<VisionPart>(set.Prefix)
                 {
                     VisionPart.FromText($"MATCH PHOTOGRAPH TO CHECK {ViewMap.Label("match")} (zoom name \"match\"):"),
                     VisionPart.FromImage(matchFile, maxLongEdge: Opts.CompareMatchImageEdge),
@@ -605,7 +634,7 @@ public partial class InvestigationRunner(
                 if (Boxes.Parse(sighting.ShirtBox) is { } shirtBox)
                 {
                     var closeUp = Expand(shirtBox, 60);
-                    views.Add("closeup", "match", closeUp);
+                    views.Add("closeup", "match", closeUp, imageLoader.ShownSize(matchFile, closeUp));
                     parts.Add(VisionPart.FromText($"CLOSE-UP of the player's shirt from the match photograph at full resolution {ViewMap.Label("closeup")} (match box [{string.Join(", ", closeUp)}]):"));
                     parts.Add(VisionPart.FromCrop(matchFile, closeUp));
                     if (aligned.Count == 0)
@@ -622,18 +651,18 @@ public partial class InvestigationRunner(
                     foreach (var (a, crop) in aligned)
                     {
                         var name = ViewMap.FeatureView(a.Feature.Id);
-                        views.Add(name, "match", crop);
+                        views.Add(name, "match", crop, imageLoader.ShownSize(matchFile, crop, Opts.AlignedCropEdge));
                         parts.Add(VisionPart.FromText($"Match, predicted spot of feature #{a.Feature.Id} {ViewMap.Label(name)} (match box [{string.Join(", ", crop)}]) - {(a.Enhanced ? "pattern-enhanced" : "natural colour")}:"));
                         parts.Add(VisionPart.FromCrop(matchFile, crop, enhanced: a.Enhanced, minLongEdge: Opts.AlignedCropEdge));
                     }
                 }
-                // The same landmark areas on the match shirt, to set beside the reference close-ups.
-                if (LandmarkSet.Parse(sighting.LandmarksJson) is { } matchLm)
+                // The same landmark areas on the match shirt, to set beside the reference close-ups (which are of the front).
+                if (set.Side.HasFlag(CompareSide.Front) && LandmarkSet.Parse(sighting.LandmarksJson) is { } matchLm)
                 {
                     foreach (var (key, label, region) in matchLm.Regions())
                     {
                         var name = $"landmark-{key}";
-                        views.Add(name, "match", region);
+                        views.Add(name, "match", region, imageLoader.ShownSize(matchFile, region));
                         parts.Add(VisionPart.FromText($"Match shirt, {label} [{key}] {ViewMap.Label(name)} - natural colour:"));
                         parts.Add(VisionPart.FromCrop(matchFile, region));
                         parts.Add(VisionPart.FromText($"Match shirt, {label} [{key}] {ViewMap.Label(name)} - pattern-enhanced:"));
@@ -642,10 +671,10 @@ public partial class InvestigationRunner(
                 }
                 parts.Add(
                     VisionPart.FromText(
-                        $"Check the player at: {sighting.PositionInFrame}. Seen from: {sighting.ViewAngle}. " +
+                        $"Check the player at: {sighting.PositionInFrame}. Seen from: {SeenFrom(sighting)}. " +
                         $"Kit seen: {sighting.KitDescription}. Number: {Or(sighting.SquadNumber)}. Name: {Or(sighting.NameOnBack)}.\n" +
                         ImageMetaText(sighting.SourceImage)));
-                var zoomable = refImages.ToDictionary(r => r.Name, r => r.FileId);
+                var zoomable = set.RefImages.ToDictionary(r => r.Name, r => r.Image.FileId);
                 zoomable["match"] = matchFile;
 
                 Comparison? comparison = null;
@@ -657,8 +686,9 @@ public partial class InvestigationRunner(
                     var result = await GatedAsync(() => vision.RequestAsync<CompareResult>("compare", Prompts.Compare, parts, Schemas.Compare, Opts.CompareEffort,
                         zoomable, aligned.Count > 0 ? Math.Min(Opts.CompareMaxZooms, Opts.CompareMaxZoomsAligned) : Opts.CompareMaxZooms, token), token);
                     tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd; callId = result.CallId;
-                    comparison = BuildComparison(sighting.Id, result.Value, byId, shirtSleeve, Boxes.Parse(sighting.ShirtBox),
+                    comparison = BuildComparison(sighting.Id, result.Value, set.Features.ToDictionary(f => f.Id), shirtSleeve, Boxes.Parse(sighting.ShirtBox),
                         views.AddZooms(result.ZoomViews));
+                    comparison.ComparedView = sighting.SourceImage.View;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -677,14 +707,29 @@ public partial class InvestigationRunner(
                         await db.AiLogs.Where(l => l.CallId == callId)
                             .ExecuteUpdateAsync(s => s.SetProperty(l => l.ComparisonId, (int?)comparison.Id), CancellationToken.None);
                 });
-            });
+            }, token);
+        });
     }
+
+    /// <summary>The result for a photo of a side the shirt has no features on: no details compared, and no AI request.</summary>
+    internal static Comparison NothingToCompare(Sighting sighting, string? shirtSleeve, CompareSide side)
+    {
+        var why = $"This photo is set as showing the {CompareSides.Label(side)} of the shirt, and no details are recorded for the {CompareSides.Label(side)} of this shirt to compare it with.";
+        var result = new CompareResult("Yes", "Unknown", string.IsNullOrWhiteSpace(sighting.SleeveLength) ? "Unknown" : sighting.SleeveLength, "", [], [], why, "Low");
+        var c = BuildComparison(sighting.Id, result, new Dictionary<int, ShirtFeature>(), shirtSleeve);
+        c.ComparedView = sighting.SourceImage?.View;
+        return c;
+    }
+
+    /// <summary>The side the AI is told the photo shows: the view picked for it, otherwise as the scan read it.</summary>
+    private static string SeenFrom(Sighting s) => s.SourceImage?.View is { } v ? CompareSides.Label(CompareSides.Of(v)) : s.ViewAngle;
 
     public const string NoUniqueMatchNote = "Not a match automatically: no unique feature matched.";
 
     /// <param name="shirtBox">The player's shirt on the match photo (the scan's box); feature boxes far off it are dropped.</param>
     /// <param name="views">The pictures of the match photo the model was shown (and its zooms), to map each box from the
     /// picture it names onto the whole photo. Null: boxes are taken as whole-photo boxes.</param>
+    /// <param name="features">The features the photo was compared on (only those of its own side, when a view is picked for it).</param>
     internal static Comparison BuildComparison(int sightingId, CompareResult r, IReadOnlyDictionary<int, ShirtFeature> features, string? shirtSleeve = null,
         int[]? shirtBox = null, ViewMap? views = null)
     {
@@ -697,10 +742,11 @@ public partial class InvestigationRunner(
                 : new ScoredFinding(f, FindingResult.NotVisible, "Low", "Not assessed."))
             .ToList();
 
-        // Boxes for the match photo. If any is out of range the model answered in pixels: drop them all. Checked on the
-        // boxes as given (every picture is measured in thousandths), before mapping puts them all in range.
-        var boxes = reported.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<int>?)kv.Value.Box);
-        if (Boxes.LooksLikePixels(boxes.Values)) boxes.Clear();
+        // Boxes for the match photo. Any the model gave in pixels are put into thousandths first, on the boxes as given,
+        // before mapping puts them all in range.
+        var given = reported.Values.ToList();
+        var boxes = given.Zip((views ?? new ViewMap()).InThousandths(given.Select(f => (f.BoxIn, (IReadOnlyList<int>?)f.Box)).ToList(), "match"))
+            .ToDictionary(x => x.First.FeatureNumber, x => x.Second);
         // Each box from the picture it was given in onto the whole match photo. One given in a zoom of a reference
         // photo marks nothing on the match photo, so it is dropped.
         if (views is not null)
@@ -893,6 +939,10 @@ public partial class InvestigationRunner(
         var refLm = LandmarkSet.Parse(shirt.LandmarksJson);
         var refImage = refLm?.ImageId is { } lmId ? shirt.Images.FirstOrDefault(i => i.Id == lmId) : null;
         if (refLm is null || refImage is null) return candidates;   // nothing to pre-screen against: check all properly
+        // The pre-screen only looks at areas on the landmarks' side: photos set to another side go straight to the comparison.
+        var otherSide = candidates.Where(c => !CompareSides.CanCompare(CompareSides.Of(c.SourceImage!.View), CompareSides.Of(refImage.View))).ToList();
+        candidates = candidates.Except(otherSide).ToList();
+        if (candidates.Count == 0) return otherSide;
 
         const int edge = 900;
         var prefix = new List<VisionPart> { VisionPart.FromText(FingerprintService.DescribeShirt(shirt) + "\n\nREFERENCE SHIRT close-ups:") };
@@ -948,7 +998,7 @@ public partial class InvestigationRunner(
                 await db.SaveChangesAsync(CancellationToken.None);
             });
         });
-        return [.. passed];
+        return [.. passed, .. otherSide];
     }
     // ---- helpers ------------------------------------------------------------------------------
 

@@ -16,6 +16,17 @@ public sealed class SourceImageService(WornprintDbContext db, ImageLoader images
         return await files.SendAsync(img.FileId);
     }
 
+    public async Task<ServiceResult> SetViewAsync(int id, ApiSetSourceImageViewRequest request)
+    {
+        if (request.View is { } view && !Enum.IsDefined(view)) return ServiceError.BadRequest("Choose a view from the list.");
+        var mine = db.MyCompanyIds(currentUser.Id);
+        var img = await db.SourceImages.FirstOrDefaultAsync(i => i.Id == id && mine.Contains(i.Library!.CompanyId));
+        if (img is null) return ServiceError.NotFound();
+        img.View = request.View;
+        await db.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
     public async Task<ServiceResult<ApiFileResponse>> CropAsync(ApiCropRequest request)
     {
         var mine = db.MyCompanyIds(currentUser.Id);

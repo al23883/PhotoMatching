@@ -31,4 +31,9 @@ public class SourceImage
     /// have hashes only a few bits apart. Filled when the library is indexed.
     /// </summary>
     public long? PictureHash { get; set; }
+    /// <summary>
+    /// Which side of the shirt the photo shows, picked by a person. It is then compared only with that side of the
+    /// shirt. Null (not picked): compared with the whole shirt.
+    /// </summary>
+    public ShirtView? View { get; set; }
 }

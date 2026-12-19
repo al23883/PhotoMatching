@@ -71,7 +71,7 @@
     <q-card v-if="run.status === 'Completed'" class="wp-hero-report no-print q-mb-md">
       <div class="wp-hero-main">
         <div class="wp-hero-top">
-          <span class="wp-pill wp-pill--probable">{{ candidate ? 'Candidate match' : 'No candidate match' }}</span>
+          <span class="wp-pill wp-pill--probable">{{ candidateLabel }}</span>
           <span class="wp-ref">Results #{{ run.id }}</span>
           <span>·</span>
           <span>{{ fmtDate(run.finishedUtc || run.createdUtc) }}</span>
@@ -427,7 +427,7 @@ const toneClass = (v) => ({ Match: 'wp-pill--match', ProbableMatch: 'wp-pill--pr
 // It stays a candidate until a user confirms it, which never happens on this page: the results only compile evidence.
 const gradeGame = ref(null)
 const candidate = computed(() => {
-  const ranked = rankGames(run.value?.comparisons).filter((g) => g.attributesMatched > 0 && !gameOff(g.game))
+  const ranked = rankGames(run.value?.comparisons).filter((g) => !gameOff(g.game))
   return ranked.find((g) => g.game === gradeGame.value) || ranked[0] || null
 })
 async function loadGradeGame() {
@@ -436,9 +436,10 @@ async function loadGradeGame() {
     gradeGame.value = d.gradedRunId === run.value.id ? d.result?.matchedGames?.find((g) => g.setsGrade)?.game ?? null : null
   } catch { gradeGame.value = null }
 }
-const candidateHeadline = computed(() => candidate.value
-  ? `Candidate match: ${candidate.value.game}`
-  : 'No candidate match: no attribute of your shirt matched clearly in the photos checked')
+// There is always one when any photo was checked; with nothing matching clearly it is only called the closest game.
+const candidateLabel = computed(() => !candidate.value ? 'No candidate match' : candidate.value.attributesMatched ? 'Candidate match' : 'Closest game')
+const candidateHeadline = computed(() => !candidate.value ? 'No candidate match: no photo could be checked against your shirt'
+  : `${candidateLabel.value}: ${candidate.value.game}${candidate.value.attributesMatched ? '' : ' (no feature matches clearly)'}`)
 // The run's result for a game (the grading variables the server counted from the AI's readings).
 const gameResult = (game) => (run.value?.games || []).find((g) => g.game === game) || null
 // The candidate game's photos meeting the photo rule, against the 3 a full photo match needs (no scores out of 100).

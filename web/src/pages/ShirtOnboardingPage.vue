@@ -322,7 +322,6 @@ const nextHint = computed(() => {
   if (step.value === 'details' && shirt.value && GRADING_ENABLED && gradeNow.value?.missing) return `Answer the ${plural(gradeNow.value.missing, 'required question')} to continue`
   if (step.value === 'photos' && !stepComplete.value) return 'Add at least one photo to continue'
   if (step.value === 'images' && !stepComplete.value) return 'Choose photos or a saved set'
-  if (step.value === 'result' && runFinished.value === false && latestRun.value) return 'The analysis is still running — answer the questionnaire meanwhile'
   if (step.value === 'grading' && !canNext.value) return 'The report opens once the analysis is complete'
   if (step.value === 'result' && latestRun.value?.status === 'Failed') return 'This analysis failed: go back to Library Images to try again'
   return ''

@@ -74,7 +74,7 @@ export const photoSetLabel = (photos) => {
   return tops.length ? (tops.length <= 2 ? tops.join(', ') : `${tops[0]} + ${tops.length - 1} more folders`) : 'Uploaded photos'
 }
 
-// Uploads photos from MatchPhotoPicker ([{ file, path }]) as a new saved set, keeping "<folder>/<event>/<photo>" so
+// Uploads photos from MatchPhotoPicker ([{ file, path, view }]) as a new saved set, keeping "<folder>/<event>/<photo>" so
 // each sub-folder becomes an event, then indexes it. Sent in batches (by count and size) so big folders don't hit
 // request limits. onProgress(fraction, message). Returns the new library's { id, summary }.
 export async function uploadPhotoSet(name, photos, onProgress = () => {}) {
@@ -90,6 +90,7 @@ export async function uploadPhotoSet(name, photos, onProgress = () => {}) {
       while (i < photos.length && n < 50 && (n === 0 || bytes + photos[i].file.size <= 40_000_000)) {
         fd.append('files', photos[i].file)
         fd.append('paths', photos[i].path)
+        fd.append('views', photos[i].view || '')
         bytes += photos[i].file.size; n++; i++
       }
       onProgress(sent / total, `Uploading photos… ${i} of ${photos.length}`)
@@ -99,6 +100,13 @@ export async function uploadPhotoSet(name, photos, onProgress = () => {}) {
     }
     onProgress(1, 'Indexing photos and events…')
     const summary = await api.post(`/api/libraries/${id}/index`)
+    // Check the views picked were really saved before a run is paid for: without them every photo is compared with the
+    // whole shirt. (An API that hasn't been restarted since an update ignores them without an error.)
+    if (photos.some((p) => p.view) && !(await api.get(`/api/libraries/${id}/images`)).some((i) => i.view)) {
+      const message = 'The views you picked weren’t saved, so nothing was started. Restart the Wornsight API, then try again.'
+      Notify.create({ type: 'negative', message, timeout: 10000 })
+      throw new Error(message)
+    }
     return { id, summary }
   } catch (e) {
     // Don't leave a half-uploaded set behind.

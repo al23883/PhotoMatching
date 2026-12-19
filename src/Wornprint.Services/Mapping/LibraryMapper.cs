@@ -16,7 +16,7 @@ public static class LibraryMapper
 
     /// <summary>Database projection for a library's photo list.</summary>
     public static readonly Expression<Func<SourceImage, ApiSourceImageResponse>> ToSourceImage = i => new ApiSourceImageResponse(
-        i.Id, i.ExternalKey, i.EventName, i.EventDate, i.Caption);
+        i.Id, i.ExternalKey, i.EventName, i.EventDate, i.Caption, i.View);
 
     public static ApiIndexSummaryResponse ToResponse(this IndexSummary s) => new(s.Total, s.Added, s.Updated, s.Missing);
 }

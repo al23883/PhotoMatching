@@ -19,15 +19,20 @@ export const CHECKLIST = [
 
 const AI_CONF = { VeryLow: 1, Low: 2, Medium: 3, High: 4, VeryHigh: 5 }
 
-// A photo the scorer set aside because it isn't this shirt at all (another player, or a different sleeve length).
-// EvidenceScorer words these with a fixed "Not used:" line; their disagreements say nothing about this shirt.
-const notThisShirt = (c) => (c.scoringExplanation || '').includes('Not used:')
+// EvidenceScorer words the photos it sets aside with a fixed "Not used:" line, for one of two reasons.
+// The sleeve length differs from the one recorded for the shirt. Only a warning here, never a reason to drop the photo:
+// the recorded length can be wrong, and then every photo of the right shirt would be dropped with it.
+export const sleeveDiffers = (c) => (c.scoringExplanation || '').includes('Not used: the sleeve length differs')
+// Or the player and kit couldn't be confirmed: a photo of someone else, so it says nothing about this shirt.
+export const anotherPlayer = (c) => (c.scoringExplanation || '').includes('Not used:') && !sleeveDiffers(c)
+// Started as "Not a match" because no unique feature matched (InvestigationRunner.NoUniqueMatchNote): nobody decided it.
+const autoRejected = (c) => c.review === 'Rejected' && (c.reviewNote || '').startsWith('Not a match automatically')
 
 /**
  * One photo's grading evidence, counted the way the grading spec counts it (section 4), from the AI's clear
  * readings. Evidence only: nothing here confirms the photo. A photo meets the photo rule when the caption gives the
- * game and date, at least 2 different unique features match (at least one not mud), and no permanent unique feature
- * clearly doesn't match.
+ * game and date, at least 2 different unique features match (at least one not mud), no permanent unique feature
+ * clearly doesn't match, and the sleeve length isn't different from the shirt's.
  */
 export function photoEvidence(c) {
   const unique = (f) => !f.rejected && CHECKLIST.some((x) => x.area === f.area)
@@ -53,19 +58,20 @@ export function photoEvidence(c) {
     captionHelp: captionConfirmed
       ? 'This library photo\'s details name the game and its date, so it can count toward a photo match.'
       : 'A match photo only counts toward a photo match when its library details (the caption or file information) give both the game and the date it was taken. Add the missing details to this photo in Libraries.',
-    meetsPhotoRule: captionConfirmed && matched.size >= 2 && nonMud >= 1 && contradicted.size === 0,
+    meetsPhotoRule: captionConfirmed && matched.size >= 2 && nonMud >= 1 && contradicted.size === 0 && !sleeveDiffers(c),
   }
 }
 
 /**
  * Why a photo doesn't fit the shirt, as plain sentences ([] when nothing contradicts). Mirrors the grading rules: a
  * permanent unique detail clearly not matching, or (on an unwashed shirt) a mud or stain mark in the photo that isn't
- * on the shirt. A photo of someone else (set aside) never contradicts, and a photo the examiner confirmed or rejected
+ * on the shirt, or a sleeve length other than the one recorded. A photo of someone else (set aside) never contradicts, and a photo the examiner confirmed or rejected
  * has been decided, so it doesn't either.
  */
 export function photoInconsistencies(c, washed) {
-  if (notThisShirt(c) || c.review === 'Confirmed' || c.review === 'Rejected') return []
+  if (anotherPlayer(c) || c.review === 'Confirmed' || c.review === 'Rejected') return []
   const out = []
+  if (sleeveDiffers(c)) out.push("The sleeve length differs from the one recorded for your shirt (check the shirt's details are right)")
   for (const f of c.findings || []) {
     if (f.rejected || f.area === 'MudAndStains' || !CHECKLIST.some((x) => x.area === f.area)) continue
     if (f.answer === 'NoMatch') out.push(`${CHECKLIST.find((x) => x.area === f.area).label} doesn't match${f.featureDescription ? `: ${f.featureDescription}` : ''}`)
@@ -83,14 +89,15 @@ export function photoInconsistencies(c, washed) {
  *   nomatch   - contradicted, never matched,
  *   unseen    - never clearly seen (only "can't see" answers),
  *   none      - the shirt has no recorded detail in this area.
- * Only clear answers count (the AI's Medium or High certainty, or the examiner's own answer); photos the examiner
- * rejected are left out. Ranking: attributes matching, then different details matching, then fewest attributes
+ * Only clear answers count (the AI's Medium or High certainty, or the examiner's own answer).
+ * No game is ever dropped: every game with a checked photo is ranked, so there is always a closest one. Photos the
+ * examiner rejected, or of another player, are left out of their game; a game with nothing else left is ranked on
+ * those photos, after all the others (setAside). Ranking: attributes matching, then different details matching, then fewest attributes
  * contradicted, then photos with a match, then the AI's own confidence.
  */
 export function rankGames(comparisons) {
   const groups = new Map()
   for (const c of comparisons || []) {
-    if (c.review === 'Rejected' || notThisShirt(c)) continue
     const g = c.image?.event || UNKNOWN_GAME
     if (!groups.has(g)) groups.set(g, [])
     groups.get(g).push(c)
@@ -100,7 +107,10 @@ export function rankGames(comparisons) {
   const shirtAreas = new Set()
   for (const c of comparisons || []) for (const f of c.findings || []) if (f.area) shirtAreas.add(f.area)
 
-  const games = [...groups].map(([game, photos]) => {
+  const games = [...groups].map(([game, all]) => {
+    const counted = all.filter((c) => !anotherPlayer(c) && (c.review !== 'Rejected' || autoRejected(c)))
+    const setAside = !counted.length
+    const photos = setAside ? all : counted
     const areas = Object.fromEntries(CHECKLIST.map((x) => [x.area, { matchIn: 0, noMatchIn: 0, seen: false }]))
     const details = new Map() // feature id -> { description, area, photos, observation }
     let photosWithMatch = 0, confirmedPhotos = 0
@@ -135,6 +145,8 @@ export function rankGames(comparisons) {
       game,
       date: first?.eventDate || null,
       photos,
+      setAside,
+      sleeveDiffers: photos.filter(sleeveDiffers).length,
       photosChecked: photos.length,
       photosWithMatch,
       confirmedPhotos,
@@ -151,7 +163,8 @@ export function rankGames(comparisons) {
   // Closest first, as the grade weighs a game: the most photos you confirmed as a match, then the most photos with
   // matching features, then the most different features matching (and the fewest contradicted).
   return games.sort((a, b) =>
-    b.confirmedPhotos - a.confirmedPhotos
+    a.setAside - b.setAside
+    || b.confirmedPhotos - a.confirmedPhotos
     || b.photosWithMatch - a.photosWithMatch
     || b.details.length - a.details.length
     || b.attributesMatched - a.attributesMatched

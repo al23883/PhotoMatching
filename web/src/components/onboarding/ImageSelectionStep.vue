@@ -38,6 +38,7 @@
         <div v-if="!libraries.length" class="text-caption text-grey-5 q-mt-sm">
           No saved sets yet — switch to “Upload your own photos”.
         </div>
+        <LibraryPhotoViews :library-id="libraryId" />
       </div>
 
       <q-select class="wp-field wp-required q-mt-md" outlined v-model="model" :options="AI_MODELS"
@@ -85,6 +86,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { api, uploadPhotoSet, photoSetLabel, estimateRunCost, dollars, AI_MODELS, DEFAULT_AI_MODEL } from '../../lib.js'
 import MatchPhotoPicker from '../MatchPhotoPicker.vue'
+import LibraryPhotoViews from '../LibraryPhotoViews.vue'
 import { useValidation, required, minNumber } from '../../validation.js'
 
 const props = defineProps({ shirt: { type: Object, required: true }, latestRun: { type: Object, default: null } })

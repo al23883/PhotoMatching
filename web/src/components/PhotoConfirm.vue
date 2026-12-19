@@ -135,7 +135,7 @@ import { api, dialogButtons, numberFeatures, runFeatureIds, featureNo, areaLabel
 import { isMatch, unproven, photoDetails, tallyOf } from '../findingAnswer.js'
 import { onDataChanged } from '../dataChanged.js'
 import BoxOverlay from './BoxOverlay.vue'
-import { rankGames, photoEvidence, photoInconsistencies } from '../closestMatch.js'
+import { rankGames, photoEvidence, photoInconsistencies, anotherPlayer } from '../closestMatch.js'
 import { UNKNOWN_GAME } from '../reportDoc.js'
 import MatchCompare from './MatchCompare.vue'
 
@@ -183,11 +183,11 @@ async function load() {
 }
 watch(() => props.runId, load, { immediate: true })
 
-// Photos of someone else, or of another sleeve length, are never this shirt, so they aren't offered.
-const usable = computed(() => (run.value?.comparisons || []).filter((c) => !(c.scoringExplanation || '').includes('Not used:')))
+// Photos of someone else are never this shirt, so they aren't offered. One with another sleeve length is, with a warning.
+const usable = computed(() => (run.value?.comparisons || []).filter((c) => !anotherPlayer(c)))
 // The games in closest-match order (the candidate first), each with all its photos, decided or not.
 const ranking = computed(() => rankGames(usable.value))
-const candidateGame = computed(() => ranking.value.find((g) => g.attributesMatched > 0)?.game ?? null)
+const candidateGame = computed(() => ranking.value[0]?.game ?? null)
 const games = computed(() => {
   const by = new Map()
   for (const c of usable.value) {

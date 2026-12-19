@@ -95,7 +95,7 @@ public class ViewMapTests
     }
 
     [Fact]
-    public void Compare_still_drops_every_box_when_one_is_in_pixels()
+    public void Compare_still_drops_every_box_when_one_is_in_pixels_of_a_picture_of_unknown_size()
     {
         var features = Enumerable.Range(1, 2).ToDictionary(i => i, Feature);
         // A close-up 1400 px wide answered in pixels: the in-range box would map somewhere plausible, so the check
@@ -107,6 +107,33 @@ public class ViewMapTests
         var c = InvestigationRunner.BuildComparison(1, result, features, views: MatchViews());
         Assert.All(c.Findings, f => Assert.Null(f.MatchBox));
     }
+
+    [Fact]
+    public void Close_up_boxes_in_pixels_are_converted_when_one_runs_past_1000()
+    {
+        // A real answer: 1040 is past 1000, so every close-up box is in pixels, including those that look in range.
+        // The whole-photo box in the same answer is in thousandths and stays as it is.
+        var views = new ViewMap().Add("match", "match", size: (2048, 1366)).AddZooms([
+            new ZoomView("zoom-2", "match", [360, 640, 220, 330], (1400, 1400)),
+            new ZoomView("zoom-3", "match", [370, 780, 200, 220], (1400, 1030))]);
+        var features = Enumerable.Range(1, 3).ToDictionary(i => i, Feature);
+        var result = new CompareResult("Yes", "Short", "Short", "", [
+            new(1, "Consistent", "Medium", "Z", [740, 30, 300, 900], "zoom-3"),
+            new(2, "Consistent", "Medium", "crest", [760, 380, 240, 520], "zoom-2"),
+            new(3, "Consistent", "Medium", "patch", [120, 800, 50, 90], "match"),
+        ], [], "", "High");
+        var c = InvestigationRunner.BuildComparison(1, result, features, views: views);
+        string? Box(int id) => c.Findings.Single(f => f.ShirtFeatureId == id).MatchBox;
+        Assert.Equal("476,786,43,193", Box(1));
+        Assert.Equal("479,729,38,123", Box(2));
+        Assert.Equal("120,800,50,90", Box(3));
+    }
+
+    [Theory]
+    [InlineData(new[] { 1300, 0, 300, 700 }, new[] { 929, 0, 71, 500 })]   // over the edge: cut off there
+    [InlineData(new[] { 1500, 0, 100, 100 }, null)]                        // off the picture
+    public void Pixel_boxes_are_kept_on_the_picture(int[] box, int[]? expected) =>
+        Assert.Equal(expected, Boxes.FromPixels(box, 1400, 1400)?.ToArray());
 
     [Fact]
     public void Compare_maps_before_checking_the_box_is_on_the_shirt()

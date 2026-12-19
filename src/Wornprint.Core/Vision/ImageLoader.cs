@@ -214,7 +214,10 @@ public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader fil
     /// Width / height of an image as people see it (upright), read from its header without decoding the pixels.
     /// Null if the image can't be read.
     /// </summary>
-    public static double? AspectOf(byte[]? bytes)
+    public static double? AspectOf(byte[]? bytes) => SizeOf(bytes) is { } s ? (double)s.Width / s.Height : null;
+
+    /// <summary>The upright width and height in pixels, read from the header. Null if the image can't be read.</summary>
+    public static (int Width, int Height)? SizeOf(byte[]? bytes)
     {
         if (bytes is null) return null;
         try
@@ -222,7 +225,7 @@ public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader fil
             using var codec = SKCodec.Create(new SKMemoryStream(bytes));
             if (codec is null || codec.Info.Height == 0) return null;
             var sideways = codec.EncodedOrigin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
-            return sideways ? (double)codec.Info.Height / codec.Info.Width : (double)codec.Info.Width / codec.Info.Height;
+            return sideways ? (codec.Info.Height, codec.Info.Width) : (codec.Info.Width, codec.Info.Height);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
@@ -294,9 +297,33 @@ public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader fil
         return new SKRectI(x0, y0, x1, y1);
     }
 
+    /// <summary>
+    /// The size in pixels a stored image is shown at: whole (as <see cref="Load"/>, at most <paramref name="maxEdge"/>) or,
+    /// with a box, that crop of it (as <see cref="Crop(int, IReadOnlyList{int}, int)"/>). Null if it can't be read.
+    /// </summary>
+    public (int Width, int Height)? ShownSize(int fileId, IReadOnlyList<int>? box = null, int minLongEdge = 1400, int? maxEdge = null)
+    {
+        if (files.Read(fileId) is not { } bytes || SizeOf(bytes) is not { } full) return null;
+        if (box is not null)
+        {
+            var rect = PixelRect(box, full.Width, full.Height);
+            return CropSize(rect.Width, rect.Height, minLongEdge).Size;
+        }
+        var limit = maxEdge is > 0 ? Math.Min(options.Value.MaxImageEdge, maxEdge.Value) : options.Value.MaxImageEdge;
+        var scale = Math.Min(1.0, (double)limit / Math.Max(full.Width, full.Height));
+        return (Math.Max(1, (int)(full.Width * scale)), Math.Max(1, (int)(full.Height * scale)));
+    }
+
+    private ((int Width, int Height) Size, double Scale) CropSize(int w, int h, int minLongEdge)
+    {
+        var longest = Math.Max(w, h);
+        var scale = longest < minLongEdge ? (double)minLongEdge / longest : 1.0;
+        scale = Math.Min(scale, (double)options.Value.MaxImageEdge / longest);   // never past the size the API can use
+        return Math.Abs(scale - 1.0) < 0.01 ? ((w, h), scale) : ((Math.Max(1, (int)(w * scale)), Math.Max(1, (int)(h * scale))), scale);
+    }
+
     private (SKBitmap Bitmap, double Scale) CropBitmap(byte[] bytes, IReadOnlyList<int> box, int minLongEdge)
     {
-        var opts = options.Value;
         using var bitmap = DecodeUpright(bytes, out _);
 
         var rect = PixelRect(box, bitmap.Width, bitmap.Height);
@@ -306,11 +333,9 @@ public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader fil
         if (!bitmap.ExtractSubset(cropped, rect))
             throw new InvalidOperationException("Could not crop the image.");
 
-        var longest = Math.Max(w, h);
-        var scale = longest < minLongEdge ? (double)minLongEdge / longest : 1.0;
-        scale = Math.Min(scale, (double)opts.MaxImageEdge / longest);   // never past the size the API can use
-        var info = new SKImageInfo(Math.Max(1, (int)(w * scale)), Math.Max(1, (int)(h * scale)));
-        var resized = Math.Abs(scale - 1.0) < 0.01 ? cropped.Copy() : cropped.Resize(info, new SKSamplingOptions(SKCubicResampler.Mitchell));
+        var (size, scale) = CropSize(w, h, minLongEdge);
+        var info = new SKImageInfo(size.Width, size.Height);
+        var resized = size == (w, h) ? cropped.Copy() : cropped.Resize(info, new SKSamplingOptions(SKCubicResampler.Mitchell));
         return (resized, scale);
     }
 

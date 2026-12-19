@@ -4,9 +4,9 @@ import { reactive } from 'vue'
 import { Notify } from 'quasar'
 import { rankGames } from './closestMatch.js'
 
-/** The candidate among a run's checked photos, leaving out games excluded from the report. Null when none matches. */
+/** The candidate among a run's checked photos, leaving out games excluded from the report. Null only with no game left. */
 export function candidateOf(comparisons, excluded = []) {
-  return rankGames(comparisons).find((g) => g.attributesMatched > 0 && !excluded.includes(g.game)) || null
+  return rankGames(comparisons).find((g) => !excluded.includes(g.game)) || null
 }
 
 // The candidate last seen for each run (run id -> game, or null for none).

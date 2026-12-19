@@ -36,28 +36,35 @@ public partial class InvestigationRunner
     ];
 
     private async Task FineCheckAsync(InvestigationRun run, Shirt shirt, List<ShirtFeature> features,
-        List<(string Name, int FileId)> refImages, CancellationToken ct)
+        IReadOnlyDictionary<CompareSide, CompareSet> sets, CancellationToken ct)
     {
         if (!Opts.FineCheck || Opts.FineCheckMaxPhotos <= 0) return;
         var byId = features.ToDictionary(f => f.Id);
-        var check = FineCheckFeatures(features, shirt.PatternVaries, Opts.FineCheckMaxFeatures);
-        if (check.Count == 0) return;
+        // As in the first comparison, a photo with a view picked is checked only against that side of the shirt.
+        var fineSets = sets.ToDictionary(s => s.Key, s =>
+        {
+            var check = FineCheckFeatures(s.Value.Features, shirt.PatternVaries, Opts.FineCheckMaxFeatures);
+            return new CompareSet(s.Key, check, s.Value.RefImages, null, BuildFineCheckPrefix(shirt, check, s.Value.RefImages));
+        });
+        CompareSet SetOf(Comparison c) => fineSets[CompareSides.Of(c.Sighting!.SourceImage!.View)];
+        if (fineSets.Values.All(s => s.Features.Count == 0)) return;
 
         var comparisons = await db.Comparisons
             .Include(c => c.Sighting!).ThenInclude(s => s.SourceImage)
             .Include(c => c.Findings)
             .Where(c => c.Sighting!.RunId == run.Id).ToListAsync(ct);
-        var shortlist = FineCheckShortlist(comparisons, byId, shirt.PatternVaries, Opts.FineCheckMaxPhotos);
+        var shortlist = FineCheckShortlist(comparisons, byId, shirt.PatternVaries, comparisons.Count)
+            .Where(c => SetOf(c).Features.Count > 0).Take(Opts.FineCheckMaxPhotos).ToList();
 
         if (shortlist.Count > 0)
         {
             await SetStatus(run, RunStatus.Comparing,
                 $"Fine-checking {shortlist.Count} photo(s) still in the running, side by side with your shirt...", ct);
-            var prefix = BuildFineCheckPrefix(shirt, check);
             var results = new ConcurrentDictionary<int, FineCheckResult>();
 
-            await WarmThenParallelAsync(shortlist, ct, async (c, token) =>
+            await WarmThenParallelAsync(shortlist, ct, async (c, token) => await SetOf(c).WarmFirstAsync(async () =>
             {
+                var set = SetOf(c);
                 if (OverCap(run)) { run.CostCapReached = true; return; }
                 using var trace = AiTraceScope.Begin(new(SourceImageId: c.Sighting!.SourceImageId, SightingId: c.SightingId, ComparisonId: c.Id));
                 long tin = 0, tout = 0;
@@ -66,9 +73,9 @@ public partial class InvestigationRunner
                 {
                     var sighting = c.Sighting!;
                     var matchFile = sighting.SourceImage!.FileId!.Value;
-                    var (parts, lin, lout, lcost) = await FineCheckPartsAsync(prefix, sighting, token);
+                    var (parts, lin, lout, lcost) = await FineCheckPartsAsync(set.Prefix, sighting, token);
                     tin += lin; tout += lout; tcost += lcost;
-                    var zoomable = refImages.ToDictionary(r => r.Name, r => r.FileId);
+                    var zoomable = set.RefImages.ToDictionary(r => r.Name, r => r.Image.FileId);
                     zoomable["match"] = matchFile;
                     var r = await GatedAsync(() => vision.RequestAsync<FineCheckResult>("finecheck", Prompts.FineCheck, parts, Schemas.FineCheck,
                         Opts.FineCheckEffort, zoomable, Opts.FineCheckMaxZooms, token), token);
@@ -84,7 +91,7 @@ public partial class InvestigationRunner
                     run.InputTokens += tin; run.OutputTokens += tout; run.CostUsd += tcost;
                     await db.SaveChangesAsync(CancellationToken.None);
                 });
-            });
+            }, token));
 
             await WithDb(async () =>
             {
@@ -154,7 +161,7 @@ public partial class InvestigationRunner
     /// Everything that is the same for every photo: the features to check, the reference shirt's landmark areas and a
     /// close-up of each feature. Cached after the first photo.
     /// </summary>
-    private List<VisionPart> BuildFineCheckPrefix(Shirt shirt, List<ShirtFeature> check)
+    private List<VisionPart> BuildFineCheckPrefix(Shirt shirt, List<ShirtFeature> check, List<(string Name, ShirtImage Image)> refImages)
     {
         var sb = new StringBuilder(FingerprintService.DescribeShirt(shirt));
         sb.AppendLine().AppendLine().AppendLine("FEATURES TO CHECK (answer every number):");
@@ -162,7 +169,7 @@ public partial class InvestigationRunner
             sb.AppendLine($"#{f.Id} [{FeatureAreas.Label(FeatureAreas.Of(f))}] Where: {f.Region}. What: {f.Description}");
         var prefix = new List<VisionPart> { VisionPart.FromText(sb.ToString()) };
 
-        var refs = shirt.Images.ToDictionary(i => i.Id);
+        var refs = refImages.ToDictionary(r => r.Image.Id, r => r.Image);
         if (LandmarkSet.Parse(shirt.LandmarksJson) is { ImageId: { } lmId } lm && refs.TryGetValue(lmId, out var lmImage))
         {
             foreach (var (key, label, region) in lm.Regions())
@@ -243,7 +250,7 @@ public partial class InvestigationRunner
             parts.Add(VisionPart.FromText("The logo, crest and sponsor could not be located automatically on this match shirt: use the zoom " +
                 "tool on \"match\" to find each one and frame it as in the reference close-ups."));
         }
-        parts.Add(VisionPart.FromText($"Check the player at: {sighting.PositionInFrame}. Seen from: {sighting.ViewAngle}.\n{ImageMetaText(sighting.SourceImage)}"));
+        parts.Add(VisionPart.FromText($"Check the player at: {sighting.PositionInFrame}. Seen from: {SeenFrom(sighting)}.\n{ImageMetaText(sighting.SourceImage)}"));
         return (parts, tin, tout, cost);
     }
 

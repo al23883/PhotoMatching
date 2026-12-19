@@ -491,26 +491,29 @@ public class ClaudeVisionClient
             var view = call.Input.TryGetValue("view", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
             var (natural, enhancedView) = ZoomViews(view);
             var content = new List<Block>();
+            (int Width, int Height)? size = null;
             var viewName = $"zoom-{zoomViews.Count + 1}";
             var where = $"{ViewMap.Label(viewName)} Close-up of {name}, box [{string.Join(", ", box)}], at full resolution";
             if (natural)
             {
                 var img = _images.Crop(fileId, box, enhance: false);
+                size = (img.Width, img.Height);
                 imageNotes[img.Base64] = ImageNote(fileId, box, false, img);
-                content.Add(new BetaTextBlockParam { Text = $"{where} ({img.Width}x{img.Height} px). Natural colour:" });
+                content.Add(new BetaTextBlockParam { Text = $"{where}. Natural colour:" });
                 content.Add(new BetaImageBlockParam { Source = new BetaBase64ImageSource { Data = img.Base64, MediaType = img.MediaType } });
             }
             if (enhancedView)
             {
                 var enhanced = _images.Crop(fileId, box, enhance: true);
+                size = (enhanced.Width, enhanced.Height);
                 imageNotes[enhanced.Base64] = ImageNote(fileId, box, true, enhanced);
                 content.Add(new BetaTextBlockParam { Text = natural
                     ? "Same region, pattern-enhanced (greyscale, fine detail amplified, broad shading removed):"
-                    : $"{where} ({enhanced.Width}x{enhanced.Height} px), pattern-enhanced (greyscale, fine detail amplified, broad shading removed):" });
+                    : $"{where}, pattern-enhanced (greyscale, fine detail amplified, broad shading removed):" });
                 content.Add(new BetaImageBlockParam { Source = new BetaBase64ImageSource { Data = enhanced.Base64, MediaType = enhanced.MediaType } });
             }
             // Only once the close-up was made, so the numbering matches what the model saw.
-            zoomViews.Add(new ZoomView(viewName, name, box));
+            zoomViews.Add(new ZoomView(viewName, name, box, size));
             return new BetaToolResultBlockParam { ToolUseID = call.ID, Content = content };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -296,6 +296,7 @@
             <div v-if="!libraries.length" class="text-caption text-grey-5 q-mt-sm">
               No saved sets yet — switch to “Upload your own photos”.
             </div>
+            <LibraryPhotoViews :library-id="libraryId" class="q-mt-sm" />
           </div>
 
           <q-select class="wp-field q-mt-md" outlined v-model="model" :options="AI_MODELS" emit-value map-options label="AI Model"
@@ -359,6 +360,7 @@ import ClubSwatch from '../components/ClubSwatch.vue'
 import ShirtDocuments from '../components/ShirtDocuments.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
 import MatchPhotoPicker from '../components/MatchPhotoPicker.vue'
+import LibraryPhotoViews from '../components/LibraryPhotoViews.vue'
 import PhotoCropper from '../components/PhotoCropper.vue'
 import GradingPanel from '../components/GradingPanel.vue'
 import { GRADING_ENABLED } from '../features.js'

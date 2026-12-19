@@ -58,6 +58,7 @@ public class LibraryIndexer(WornprintDbContext db, FileStore files, IEnumerable<
             if (img.FileId is null || img.ContentHash != hash)
             {
                 if (img.FileId is not null) replaced.Add(img.FileId);
+                if (img.ContentHash != hash) img.View = null;   // a different picture: the view picked for the old one may be wrong
                 img.File = files.Add(bytes, d.ExternalKey, ImageLoader.MediaTypeOf(bytes), StoredFileKind.LibraryPhoto,
                     library.CompanyId, libraryId: libraryId, ownerId: library.OwnerId);
                 img.PictureHash = ImageLoader.PictureHash(bytes);

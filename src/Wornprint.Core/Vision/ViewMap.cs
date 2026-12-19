@@ -14,17 +14,17 @@ public sealed class ViewMap
     private static readonly int[] Whole = [0, 0, 1000, 1000];
     private readonly Dictionary<string, ViewArea> _views = new();
 
-    /// <summary>Records a picture: <paramref name="area"/> of <paramref name="image"/> (null = the whole photo).</summary>
-    public ViewMap Add(string name, string image, int[]? area = null)
+    /// <summary>Records a picture: <paramref name="area"/> of <paramref name="image"/> (null = the whole photo), <paramref name="size"/> pixels as shown.</summary>
+    public ViewMap Add(string name, string image, int[]? area = null, (int Width, int Height)? size = null)
     {
-        _views[Key(name)] = new ViewArea(image, area ?? Whole);
+        _views[Key(name)] = new ViewArea(image, area ?? Whole, size);
         return this;
     }
 
     /// <summary>Records the zoom tool's close-ups.</summary>
     public ViewMap AddZooms(IEnumerable<ZoomView>? zooms)
     {
-        foreach (var z in zooms ?? []) Add(z.Name, z.Image, z.Box);
+        foreach (var z in zooms ?? []) Add(z.Name, z.Image, z.Box, z.Size);
         return this;
     }
 
@@ -35,13 +35,33 @@ public sealed class ViewMap
     public static string FeatureView(int featureId) => $"feature-#{featureId}";
 
     /// <summary>
+    /// One answer's boxes, all in thousandths of the picture each was given in. The model is asked for thousandths but
+    /// sometimes measures close-ups in their pixels (a 1400 px wide close-up gives values past 1000). It does so for
+    /// every close-up in the answer while still giving whole-photo boxes in thousandths, so the two are judged apart: one
+    /// box out of range means all of its kind are pixels, and they are converted using the size the picture was shown at.
+    /// A box that can't be converted (size not known, or off the picture) comes back null: no box beats a wrong box.
+    /// </summary>
+    /// <param name="defaultImage">The photo a box with no boxIn, or an unknown one, is on.</param>
+    public List<IReadOnlyList<int>?> InThousandths(IReadOnlyList<(string? BoxIn, IReadOnlyList<int>? Box)> boxes, string defaultImage)
+    {
+        var views = boxes.Select(b => Find(b.BoxIn) ?? _views.GetValueOrDefault(Key(defaultImage)) ?? new ViewArea(defaultImage, Whole)).ToList();
+        bool IsWhole(int i) => views[i].Area.SequenceEqual(Whole);
+        var inPixels = Enumerable.Range(0, boxes.Count).GroupBy(IsWhole)
+            .ToDictionary(g => g.Key, g => Boxes.LooksLikePixels(g.Select(i => boxes[i].Box)));
+        return boxes.Select((b, i) => !inPixels[IsWhole(i)] ? b.Box
+            : views[i].Size is { } size ? Boxes.FromPixels(b.Box, size.Width, size.Height) : null).ToList();
+    }
+
+    private ViewArea? Find(string? boxIn) => string.IsNullOrWhiteSpace(boxIn) ? null : _views.GetValueOrDefault(Key(boxIn));
+
+    /// <summary>
     /// The box on the whole of the photo it belongs to, and that photo's name. Unknown or missing boxIn: the box as
     /// given, on <paramref name="defaultImage"/>. Null when there is no box, or it can't be mapped (out of range).
     /// </summary>
     public (string Image, List<int> Box)? Resolve(string? boxIn, IReadOnlyList<int>? box, string defaultImage)
     {
         if (box is not { Count: 4 }) return null;
-        if (string.IsNullOrWhiteSpace(boxIn) || !_views.TryGetValue(Key(boxIn), out var view)) return (defaultImage, box.ToList());
+        if (Find(boxIn) is not { } view) return (defaultImage, box.ToList());
         return Boxes.ToPhoto(box, view.Area) is { } mapped ? (view.Image, mapped) : null;
     }
 
