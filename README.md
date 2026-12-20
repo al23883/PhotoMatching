@@ -5,27 +5,35 @@ writes a report explaining, feature by feature, why each photo does or doesn't m
 
 ## Projects
 
+The layout follows Finzite's: flat projects at the root, models in Core, data access in Data, all logic in Services, and one
+project per outside provider.
+
 | Folder | What |
 |---|---|
-| `src/Wornprint.Core` | Domain entities, the Claude vision client, prompts/schemas, `EvidenceScorer`, image sources (folder now, Getty stub) |
-| `src/Wornprint.Data` | EF Core `WornprintDbContext`, migrations, and the pipeline services (fingerprint, library indexer, investigation runner) |
-| `src/Wornprint.Services` | Service layer the API calls: `Interfaces/` + `Implementations/` (one service per area), `Models/<Area>/` (every `Api*Request`/`Api*Response`, one per file, plus `ServiceResult`), `Mapping/` (entity → response helpers), `Infrastructure/` (current user, storage paths) |
-| `src/Wornprint.Api` | ASP.NET Core controllers (port 5090) that only translate HTTP to service calls, background worker that runs investigations, serves the built frontend from `wwwroot` |
-| `src/Wornprint.SizeScraper` | Console app that runs the shirt-size spider and exports what it found as CSV (see [Player shirt sizes](#player-shirt-sizes)) |
-| `web` | Vue 3 + Quasar frontend (dev server on 5174, proxies `/api` to 5090) |
-| `tests/Wornprint.Tests` | Unit tests for scoring and candidate selection |
+| `Veriworn.Core` | `Models/` (entities), `Enum/` and `Helpers/`. Depends on no other project |
+| `Veriworn.Data` | EF Core `VeriwornDbContext`, migrations, `DbInitializer` (first-start data). Depends on Core |
+| `Veriworn.Services` | All business logic. Services at the root with their `Interfaces/`; requests and responses in `Models/<Area>/`; `Investigations/` (fingerprint, library indexer, investigation runner), `Matching/` and `Grading/` (the fixed rules), `Vision/` (prompts, schemas, results), `Imaging/`, `Storage/`, `Sources/`, `Helpers/`. Depends on Data |
+| `Veriworn.Claude` | The Claude client (`IClaudeVisionClient`), the only project that uses the Anthropic SDK |
+| `Veriworn.Getty` | Getty Images as a photo source (stub) |
+| `Veriworn.Mws` | The mws.com shirt-size spider (`ISpiderJob`) |
+| `Veriworn.API` | ASP.NET Core API (port 5090). Controllers only translate HTTP to service calls; `Extensions/` registers everything; `Workers/` runs investigations; serves the built web app from `wwwroot` |
+| `Veriworn.App` | Vue 3 + Quasar web app (dev server on 5174, proxies `/api` to 5090): `pages`, `layouts`, `components`, `router`, `services`, `stores`, `composables`, `constants`, `utils`, `css` |
+| `Veriworn.SizeScraper` | Console app that runs the shirt-size spider and exports what it found as CSV (see [Player shirt sizes](#player-shirt-sizes)) |
+| `Veriworn.Tests` | Unit tests |
+
+The provider projects (Claude, Getty, Mws) depend on Services and implement its interfaces; the API registers them.
 
 ## Setup
 
 1. The Claude API key is set per company, not in configuration: after signing in, an owner or admin opens
-   **Company Settings > AI** and pastes the key. It is stored encrypted on the company (ASP.NET Core Data Protection)
+   the company's **Settings > AI** and pastes the key. It is stored encrypted on the company (ASP.NET Core Data Protection)
    and every AI request for that company's shirts and reports uses it.
 2. SQL Server on `localhost`, database `Wornprint`. Migrations are applied automatically when the API starts.
-3. Build the frontend once: `cd web && npm install && npm run build` (outputs to the API's `wwwroot`).
-4. Run `Wornprint.Api` (Visual Studio, or `dotnet run -c Release --project src/Wornprint.Api`) and open http://localhost:5090.
-   For frontend work run `npm run dev` in `web` and use http://localhost:5174.
+3. Build the frontend once: `cd Veriworn.App && npm install && npm run build` (outputs to the API's `wwwroot`).
+4. Run `Veriworn.API` (Visual Studio, or `dotnet run -c Release --project Veriworn.API`) and open http://localhost:5090.
+   For frontend work run `npm run dev` in `Veriworn.App` and use http://localhost:5174.
 
-New migration: `dotnet ef migrations add <Name> --project src/Wornprint.Data --startup-project src/Wornprint.Api`
+New migration: `dotnet ef migrations add <Name> --project Veriworn.Data --startup-project Veriworn.API`
 
 ## How it works
 
@@ -49,14 +57,19 @@ New migration: `dotnet ef migrations add <Name> --project src/Wornprint.Data --s
 ## Companies and branding
 
 Shirts, photo libraries and reports belong to a **company**, not a user. Every user belongs to one or more companies
-(roles: Member, Admin, Owner) and works in one at a time (the switcher in the header). Lists show the current company;
-a single item opens for any member of its company. There is no public sign-up: site admins
+(roles: Member, Admin, Owner). Signing in opens the dashboard (`/`) with every company they belong to.
+
+The company is part of every address: pages are `/{company}/shirts/68`, the API is `/api/c/{company}/shirts/68`, and its
+name there (`Company.Slug`) is the only thing that says which company a request is for. `CompanyAccessAttribute` checks it
+on every request, then services filter on `ICurrentCompany.Id`. A company you aren't in, one that doesn't exist, and an
+item of another company all give the same 404. A controller for something a company owns derives from
+`CompanyBaseController` (a test checks this). Site admins who aren't members can open a company's settings only. There is no public sign-up: site admins
 create accounts in Admin > Users, joining a company or starting a new one. On a new, empty database the sign-in page opens a
 one-time setup page (`/setup`) instead, which creates the first account as the admin. Admins and owners add
 existing accounts by email on the company's Members tab. Site admins manage every company from Admin > Companies.
 
 Each company has its details, contact information, logo, primary/secondary colours, and a **report template** and
-**certificate template** (`/company/:id`). The templates are JSON owned by the web app (`web/src/branding.js` holds
+**certificate template** (`/{company}/settings`). The templates are JSON owned by the web app (`Veriworn.App/src/utils/branding.js` holds
 their shape and defaults; anything unset falls back to the default wording) and cover what's shown, fonts, colours,
 headings, statements, reference/number prefixes, small print and the PDF footer, with `{company}`, `{shirt}`,
 `{reportRef}`, `{certificateNumber}` and `{date}` placeholders. When a report is built, the company's brand is copied
@@ -70,7 +83,7 @@ runs and reports use those copies. Event metadata comes from, in order:
 `photo.jpg.json` next to a photo, `event.json` in its folder (`{ "event": "Arsenal v Everton", "date": "2024-05-19",
 "caption": "...", "credit": "..." }`), or the folder name (`2024-05-19 Arsenal v Everton`).
 
-Getty Images: implement `GettyImagesSourceProvider` (see the notes in `Core/Sources/GettyImagesSourceProvider.cs`). It
+Getty Images: implement `GettyImagesSourceProvider` (see the notes in `Veriworn.Getty/GettyImagesSourceProvider.cs`). It
 needs an API key and licence terms that allow automated analysis. The indexer copies whatever a provider lists into the
 database, so nothing else changes.
 
@@ -82,10 +95,10 @@ library, uploader, name, type, size, SHA-256) with its bytes in `StoredFileConte
 A person's uploads for a shirt are tied to the shirt's company as well as to them; only a person's own signatures have
 no company.
 
-- `Data/Services/FileStore` is the only code that reads or writes those tables. A stored file never changes: an edited
+- `Veriworn.Services/Storage/FileStore` is the only code that reads or writes those tables. A stored file never changes: an edited
   photo is stored as a new file, so its hash doubles as the ETag.
-- `Services/Implementations/FileService` (`IFileService`) is the one service files are sent back through, with access
-  checks. `GET /api/files/{id}` opens any file you may see; `/api/shirts/{id}/documents` lists, uploads, describes and
+- `Veriworn.Services/FileService` (`IFileService`) is the one service files are sent back through, with access
+  checks. `GET /api/c/{company}/files/{id}` opens the company's files; `/api/c/{company}/shirts/{id}/documents` lists, uploads, describes and
   deletes a shirt's documents.
 - The image pipeline reads through `DbFileContentReader` (cached, 512 MB).
 
@@ -97,7 +110,7 @@ database (`LegacyFileImporter`, between migrations `MoveFilesIntoDatabase` and `
 
 A spider collects the shirt sizes players wore from the **football shirts** on mws.com (formerly matchwornshirt.com):
 player, size, team, competition, stage, season, game and date. It lives under **Admin > Data** and in the console app
-`src/Wornprint.SizeScraper`; both run `SizeSpider` in `Wornprint.Data/Services`.
+`Veriworn.SizeScraper`; both run `SizeSpider` in `Veriworn.Mws`.
 
 - **Where the data lives.** Teams (clubs and national teams), countries and competitions are **dropdown values**
   (`Lookups`): clubs and countries in the Clubs & Countries list, competitions in the Competitions list, with a club's or
@@ -140,10 +153,10 @@ for whoever runs it.
 Console app (the database must already be migrated: start the API once, or run `dotnet ef database update`):
 
 ```powershell
-dotnet run --project src/Wornprint.SizeScraper
-dotnet run --project src/Wornprint.SizeScraper -- --max-pages 20
-dotnet run --project src/Wornprint.SizeScraper -- --from-scratch
-dotnet run --project src/Wornprint.SizeScraper -- --export sizes.csv
+dotnet run --project Veriworn.SizeScraper
+dotnet run --project Veriworn.SizeScraper -- --max-pages 20
+dotnet run --project Veriworn.SizeScraper -- --from-scratch
+dotnet run --project Veriworn.SizeScraper -- --export sizes.csv
 ```
 
 Ctrl+C stops after the request in flight. The connection string comes from `--connection`, the
@@ -161,13 +174,15 @@ Page `#F4F7F5`, cards white, text `#0F1C16`, muted `#5E6B64`. The header is the 
 links, icons and focus all use `#0B7A46`, with white text on fills. The brighter tick green `#12B76A` is only in the logo itself
 (and on report covers for a company with no colours). Gold (`--wp-gold`) is kept for grades and amber (`--wp-warn`) for warnings. Type: Figtree (UI and titles), JetBrains Mono (references and
 numbers); documents keep Barlow Condensed for headlines. The tokens are the `:root` variables at the top of
-`web/src/app.sass` and `web/src/quasar-variables.sass`.
+`Veriworn.App/src/css/app.sass` and `Veriworn.App/src/css/quasar-variables.sass`.
 
-A company's colours are for its documents only (reports and certificates, styled by `web/src/branding.js`); the app itself always
-wears Veriworn's greens.
+Inside a company the pages take that company's own colours and logo (`Veriworn.App/src/utils/appTheme.js`), as do its reports and certificates
+(`Veriworn.App/src/utils/branding.js`). The dashboard, profile, sign-in and administration wear Veriworn's greens. Each company also
+chooses its button, stepper and menu style in Settings > App Style (`Veriworn.App/src/utils/appStyle.js` and `css/company-style.css`).
 
-The product name and tagline live in `web/src/product.js`; change them there to rename the app. The logo artwork
-is in `web/src/assets/brand`, used as supplied: `BrandLogo.vue` shows the full logo and `BrandMark.vue` the shirt on its own, in
+The product name and tagline live in `Veriworn.App/src/constants/product.js`; change them there to rename the app. The logo artwork
+is in `Veriworn.App/src/assets/brand`, used as supplied: `BrandLogo.vue` shows the full logo and `BrandMark.vue` the shirt on its own, in
 two colours or plain white or black (`brandTone` in `branding.js` picks the one that reads on a background). The browser icons are
-in `web/public`. The
-code, projects and database keep the original `Wornprint` names.
+in `Veriworn.App/public`. The
+database is still called `Wornprint`, and so are the two names that stored Claude API keys are encrypted under (`SetApplicationName`
+and the purpose in `ClaudeKeys`): changing either would make the saved keys unreadable.

@@ -1,0 +1,6 @@
+using Veriworn.Core.Enum;
+
+namespace Veriworn.Services.Models.Data;
+
+/// <summary>A page in the spider's queue.</summary>
+public sealed record ApiScrapePageResponse(int PageId, string Url, ScrapePageStatus Status, string? Note, int Attempts, DateOnly? LastModified, DateTime? FetchedUtc);

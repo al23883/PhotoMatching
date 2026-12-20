@@ -20,16 +20,16 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: Veriworn.App/package-lock.json
 
       - name: Build the web app
-        working-directory: web
+        working-directory: Veriworn.App
         run: |
           npm ci
           npm run build
 
       - name: Build the solution
-        run: dotnet build Wornprint.slnx -c Release
+        run: dotnet build Veriworn.slnx -c Release
 
       - name: Run the tests
-        run: dotnet test tests/Wornprint.Tests -c Release --no-build
+        run: dotnet test Veriworn.Tests -c Release --no-build

@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="Veriworn.API/Veriworn.API.csproj" />
+  <Project Path="Veriworn.Claude/Veriworn.Claude.csproj" />
+  <Project Path="Veriworn.Core/Veriworn.Core.csproj" />
+  <Project Path="Veriworn.Data/Veriworn.Data.csproj" />
+  <Project Path="Veriworn.Getty/Veriworn.Getty.csproj" />
+  <Project Path="Veriworn.Mws/Veriworn.Mws.csproj" />
+  <Project Path="Veriworn.Services/Veriworn.Services.csproj" />
+  <Project Path="Veriworn.SizeScraper/Veriworn.SizeScraper.csproj" />
+  <Project Path="Veriworn.Tests/Veriworn.Tests.csproj" />
+</Solution>

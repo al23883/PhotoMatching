@@ -1,0 +1,2474 @@
+// ---- Brand: Veriworn — light pages, a deep green header, and one green (#0B7A46) for buttons, links and highlights ----
+// Inside a company the app takes the company's own colours instead (see utils/appTheme.js); its documents do too (branding.js).
+:root
+  --wp-bg: #F4F7F5
+  --wp-surface: #FFFFFF
+  --wp-surface-2: #F8FAF9
+  --wp-text: #0F1C16
+  --wp-muted: #5E6B64
+  --wp-line: rgba(14, 42, 36, 0.10)
+  --wp-line-strong: rgba(14, 42, 36, 0.20)
+  // The accent (buttons, links, focus, active tab): the app's green. Named "lime" for history.
+  --wp-lime: #0B7A46
+  // The same colour as "r, g, b", so tints and washes follow a company's brand colour.
+  --wp-lime-rgb: 11, 122, 70
+  --wp-tint: rgba(11, 122, 70, 0.10)
+  --wp-lime-soft: rgba(11, 122, 70, 0.18)
+  // Solid fills (buttons, badges, done steps): the same green, with white text on it.
+  --wp-fill: #0B7A46
+  --wp-ink: #FFFFFF
+  // Labels in the accent on white (outlined buttons, the active step).
+  --wp-accent-text: var(--wp-lime)
+  // Chosen tiles and toggles.
+  --wp-selected: var(--wp-fill)
+  // Chips, badges and tags: solid, always with white text.
+  --wp-chip: #0B7A46
+  --wp-chip-neutral: #5E6B64
+  --wp-chip-fail: #B3261E
+  --wp-chip-warn: #B45309
+  --wp-chip-gold: #8F6610
+  // The header bar: the logo's deep green. The accent is for lines and fills there; it's too dark for text on it.
+  --wp-header: #0E2A24
+  --wp-header-accent: #0B7A46
+  --wp-header-text: #FFFFFF
+  --wp-header-muted: rgba(255, 255, 255, 0.64)
+  --wp-display: 'Figtree Variable', system-ui, sans-serif
+  // Second accent: the same green. (Named "teal" for history.)
+  --wp-teal: #0B7A46
+  --wp-teal-deep: #0B7A46
+  --wp-teal-tint: #D5F2E3
+  --wp-teal-soft: rgba(11, 122, 70, 0.22)
+  // Gold: grades and signatures only. --wp-gold-text is the shade that reads as text on white.
+  --wp-gold: #D9A93A
+  --wp-gold-text: #7A5A12
+  --wp-gold-bg: #FBF5E6
+  --wp-gold-line: #EBD9A8
+  // Amber: warnings only. "strong" is for short labels and icons, "text" for sentences on the amber background.
+  --wp-warn: #D97706
+  --wp-warn-strong: #B45309
+  --wp-warn-text: #7C4208
+  --wp-warn-bg: #FEF5E7
+  --wp-warn-line: #F3D9AE
+  --wp-red: #C0392B
+  --wp-ease: cubic-bezier(0.2, 0.8, 0.2, 1)
+  // Gentler at the start than --wp-ease, so a whole page can be seen to move.
+  --wp-page-ease: cubic-bezier(0.25, 0.6, 0.3, 1)
+
+body
+  background: var(--wp-bg)
+  color: var(--wp-text)
+  -webkit-font-smoothing: antialiased
+  font-feature-settings: 'cv11', 'ss01'
+
+::selection
+  background: var(--wp-tint)
+  color: var(--wp-text)
+
+.font-display, .text-h4, .text-h5, .text-h6
+  font-family: var(--wp-display)
+  letter-spacing: -0.02em
+
+.font-mono
+  font-family: 'JetBrains Mono', ui-monospace, monospace
+
+.page
+  // Full width on every screen size, with comfortable side margins.
+  width: 100%
+  padding: 32px clamp(16px, 3vw, 48px) 64px
+
+// Lime, green and amber fills carry dark text; black fills carry white text.
+.bg-warning
+  color: var(--wp-text) !important
+.bg-negative, .bg-info
+  color: #FFFFFF !important
+
+.text-grey-4
+  color: #3F444B !important
+.text-grey-5
+  color: var(--wp-muted) !important
+
+// Highlighter: a lime underline that sits behind text.
+.wp-highlight
+  background: linear-gradient(transparent 62%, var(--wp-tint) 62%, var(--wp-tint) 92%, transparent 92%)
+  padding: 0 0.08em
+
+// ---- Surfaces -----------------------------------------------------------------
+.q-card
+  background: var(--wp-surface)
+  border: 1px solid var(--wp-line)
+  border-radius: 16px
+  box-shadow: 0 1px 2px rgba(14, 16, 18, 0.04)
+  transition: border-color 0.25s var(--wp-ease), transform 0.25s var(--wp-ease), box-shadow 0.25s var(--wp-ease)
+
+.q-card.cursor-pointer
+  overflow: hidden
+.q-card.cursor-pointer:hover
+  border-color: var(--wp-text)
+  transform: translateY(-3px)
+  box-shadow: 0 16px 36px rgba(14, 16, 18, 0.10), 0 0 0 3px var(--wp-lime-soft)
+
+.q-dialog .q-card
+  border: none
+  box-shadow: 0 30px 80px rgba(14, 16, 18, 0.25)
+
+.q-dialog__backdrop
+  backdrop-filter: blur(4px)
+
+.q-table__card, .q-table--bordered
+  background: var(--wp-surface)
+  border: 1px solid var(--wp-line)
+  border-radius: 16px
+  box-shadow: 0 1px 2px rgba(14, 16, 18, 0.04)
+.q-table th
+  font-size: 11px
+  font-weight: 600
+  letter-spacing: 0.12em
+  text-transform: uppercase
+  color: var(--wp-muted)
+.q-table thead tr, .q-table tbody td, .q-markup-table
+  border-color: var(--wp-line) !important
+.q-table tbody tr
+  transition: background 0.15s
+.q-table tbody tr:hover
+  background: var(--wp-surface-2)
+.q-markup-table
+  background: transparent
+  box-shadow: none
+
+.q-separator
+  background: var(--wp-line)
+
+.q-btn
+  letter-spacing: 0.01em
+  border-radius: 12px
+  font-weight: 500
+  text-transform: none
+.q-btn--rectangle
+  padding: 6px 18px
+.q-btn.bg-primary
+  transition: box-shadow 0.2s var(--wp-ease), transform 0.2s var(--wp-ease)
+.q-btn.bg-primary:hover
+  box-shadow: 0 0 0 4px var(--wp-lime-soft)
+  transform: translateY(-1px)
+// Teal is the hybrid's second accent: confidence / "it matches" actions.
+.q-btn.bg-accent
+  background: var(--wp-teal) !important
+.q-btn.bg-accent:hover
+  box-shadow: 0 0 0 4px var(--wp-teal-soft)
+  transform: translateY(-1px)
+
+.q-badge
+  border-radius: 999px
+  padding: 3px 9px
+  font-weight: 600
+  letter-spacing: 0.02em
+// All outlined fields get the finzite polish: defined border, bold accent focus.
+.q-field--outlined .q-field__control
+  border-radius: 10px
+.q-field--outlined .q-field__control:before
+  border-color: var(--wp-line-strong)
+.q-field--outlined.q-field--focused .q-field__control:after
+  border-color: var(--wp-lime)
+  border-width: 2px
+.q-field--outlined.q-field--focused .q-field__label
+  color: var(--wp-lime)
+
+// ---- Forms (finzite-style: generous, outlined, confident) -------------------
+.wp-field .q-field__control
+  border-radius: 10px
+  min-height: 54px
+  background: var(--wp-surface)
+.wp-field.q-field--dense .q-field__control
+  min-height: 46px
+.wp-field.q-field--outlined .q-field__control:before
+  border-color: var(--wp-line-strong)
+.wp-field.q-field--outlined .q-field__control:hover:before
+  border-color: var(--wp-text)
+.wp-field.q-field--outlined.q-field--focused .q-field__control:after
+  border-color: var(--wp-lime)
+  border-width: 2px
+.wp-field .q-field__label
+  color: var(--wp-muted)
+  font-weight: 500
+  letter-spacing: 0.01em
+.wp-field.q-field--focused .q-field__label
+  color: var(--wp-lime)
+.wp-match-chip
+  border-radius: 8px
+  font-weight: 600
+
+.wp-form-card
+  border-radius: 18px
+  overflow: hidden
+.wp-form-head
+  display: flex
+  align-items: flex-start
+  justify-content: space-between
+  gap: 12px
+  padding: 24px 26px 6px
+.wp-form-title
+  font-family: var(--wp-display)
+  font-size: 24px
+  font-weight: 600
+  letter-spacing: -0.02em
+  line-height: 1.1
+  color: var(--wp-text)
+.wp-form-sub
+  margin-top: 4px
+  font-size: 13.5px
+  color: var(--wp-muted)
+.wp-form-close
+  color: var(--wp-muted)
+  margin: -6px -8px 0 0
+.wp-form-close:hover
+  color: var(--wp-text)
+.wp-form-body
+  padding: 18px 26px 6px
+.wp-form-actions
+  display: flex
+  align-items: center
+  justify-content: flex-end
+  gap: 10px
+  padding: 10px 26px 22px
+.wp-edit-fields
+  display: flex
+  flex-direction: column
+  gap: 10px
+
+.wp-newphoto
+  position: relative
+  width: 72px
+  height: 72px
+  border-radius: 10px
+  overflow: hidden
+  border: 1px solid var(--wp-line)
+  img
+    width: 100%
+    height: 100%
+    object-fit: cover
+    display: block
+.wp-newphoto-view
+  position: absolute
+  left: 0
+  right: 0
+  bottom: 0
+  font-size: 9px
+  font-weight: 600
+  text-align: center
+  background: rgba(23, 22, 14, 0.62)
+  color: #FFFFFF
+  padding: 1px 0
+  text-transform: uppercase
+  letter-spacing: 0.06em
+
+// New Shirt dialog: the view strip doubles as a dropdown to retag the photo
+.wp-newphoto-view--pick
+  display: flex
+  align-items: center
+  justify-content: center
+  gap: 0
+  border: 0
+  font-family: inherit
+  cursor: pointer
+  padding: 1px 0 1px 4px
+  &:hover
+    background: rgba(23, 22, 14, 0.82)
+.wp-newphoto-x
+  position: absolute
+  top: 2px
+  right: 2px
+  background: rgba(23, 22, 14, 0.5)
+  color: #FFFFFF
+
+.wp-upload-drop
+  border: 1.5px dashed var(--wp-line-strong)
+  border-radius: 12px
+  padding: 30px 16px
+  text-align: center
+  cursor: pointer
+  transition: border-color 0.2s var(--wp-ease), background 0.2s var(--wp-ease)
+  &:hover
+    border-color: var(--wp-lime)
+    background: var(--wp-surface-2)
+
+// ---- Club swatch ------------------------------------------------------------
+.wp-club-swatch
+  display: inline-block
+  border-radius: 50%
+  border: 1px solid var(--wp-line-strong)
+  flex-shrink: 0
+  vertical-align: middle
+
+// ---- Shirts view toggle + table --------------------------------------------
+.wp-view-toggle
+  border: 1px solid var(--wp-line)
+  border-radius: 10px
+  overflow: hidden
+.wp-view-toggle .q-btn
+  border-radius: 0
+.wp-row-thumb
+  border-radius: 10px
+.wp-row-thumb img
+  object-fit: cover
+
+// ---- Live candidate tiles ---------------------------------------------------
+.wp-cand
+  border: 1px solid var(--wp-line)
+  border-radius: 10px
+  overflow: hidden
+  background: var(--wp-surface)
+  opacity: 0.72
+  transition: opacity 0.2s var(--wp-ease), border-color 0.2s var(--wp-ease)
+.wp-cand--done
+  opacity: 1
+  border-color: var(--wp-line-strong)
+.wp-cand-media
+  position: relative
+.wp-cand-busy
+  position: absolute
+  inset: 0
+  display: grid
+  place-items: center
+  background: rgba(14, 42, 36, 0.45)
+  pointer-events: none
+.wp-cand-img
+  width: 100%
+  height: 92px
+  object-fit: cover
+  display: block
+  background: var(--wp-surface-2)
+.wp-cand-foot
+  display: flex
+  align-items: center
+  gap: 6px
+  padding: 6px 8px
+  min-height: 34px
+
+// ---- Auth pages (login / sign up) -------------------------------------------
+// Sign-in and first-time setup: explainer panel on the left, form on the right (stacked on small screens)
+.wp-auth
+  min-height: 100vh
+  display: grid
+  grid-template-columns: minmax(0, 1.25fr) minmax(380px, 1fr)
+  background: var(--wp-bg)
+  @media (max-width: 1023px)
+    grid-template-columns: 1fr
+.wp-auth-side
+  display: flex
+  align-items: center
+  justify-content: center
+  padding: 40px 24px
+  background: radial-gradient(60% 50% at 50% 0%, rgba(14, 42, 36, 0.08) 0%, rgba(14, 42, 36, 0) 60%), var(--wp-bg)
+.wp-auth-card
+  width: 420px
+  max-width: 100%
+  border-radius: 20px
+  padding: 34px 32px 28px
+  box-shadow: 0 12px 40px rgba(14, 16, 18, 0.08) !important
+.wp-auth-btn
+  min-height: 52px
+  font-size: 15px
+  border-radius: 12px
+.wp-auth-brand
+  display: flex
+  align-items: center
+  gap: 12px
+  margin-bottom: 18px
+.wp-auth-title
+  font-family: var(--wp-display)
+  font-weight: 600
+  font-size: 24px
+  letter-spacing: -0.02em
+  color: var(--wp-text)
+.wp-auth-sub
+  margin-top: 4px
+  font-size: 14px
+  color: var(--wp-muted)
+.wp-auth-foot
+  margin-top: 18px
+  font-size: 13.5px
+  color: var(--wp-muted)
+  text-align: center
+  a
+    color: var(--wp-lime)
+    font-weight: 600
+    text-decoration: none
+
+.wp-panel
+  background: var(--wp-surface-2)
+  border: 1px solid var(--wp-line)
+
+// "BETA" tag shown next to the wordmark (app header and sign-in).
+.wp-beta
+  display: inline-block
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 10px
+  line-height: 1
+  letter-spacing: 0.14em
+  color: #FFFFFF
+  background: var(--wp-chip)
+  padding: 3px 7px
+  border-radius: 5px
+  align-self: center
+
+.wp-bar
+  background: var(--wp-surface)
+  color: var(--wp-text)
+  border-bottom: 1px solid var(--wp-line)
+
+// ---- Header ---------------------------------------------------------------
+.wp-header
+  background: var(--wp-lime)
+  border-bottom: 1px solid rgba(0, 0, 0, 0.2)
+  color: #F3EFE2
+
+
+.wp-tagline
+  font-size: 10px
+  letter-spacing: 0.22em
+  text-transform: uppercase
+  color: var(--doc-cover-muted, rgba(243, 239, 226, 0.7))
+
+.wp-tabs .q-tab
+  text-transform: none
+  font-weight: 500
+  color: rgba(243, 239, 226, 0.72)
+  transition: color 0.2s
+.wp-tabs .q-tab:hover, .wp-tabs .q-tab--active
+  color: #FFFFFF
+.wp-tabs .q-tab__indicator
+  height: 3px
+  border-radius: 3px 3px 0 0
+
+// ---- Page titles ------------------------------------------------------------
+.wp-eyebrow
+  display: inline-block
+  font-size: 11px
+  font-weight: 700
+  letter-spacing: 0.2em
+  text-transform: uppercase
+  color: var(--wp-lime)
+  background: var(--wp-tint)
+  padding: 2px 8px
+  border-radius: 4px
+
+.wp-title
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 38px
+  line-height: 1.05
+  letter-spacing: -0.04em
+  color: var(--wp-text)
+  margin-top: 6px
+
+// ---- Hero -------------------------------------------------------------------
+.wp-hero
+  position: relative
+  overflow: hidden
+  border-radius: 24px
+  padding: 56px 48px
+  border: 1px solid var(--wp-line)
+  background: radial-gradient(55% 80% at 88% 12%, rgba(14, 42, 36, 0.14) 0%, rgba(14, 42, 36, 0) 58%), radial-gradient(48% 70% at 6% 98%, rgba(11, 122, 70, 0.12) 0%, rgba(11, 122, 70, 0) 60%), #FFFFFF
+  color: var(--wp-text)
+  box-shadow: 0 1px 2px rgba(14, 16, 18, 0.04)
+.wp-hero::before
+  // Faint pitch-grid texture.
+  content: ''
+  position: absolute
+  inset: 0
+  background-image: linear-gradient(var(--wp-line) 1px, transparent 1px), linear-gradient(90deg, var(--wp-line) 1px, transparent 1px)
+  background-size: 48px 48px
+  mask-image: radial-gradient(80% 80% at 75% 30%, black 0%, transparent 75%)
+  pointer-events: none
+.wp-hero > *
+  position: relative
+.wp-hero h1
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: clamp(36px, 5.4vw, 64px)
+  line-height: 1
+  letter-spacing: -0.045em
+  margin: 16px 0 18px
+.wp-hero h1 em
+  font-style: normal
+  background: linear-gradient(transparent 60%, var(--wp-tint) 60%, var(--wp-tint) 90%, transparent 90%)
+  padding: 0 0.06em
+.wp-hero p
+  max-width: 540px
+  font-size: 16px
+  line-height: 1.6
+  color: var(--wp-muted)
+  margin: 0
+.wp-hero-mark
+  position: absolute !important
+  right: -20px
+  bottom: -60px
+  opacity: 0.07
+  pointer-events: none
+.wp-step
+  font-size: 13px
+  color: #3F444B
+.wp-step b
+  font-family: 'JetBrains Mono', monospace
+  font-weight: 400
+  margin-right: 8px
+  padding: 1px 5px
+  border-radius: 4px
+  background: var(--wp-tint)
+  color: var(--wp-lime)
+
+// ---- Reference photo tiles --------------------------------------------------------
+.wp-photo-tile
+  border: 1px solid var(--wp-line)
+  border-radius: 12px
+  overflow: hidden
+  background: var(--wp-surface)
+  transition: border-color 0.2s var(--wp-ease), box-shadow 0.2s var(--wp-ease)
+  &:hover
+    border-color: var(--wp-lime)
+    box-shadow: 0 0 0 3px var(--wp-lime-soft)
+.wp-photo-tile-img
+  background: var(--wp-surface-2)
+  border-bottom: 1px solid var(--wp-line)
+
+// ---- Shirt cards ----------------------------------------------------------------
+.thumb
+  width: 100%
+  height: 190px
+  object-fit: cover
+  border-radius: 15px 15px 0 0
+  background: var(--wp-surface-2)
+  display: block
+  transition: transform 0.5s var(--wp-ease)
+.q-card.cursor-pointer:hover .thumb
+  transform: scale(1.03)
+
+// ---- Report -----------------------------------------------------------------
+.wp-report-head
+  position: relative
+  overflow: hidden
+.wp-report-head::before
+  content: ''
+  position: absolute
+  inset: 0 0 auto 0
+  height: 4px
+  background: var(--wp-lime)
+.wp-ref
+  font-family: 'JetBrains Mono', monospace
+  font-size: 12px
+  color: var(--wp-muted)
+.wp-verdict-line
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 30px
+  line-height: 1.1
+  letter-spacing: -0.03em
+  color: var(--wp-text)
+  margin-top: 8px
+.wp-score
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 34px
+  line-height: 1
+  letter-spacing: -0.03em
+  color: var(--wp-text)
+  background: linear-gradient(transparent 58%, var(--wp-tint) 58%, var(--wp-tint) 92%, transparent 92%)
+  padding: 0 4px
+.wp-score small
+  font-size: 13px
+  color: var(--wp-muted)
+  font-weight: 500
+
+// ---- Report findings (feature full-width, details below) --------------------
+.wp-finding
+  padding: 12px 0
+  border-top: 1px solid var(--wp-line)
+  &:first-child
+    border-top: none
+.wp-finding-top
+  display: flex
+  align-items: baseline
+  flex-wrap: wrap
+  gap: 4px 8px
+.wp-finding-num
+  color: var(--wp-muted)
+  font-size: 13px
+.wp-finding-desc
+  margin-top: 3px
+  font-size: 14px
+  line-height: 1.5
+  color: var(--wp-text)
+.wp-finding-meta
+  display: flex
+  align-items: center
+  gap: 10px
+  margin-top: 8px
+.wp-finding-weight
+  font-size: 13px
+.wp-finding-seen
+  margin-top: 5px
+  font-size: 13px
+  line-height: 1.5
+  color: var(--wp-muted)
+  b
+    color: var(--wp-text)
+
+.pre-wrap
+  white-space: pre-wrap
+
+// ---- Motion ------------------------------------------------------------------
+// A value swapping for another (the candidate match): the old one fades up and out, the new one in from below.
+.wp-swap-enter-active, .wp-swap-leave-active
+  transition: opacity 0.28s var(--wp-ease), transform 0.28s var(--wp-ease)
+.wp-swap-enter-from
+  opacity: 0
+  transform: translateY(6px)
+.wp-swap-leave-to
+  opacity: 0
+  transform: translateY(-6px)
+// One page giving way to the next (pageTransition.js picks which): the old one goes quickly, the new one settles in.
+.wp-page-leave-active, .wp-page-forward-leave-active, .wp-page-back-leave-active
+  transition: opacity 0.18s ease-in, transform 0.18s ease-in
+  pointer-events: none
+.wp-page-enter-active, .wp-page-forward-enter-active, .wp-page-back-enter-active
+  transition: opacity 0.45s ease-out, transform 0.55s var(--wp-page-ease)
+.wp-page-enter-from, .wp-page-leave-to, .wp-page-forward-enter-from, .wp-page-forward-leave-to, .wp-page-back-enter-from, .wp-page-back-leave-to
+  opacity: 0
+.wp-page-enter-from
+  transform: translateY(36px)
+.wp-page-leave-to
+  transform: translateY(-14px)
+.wp-page-forward-enter-from
+  transform: translateX(80px)
+.wp-page-forward-leave-to
+  transform: translateX(-32px)
+.wp-page-back-enter-from
+  transform: translateX(-80px)
+.wp-page-back-leave-to
+  transform: translateX(32px)
+// The setup's steps, sliding in under a heading and step bar that stay where they are.
+.wp-step-in
+  --wp-step-from: 80px
+  animation: wp-step-in 0.55s var(--wp-page-ease) backwards
+  &.is-back
+    --wp-step-from: -80px
+@keyframes wp-step-in
+  from
+    opacity: 0
+    transform: translateX(var(--wp-step-from))
+// A page sliding in from the side never brings up a sideways scrollbar (clip, unlike hidden, leaves sticky parts alone).
+.q-page-container
+  overflow-x: clip
+// The header arriving after signing in.
+.wp-header
+  animation: wp-header-in 0.4s ease-out backwards
+@keyframes wp-header-in
+  from
+    opacity: 0
+
+@media (prefers-reduced-motion: reduce)
+  *, *::before, *::after
+    transition: none !important
+    animation: none !important
+
+// ---- Print -------------------------------------------------------------------
+// Branded cover page, shown only when printing.
+.print-only
+  display: none
+
+.wp-print-cover
+  min-height: 90vh
+  flex-direction: column
+  justify-content: space-between
+  padding: 9vh 7vw
+  background: var(--wp-lime)
+  color: #F3EFE2
+  border-radius: 16px
+.wp-print-cover-brand
+  display: flex
+  align-items: center
+  gap: 14px
+.wp-print-cover-kicker
+  font-size: 12px
+  letter-spacing: 0.22em
+  text-transform: uppercase
+  color: var(--wp-teal)
+  margin-bottom: 12px
+.wp-print-cover-title
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 42px
+  line-height: 1.08
+  letter-spacing: -0.02em
+  color: #FFFFFF
+.wp-print-cover-sub
+  margin-top: 12px
+  font-size: 15px
+  color: var(--doc-cover-muted, rgba(243, 239, 226, 0.82))
+.wp-print-cover-verdict
+  margin-top: 30px
+  font-size: 20px
+  line-height: 1.4
+  border-left: 3px solid var(--wp-teal)
+  padding-left: 14px
+.wp-print-cover-foot
+  display: flex
+  justify-content: space-between
+  font-family: 'JetBrains Mono', monospace
+  font-size: 12px
+  color: var(--doc-cover-muted, rgba(243, 239, 226, 0.7))
+
+@page
+  margin: 14mm 12mm
+@page :first
+  margin: 0
+
+@media print
+  *
+    -webkit-print-color-adjust: exact
+    print-color-adjust: exact
+  body
+    background: white !important
+  .no-print
+    display: none !important
+  .print-only
+    display: flex !important
+  // The cover fills the whole first sheet edge to edge. With no page margin there is no room for the
+  // browser's own header and footer (date, title, URL, page number), so they don't print on it.
+  .wp-print-cover
+    break-after: page
+    border-radius: 0
+    height: 100vh
+    min-height: 0
+    box-sizing: border-box
+    overflow: hidden
+    padding: 14vh 10vw 9vh
+  .q-page-container
+    padding-top: 0 !important
+  .page
+    padding: 0
+    max-width: none
+  .q-card
+    box-shadow: none !important
+    border: 1px solid #ccc !important
+    break-inside: avoid
+  // Feature circles: a clean solid ring, no white halo (the halo prints as white inside the circle).
+  .wp-box--circle
+    box-shadow: none !important
+  .wp-box
+    background: transparent !important
+  .wp-box--match
+    border-color: #15803D !important
+
+// Icon in front of a page title (matches the page's menu icon), on a tinted tile
+.wp-title-icon
+  display: inline-flex !important
+  align-items: center
+  justify-content: center
+  font-size: 0.6em
+  width: 1.7em
+  height: 1.7em
+  border-radius: 0.4em
+  background: rgba(14, 42, 36, 0.1)
+  color: var(--q-primary)
+  margin-right: 0.45em
+  vertical-align: middle
+  position: relative
+  top: -0.06em
+
+// Report: a finding's "What we spotted" opens on click (always shown in print)
+.wp-finding .wp-finding-seen
+  display: none
+.wp-finding--open .wp-finding-seen
+  display: block
+.wp-finding.cursor-pointer:hover
+  background: var(--wp-surface-2)
+.wp-finding-chev
+  color: var(--wp-muted)
+  transition: transform 0.2s
+.wp-finding--open .wp-finding-chev
+  transform: rotate(180deg)
+
+// Full paragraphs that replace the bullet points when printing
+.print-only-block
+  display: none
+
+@media print
+  .print-only-block
+    display: block !important
+  .wp-finding .wp-finding-seen
+    display: block !important
+
+// Report page: choosing a photo and its circles for the final report
+.wp-in-report
+  margin-top: 8px
+  padding: 8px 10px
+  border-radius: 10px
+  border: 1px dashed var(--wp-line-strong)
+.wp-in-report--on
+  border-style: solid
+  border-color: var(--q-positive)
+  background: rgba(61, 214, 140, 0.07)
+
+// PDF capture (html2canvas) draws an element's box-shadow as a filled shape, so the white glow round a circle
+// becomes a white disc that washes the photo out. In the PDF layouts, circles and boxes are a plain coloured ring.
+.wp-pdf-stage .wp-box
+  box-shadow: none !important
+  background: transparent !important
+.wp-pdf-stage .wp-box--circle
+  border-width: 3px !important
+
+// Evidence grouped by game: the game's heading with its overall rating
+.wp-game-head
+  display: flex
+  align-items: center
+  flex-wrap: wrap
+  gap: 10px
+  margin: 22px 0 10px
+  padding: 10px 14px
+  border-radius: 14px
+  background: var(--wp-surface)
+  border: 1px solid var(--wp-line)
+// A game left out of the report: kept as a faint heading so it can be put back
+.wp-game-head--excluded
+  border-style: dashed
+  .wp-game-name
+    color: var(--wp-muted)
+    text-decoration: line-through
+.wp-game-name
+  font-weight: 700
+  font-size: 18px
+  letter-spacing: -0.01em
+.wp-game-rating
+  display: inline-flex
+  align-items: baseline
+  gap: 2px
+  padding: 4px 12px
+  border-radius: 999px
+  color: #fff
+.wp-game-score
+  font-weight: 800
+  font-size: 18px
+.wp-game-of
+  font-size: 11px
+  opacity: 0.85
+.wp-game-label
+  margin-left: 8px
+  font-size: 12px
+  font-weight: 700
+  letter-spacing: 0.08em
+  text-transform: uppercase
+.wp-game-meta
+  font-size: 13px
+  color: var(--wp-muted)
+
+// ---- Shared page header (PageHeader.vue) ----------------------------------------
+.wp-page-head
+  display: flex
+  align-items: flex-end
+  flex-wrap: wrap
+  gap: 12px 16px
+  margin-bottom: 28px
+  h1.wp-title
+    margin: 6px 0 0
+    padding: 0
+.wp-page-head-back
+  align-self: center
+  margin-left: -8px
+.wp-page-head-text
+  flex: 1 1 320px
+  min-width: 0
+.wp-page-head-sub
+  margin-top: 8px
+  font-size: 15px
+  line-height: 1.45
+  color: var(--wp-muted)
+  max-width: 720px
+.wp-page-head-actions
+  display: flex
+  align-items: center
+  flex-wrap: wrap
+  gap: 8px
+  .q-btn
+    margin: 0 !important
+@media (max-width: 599px)
+  .wp-page-head .wp-title
+    font-size: 30px
+  .wp-page-head-actions
+    width: 100%
+
+// ---- Empty states (EmptyState.vue) ----------------------------------------------
+.wp-empty
+  display: flex
+  flex-direction: column
+  align-items: center
+  text-align: center
+  padding: 56px 24px
+  border: 1.5px dashed var(--wp-line-strong)
+  border-radius: 16px
+  background: var(--wp-surface)
+.wp-empty-icon
+  display: flex
+  align-items: center
+  justify-content: center
+  width: 64px
+  height: 64px
+  border-radius: 18px
+  background: var(--wp-tint)
+  color: var(--q-primary)
+  font-size: 32px
+  margin-bottom: 16px
+.wp-empty-title
+  font-family: var(--wp-display)
+  font-size: 20px
+  font-weight: 700
+  letter-spacing: -0.02em
+.wp-empty-text
+  margin-top: 6px
+  max-width: 460px
+  color: var(--wp-muted)
+  line-height: 1.5
+.wp-empty-actions
+  display: flex
+  gap: 8px
+  flex-wrap: wrap
+  justify-content: center
+  margin-top: 20px
+
+// ---- Loading skeletons (PageSkeleton.vue) ---------------------------------------
+.q-skeleton
+  background: rgba(23, 22, 14, 0.07)
+.wp-skeleton-row + .wp-skeleton-row
+  border-top: 1px solid var(--wp-line)
+
+// =================================================================================
+// ---- Brand: Navy professional -----------------------------------------------------
+// Light pages and white cards, a navy header bar, one blue accent with white text, and a clean sans for titles.
+// Documents (report, certificate, print) have their own paper styles below.
+// =================================================================================
+
+body
+  background: var(--wp-bg)
+  color: var(--wp-text)
+
+// Solid fills carry white text; see below for buttons and chips.
+.bg-primary, .bg-primary.text-white
+  background: var(--wp-fill) !important
+  color: var(--wp-ink) !important
+.bg-positive, .bg-negative, .bg-info, .bg-positive.text-white
+  color: #FFFFFF !important
+.bg-accent, .bg-warning
+  color: var(--wp-text) !important
+// A filled button never has dark lettering, whatever its colour; amber ones deepen so the white reads.
+.q-btn.bg-accent, .q-btn.bg-warning
+  color: #FFFFFF !important
+  font-weight: 700
+.q-btn.bg-warning
+  background: var(--wp-warn-strong) !important
+.q-badge.bg-primary, .q-chip.bg-primary, .q-badge.bg-accent, .q-chip.bg-accent
+  background: var(--wp-chip) !important
+  color: #FFFFFF !important
+.q-badge.bg-warning, .q-chip.bg-warning
+  background: var(--wp-chip-warn) !important
+  color: #FFFFFF !important
+.text-grey-6, .text-grey-7, .text-grey-8
+  color: var(--wp-muted) !important
+.q-btn-group .q-btn.bg-white
+  background: var(--wp-surface) !important
+  color: var(--wp-muted) !important
+.q-skeleton
+  background: rgba(14, 42, 36, 0.07)
+
+// Titles: a clean, confident sans.
+.font-display, .text-h4, .text-h5, .text-h6, .wp-title, .wp-form-title, .wp-auth-title, .wp-empty-title,
+.wp-verdict-line, .wp-hero h1, .wp-game-name
+  font-family: var(--wp-display) !important
+  letter-spacing: -0.02em !important
+.wp-title
+  font-weight: 800
+  font-size: 36px
+  line-height: 1.1
+  color: var(--wp-text)
+.wp-form-title, .wp-auth-title
+  font-weight: 700
+  font-size: 24px
+.wp-empty-title
+  font-weight: 700
+  font-size: 22px
+.q-card .text-subtitle1.text-weight-medium, .q-card-section.text-subtitle1
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 18px
+
+// Header: the near-black bar (or the company's own dark colour).
+.wp-header
+  background: var(--wp-header)
+  color: var(--wp-header-text)
+  border-bottom: none
+  box-shadow: 0 4px 18px rgba(14, 42, 36, 0.18)
+.wp-header::after
+  content: ''
+  position: absolute
+  left: 0
+  right: 0
+  bottom: 0
+  height: 2px
+  background: linear-gradient(90deg, transparent 0%, var(--wp-header-accent) 18%, var(--wp-header-accent) 82%, transparent 100%)
+  opacity: 0.85
+.wp-tagline
+  font-size: 10px
+  font-weight: 600
+  letter-spacing: 0.24em
+  text-transform: uppercase
+  color: var(--wp-header-muted)
+  margin-top: 7px
+.wp-tabs .q-tab
+  font-weight: 600
+  color: var(--wp-header-muted)
+.wp-tabs .q-tab:hover, .wp-tabs .q-tab--active
+  color: var(--wp-header-text)
+.wp-tabs .q-tab__label
+  font-size: 14px
+.wp-tabs .q-tab__indicator
+  height: 3px
+  border-radius: 3px 3px 0 0
+  background: var(--wp-header-accent) !important
+
+// Eyebrow: small accent capitals with a dot.
+.wp-eyebrow
+  display: inline-flex
+  align-items: center
+  gap: 8px
+  background: none
+  padding: 0
+  color: var(--wp-lime)
+  font-size: 11px
+  font-weight: 700
+  letter-spacing: 0.18em
+.wp-eyebrow::before
+  content: ''
+  width: 6px
+  height: 6px
+  border-radius: 50%
+  background: var(--wp-fill)
+
+// Title icons: a soft accent tile.
+.wp-title-icon
+  border-radius: 0.3em !important
+  background: var(--wp-tint) !important
+  color: var(--wp-lime) !important
+  font-size: 0.6em
+  width: 1.7em
+  height: 1.7em
+  margin-right: 0.45em
+  top: -0.06em
+.wp-page-head
+  padding-bottom: 20px
+  border-bottom: 1px solid var(--wp-line)
+.wp-page-head-sub
+  font-size: 15px
+
+// Surfaces: white cards with a hairline and a whisper of shadow.
+.q-card, .q-table__card, .q-table--bordered
+  background: var(--wp-surface)
+  border: 1px solid var(--wp-line)
+  border-radius: 12px
+  box-shadow: 0 1px 2px rgba(14, 42, 36, 0.05)
+.q-dialog .q-card
+  border: none
+  box-shadow: 0 24px 64px rgba(14, 42, 36, 0.25)
+.q-card.cursor-pointer:hover
+  border-color: rgba(var(--wp-lime-rgb), 0.5)
+  box-shadow: 0 0 0 3px var(--wp-lime-soft), 0 14px 32px rgba(14, 42, 36, 0.12)
+.q-table thead tr
+  background: var(--wp-surface-2)
+.q-table tbody tr:hover
+  background: var(--wp-surface-2)
+.thumb
+  background: var(--wp-surface-2)
+  border-radius: 11px 11px 0 0
+.wp-row-thumb
+  background: var(--wp-surface-2)
+.wp-report-head::before
+  background: var(--wp-lime)
+
+// Buttons and fields
+.q-btn
+  border-radius: 8px
+// Outlined and flat buttons: the border and icon in the brand colour, the label readable on white.
+.q-btn--outline.text-primary, .q-btn--flat.text-primary
+  .q-btn__content > .block
+    color: var(--wp-accent-text)
+.q-btn.bg-primary
+  font-weight: 700
+.q-btn.bg-primary:hover
+  box-shadow: 0 0 0 4px var(--wp-lime-soft), 0 6px 18px rgba(var(--wp-lime-rgb), 0.25)
+.q-field--outlined .q-field__control, .wp-field .q-field__control
+  border-radius: 8px
+.wp-field .q-field__control
+  background: var(--wp-surface)
+
+// Scores
+.wp-score
+  font-family: var(--wp-display)
+  font-weight: 800
+  font-size: 40px
+  color: var(--wp-lime)
+  background: none
+  padding: 0
+.wp-game-head
+  background: var(--wp-surface)
+  border-radius: 10px
+.wp-game-score
+  font-family: var(--wp-display)
+  font-size: 18px
+
+// Empty states
+.wp-empty
+  background: var(--wp-surface)
+  border-radius: 12px
+.wp-empty-icon
+  border-radius: 14px
+  background: var(--wp-tint)
+  color: var(--wp-lime)
+
+// Hero: a pitch-black panel with the pitch lines marked out faintly.
+.wp-hero
+  border-radius: 14px
+  border: none
+  background: linear-gradient(135deg, var(--wp-header) 0%, #16301F 100%)
+  color: #FFFFFF
+.wp-hero::before
+  background-image: linear-gradient(90deg, transparent calc(70% - 1px), rgba(255, 255, 255, 0.08) calc(70% - 1px), rgba(255, 255, 255, 0.08) 70%, transparent 70%), radial-gradient(circle at 70% 50%, transparent 119px, rgba(255, 255, 255, 0.08) 120px, rgba(255, 255, 255, 0.08) 121px, transparent 122px)
+  background-size: 100% 100%
+  mask-image: none
+.wp-hero h1
+  font-weight: 800
+  font-size: clamp(36px, 4.5vw, 60px)
+  line-height: 1.02
+  color: #FFFFFF
+.wp-hero h1 em
+  font-style: normal
+  color: #FFFFFF
+  background: none
+.wp-hero p
+  color: rgba(255, 255, 255, 0.78)
+.wp-hero-mark
+  opacity: 0.06
+.wp-step
+  color: rgba(255, 255, 255, 0.85)
+.wp-step b
+  font-family: var(--wp-display)
+  font-weight: 800
+  font-size: 14px
+  background: var(--wp-header-accent)
+  color: #FFFFFF
+
+// Sign-in
+.wp-auth-side
+  background: var(--wp-bg)
+.wp-auth-card
+  background: var(--wp-surface)
+  border: 1px solid var(--wp-line)
+  border-radius: 14px
+  box-shadow: 0 24px 64px rgba(14, 42, 36, 0.14) !important
+.wp-auth-btn
+  border-radius: 8px
+
+// Panels
+.wp-closeup-grid .wp-boxes
+  background: var(--wp-surface-2)
+.wp-closeup-card--on
+  background: rgba(11, 122, 70, 0.06)
+// ---- Paper: the report, certificate and anything printed stay black ink on white ----
+.wp-final, .wp-cert-wrap, .wp-pdf-stage
+  --q-primary: #0E1512
+  // Documents fill with their own (the company's) colour, never the app's.
+  --wp-fill: var(--q-primary)
+  --wp-chip: var(--q-primary)
+  // Documents keep their condensed headline face (a company can pick another in its templates).
+  --wp-display: 'Barlow Condensed', 'Arial Narrow', sans-serif
+  --wp-bg: #FFFFFF
+  --q-positive: #0B7A46
+  --q-negative: #E5484D
+  --wp-surface: #FFFFFF
+  --wp-surface-2: #F4F7F5
+  --wp-text: #121614
+  --wp-muted: #5B655F
+  --wp-line: rgba(0, 0, 0, 0.08)
+  --wp-line-strong: rgba(0, 0, 0, 0.16)
+  --wp-tint: #EAF7D2
+  --wp-lime: #0E1512
+  color: var(--wp-text)
+  .bg-primary, .bg-accent, .bg-positive, .bg-negative, .bg-info
+    color: #FFFFFF !important
+  .text-grey-4, .text-grey-6, .text-grey-7, .text-grey-8, .text-grey-9
+    color: var(--wp-muted) !important
+  .wp-score
+    text-shadow: none
+
+// Printed / PDF cover: the logo's two greens.
+// A company's brand can override these through --doc-* variables set on the document (see branding.js).
+.wp-print-cover
+  background: radial-gradient(70% 60% at 80% 0%, var(--doc-cover-glow, rgba(18, 183, 106, 0.20)) 0%, rgba(0, 0, 0, 0) 60%), var(--doc-cover-bg, #0E2A24) !important
+  color: var(--doc-cover-text, #EEF3EE)
+.wp-print-cover-kicker
+  color: var(--doc-cover-accent, #12B76A)
+  font-weight: 700
+.wp-print-cover-title
+  font-weight: 800
+  font-size: 64px
+  line-height: 0.98
+  color: var(--doc-cover-title, #FFFFFF)
+.wp-print-cover-verdict
+  border-left-color: var(--doc-cover-accent, #12B76A)
+
+@media print
+  :root
+    --q-dark: #FFFFFF
+    --q-dark-page: #FFFFFF
+    --q-primary: #0E1512
+    --wp-fill: var(--q-primary)
+    --wp-chip: var(--q-primary)
+    --wp-bg: #FFFFFF
+    --wp-surface: #FFFFFF
+    --wp-surface-2: #F4F7F5
+    --wp-text: #121614
+    --wp-muted: #5B655F
+    --wp-line: rgba(0, 0, 0, 0.08)
+    --wp-line-strong: rgba(0, 0, 0, 0.16)
+    --wp-lime: #0E1512
+  body.body--dark, .q-dark, .q-card--dark, .q-table--dark
+    color: #121614 !important
+  .q-page-container
+    background: none
+  .wp-title
+    color: #121614
+
+// ---- Photo Libraries: one card per library ------------------------------------------
+.wp-libs
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))
+  gap: 16px
+.wp-lib
+  display: flex
+  flex-direction: column
+  overflow: hidden
+  transition: border-color 0.2s var(--wp-ease), box-shadow 0.2s var(--wp-ease)
+  &:hover
+    border-color: rgba(var(--wp-lime-rgb), 0.45)
+    box-shadow: 0 0 0 3px var(--wp-lime-soft), 0 20px 40px rgba(0, 0, 0, 0.4)
+// A 2×2 peek at the library's photos (fewer photos fill the space instead).
+.wp-lib-mosaic
+  position: relative
+  height: 170px
+  display: grid
+  grid-template-columns: 1fr 1fr
+  grid-template-rows: 1fr 1fr
+  gap: 2px
+  background: var(--wp-surface-2)
+  img
+    width: 100%
+    height: 100%
+    object-fit: cover
+    display: block
+    min-height: 0
+    transition: transform 0.5s var(--wp-ease), filter 0.3s
+    filter: saturate(0.9) brightness(0.92)
+  &:hover img
+    filter: none
+.wp-lib-mosaic--1 img
+  grid-column: 1 / -1
+  grid-row: 1 / -1
+.wp-lib-mosaic--2 img
+  grid-row: 1 / -1
+.wp-lib-mosaic--3 img:first-child
+  grid-row: 1 / -1
+.wp-lib-mosaic-empty
+  grid-column: 1 / -1
+  grid-row: 1 / -1
+  display: flex
+  align-items: center
+  justify-content: center
+  color: var(--wp-muted)
+.wp-lib-kind
+  position: absolute
+  top: 10px
+  left: 10px
+  background: rgba(6, 10, 8, 0.78) !important
+  color: #FFFFFF !important
+  border: 1px solid rgba(255, 255, 255, 0.35)
+  backdrop-filter: blur(4px)
+.wp-lib-open
+  position: absolute
+  inset: 0
+  display: flex
+  align-items: center
+  justify-content: center
+  font-weight: 700
+  color: #FFFFFF
+  background: rgba(6, 10, 8, 0.55)
+  opacity: 0
+  transition: opacity 0.2s
+.wp-lib-mosaic:hover .wp-lib-open
+  opacity: 1
+.wp-lib-body
+  padding: 14px 16px 6px
+  flex: 1
+.wp-lib-name
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 24px
+  line-height: 1.05
+  color: var(--wp-text)
+.wp-lib-stats
+  display: flex
+  gap: 22px
+  margin: 10px 0 8px
+  div
+    display: flex
+    flex-direction: column
+  b
+    font-family: var(--wp-display)
+    font-weight: 800
+    font-size: 28px
+    line-height: 1
+    color: var(--wp-lime)
+  span
+    font-size: 11px
+    font-weight: 600
+    letter-spacing: 0.14em
+    text-transform: uppercase
+    color: var(--wp-muted)
+    margin-top: 3px
+.wp-lib-path
+  font-family: 'JetBrains Mono', monospace
+  font-size: 12px
+  color: var(--wp-muted)
+.wp-lib-indexed
+  font-size: 12px
+  color: var(--wp-muted)
+  margin-top: 2px
+.wp-lib-actions
+  display: flex
+  align-items: center
+  gap: 4px
+  padding: 6px 10px 10px
+  border-top: 1px solid var(--wp-line)
+  margin-top: 8px
+// The "add another" tile at the end of the grid.
+.wp-lib-add
+  align-items: center
+  justify-content: center
+  gap: 8px
+  min-height: 300px
+  padding: 24px
+  border: 1.5px dashed var(--wp-line-strong)
+  border-radius: 10px
+  background: transparent
+  color: var(--wp-text)
+  font: inherit
+  cursor: pointer
+  text-align: center
+  &:hover
+    border-color: var(--wp-lime)
+    border-style: solid
+.wp-lib-add-icon
+  display: flex
+  align-items: center
+  justify-content: center
+  width: 52px
+  height: 52px
+  border-radius: 14px
+  background: var(--wp-fill)
+  color: var(--wp-ink)
+  font-size: 28px
+  box-shadow: 0 0 30px rgba(var(--wp-lime-rgb), 0.35)
+.wp-lib-add-title
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 22px
+.wp-lib-add-text
+  max-width: 220px
+  font-size: 13px
+  color: var(--wp-muted)
+// Folder tips in the Add Photos dialog
+.wp-lib-tips
+  border: 1px solid var(--wp-line)
+  border-radius: 8px
+  ul
+    margin: 0
+    padding: 0 16px 12px 34px
+    font-size: 13px
+    line-height: 1.5
+    color: var(--wp-muted)
+  li + li
+    margin-top: 6px
+  code
+    color: var(--wp-lime)
+    font-size: 12px
+.wp-lib-tips-head
+  font-weight: 600
+
+// ---- Tables: one style everywhere (class "wp-table") ------------------------------
+.wp-table
+  background: var(--wp-surface)
+  border-radius: 10px
+  .q-table th
+    height: 44px
+    font-size: 11px
+    font-weight: 700
+    letter-spacing: 0.14em
+    text-transform: uppercase
+    color: var(--wp-muted)
+    background: var(--wp-surface-2)
+  .q-table td
+    height: 56px
+    font-size: 14px
+  .q-table tbody tr:hover
+    background: var(--wp-surface-2)
+  .q-table__bottom
+    min-height: 52px
+    border-top: 1px solid var(--wp-line)
+    color: var(--wp-muted)
+    font-size: 13px
+  .q-table__bottom .q-btn
+    color: var(--wp-text)
+// A table inside a card takes the card's border.
+.q-card .wp-table
+  border: none
+  border-radius: 0 0 10px 10px
+.wp-table--click tbody tr
+  cursor: pointer
+
+// ---- Autofilled fields: no browser-yellow box inside inputs -----------------------------
+.q-field input:-webkit-autofill, .q-field input:-webkit-autofill:hover, .q-field input:-webkit-autofill:focus
+  -webkit-text-fill-color: var(--wp-text) !important
+  caret-color: var(--wp-text)
+  -webkit-box-shadow: 0 0 0 1000px var(--wp-surface-2) inset !important
+  box-shadow: 0 0 0 1000px var(--wp-surface-2) inset !important
+  transition: background-color 99999s ease-out 0s
+  border-radius: 0
+// Edge's own show-password button (we provide our own).
+.q-field input::-ms-reveal, .q-field input::-ms-clear
+  display: none
+
+// ---- Sign-in and first-time setup: a bigger, roomier card ------------------------------------
+.wp-auth
+  grid-template-columns: minmax(0, 1.15fr) minmax(480px, 1fr)
+  // One column on tablets and phones, with the form first so you can sign in without scrolling past the explainer.
+  @media (max-width: 1023px)
+    grid-template-columns: minmax(0, 1fr)
+    .wp-auth-side
+      order: -1
+.wp-auth-card
+  width: 520px
+  padding: 44px 44px 34px
+.wp-auth-brand
+  margin-bottom: 26px
+.wp-auth-title
+  font-size: 38px !important
+  line-height: 1
+.wp-auth-sub
+  font-size: 15px
+  margin-top: 8px
+.wp-auth-form
+  display: flex
+  flex-direction: column
+  gap: 6px
+  margin-top: 26px
+  .wp-field .q-field__control
+    min-height: 58px
+  .wp-field .q-field__native
+    font-size: 16px
+.wp-auth-btn
+  min-height: 56px
+  font-size: 16px
+.wp-auth-row
+  display: flex
+  align-items: center
+  justify-content: space-between
+  gap: 8px
+  margin: 2px 0 4px
+.wp-auth-alert
+  display: flex
+  gap: 10px
+  align-items: flex-start
+  padding: 12px 14px
+  border-radius: 8px
+  font-size: 14px
+  line-height: 1.45
+  background: #FDECEC
+  border: 1px solid #F4B4B4
+  color: #8A1F1F
+  .q-icon
+    color: #C53030
+    margin-top: 1px
+  b
+    color: #6B1414
+.wp-auth-hint
+  display: flex
+  align-items: center
+  gap: 6px
+  font-size: 13px
+  color: #F5C76A
+.wp-pw-rules
+  display: flex
+  flex-wrap: wrap
+  gap: 6px 14px
+  margin: -2px 0 4px 2px
+  font-size: 12.5px
+  color: var(--wp-muted)
+  span
+    display: inline-flex
+    align-items: center
+    gap: 4px
+    transition: color 0.2s
+  .ok
+    color: var(--q-positive)
+.wp-auth-foot
+  font-size: 14.5px
+  margin-top: 22px
+@media (max-width: 599px)
+  .wp-auth-side
+    padding: 16px 12px 24px
+  .wp-auth-card
+    padding: 26px 18px 22px
+    border-radius: 12px
+  .wp-auth-brand
+    margin-bottom: 18px
+  .wp-auth-title
+    font-size: 30px !important
+  .wp-auth-form
+    margin-top: 18px
+  .wp-auth-row
+    flex-wrap: wrap
+
+// ---- Photos waiting to be uploaded (crop first) ---------------------------------------
+.wp-pending
+  border: 1px solid rgba(var(--wp-lime-rgb), 0.35)
+  background: rgba(var(--wp-lime-rgb), 0.04)
+  border-radius: 10px
+  padding: 12px
+  margin-bottom: 14px
+.wp-pending-grid
+  display: grid
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr))
+  gap: 10px
+.wp-pending-item
+  position: relative
+  border: 1px solid var(--wp-line)
+  border-radius: 8px
+  overflow: hidden
+  background: var(--wp-surface-2)
+  img
+    display: block
+    width: 100%
+    aspect-ratio: 1
+    object-fit: contain
+    background: #E8ECE6
+    cursor: pointer
+.wp-pending-badge
+  position: absolute
+  top: 6px
+  left: 6px
+.wp-pending-actions
+  display: flex
+  align-items: center
+  gap: 2px
+  padding: 2px 4px 2px 8px
+.wp-pending-view
+  flex: 1
+  min-width: 0
+  font-size: 12px
+  .q-field__control, .q-field__native
+    min-height: 30px
+// Crop button on the New Shirt window's photo thumbnails
+.wp-newphoto-crop
+  position: absolute
+  top: 2px
+  left: 2px
+  background: rgba(23, 22, 14, 0.5)
+  color: #FFFFFF
+
+// Start Analysis dialog: the estimated cost of the run
+.wp-estimate
+  display: flex
+  align-items: flex-start
+  padding: 10px 12px
+  border-radius: 10px
+  background: var(--wp-surface-2)
+  border: 1px solid var(--wp-line)
+  .q-icon
+    font-size: 20px
+    color: var(--q-primary)
+    margin-top: 1px
+
+// Shirt page: advice from the reference photo check
+.wp-photo-advice
+  padding: 10px 12px
+  border-radius: 10px
+  border: 1px solid var(--wp-line)
+  background: var(--wp-surface-2)
+
+.wp-finding--rejected
+  opacity: .62
+  .wp-finding-desc, .wp-finding-seen, .wp-finding-weight
+    text-decoration: line-through
+.wp-finding-removed
+  display: flex
+  align-items: center
+  gap: 4px
+  margin-top: 4px
+  font-size: 12px
+  font-weight: 600
+  color: var(--q-negative)
+
+// =================================================================================
+// ---- Report redesign: verdict hero, stat tiles, chips, event rows, method strip ----
+// A visual, low-text layout for the report view (RunPage). The branded cover and a
+// print-only header carry the printed/quick-PDF version; the hero and strips are screen only.
+// =================================================================================
+
+// Verdict pill, keyed by verdict tone. Used in the hero, game headers, event rows and photos.
+.wp-pill
+  display: inline-flex
+  align-items: center
+  gap: 7px
+  padding: 5px 12px
+  border-radius: 999px
+  font-weight: 700
+  font-size: 12.5px
+  letter-spacing: 0.02em
+  white-space: nowrap
+.wp-pill::before
+  content: ''
+  width: 8px
+  height: 8px
+  border-radius: 50%
+  background: currentColor
+  opacity: 0.85
+.wp-pill--match, .wp-pill--probable
+  background: var(--wp-chip)
+  color: #FFFFFF
+.wp-pill--inconc
+  background: var(--wp-chip-neutral)
+  color: #FFFFFF
+.wp-pill--notmatch
+  background: var(--wp-chip-fail)
+  color: #FFFFFF
+
+// Section header with an accent icon tile (Where worn, Evidence, Method).
+.wp-sec-head
+  display: flex
+  align-items: center
+  gap: 12px
+.wp-sec-icon
+  display: inline-flex
+  align-items: center
+  justify-content: center
+  width: 42px
+  height: 42px
+  border-radius: 11px
+  background: var(--wp-tint)
+  color: var(--wp-lime)
+  flex: none
+  .q-icon
+    font-size: 22px
+// Smaller tile for card section titles.
+.wp-sec-icon--sm
+  width: 30px
+  height: 30px
+  border-radius: 8px
+  .q-icon
+    font-size: 17px
+
+// ---- Verdict hero -----------------------------------------------------------------
+.wp-hero-report
+  display: grid
+  grid-template-columns: 1.5fr auto
+  overflow: hidden
+.wp-hero-main
+  padding: 26px 28px
+  min-width: 0
+.wp-hero-top
+  display: flex
+  align-items: center
+  flex-wrap: wrap
+  gap: 10px
+  font-size: 12px
+  color: var(--wp-muted)
+.wp-hero-headline
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 28px
+  line-height: 1.12
+  letter-spacing: -0.03em
+  color: var(--wp-text)
+  margin: 14px 0 6px
+.wp-hero-shirt
+  font-size: 14px
+  color: var(--wp-muted)
+  line-height: 1.5
+.wp-hero-notes
+  margin-top: 16px
+  display: flex
+  flex-direction: column
+  gap: 4px
+  font-size: 12.5px
+  color: var(--wp-muted)
+  .q-icon
+    margin-right: 5px
+
+.wp-stats
+  display: flex
+  flex-wrap: wrap
+  gap: 10px
+  margin-top: 22px
+.wp-stat
+  flex: 1 1 150px
+  min-width: 0
+  background: var(--wp-surface-2)
+  border: 1px solid var(--wp-line)
+  border-radius: 12px
+  padding: 12px 14px
+.wp-stat-n
+  display: flex
+  align-items: center
+  gap: 8px
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 26px
+  line-height: 1
+  color: var(--wp-text)
+  small
+    font-size: 13px
+    color: var(--wp-muted)
+    font-weight: 600
+.wp-stat-l
+  font-size: 11px
+  font-weight: 600
+  letter-spacing: 0.08em
+  text-transform: uppercase
+  color: var(--wp-muted)
+  margin-top: 7px
+// The icon in front of each figure: in the accent, a touch smaller than the number.
+.wp-stat-icon
+  font-size: 22px
+  color: var(--q-primary)
+  flex: none
+// The API cost: tinted, so it stands out from the counts beside it.
+.wp-stat--cost
+  background: color-mix(in srgb, var(--q-primary) 12%, var(--wp-surface))
+  border: 1px solid var(--q-primary)
+  .wp-stat-n
+    display: flex
+    align-items: center
+    gap: 6px
+    color: var(--q-primary)
+  .wp-stat-l
+    color: var(--wp-text)
+
+// Score dial on a dark pitch panel at the right of the hero.
+.wp-dial-panel
+  position: relative
+  overflow: hidden
+  background: var(--wp-header)
+  color: #fff
+  padding: 24px 34px
+  display: flex
+  flex-direction: column
+  align-items: center
+  justify-content: center
+  min-width: 230px
+.wp-dial-panel::before
+  content: ''
+  position: absolute
+  inset: 0
+  background: radial-gradient(70% 60% at 80% 0%, rgba(11, 122, 70, 0.18), transparent 60%)
+.wp-dial
+  position: relative
+  width: 150px
+  height: 150px
+.wp-dial svg
+  transform: rotate(-90deg)
+.wp-dial-val
+  position: absolute
+  inset: 0
+  display: flex
+  flex-direction: column
+  align-items: center
+  justify-content: center
+  b
+    font-family: var(--wp-display)
+    font-weight: 700
+    font-size: 42px
+    line-height: 1
+  span
+    font-size: 12px
+    color: rgba(255, 255, 255, 0.6)
+.wp-dial-cap
+  position: relative
+  margin-top: 14px
+  font-size: 11px
+  font-weight: 700
+  letter-spacing: 0.14em
+  text-transform: uppercase
+  color: rgba(255, 255, 255, 0.82)
+
+// ---- The short answer: tick cards -------------------------------------------------
+.wp-pt-cards
+  display: grid
+  grid-template-columns: 1fr 1fr
+  gap: 10px
+  margin-top: 16px
+.wp-pt-card
+  display: flex
+  gap: 10px
+  align-items: flex-start
+  padding: 12px 14px
+  border: 1px solid var(--wp-line)
+  border-radius: 12px
+  background: var(--wp-surface-2)
+  font-size: 14px
+  line-height: 1.45
+.wp-pt-tick
+  flex: none
+  width: 22px
+  height: 22px
+  border-radius: 7px
+  background: var(--wp-tint)
+  color: var(--wp-lime)
+  display: flex
+  align-items: center
+  justify-content: center
+  margin-top: 1px
+
+// ---- Where worn: event rows -------------------------------------------------------
+.wp-event
+  display: flex
+  align-items: center
+  gap: 14px
+  padding: 14px 18px
+.wp-event-title
+  font-weight: 600
+  font-size: 15px
+.wp-event-meta
+  color: var(--wp-muted)
+  font-size: 13px
+  margin-top: 2px
+.wp-event-toggle
+  color: var(--wp-lime)
+  font-weight: 600
+  cursor: pointer
+.wp-event-thumbs
+  margin-left: auto
+  display: flex
+  gap: 6px
+  flex-wrap: wrap
+  justify-content: flex-end
+  img
+    height: 46px
+    width: 46px
+    object-fit: cover
+    border-radius: 8px
+    border: 2px solid var(--wp-lime)
+    cursor: pointer
+
+// ---- Evidence: game ring + photo cards + chips ------------------------------------
+.wp-game-ring
+  margin-left: auto
+  display: inline-flex
+  align-items: center
+  gap: 12px
+.wp-game-scoreN
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 22px
+  color: var(--wp-lime)
+  small
+    font-size: 12px
+    color: var(--wp-muted)
+    font-weight: 500
+.wp-photo-grid
+  display: grid
+  grid-template-columns: 1.6fr 1fr
+  gap: 20px
+  align-items: start
+.wp-photo-head
+  display: flex
+  align-items: center
+  gap: 10px
+  flex-wrap: wrap
+.wp-photo-score
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 30px
+  color: var(--wp-text)
+  margin-left: auto
+  small
+    font-size: 13px
+    color: var(--wp-muted)
+    font-weight: 500
+.wp-photo-sum
+  font-size: 14px
+  line-height: 1.5
+  color: #2C332E
+  margin: 12px 0 0
+  display: -webkit-box
+  -webkit-line-clamp: 3
+  -webkit-box-orient: vertical
+  overflow: hidden
+.wp-photo-cap
+  font-size: 11.5px
+  color: var(--wp-muted)
+  line-height: 1.5
+  margin-top: 8px
+.wp-chips
+  display: flex
+  flex-wrap: wrap
+  gap: 7px
+  margin-top: 14px
+.wp-chip
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  padding: 6px 11px
+  border-radius: 999px
+  font-size: 12.5px
+  font-weight: 600
+  background: var(--wp-chip)
+  color: #FFFFFF
+  .q-icon
+    font-size: 14px
+.wp-chip--neutral
+  background: var(--wp-chip-neutral)
+.wp-chip--neg
+  background: var(--wp-chip-fail)
+// AI "second opinion" chip: dashed border marks it as advisory, separate from the fixed-rule verdict.
+.wp-ai-chip
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  padding: 4px 11px
+  border-radius: 999px
+  font-size: 12px
+  font-weight: 600
+  background: var(--wp-chip-neutral)
+  color: #FFFFFF
+  border: 1px dashed rgba(255, 255, 255, 0.6)
+  white-space: nowrap
+  cursor: default
+  .q-icon
+    font-size: 14px
+// Only when the AI and the fixed rules point opposite ways: the same chip turns amber (no extra UI).
+.wp-ai-chip--warn
+  background: var(--wp-chip-warn)
+
+// Evidence card: slim verdict/score/action bar, then the main photo beside its close-up thumbnail panel.
+.wp-ev-head
+  display: flex
+  align-items: center
+  gap: 10px
+  flex-wrap: wrap
+  margin-bottom: 14px
+// One fact of a photo's grading evidence (results page): counts only, never a verdict.
+.wp-ev-fact
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  font-size: 12.5px
+  font-weight: 600
+  color: var(--wp-text)
+  .q-icon
+    font-size: 15px
+    color: var(--wp-lime)
+  &.is-bad, &.is-bad .q-icon
+    color: #C0392B
+  &.is-short .q-icon
+    color: var(--wp-muted)
+// A match's heading in the live candidate list while the analysis runs.
+.wp-live-game
+  display: flex
+  align-items: center
+  gap: 6px
+  margin-bottom: 6px
+.wp-ev-score
+  font-family: var(--wp-display)
+  font-weight: 700
+  font-size: 26px
+  color: var(--wp-text)
+  small
+    font-size: 12px
+    color: var(--wp-muted)
+    font-weight: 500
+.wp-ev-actions
+  display: inline-flex
+  gap: 2px
+.wp-ev-images
+  display: grid
+  // Player photo a third of the width, the evidence thumbnails the other two thirds.
+  grid-template-columns: 1fr 2fr
+  gap: 18px
+  // Both boxes the same height: the photo sets the row height, the panel stretches to match.
+  align-items: stretch
+.wp-ev-images--solo
+  grid-template-columns: 1fr
+.wp-ev-main
+  min-width: 0
+// The thumbnail panel matches the photo's height; its content is absolutely placed so it never grows the row,
+// and scrolls inside when there are more close-ups than fit.
+.wp-ev-panel
+  position: relative
+  min-width: 0
+  min-height: 220px
+  border: 1px solid var(--wp-line)
+  border-radius: 12px
+  background: var(--wp-surface-2)
+.wp-ev-panel-scroll
+  position: absolute
+  inset: 0
+  overflow: auto
+  padding: 10px
+// Uniform close-up tiles: every thumbnail is the same height, width following its own aspect, so the image scales
+// evenly and the match rings stay round and correctly placed (no cropping / distortion). Scoped to this panel.
+.wp-ev-panel .wp-closeup-grid
+  grid-template-columns: auto auto
+  justify-content: start
+  align-items: start
+.wp-ev-panel .wp-boxes
+  display: inline-block
+  width: auto
+.wp-ev-panel .wp-boxes img
+  height: 150px
+  width: auto
+  max-width: none
+.wp-ev-head .wp-chips
+  margin-top: 0
+@media (max-width: 860px)
+  .wp-ev-images
+    grid-template-columns: 1fr
+  .wp-ev-panel
+    min-height: 0
+  .wp-ev-panel-scroll
+    position: static
+    inset: auto
+    padding: 8px
+
+// A block collapsed on screen (toggle adds .wp-open) but always shown when printing.
+.wp-collapse
+  display: none
+.wp-collapse.wp-open
+  display: block
+
+// ---- How this works: step strip ---------------------------------------------------
+.wp-method
+  display: grid
+  grid-template-columns: repeat(3, 1fr)
+.wp-mstep
+  padding: 18px 20px
+  border-right: 1px solid var(--wp-line)
+  &:last-child
+    border-right: none
+  p
+    font-size: 13px
+    line-height: 1.5
+    color: #2C332E
+    margin: 10px 0 0
+.wp-mnum
+  font-family: 'JetBrains Mono', monospace
+  font-size: 12px
+  color: var(--wp-lime)
+  background: var(--wp-tint)
+  padding: 2px 8px
+  border-radius: 6px
+.wp-method-foot
+  padding: 12px 20px
+  border-top: 1px solid var(--wp-line)
+  font-size: 12.5px
+  color: var(--wp-muted)
+  display: flex
+  align-items: center
+  gap: 8px
+
+@media (max-width: 860px)
+  .wp-hero-report
+    grid-template-columns: 1fr
+  .wp-stats
+    gap: 8px
+  .wp-pt-cards
+    grid-template-columns: 1fr
+  .wp-photo-grid
+    grid-template-columns: 1fr
+  .wp-method
+    grid-template-columns: 1fr
+  .wp-mstep
+    border-right: none
+    border-bottom: 1px solid var(--wp-line)
+
+@media print
+  .wp-collapse
+    display: block !important
+  .wp-photo-sum
+    -webkit-line-clamp: unset
+    display: block
+
+// ---- New-shirt setup wizard ----------------------------------------------------------
+// A full page (results, report builder) shown inside a wizard step: no outer page padding of its own.
+.page.wp-embedded
+  padding: 0
+.wp-ob-stepper
+  margin-bottom: 20px
+.wp-ob-card
+  border-radius: 12px
+.wp-ob-head
+  display: flex
+  align-items: flex-start
+.wp-ob-title
+  font-family: var(--wp-display)
+  font-size: 22px
+  font-weight: 700
+  line-height: 1.2
+.wp-ob-sub
+  color: var(--wp-muted)
+  font-size: 14px
+  margin-top: 2px
+.wp-ob-empty
+  display: flex
+  flex-direction: column
+  align-items: center
+  text-align: center
+  padding: 40px 16px
+  color: var(--wp-muted)
+  border: 1.5px dashed var(--wp-line-strong)
+  border-radius: 12px
+.wp-ob-note
+  background: var(--wp-tint)
+.wp-ob-footer
+  position: sticky
+  bottom: 0
+  z-index: 5
+  display: flex
+  align-items: center
+  gap: 8px
+  margin-top: 20px
+  padding: 12px 16px
+  background: var(--wp-surface)
+  border: 0
+  border-radius: 0
+  // The background runs the full width of the screen (a wide shadow, clipped top and bottom, so it never adds a
+  // horizontal scrollbar); the content stays in the page's column.
+  box-shadow: 0 0 0 100vmax var(--wp-surface)
+  clip-path: inset(-1px -100vmax 0 -100vmax)
+  // The top border, also full width: border-image's outset stretches it to both screen edges without widening the page.
+  border-top: 1px solid #D3D8D5
+  border-image: linear-gradient(#D3D8D5, #D3D8D5) 1 / 1px 0 0 0 / 0 100vmax
+// Step 1's card: a strong rule down each side, with room inside it.
+.wp-ob-card--framed
+  border-left: 4px solid var(--q-primary)
+  border-right: 4px solid var(--q-primary)
+  .q-card__section
+    padding-left: clamp(16px, 3vw, 36px)
+    padding-right: clamp(16px, 3vw, 36px)
+// The setup wizard sits in a centred column with room either side, rather than running edge to edge.
+.page.wp-ob-page
+  max-width: 1600px
+  margin-left: auto
+  margin-right: auto
+  padding-left: clamp(16px, 3vw, 56px)
+  padding-right: clamp(16px, 3vw, 56px)
+  // A column at least the screen's height, so the footer always sits on the bottom edge: pushed down on a short step,
+  // and pinned there (sticky) while a long one scrolls. No padding below it, so it never lifts off the edge.
+  display: flex
+  flex-direction: column
+  min-height: calc(100vh - var(--wp-head-h, 0px))
+  padding-bottom: 0
+  > .wp-ob-footer
+    margin-top: auto
+// The stepper stays pinned just under the app header while the step's content scrolls beneath it.
+.wp-ob-sticky
+  position: sticky
+  top: var(--wp-head-h, 0px)
+  z-index: 6
+  margin: 0 0 20px
+  padding-top: 8px
+  background: var(--wp-bg)
+// One look for every setup step: the same button height, corners, borders and card padding throughout.
+// Fields 56px, buttons and toggles 44px; corners 10px on controls, 12px on boxes; borders --wp-line-strong on controls.
+.wp-ob-page
+  .q-btn--rectangle:not(.q-btn--dense)
+    min-height: 44px
+    font-size: 14px
+    font-weight: 600
+  .q-btn--rectangle
+    border-radius: 10px
+  .q-btn-group
+    border-radius: 10px
+    > .q-btn
+      border-radius: 0
+    // The chosen option (Yes / No and Correct / Concern keep their own green and red)
+    > .q-btn.bg-primary
+      background: var(--wp-selected) !important
+      color: var(--wp-ink) !important
+  .q-btn--outline:before
+    border-color: currentColor
+  .q-field--outlined .q-field__control
+    border-radius: 10px
+    background: var(--wp-surface)
+  .wp-field .q-field__control
+    min-height: 56px
+  .wp-view-toggle
+    border-color: var(--wp-line-strong)
+  .wp-gp, .wp-ob-card
+    border-radius: 12px
+    > .q-card__section
+      padding: 20px 24px
+      @media (max-width: 599px)
+        padding: 16px
+      &.q-pt-none
+        padding-top: 0
+  .wp-ob-card--framed
+    border: 1px solid var(--wp-line)
+  // Every step's heading, the questionnaire's and grading's included
+  .wp-ob-title
+    font-size: 20px
+    line-height: 1.2
+  .wp-ob-sub
+    font-size: 14px
+    line-height: 1.45
+  .wp-ob-head
+    align-items: center
+  .wp-ob-empty, .wp-empty, .wp-upload-drop
+    border: 1.5px dashed var(--wp-line-strong)
+    border-radius: 12px
+    padding: 36px 20px
+    background: var(--wp-surface-2)
+  .wp-panel, .wp-estimate, .wp-photo-advice, .wp-ob-note, .wp-pending
+    border-radius: 12px !important
+    padding: 14px 16px
+  .wp-panel
+    padding: 4px
+    border-color: var(--wp-line-strong)
+// The setup footer (pinned to the bottom of the screen): a small grade panel above the back / next buttons.
+.wp-ob-footer
+  flex-direction: column
+  align-items: stretch
+.wp-ob-nav
+  display: flex
+  align-items: center
+  gap: 8px
+// The footer's minimise / maximise button. Minimised, it carries the grade, tinted pass green or fail red.
+.wp-gf-toggle
+  font-weight: 600
+  padding: 4px 12px
+  border: 1px solid var(--wp-line)
+  border-radius: 8px
+  margin-left: 8px
+  &.is-pass
+    color: #0B7A46
+    background: rgba(11, 122, 70, 0.08)
+    border-color: rgba(11, 122, 70, 0.35)
+  &.is-fail
+    color: #B3261E
+    background: rgba(179, 38, 30, 0.07)
+    border-color: rgba(179, 38, 30, 0.35)
+.wp-gf
+  --gf-tone: var(--q-primary)
+  position: relative
+  display: flex
+  align-items: center
+  gap: 16px
+  padding: 14px 40px 14px 16px
+  border-radius: 10px
+  border: 1px solid color-mix(in srgb, var(--gf-tone) 25%, transparent)
+  background: linear-gradient(135deg, color-mix(in srgb, var(--gf-tone) 9%, #fff) 0%, #fff 70%)
+  &.is-pass
+    --gf-tone: #0B7A46
+  &.is-fail
+    --gf-tone: #B3261E
+// The grade panel's close cross, top right
+.wp-gf-close
+  position: absolute
+  top: 4px
+  right: 4px
+  color: var(--wp-muted)
+.wp-gf-medal
+  flex: none
+  width: 56px
+  height: 56px
+  border-radius: 50%
+  display: flex
+  align-items: center
+  justify-content: center
+  color: #fff
+  font-weight: 800
+  font-size: 22px
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--gf-tone) 70%, #fff) 0%, var(--gf-tone) 55%, color-mix(in srgb, var(--gf-tone) 75%, #000) 100%)
+  box-shadow: 0 0 0 3px #fff, 0 0 0 4px color-mix(in srgb, var(--gf-tone) 40%, transparent)
+  .q-spinner
+    color: #fff
+.wp-gf-main
+  min-width: 0
+  flex: 1
+.wp-gf-name
+  font-weight: 700
+  font-size: 16px
+  white-space: nowrap
+  overflow: hidden
+  text-overflow: ellipsis
+.wp-gf-sentence
+  margin-left: 8px
+  font-weight: 400
+  font-size: 13px
+  color: var(--wp-muted)
+.wp-gf-chips
+  display: flex
+  flex-wrap: wrap
+  gap: 4px
+  margin-top: 4px
+.wp-gf-chip
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  padding: 1px 8px
+  border-radius: 999px
+  font-size: 11.5px
+  font-weight: 600
+  background: var(--wp-chip-neutral)
+  border: 1px solid transparent
+  color: #FFFFFF
+  .q-icon
+    font-size: 13px
+  &.is-pass
+    background: var(--wp-chip)
+  &.is-fail
+    background: var(--wp-chip-fail)
+  &.is-warn
+    background: var(--wp-chip-warn)
+  &.is-gold
+    background: var(--wp-chip-gold)
+.wp-gf-cand
+  font: inherit
+  font-size: 11.5px
+  font-weight: 600
+  cursor: pointer
+  b
+    font-weight: 800
+  &:hover
+    filter: brightness(0.97)
+    border-color: currentColor
+.wp-gf-cand-n
+  margin-left: 4px
+  font-weight: 500
+  opacity: 0.8
+.wp-gf-ladder
+  flex: 0 0 min(420px, 38%)
+@media (max-width: 900px)
+  .wp-gf
+    flex-wrap: wrap
+  .wp-gf-ladder
+    flex-basis: 100%
+// Result page: the examiner's overrides (whole photo, and each feature's answer).
+.wp-override
+  border: 1px solid var(--wp-line-strong)
+  border-radius: 8px
+  overflow: hidden
+  .q-btn
+    color: var(--wp-muted)
+  .q-btn.is-on.is-yes
+    background: #E7F5EC
+    color: #1E7A44
+  .q-btn.is-on.is-no
+    background: #FBEAEA
+    color: #A93226
+.wp-finding-override
+  display: flex
+  align-items: center
+  flex-wrap: wrap
+  gap: 8px
+  margin: 6px 0 2px
+
+// Results: photos the run scanned but never compared, with the reason
+.wp-nc-row
+  display: flex
+  align-items: center
+  gap: 12px
+  padding: 6px 0
+  border-top: 1px solid rgba(0, 0, 0, .06)
+.wp-nc-img
+  display: block
+  width: 72px
+  height: 72px
+  object-fit: cover
+  border-radius: 6px
+.wp-nc-reason
+  flex: 1
+  font-size: 13px
+  line-height: 1.4
+
+// ---- Shirt documents ------------------------------------------------------------------
+.wp-docs-bar
+  gap: 12px
+  @media (max-width: 599px)
+    flex-wrap: wrap
+.wp-doc-list
+  border: 1px solid var(--wp-line)
+  border-radius: 10px
+.wp-doc
+  padding: 10px 12px
+.wp-doc-icon
+  width: 38px
+  height: 38px
+  border-radius: 8px
+  display: inline-flex
+  align-items: center
+  justify-content: center
+  font-size: 20px
+  color: var(--wp-lime)
+  background: rgba(var(--wp-lime-rgb), 0.08)
+.wp-doc-name
+  font-weight: 600
+  a
+    color: var(--wp-text)
+    text-decoration: none
+    &:hover
+      text-decoration: underline
+.wp-doc-desc
+  color: var(--wp-text)
+
+// ---- Form validation (see validation.js) ----
+// Errors use a dark red, not the theme's bright negative, so they read as "fix this" rather than alarm.
+:root
+  --wp-error: #8B1A1A
+
+// Required fields: an asterisk after the label.
+.wp-required .q-field__label::after,
+.wp-required-label::after
+  content: ' *'
+  color: var(--wp-error)
+  font-weight: 700
+
+// A field with an error: dark red border (Quasar draws the border in the control's text colour), label and message.
+.q-field--error .q-field__control
+  color: var(--wp-error) !important
+.q-field--outlined.q-field--error .q-field__control:after
+  border-width: 2px
+.q-field--error .q-field__label,
+.q-field--error .q-field__bottom,
+.q-field--error .q-field__marginal
+  color: var(--wp-error) !important
+
+// Anything else that can be invalid (a photo drop zone, a choice): the same border, and a message under it.
+.wp-invalid
+  outline: 2px solid var(--wp-error)
+  outline-offset: 2px
+  border-radius: 12px
+.wp-error-text
+  display: flex
+  align-items: center
+  gap: 6px
+  margin-top: 8px
+  color: var(--wp-error)
+  font-size: 13px
+  font-weight: 500

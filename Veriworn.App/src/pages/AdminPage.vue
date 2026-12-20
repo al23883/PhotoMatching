@@ -1,0 +1,304 @@
+<template>
+  <div class="page">
+    <PageHeader :icon="tabIcons[tab]" :title="tabLabels[tab]" :tab-title="`Administration · ${tabLabels[tab]}`" :subtitle="tabSubs[tab]" />
+
+    <q-tab-panels :model-value="tab" class="bg-transparent">
+      <!-- Overview -->
+      <q-tab-panel name="overview" class="q-pa-none">
+        <div v-if="overview" class="wp-admin-stats">
+          <q-card v-for="s in stats" :key="s.label" class="wp-admin-stat" :class="{ 'cursor-pointer': s.to }" @click="s.to && $router.push(s.to)">
+            <q-card-section>
+              <div class="row items-center no-wrap">
+                <q-icon :name="s.icon" size="22px" color="primary" class="q-mr-sm" />
+                <div class="wp-eyebrow">{{ s.label }}</div>
+              </div>
+              <div class="wp-admin-stat-value">{{ s.value }}</div>
+              <div class="text-caption text-grey-7">{{ s.sub }}</div>
+            </q-card-section>
+          </q-card>
+        </div>
+        <div v-else class="wp-admin-stats">
+          <q-card v-for="n in 6" :key="n" class="wp-admin-stat q-pa-md">
+            <q-skeleton type="text" width="50%" />
+            <q-skeleton type="text" width="40%" height="44px" />
+            <q-skeleton type="text" width="70%" />
+          </q-card>
+        </div>
+      </q-tab-panel>
+
+      <!-- Users -->
+      <q-tab-panel name="users" class="q-pa-none">
+        <q-card>
+          <q-card-section class="row items-center" style="gap: 8px">
+            <q-input class="wp-field wp-admin-search" outlined dense clearable v-model="userSearch" placeholder="Search users">
+              <template #prepend><q-icon name="search" /></template>
+            </q-input>
+            <q-space />
+            <q-btn color="primary" unelevated icon="person_add" label="Create Account" @click="createDialog = true" />
+          </q-card-section>
+          <q-table flat class="wp-table" :rows="users" :columns="userCols" row-key="id" :filter="userSearch" :filter-method="filterUsers"
+            :pagination="{ rowsPerPage: 10, sortBy: 'name' }" :rows-per-page-options="[10, 25, 50, 0]"
+            no-results-label="No users match your search." no-data-label="No users yet.">
+            <template #body-cell-name="p">
+              <q-td :props="p">
+                <div class="row items-center no-wrap">
+                  <q-avatar size="32px" color="primary" text-color="white" class="q-mr-sm text-weight-bold">{{ initials(p.row) }}</q-avatar>
+                  <div style="min-width: 0">
+                    <div class="text-weight-medium ellipsis">
+                      {{ p.row.displayName || '—' }}
+                      <q-badge v-if="p.row.id === auth.user?.id" color="grey-7" text-color="white" class="q-ml-xs">You</q-badge>
+                    </div>
+                    <div class="text-caption text-grey-7 ellipsis">{{ p.row.email }}</div>
+                  </div>
+                </div>
+              </q-td>
+            </template>
+            <template #body-cell-isAdmin="p">
+              <q-td :props="p">
+                <q-toggle :model-value="p.row.isAdmin" color="primary" :disable="p.row.id === auth.user?.id"
+                  @update:model-value="(v) => setAdmin(p.row, v)">
+                  <q-tooltip v-if="p.row.id === auth.user?.id">You can't remove your own admin rights</q-tooltip>
+                </q-toggle>
+              </q-td>
+            </template>
+            <template #body-cell-status="p">
+              <q-td :props="p">
+                <q-badge v-if="p.row.isLocked" color="negative" label="Locked" />
+                <q-badge v-else color="positive" label="Active" />
+                <div v-if="p.row.accessFailedCount" class="text-caption text-grey-7">{{ p.row.accessFailedCount }} failed sign-in{{ p.row.accessFailedCount === 1 ? '' : 's' }}</div>
+              </q-td>
+            </template>
+            <template #body-cell-companies="p">
+              <q-td :props="p">
+                <q-chip v-for="c in p.row.companies" :key="c.id" dense square size="sm" color="grey-7" text-color="white" clickable @click="$router.push(companyPath('/settings', c.slug))">
+                  {{ c.name }}<span v-if="c.role !== 'Member'" class="q-ml-xs">· {{ c.role }}</span>
+                </q-chip>
+                <span v-if="!p.row.companies.length" class="text-negative text-caption">None</span>
+              </q-td>
+            </template>
+            <template #body-cell-tokens="p">
+              <q-td :props="p">{{ compact(p.value) }}</q-td>
+            </template>
+            <template #body-cell-lastActiveUtc="p">
+              <q-td :props="p"><span :class="p.value ? '' : 'text-grey-6'">{{ p.value ? fmtDate(p.value) : 'Never' }}</span></q-td>
+            </template>
+            <template #body-cell-actions="p">
+              <q-td :props="p" class="text-right no-wrap">
+                <q-btn flat dense size="sm" icon="edit" @click="editUser(p.row)"><q-tooltip>Edit</q-tooltip></q-btn>
+                <q-btn flat dense size="sm" icon="password" @click="resetPw(p.row)"><q-tooltip>Set password</q-tooltip></q-btn>
+                <q-btn flat dense size="sm" :icon="p.row.isLocked ? 'lock_open' : 'lock'" :disable="p.row.id === auth.user?.id"
+                  @click="setLocked(p.row, !p.row.isLocked)"><q-tooltip>{{ p.row.isLocked ? 'Unlock' : 'Lock (block sign-in)' }}</q-tooltip></q-btn>
+                <q-btn flat dense size="sm" icon="delete" color="negative" :disable="p.row.id === auth.user?.id"
+                  @click="delUser(p.row)"><q-tooltip>Delete</q-tooltip></q-btn>
+              </q-td>
+            </template>
+          </q-table>
+        </q-card>
+      </q-tab-panel>
+
+      <!-- Companies -->
+      <q-tab-panel name="companies" class="q-pa-none">
+        <q-card>
+          <q-card-section class="row items-center" style="gap: 8px">
+            <q-input class="wp-field wp-admin-search" outlined dense clearable v-model="companySearch" placeholder="Search companies">
+              <template #prepend><q-icon name="search" /></template>
+            </q-input>
+            <q-space />
+            <q-btn color="primary" unelevated icon="add_business" label="Add Company" @click="addCompany" />
+          </q-card-section>
+          <q-table flat class="wp-table" :rows="companies" :columns="companyCols" row-key="id" :filter="companySearch"
+            :pagination="{ rowsPerPage: 10, sortBy: 'name' }" :rows-per-page-options="[10, 25, 50, 0]"
+            no-results-label="No companies match your search." no-data-label="No companies yet.">
+            <template #body-cell-name="p">
+              <q-td :props="p">
+                <div class="row items-center no-wrap">
+                  <span class="wp-admin-co-logo q-mr-sm">
+                    <img v-if="p.row.hasLogo" :src="companyLogoUrl(p.row)" alt="" />
+                    <q-icon v-else name="business" color="grey-7" />
+                  </span>
+                  <div style="min-width: 0">
+                    <div class="text-weight-medium ellipsis">{{ p.row.name }}</div>
+                    <div class="text-caption text-grey-7 ellipsis">{{ p.row.owners.join(', ') || 'No owner' }}</div>
+                  </div>
+                </div>
+              </q-td>
+            </template>
+            <template #body-cell-actions="p">
+              <q-td :props="p" class="text-right no-wrap">
+                <q-btn flat dense size="sm" icon="tune" :to="companyPath('/settings', p.row.slug)"><q-tooltip>Settings, branding and members</q-tooltip></q-btn>
+              </q-td>
+            </template>
+          </q-table>
+        </q-card>
+      </q-tab-panel>
+    </q-tab-panels>
+
+    <CreateAccountDialog v-model="createDialog" :companies="companies" @created="reloadUsers" />
+
+    <!-- Edit user -->
+    <q-dialog v-model="userDialog">
+      <q-card class="wp-form-card" style="width: 440px; max-width: 94vw">
+        <div class="wp-form-head">
+          <div class="wp-form-title">Edit User</div>
+          <q-btn flat round dense icon="close" class="wp-form-close" v-close-popup />
+        </div>
+        <q-form @submit.prevent="saveUser">
+          <q-card-section class="wp-form-body column" style="gap: 12px">
+            <q-input class="wp-field" outlined v-model="userForm.email" type="email" label="Email" autofocus
+              :rules="[(v) => /.+@.+\..+/.test(v || '') || 'Enter a valid email']" hide-bottom-space />
+            <q-input class="wp-field" outlined v-model="userForm.displayName" label="Display Name (Optional)" />
+            <q-toggle v-model="userForm.isAdmin" color="primary" label="Administrator" :disable="userForm.id === auth.user?.id" />
+            <div class="text-caption text-grey-6">To change which companies they belong to, open the company from Companies.</div>
+          </q-card-section>
+          <div class="wp-form-actions">
+            <q-btn flat icon="close" label="Cancel" v-close-popup />
+            <q-btn type="submit" color="primary" unelevated icon="save" label="Save" :loading="saving" />
+          </div>
+        </q-form>
+      </q-card>
+    </q-dialog>
+  </div>
+</template>
+
+<script setup>
+import { companyPath, companyLogoUrl } from '../stores/companyAddress.js'
+import { ref, computed, inject, onMounted } from 'vue'
+import { useQuasar } from 'quasar'
+import { api } from '../services/api.js'
+import { fmtDate, dialogButtons } from '../utils/lib.js'
+import { auth } from '../stores/auth.js'
+import CreateAccountDialog from '../components/CreateAccountDialog.vue'
+
+const $q = useQuasar()
+// Which page of Administration this is (overview, users or companies), from the address.
+const props = defineProps({ section: { type: String, default: 'overview' } })
+const tab = computed(() => props.section)
+const tabIcons = { overview: 'insights', users: 'group', companies: 'business' }
+// The counts in the side menu (AdminLayout); refreshed whenever the overview is.
+const refreshAdminCounts = inject('refreshAdminCounts', () => {})
+const tabLabels = { overview: 'Overview', users: 'Users', companies: 'Companies' }
+const tabSubs = {
+  overview: 'How the site is being used: people, shirts, libraries, reports and Claude usage at a glance.',
+  users: 'Everyone who can sign in. Create accounts, edit or remove people and choose who is an admin.',
+  companies: 'Every company: who owns it and what it holds. Open one to change its branding and members.',
+}
+const overview = ref(null)
+const users = ref([])
+const companies = ref([])
+const companySearch = ref('')
+const userSearch = ref('')
+const userDialog = ref(false)
+const userForm = ref({})
+const createDialog = ref(false)
+const saving = ref(false)
+
+const nf = new Intl.NumberFormat('en-GB')
+const compact = (n) => new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(n || 0)
+const initials = (u) => (u.displayName || u.email || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
+
+const stats = computed(() => {
+  const o = overview.value
+  const rs = o.runsByStatus || {}
+  const inProgress = ['Queued', 'Fingerprinting', 'Scanning', 'Comparing', 'Reporting'].reduce((t, k) => t + (rs[k] || 0), 0)
+  const lk = o.lookupsByKind || {}
+  return [
+    { icon: 'group', label: 'Users', value: nf.format(o.users), sub: `${o.admins} admin${o.admins === 1 ? '' : 's'}`, to: '/admin/users' },
+    { icon: 'business', label: 'Companies', value: nf.format(o.companies || 0), sub: 'Shirts, libraries and reports belong to a company', to: '/admin/companies' },
+    { icon: 'checkroom', label: 'Shirts', value: nf.format(o.shirts), sub: `${nf.format(o.shirtPhotos)} reference photos` },
+    { icon: 'photo_library', label: 'Photo Libraries', value: nf.format(o.libraries), sub: `${nf.format(o.sourcePhotos)} photos indexed` },
+    { icon: 'description', label: 'Reports', value: nf.format(o.runs), sub: `${rs.Completed || 0} completed · ${inProgress} in progress · ${rs.Failed || 0} failed` },
+    { icon: 'token', label: 'Claude Tokens', value: compact(o.inputTokens + o.outputTokens), sub: `${compact(o.inputTokens)} in · ${compact(o.outputTokens)} out` },
+    { icon: 'list', label: 'Reference Data', value: nf.format((lk.KitType || 0) + (lk.Manufacturer || 0) + (lk.ClubCountry || 0) + (lk.Competition || 0)),
+      sub: `${lk.ClubCountry || 0} clubs & countries · ${lk.Competition || 0} competitions · ${lk.Manufacturer || 0} makers · ${lk.KitType || 0} kit types`, to: '/admin/data' },
+  ]
+})
+
+const userCols = [
+  { name: 'name', label: 'User', field: (r) => r.displayName || r.email, align: 'left', sortable: true },
+  { name: 'isAdmin', label: 'Admin', field: 'isAdmin', align: 'left', sortable: true },
+  { name: 'companies', label: 'Companies', field: (r) => r.companies.map((c) => c.name).join(', '), align: 'left', sortable: true },
+  { name: 'status', label: 'Status', field: 'isLocked', align: 'left', sortable: true },
+  { name: 'shirts', label: 'Shirts', field: 'shirts', align: 'right', sortable: true },
+  { name: 'libraries', label: 'Libraries', field: 'libraries', align: 'right', sortable: true },
+  { name: 'runs', label: 'Reports', field: 'runs', align: 'right', sortable: true },
+  { name: 'tokens', label: 'Tokens', field: 'tokens', align: 'right', sortable: true },
+  { name: 'lastActiveUtc', label: 'Last Active', field: 'lastActiveUtc', align: 'left', sortable: true },
+  { name: 'actions', label: '', field: 'id', align: 'right' },
+]
+function filterUsers(rows, term) {
+  const t = (term || '').toLowerCase()
+  return rows.filter((r) => [r.email, r.displayName, r.isAdmin ? 'admin' : '', r.isLocked ? 'locked' : 'active']
+    .some((v) => (v || '').toLowerCase().includes(t)))
+}
+
+
+async function loadOverview() { overview.value = await api.get('/api/admin/overview'); refreshAdminCounts() }
+async function loadUsers() { users.value = await api.get('/api/admin/users') }
+async function loadCompanies() { companies.value = await api.get('/api/admin/companies') }
+const companyCols = [
+  { name: 'name', label: 'Company', field: 'name', align: 'left', sortable: true },
+  { name: 'members', label: 'Members', field: 'members', align: 'right', sortable: true },
+  { name: 'shirts', label: 'Shirts', field: 'shirts', align: 'right', sortable: true },
+  { name: 'libraries', label: 'Libraries', field: 'libraries', align: 'right', sortable: true },
+  { name: 'runs', label: 'Reports', field: 'runs', align: 'right', sortable: true },
+  { name: 'createdUtc', label: 'Created', field: 'createdUtc', align: 'left', sortable: true, format: (v) => fmtDate(v) },
+  { name: 'actions', label: '', field: 'id', align: 'right' },
+]
+function addCompany() {
+  $q.dialog({ title: 'Add A Company', message: 'Its owner must already have an account (create it from Users). They can add others from the company’s settings.',
+    prompt: { model: '', type: 'text', label: 'Company Name', isValid: (v) => !!v.trim() }, ...dialogButtons('Next', 'arrow_forward') })
+    .onOk((name) => $q.dialog({ title: `Owner Of ${name}`, message: 'The email of the person who will own it.',
+      prompt: { model: auth.user?.email || '', type: 'email', label: 'Owner Email', isValid: (v) => /.+@.+\..+/.test(v) }, ...dialogButtons('Add Company', 'add_business') })
+      .onOk(async (ownerEmail) => {
+        await api.post('/api/admin/companies', { name, ownerEmail })
+        $q.notify({ type: 'positive', message: `Added ${name}` })
+        await Promise.all([loadCompanies(), loadUsers(), loadOverview()])
+      }))
+}
+
+// ---- users ----
+const reloadUsers = () => Promise.all([loadUsers(), loadOverview(), loadCompanies()])
+function editUser(row) {
+  userForm.value = { id: row.id, email: row.email, displayName: row.displayName || '', isAdmin: row.isAdmin }
+  userDialog.value = true
+}
+async function saveUser() {
+  saving.value = true
+  try {
+    const f = userForm.value
+    await api.put(`/api/admin/users/${f.id}`, { email: f.email, displayName: f.displayName, isAdmin: f.isAdmin })
+    $q.notify({ type: 'positive', message: 'User updated' })
+    userDialog.value = false
+    await reloadUsers()
+  } catch { /* api() already shows the error */ } finally { saving.value = false }
+}
+async function setAdmin(u, v) {
+  await api.put(`/api/admin/users/${u.id}`, { displayName: u.displayName, isAdmin: v })
+  await Promise.all([loadUsers(), loadOverview()])
+}
+async function setLocked(u, locked) {
+  await api.post(`/api/admin/users/${u.id}/lock`, { locked })
+  $q.notify({ type: 'positive', message: locked ? `${u.email} can no longer sign in` : `${u.email} unlocked` })
+  await loadUsers()
+}
+function resetPw(u) {
+  $q.dialog({ title: `Set Password For ${u.email}`, message: 'At least 8 characters.', prompt: { model: '', type: 'password', isValid: (v) => v.length >= 8 }, ...dialogButtons('Set Password', 'password') })
+    .onOk(async (pw) => { await api.post(`/api/admin/users/${u.id}/password`, { newPassword: pw }); $q.notify({ type: 'positive', message: 'Password updated' }) })
+}
+function delUser(u) {
+  $q.dialog({ title: 'Delete User?', message: `Delete ${u.email}? The shirts and reports they added stay with their company.`, ...dialogButtons('Delete', 'delete', 'negative') })
+    .onOk(async () => { await api.del(`/api/admin/users/${u.id}`); await Promise.all([loadUsers(), loadOverview()]) })
+}
+
+onMounted(() => { loadOverview(); loadUsers(); loadCompanies() })
+</script>
+
+<style scoped>
+.wp-admin-search { width: 260px; max-width: 100%; }
+.wp-admin-co-logo { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 32px; border-radius: 6px; background: #fff; flex: none; }
+.wp-admin-co-logo img { max-width: 34px; max-height: 26px; object-fit: contain; }
+.wp-admin-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.wp-admin-stat { transition: box-shadow 0.15s; }
+.wp-admin-stat.cursor-pointer:hover { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12); }
+.wp-admin-stat-value { font-size: 32px; font-weight: 700; line-height: 1.1; margin: 10px 0 4px; }
+</style>

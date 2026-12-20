@@ -1,0 +1,150 @@
+<template>
+  <q-layout view="hHh lpR fFf">
+    <q-header v-if="auth.user" class="wp-header no-print">
+      <q-toolbar style="min-height: 96px" class="q-px-lg">
+        <!-- Inside a company: its own logo (its name until it has one). Anywhere else: Veriworn's. -->
+        <router-link v-if="company" :to="companyPath('/shirts')" class="wp-company-brand" :aria-label="`${company.name}: shirts`">
+          <span v-if="company.hasLogo" class="wp-company-logo"><img :src="companyLogoUrl(company)" alt="" /></span>
+          <span v-else class="wp-company-brand-name">{{ company.name }}</span>
+          <span class="wp-company-brand-by gt-xs">Powered by<BrandLogo :height="22" tone="onDark" /></span>
+        </router-link>
+        <router-link v-else to="/" class="row items-center no-wrap" style="text-decoration: none">
+          <div>
+            <div class="row items-center no-wrap" style="gap: 8px">
+              <BrandLogo :height="42" tone="onDark" />
+              <span class="wp-beta">BETA</span>
+            </div>
+            <div class="wp-tagline gt-sm">{{ PRODUCT.tagline }}</div>
+          </div>
+        </router-link>
+        <q-space />
+        <q-tabs shrink stretch inline-label class="wp-tabs" indicator-color="accent" active-color="white">
+          <template v-if="company">
+            <q-route-tab :to="companyPath('/shirts')" icon="checkroom" label="Shirts" />
+            <q-route-tab :to="companyPath('/libraries')" icon="photo_library" label="Photo Libraries" />
+            <q-route-tab :to="companyPath('/results')" icon="fact_check" label="Results" />
+            <q-route-tab :to="companyPath('/settings')" icon="tune" label="Settings" />
+            <!-- Accuracy is hidden from the menu for now; the page is still reachable at /{company}/accuracy -->
+          </template>
+          <template v-else>
+            <q-route-tab to="/" icon="business" label="Companies" exact />
+            <!-- Admins only: Administration, with its own side menu (users, companies, reference data, shirt sizes) -->
+            <q-route-tab v-if="auth.user.isAdmin" to="/admin" icon="admin_panel_settings" label="Admin" />
+          </template>
+        </q-tabs>
+        <q-btn flat dense no-caps class="q-ml-md wp-account-btn" color="white" :aria-label="`Account menu for ${auth.user.displayName || auth.user.email}`">
+          <span class="wp-account-avatar">{{ initials }}</span>
+          <q-icon name="expand_more" size="20px" class="q-ml-xs" />
+          <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
+            <div class="row items-center no-wrap q-pa-md" style="min-width: 280px">
+              <span class="wp-account-avatar wp-account-avatar--lg">{{ initials }}</span>
+              <div class="q-ml-md" style="min-width: 0">
+                <div class="text-weight-bold ellipsis">{{ auth.user.displayName || auth.user.email }}</div>
+                <div v-if="auth.user.displayName" class="text-caption text-grey-6 ellipsis">{{ auth.user.email }}</div>
+              </div>
+            </div>
+            <q-separator />
+            <q-list style="min-width: 280px">
+              <q-item-label header>Your Companies</q-item-label>
+              <q-item v-for="c in auth.user.companies || []" :key="c.id" clickable v-close-popup :active="c.id === company?.id"
+                active-class="wp-company-active" :to="companyPath('/shirts', c.slug)">
+                <q-item-section avatar>
+                  <q-icon :name="c.id === company?.id ? 'radio_button_checked' : 'radio_button_unchecked'" :color="c.id === company?.id ? 'primary' : 'grey-6'" />
+                </q-item-section>
+                <q-item-section>
+                  <q-item-label class="ellipsis">{{ c.name }}</q-item-label>
+                  <q-item-label caption>{{ c.role }}</q-item-label>
+                </q-item-section>
+              </q-item>
+              <q-item clickable to="/" exact v-close-popup>
+                <q-item-section avatar><q-icon name="dashboard" /></q-item-section>
+                <q-item-section>All Companies</q-item-section>
+              </q-item>
+              <q-separator spaced />
+              <q-item v-if="auth.user.isAdmin" clickable to="/admin" v-close-popup>
+                <q-item-section avatar><q-icon name="admin_panel_settings" /></q-item-section>
+                <q-item-section>Administration</q-item-section>
+              </q-item>
+              <q-item clickable to="/profile" v-close-popup>
+                <q-item-section avatar><q-icon name="badge" /></q-item-section>
+                <q-item-section>My Profile</q-item-section>
+              </q-item>
+              <q-item clickable v-close-popup @click="signOut">
+                <q-item-section avatar><q-icon name="logout" /></q-item-section>
+                <q-item-section>Sign Out</q-item-section>
+              </q-item>
+            </q-list>
+          </q-menu>
+        </q-btn>
+      </q-toolbar>
+      <!-- A slim one-line warning: no Claude API key for the open company -->
+      <div v-if="company && status && !status.apiKeyConfigured" class="wp-key-bar bg-warning text-black">
+        <q-icon name="key" size="18px" class="wp-key-bar-icon" />
+        <span v-if="status.canManageCompany" class="wp-key-bar-text">Connect your Claude API key to start analysing shirts and building reports.</span>
+        <span v-else class="wp-key-bar-text">Shirt analysis and reports are paused until a company admin connects a Claude API key.</span>
+        <router-link v-if="status.canManageCompany" :to="companyPath('/settings?tab=ai')" class="wp-key-bar-link">Connect API Key</router-link>
+      </div>
+    </q-header>
+    <q-page-container>
+      <router-view v-slot="{ Component, route }">
+        <transition :name="pageTransition" mode="out-in" @before-leave="pageLeaving" @after-leave="pageLeft" @leave-cancelled="pageLeft">
+          <component :is="Component" :key="pageKey(route.path)" />
+        </transition>
+      </router-view>
+    </q-page-container>
+  </q-layout>
+</template>
+
+<script setup>
+import { PRODUCT } from './constants/product.js'
+import { pageTransition, pageKey, pageLeaving, pageLeft } from './composables/pageTransition.js'
+import { ref, computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { api } from './services/api.js'
+import { applyAppColours } from './utils/appTheme.js'
+import { auth, logout, currentCompany } from './stores/auth.js'
+import { companyPath, companyLogoUrl } from './stores/companyAddress.js'
+import BrandLogo from './components/BrandLogo.vue'
+
+const router = useRouter()
+const status = ref(null)
+const company = computed(() => currentCompany())
+const initials = computed(() => {
+  const n = (auth.user?.displayName || auth.user?.email || '?').trim()
+  const parts = n.includes('@') ? [n] : n.split(/\s+/)
+  return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2)).toUpperCase()
+})
+
+async function loadStatus() {
+  status.value = null
+  if (!auth.user || !company.value) return
+  try { status.value = await api.get('/api/status') } catch { /* ignore */ }
+}
+// Again when the user is re-read (e.g. after a key is saved) or another company is opened.
+watch([() => auth.user, () => company.value?.slug], loadStatus, { immediate: true })
+// The company's colours on its pages; Veriworn's everywhere else.
+watch(company, applyAppColours, { immediate: true })
+
+async function signOut() {
+  await logout()
+  router.push('/login')
+}
+</script>
+
+<style>
+/* Always one line: the message is cut short with "…" on narrow screens, the link never wraps. */
+.wp-key-bar { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 clamp(12px, 3vw, 48px); font-size: 14px; line-height: 42px; white-space: nowrap; overflow: hidden; }
+.wp-key-bar-icon { flex: none; }
+.wp-key-bar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wp-key-bar-link { flex: none; color: inherit; font-weight: 700; text-decoration: underline; }
+.wp-company-brand { display: flex; align-items: center; gap: 14px; min-width: 0; color: var(--wp-header-text); text-decoration: none; }
+.wp-company-logo { display: inline-flex; flex: none; align-items: center; justify-content: center; max-width: 170px; }
+.wp-company-logo img { max-height: 60px; max-width: 100%; object-fit: contain; display: block; }
+.wp-company-brand-name { font: 700 20px/1.2 var(--wp-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp-company-brand-by { display: flex; flex: none; flex-direction: column; gap: 5px; padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.22); font-size: 11px; line-height: 1; color: var(--wp-header-muted); white-space: nowrap; }
+.wp-company-active { color: inherit; background: rgba(var(--wp-lime-rgb), 0.08); }
+.wp-account-btn { flex: none; padding: 4px 6px 4px 4px !important; border-radius: 999px; }
+.wp-account-avatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+  background: var(--wp-fill); color: #FFFFFF; font: 700 14px/1 var(--wp-display); letter-spacing: 0.02em; }
+.wp-account-avatar--lg { width: 44px; height: 44px; font-size: 16px; }
+</style>

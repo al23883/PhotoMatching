@@ -7,12 +7,12 @@
       "runtimeArgs": [
         "run",
         "--project",
-        "src/Wornprint.Api",
+        "Veriworn.API",
         "-c",
         "Debug",
         "--no-build",
         "--launch-profile",
-        "Wornprint.Api"
+        "Veriworn.API"
       ],
       "port": 5090
     },
@@ -25,7 +25,7 @@
         "5174",
         "--strictPort"
       ],
-      "cwd": "web",
+      "cwd": "Veriworn.App",
       "port": 5174
     }
   ]

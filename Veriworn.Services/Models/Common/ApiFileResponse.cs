@@ -1,0 +1,14 @@
+namespace Veriworn.Services.Models.Common;
+
+/// <summary>A file to send back. Files are kept in the database, so this is always bytes in memory.</summary>
+public sealed record ApiFileResponse(string ContentType, byte[] Content)
+{
+    /// <summary>Send "Cache-Control: private, no-cache" so the browser checks the file is still current.</summary>
+    public bool NoCache { get; init; }
+
+    /// <summary>An ETag (without quotes); an unchanged file then comes back as 304.</summary>
+    public string? ETag { get; init; }
+
+    /// <summary>Send as a download with this file name (Content-Disposition: attachment).</summary>
+    public string? DownloadName { get; init; }
+}

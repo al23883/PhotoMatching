@@ -1,0 +1,71 @@
+/*
+  A company's own buttons, stepper and menu (App Style in its settings). The attributes and colours are put on the page by
+  utils/appTheme.js; without them everything keeps its standard look. Groups of toggles (Yes / No, list / grid) keep theirs,
+  as do red and amber buttons apart from their shape.
+*/
+
+/* ---- Buttons ---- */
+:root[data-btn-shape='square'] .q-btn--rectangle:not(.wp-account-btn):not(.q-btn-group > .q-btn) { border-radius: 2px; }
+:root[data-btn-shape='pill'] .q-btn--rectangle:not(.wp-account-btn):not(.q-btn-group > .q-btn) { border-radius: 999px; }
+:root[data-btn-text='capitals'] .q-btn--rectangle:not(.wp-account-btn):not(.q-btn-group > .q-btn) .q-btn__content { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.92em; }
+
+:root[data-btn-color='own'] .q-btn:is(.bg-primary, .bg-accent):not(.q-btn-group > .q-btn) { background: var(--wp-btn-fill) !important; color: var(--wp-btn-ink) !important; }
+:root[data-btn-color='own'] .q-btn:is(.bg-primary, .bg-accent):not(.q-btn-group > .q-btn):hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--wp-btn-fill) 22%, transparent); }
+:root[data-btn-color='own'] .q-btn:is(.q-btn--outline, .q-btn--flat).text-primary:not(.q-btn-group > .q-btn),
+:root[data-btn-color='own'] .q-btn:is(.q-btn--outline, .q-btn--flat).text-primary:not(.q-btn-group > .q-btn) .q-btn__content > .block { color: var(--wp-btn-line) !important; }
+
+:root[data-btn-fill='outline'] .q-btn:is(.bg-primary, .bg-accent):not(.q-btn-group > .q-btn) {
+  background: var(--wp-surface) !important; color: var(--wp-btn-line, var(--wp-lime)) !important; box-shadow: inset 0 0 0 2px var(--wp-btn-line, var(--wp-lime));
+}
+:root[data-btn-fill='tint'] .q-btn:is(.bg-primary, .bg-accent):not(.q-btn-group > .q-btn) {
+  background: color-mix(in srgb, var(--wp-btn-line, var(--wp-lime)) 14%, #fff) !important; color: color-mix(in srgb, var(--wp-btn-line, var(--wp-lime)) 82%, #000) !important;
+}
+:root[data-btn-fill='outline'] .q-btn:is(.bg-primary, .bg-accent):not(.q-btn-group > .q-btn):hover { background: color-mix(in srgb, var(--wp-btn-line, var(--wp-lime)) 8%, #fff) !important; box-shadow: inset 0 0 0 2px var(--wp-btn-line, var(--wp-lime)); }
+:root[data-btn-fill='tint'] .q-btn:is(.bg-primary, .bg-accent):not(.q-btn-group > .q-btn):hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--wp-btn-line, var(--wp-lime)) 14%, transparent); }
+
+/* ---- Main menu ---- */
+:root[data-menu-active] .wp-tabs .q-tab__indicator { background: var(--wp-menu-fill) !important; }
+:root[data-menu-text='capitals'] .wp-tabs .q-tab__label { text-transform: uppercase; letter-spacing: 0.07em; font-size: 13px; }
+:root[data-menu-icons='off'] .wp-tabs .q-tab__icon { display: none; }
+:root[data-menu-icons='off'] .wp-tabs .q-tab__content--inline .q-tab__icon + .q-tab__label { padding-left: 0; }
+:root:is([data-menu-active='pill'], [data-menu-active='block'], [data-menu-active='text']) .wp-tabs .q-tab__indicator { display: none; }
+:root[data-menu-active='pill'] .wp-tabs .q-tab { padding: 0 2px; }
+:root[data-menu-active='pill'] .wp-tabs .q-tab__content { align-self: center; height: auto; min-width: 0; min-height: 0; padding: 7px 11px; border-radius: 999px; }
+:root[data-menu-active='pill'] .wp-tabs .q-tab--active .q-tab__content { background: var(--wp-menu-fill); color: var(--wp-menu-ink); }
+:root[data-menu-active='block'] .wp-tabs .q-tab--active { background: var(--wp-menu-fill); color: var(--wp-menu-ink); }
+:root[data-menu-active='text'] .wp-tabs .q-tab--active .q-tab__label { font-weight: 800; }
+
+/* ---- Setup stepper (OnboardingStepper.vue) ---- */
+:root[data-step-marker='rounded'] .wp-stepper .wp-stepper-step .wp-stepper-dot { border-radius: 11px; }
+:root[data-step-marker='square'] .wp-stepper .wp-stepper-step .wp-stepper-dot { border-radius: 2px; }
+:root[data-step-numbers='off'] .wp-stepper .wp-stepper-step .wp-stepper-num { display: none; }
+/* Something still needed is always said, even with the status lines off. */
+:root[data-step-hints='off'] .wp-stepper .wp-stepper-step:not(.is-attention) .wp-stepper-hint { display: none; }
+
+:root[data-step-line='thin'] .wp-stepper .wp-stepper-bar.wp-stepper-bar { height: 1.5px; }
+:root[data-step-line='dotted'] .wp-stepper .wp-stepper-bar.wp-stepper-bar { height: 0; border-radius: 0; background: none; border-top: 3px dotted var(--wp-line-strong); }
+:root[data-step-line='dotted'] .wp-stepper .wp-stepper-bar.is-done.is-done { border-color: var(--wp-stp-line, var(--wp-fill)); }
+:root[data-step-line='none'] .wp-stepper .wp-stepper-bar.wp-stepper-bar { visibility: hidden; flex-basis: 4px; }
+
+/* Boxes: every step in its own box, the open one filled. */
+:root[data-step-layout='boxes'] .wp-stepper.wp-stepper { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+:root[data-step-layout='boxes'] .wp-stepper .wp-stepper-step.wp-stepper-step { align-self: stretch; padding: 12px 14px; border-radius: 10px; background: var(--wp-surface); border: 1px solid var(--wp-line-strong); box-sizing: border-box; }
+:root[data-step-layout='boxes'] .wp-stepper .wp-stepper-step.is-done { border-color: var(--wp-stp-line, var(--wp-fill)); }
+:root[data-step-layout='boxes'] .wp-stepper .wp-stepper-step.is-active.is-active { background: var(--wp-stp-fill, var(--wp-fill)); border-color: var(--wp-stp-fill, var(--wp-fill)); }
+:root[data-step-layout='boxes'] .wp-stepper .wp-stepper-step.is-active.is-active :is(.wp-stepper-num, .wp-stepper-label, .wp-stepper-hint) { color: var(--wp-stp-ink, var(--wp-ink)); }
+:root[data-step-layout='boxes'] .wp-stepper .wp-stepper-step.is-active.is-active .wp-stepper-dot { background: var(--wp-stp-ink, var(--wp-ink)); border-color: var(--wp-stp-ink, var(--wp-ink)); color: var(--wp-stp-fill, var(--wp-fill)); box-shadow: none; }
+
+/* Underline: no highlight behind the open step, a rule under it. */
+:root[data-step-layout='underline'] .wp-stepper.wp-stepper { padding-bottom: 0; align-items: stretch; }
+:root[data-step-layout='underline'] .wp-stepper .wp-stepper-bar { align-self: center; margin-bottom: 16px; }
+:root[data-step-layout='underline'] .wp-stepper .wp-stepper-step.wp-stepper-step { padding: 0 6px 16px; border-radius: 0; border-bottom: 4px solid transparent; }
+:root[data-step-layout='underline'] .wp-stepper .wp-stepper-step.is-active.is-active { background: none; border-color: var(--wp-stp-line, var(--wp-fill)); }
+:root[data-step-layout='underline'] .wp-stepper .wp-stepper-step.is-active.is-active .wp-stepper-dot { box-shadow: none; }
+
+/* Stacked: the marker above its words, centred. */
+:root[data-step-layout='stacked'] .wp-stepper.wp-stepper { align-items: flex-start; }
+:root[data-step-layout='stacked'] .wp-stepper .wp-stepper-step.wp-stepper-step { flex-direction: column; gap: 8px; padding: 6px 4px; border-radius: 10px; text-align: center; }
+:root[data-step-layout='stacked'] .wp-stepper .wp-stepper-step.is-active.is-active { background: none; }
+:root[data-step-layout='stacked'] .wp-stepper .wp-stepper-step .wp-stepper-text { align-items: center; max-width: 100%; }
+:root[data-step-layout='stacked'] .wp-stepper .wp-stepper-step .wp-stepper-label { max-width: 100%; }
+:root[data-step-layout='stacked'] .wp-stepper .wp-stepper-bar { margin-top: 23px; }
