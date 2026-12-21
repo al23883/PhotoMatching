@@ -399,7 +399,10 @@ async function next() {
       case 'images':
         // A new search only when there's something new to search; otherwise carry on with the existing results.
         if (!stepRef.value.validate()) return scrollToFirstError()
-        if (stepRef.value?.ready) { await stepRef.value.submit(); await loadRuns() }
+        if (stepRef.value?.ready) {
+          if (await stepRef.value.submit() === null) return
+          await loadRuns()
+        }
         return go('result')
       case 'result':
         if (GRADING_ENABLED) return go('grading')

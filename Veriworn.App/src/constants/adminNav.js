@@ -8,6 +8,9 @@ export const adminNav = [
     { to: '/admin/users', label: 'Users', icon: 'group', count: 'users' },
     { to: '/admin/companies', label: 'Companies', icon: 'business', count: 'companies' },
   ] },
+  { label: 'Reports', items: [
+    { to: '/admin/issued-reports', label: 'Issued Reports', icon: 'verified', count: 'issuedReports' },
+  ] },
   { label: 'Reference Data', items: [
     { to: '/admin/data/kit-types', label: 'Kit Types', icon: 'checkroom', count: 'KitType' },
     { to: '/admin/data/manufacturers', label: 'Manufacturers', icon: 'factory', count: 'Manufacturer' },

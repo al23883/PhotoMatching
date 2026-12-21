@@ -40,8 +40,9 @@ public sealed class ShirtAlignment
             src.Add(Point(r[0], r[1] + r[3] / 2.0, refAspect)); dst.Add(Point(m[0], m[1] + m[3] / 2.0, matchAspect));
             src.Add(Point(r[0] + r[2], r[1] + r[3] / 2.0, refAspect)); dst.Add(Point(m[0] + m[2], m[1] + m[3] / 2.0, matchAspect));
         }
-        Pair(reference.Logo, match.Logo, false);
-        Pair(reference.Crest, match.Crest, false);
+        // A logo or crest far wider or narrower against the sponsor than on the reference was boxed wrongly: leave it out.
+        if (InProportion(reference.Logo, match.Logo, reference.Sponsor, match.Sponsor)) Pair(reference.Logo, match.Logo, false);
+        if (InProportion(reference.Crest, match.Crest, reference.Sponsor, match.Sponsor)) Pair(reference.Crest, match.Crest, false);
         Pair(reference.Sponsor, match.Sponsor, true);
         if (src.Count < 3 || !Spread(src) || !Spread(dst)) return null;
 
@@ -104,6 +105,15 @@ public sealed class ShirtAlignment
         var x0 = Math.Clamp(b[0] - px, 0, 1000); var y0 = Math.Clamp(b[1] - py, 0, 1000);
         var x1 = Math.Clamp(b[0] + b[2] + px, 0, 1000); var y1 = Math.Clamp(b[1] + b[3] + py, 0, 1000);
         return [(int)Math.Round(x0), (int)Math.Round(y0), (int)Math.Round(x1 - x0), (int)Math.Round(y1 - y0)];
+    }
+
+    /// <summary>True when the element's width against the sponsor's is about the same on both photos (or can't be checked).</summary>
+    private static bool InProportion(string? refElement, string? matchElement, string? refSponsor, string? matchSponsor)
+    {
+        if (Boxes.Parse(refElement) is not { } a || Boxes.Parse(matchElement) is not { } b
+            || Boxes.Parse(refSponsor) is not { } rs || Boxes.Parse(matchSponsor) is not { } ms) return true;
+        var change = ((double)b[2] / ms[2]) / ((double)a[2] / rs[2]);
+        return change is > 1 / 1.8 and < 1.8;
     }
 
     // ---- maths -----------------------------------------------------------------------------------------

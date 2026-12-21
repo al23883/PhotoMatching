@@ -29,7 +29,6 @@ const props = defineProps({
 })
 
 const ICON = { met: 'check_circle', short: 'radio_button_unchecked', bad: 'cancel', info: 'info' }
-const fmt = (d) => (d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
 const rows = computed(() => {
   const g = props.game || {}
@@ -37,20 +36,20 @@ const rows = computed(() => {
   const features = g.distinctiveAgreements ?? 0
   const nonMud = g.nonMudAgreements ?? 0
   const contra = g.contradictingComparisonIds?.length ?? 0
+  const other = g.otherShirtComparisonIds?.length ?? 0
   const at = (n, need) => (n >= need ? 'met' : 'short')
   return [
     // A count against the minimum the rule needs: shown "7 / 2 needed", never "7 of 2".
     { label: 'Photos meeting the photo rule', value: String(photos), need: 3, state: at(photos, 3),
       tip: 'Separate photos with 2+ unique features matching and nothing contradicting (a burst of near-identical shots counts once). 3 are needed for 10 or 10★; 1 or 2 for 9.' },
     { label: 'Unique features matching', value: String(features), need: 4, state: at(features, 4),
-      tip: 'Across the matching photos. 4 different unique features are needed for 10 or 10★.' },
+      tip: 'Across the matching photos. 4 different unique features are needed for 10 or 10★. Where badges and prints sit counts as one at most.' },
     { label: 'Of those, not mud/stains', value: String(nonMud), need: 2, state: at(nonMud, 2),
-      tip: 'Of those features, at least 2 must be placement, pattern or damage, not mud or stains.' },
+      tip: 'Of those features, at least 2 must be pattern, damage or print details, not mud or stains.' },
     { label: 'Photos contradicting', value: String(contra), state: contra ? 'bad' : 'met',
-      tip: 'Clear photos from this game where a permanent unique feature does not match. Any contradiction caps the grade at 3.' },
-    { label: 'Game & date from captions', value: g.confirmed ? `${g.eventName || g.game}${g.eventDate ? ', ' + fmt(g.eventDate) : ''}` : 'Not confirmed',
-      state: g.confirmed ? 'met' : 'short',
-      tip: 'The game and date must be confirmed from the photo captions and the fixture list. The fixture-list check is not built yet.' },
+      tip: 'Clear photos from this game where a permanent unique feature does not match, when no photo from it matches.' },
+    ...(other ? [{ label: 'Photos of a different shirt', value: String(other), state: 'info',
+      tip: 'A player can wear more than one shirt in a game. These photos clearly do not fit yours while another one does, so they are not counted.' }] : []),
     { label: 'Mud/stains lining up', value: g.marksLineUp ? 'Yes' : 'No', state: g.marksLineUp ? 'met' : 'short',
       tip: 'A mud or stain mark lining up in a matching photo. Needed for 10★, and only counts on an unwashed shirt.' },
     { label: 'Washed', value: 'Not answered yet', state: 'info',

@@ -53,7 +53,7 @@ public static class RunMapper
             // Landmark areas on the match shirt, paired with the same areas on the reference shirt.
             LandmarkSet.Parse(c.Sighting.LandmarksJson)?.ToRegions(),
             c.Findings.OrderByDescending(f => Math.Abs(f.Weight)).Select(f => f.ToResponse(features)).ToList(),
-            c.ReviewedBy, c.ReviewedUtc);
+            c.ReviewedBy, c.ReviewedUtc, MissingMarks.Of(c));
     }
 
     public static ApiFindingResponse ToResponse(this FeatureFinding f, IReadOnlyDictionary<int, ShirtFeature> features)
@@ -64,7 +64,7 @@ public static class RunMapper
             feat?.Category, feat?.Permanence, feat?.Distinctiveness, feat?.Description, feat?.Region,
             Boxes.Parse(f.MatchBox), feat?.RefImageId, Boxes.Parse(feat?.RefBox), f.Rejected,
             feat is null ? null : FeatureAreas.Of(feat), FeatureAreas.AnswerOf(f), f.ExaminerAnswer,
-            FindingWording.HiddenAiText(f));
+            FindingWording.HiddenAiText(f), feat is not null && FeatureAreas.IsAlignment(feat));
     }
 
     /// <summary>A candidate sighting with its comparison, if it has been compared yet.</summary>

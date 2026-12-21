@@ -74,25 +74,21 @@
         </div>
       </div>
 
+      <!-- What the AI should look for: required, and what every check is based on -->
+      <div class="wp-sd-group">
+        <AiLookFor v-model="form.notes" :error="v.error('notes')" :error-message="v.message('notes')" :analysed="shirt?.fingerprintStatus === 'Ready'"
+          @blur="v.touch('notes')" />
+      </div>
+
       <!-- Optional -->
       <div class="wp-sd-group">
         <div class="wp-sd-group-head">
-          <span class="wp-sd-group-title"><q-icon name="edit_note" />Title &amp; Notes</span>
+          <span class="wp-sd-group-title"><q-icon name="edit_note" />Title</span>
         </div>
         <div class="row q-col-gutter-md">
-          <q-input class="col-12 col-md-6 wp-field" outlined v-model="form.title" label="Title" maxlength="200"
+          <q-input class="col-12 wp-field" outlined v-model="form.title" label="Title" maxlength="200"
             :error="v.error('title')" :error-message="v.message('title')" @blur="v.touch('title')"
             :placeholder="autoTitle" stack-label hint="Leave blank to use the one built from the details" />
-          <q-select class="col-12 col-md-6 wp-field" outlined v-model="form.matchOn" :options="matchTargets"
-            multiple emit-value map-options use-chips options-dense label="Match On" stack-label
-            :placeholder="form.matchOn?.length ? '' : 'Every kind of detail, evenly'" hint="What the analyser should concentrate on">
-            <template #selected-item="scope">
-              <q-chip dense removable color="primary" text-color="white" class="wp-match-chip"
-                @remove="scope.removeAtIndex(scope.index)">{{ scope.opt.label }}</q-chip>
-            </template>
-          </q-select>
-          <q-input class="col-12 wp-field" outlined v-model="form.notes" label="Notes For The AI" type="textarea" autogrow
-            hint="Provenance, repairs, the game you think it’s from… Sent with every AI step." />
         </div>
       </div>
     </q-card-section>
@@ -103,20 +99,21 @@
 import { ref, computed, watch } from 'vue'
 import { namesetSuggestions } from '../../utils/nameset.js'
 import { api } from '../../services/api.js'
-import { matchTargets, seasons } from '../../utils/lib.js'
+import { seasons } from '../../utils/lib.js'
 import { lookups, clubOrCountryOptions } from '../../stores/lookups.js'
 import { useValidation, required, maxLength, pattern } from '../../composables/validation.js'
 import { SHIRT_REQUIRED, missingDetails } from '../../constants/shirtDetails.js'
 import ClubSwatch from '../ClubSwatch.vue'
+import AiLookFor from '../AiLookFor.vue'
 
 // shirt: the saved shirt when coming back to this step, or null for a brand-new one.
 const props = defineProps({ shirt: { type: Object, default: null }, bare: Boolean })
 
 const blank = () => ({ title: '', club: '', isCountry: false, season: '', kitType: '', manufacturer: '', playerName: '',
-  squadNumber: '', nameOnBack: '', notes: '', matchOn: [], sleeveLength: null })
+  squadNumber: '', nameOnBack: '', notes: '', sleeveLength: null })
 const fromShirt = (s) => ({ title: s.title, club: s.club, isCountry: !!s.isCountry, season: s.season, kitType: s.kitType,
   manufacturer: s.manufacturer, playerName: s.playerName, squadNumber: s.squadNumber, nameOnBack: s.nameOnBack,
-  notes: s.notes, matchOn: s.matchOn || [], sleeveLength: s.sleeveLength || null })
+  notes: s.notes || '', sleeveLength: s.sleeveLength || null })
 const form = ref(props.shirt ? fromShirt(props.shirt) : blank())
 let savedJson = JSON.stringify(form.value)
 watch(() => props.shirt, (s) => { if (s) { form.value = fromShirt(s); savedJson = JSON.stringify(form.value) } })
@@ -132,6 +129,7 @@ const v = useValidation(() => form.value, () => ({
   sleeveLength: [required('Sleeves')],
   manufacturer: [required('Manufacturer'), maxLength(60, 'Manufacturer')],
   nameOnBack: [required('Nameset'), maxLength(60, 'Nameset')],
+  notes: [required('What the AI should look for', 'Tell the AI what to look for: every check is based on it')],
   title: [maxLength(200, 'Title')],
 }))
 

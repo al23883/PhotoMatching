@@ -13,11 +13,16 @@ namespace Veriworn.Services.Matching;
 /// The game is photo-matched (Full) when the examiner confirmed 3 separate photos from it and nothing contradicts
 /// (the examiner's decisions win over the AI), or when:
 ///   - 3 separate photos each count as a match,
-///   - across them at least 4 different unique features match, at least 2 of them not mud or stains,
-///   - no clear photo from the game contradicts the shirt.
+///   - across them at least 4 different unique features match, at least 2 of them not mud or stains (all alignment
+///     details together count as one at most, see <see cref="FeatureAreas.CountUnique"/>),
+///   - the photos that don't fit are another shirt's (below), or there are none.
 /// Single photo (SinglePhoto): 1 or 2 matching photos (or 3+ that don't reach the feature counts), nothing contradicting.
-/// Contradicted: any clear photo from the game rules the shirt out. One clear contradiction is enough.
-/// Whether the game and date are confirmed is reported separately: an unconfirmed game goes to human review.
+/// Another shirt: a player can wear more than one shirt in a game, so once the game has a matching photo, the clear
+/// photos that don't fit are taken to show another shirt. They are left out, never held against this one, and reported
+/// (<see cref="GameScore.OtherShirtComparisonIds"/>). On the grade that takes a photo the examiner confirmed.
+/// Contradicted: no photo matches, and a clear photo from the game rules the shirt out. One is enough.
+/// Whether the game is named is reported separately: a game with no name goes to human review. The match date plays no
+/// part in the matching.
 /// </summary>
 public static class GameScorer
 {
@@ -25,7 +30,7 @@ public static class GameScorer
     public const int FullMatchFeatures = 4;
     public const int FullMatchNonMudFeatures = 2;
 
-    /// <param name="eventName">The game as the captions give it ("Home v Away"); with <paramref name="eventDate"/> it confirms the game.</param>
+    /// <param name="eventName">The game as the photos' details give it ("Home v Away").</param>
     /// <param name="humanDecisions">
     /// Grade from the examiner's decisions only (how the shirt grade is set): only photos the examiner confirmed count
     /// as matches, each one separately; a mud or stain mark lines up only where the examiner set that feature to Match;
@@ -36,10 +41,10 @@ public static class GameScorer
     public static GameScore Score(string game, IReadOnlyList<GamePhoto> photos, string? eventName = null, DateOnly? eventDate = null,
         bool patternVaries = true, bool? washed = null, bool humanDecisions = false)
     {
-        var confirmed = !string.IsNullOrWhiteSpace(eventName) && eventDate is not null;
+        var confirmed = !string.IsNullOrWhiteSpace(eventName);
         var used = photos.Where(p => p.Review != ReviewStatus.Rejected).ToList();
         var ai = used.Select(p => (Photo: p, Outcome: EvidenceScorer.Score(p.Findings, p.SightingConfirmed, p.SleeveMismatch,
-            patternVaries, washed, p.MarksMissingOnShirt))).ToList();
+            patternVaries, washed, p.MarksMissingOnShirt, p.PoppyMismatch))).ToList();
         var judged = ai
             // The examiner's call overrides the rules for that photo: a confirmed photo counts as a match.
             .Select(j => j.Photo.Review == ReviewStatus.Confirmed
@@ -49,16 +54,26 @@ public static class GameScorer
                     // results page). A photo not confirmed contradicts only where the examiner set a detail to No match.
                     ? (j.Photo, Outcome: j.Outcome with { Verdict = MatchVerdict.Inconclusive,
                         Contradicted = EvidenceScorer.Score(j.Photo.Findings.Where(f => f.SetByExaminer).ToList(), j.Photo.SightingConfirmed,
-                            j.Photo.SleeveMismatch, patternVaries, washed, j.Photo.MarksMissingOnShirt).Contradicted })
+                            j.Photo.SleeveMismatch, patternVaries, washed, j.Photo.MarksMissingOnShirt, j.Photo.PoppyMismatch).Contradicted })
                     : j)
             .ToList();
         var confirmedByExaminer = used.Count(p => p.Review == ReviewStatus.Confirmed);
         var unreviewed = ai.Where(j => j.Photo.Review == ReviewStatus.Unreviewed).ToList();
         var aiSuggested = humanDecisions ? unreviewed.Count(j => j.Outcome.Verdict == MatchVerdict.Match) : 0;
-        var aiContradictions = humanDecisions ? unreviewed.Count(j => j.Outcome.Contradicted) : 0;
+        var aiContradicting = humanDecisions ? unreviewed.Where(j => j.Outcome.Contradicted).Select(j => j.Photo.ComparisonId).ToList() : [];
 
-        var contradicting = judged.Where(j => j.Outcome.Contradicted).ToList();
         var matching = judged.Where(j => j.Outcome.Verdict == MatchVerdict.Match).ToList();
+        var contradicting = judged.Where(j => j.Outcome.Contradicted).Select(j => j.Photo.ComparisonId).ToList();
+        // The game has a match, so the photos that don't fit show another shirt the player wore (graded from the
+        // examiner's decisions, only photos the examiner confirmed are in "matching").
+        List<int> otherShirt = [];
+        if (matching.Count > 0)
+        {
+            otherShirt = [.. contradicting.Union(aiContradicting)];
+            contradicting = [];
+            aiContradicting = [];
+        }
+        var aiContradictions = aiContradicting.Count;
         // Each photo the examiner confirmed counts separately: the examiner decides what is included. Among the AI's
         // own matches, a burst of near-identical shots counts once.
         var confirmedLooks = confirmedByExaminer;
@@ -66,9 +81,12 @@ public static class GameScorer
 
         var matchedFindings = matching.SelectMany(m => m.Photo.Findings.Where(f => (!humanDecisions || f.ByExaminer) &&
                 f.Answer == FeatureAnswer.Match && FeatureAreas.IsUnique(f.Area, patternVaries, washed)))
-            .GroupBy(f => f.Feature.Id).Select(g => g.First()).ToList();
+            .GroupBy(f => f.Feature.Id).Select(g => g.First())
+            // The strongest evidence is named first.
+            .OrderBy(f => FeatureAreas.IsAlignment(f.Feature, patternVaries)).ToList();
         var featureIds = matchedFindings.Select(f => f.Feature.Id).ToList();
-        var nonMud = matchedFindings.Count(f => !FeatureAreas.IsMud(f.Area));
+        var features = FeatureAreas.CountUnique(matchedFindings.Select(f => f.Feature), patternVaries);
+        var nonMud = FeatureAreas.CountUnique(matchedFindings.Where(f => !FeatureAreas.IsMud(f.Area)).Select(f => f.Feature), patternVaries);
         // Match marks (10★): on the grade, only a mark the examiner confirmed lining up counts.
         var marksLineUp = washed != true && matchedFindings.Any(f => FeatureAreas.IsMud(f.Area) && (!humanDecisions || f.ByExaminer));
 
@@ -76,7 +94,7 @@ public static class GameScorer
         if (contradicting.Count > 0) level = GameMatchLevel.Contradicted;
         // The examiner's decisions win over the AI: 3 photos the examiner confirmed are a full photo match on their own.
         else if (confirmedLooks >= FullMatchPhotos) level = GameMatchLevel.Full;
-        else if (looks >= FullMatchPhotos && featureIds.Count >= FullMatchFeatures && nonMud >= FullMatchNonMudFeatures) level = GameMatchLevel.Full;
+        else if (looks >= FullMatchPhotos && features >= FullMatchFeatures && nonMud >= FullMatchNonMudFeatures) level = GameMatchLevel.Full;
         else if (looks >= 1) level = GameMatchLevel.SinglePhoto;
         else level = GameMatchLevel.None;
 
@@ -93,29 +111,30 @@ public static class GameScorer
         {
             $"{photos.Count} photo(s) checked from this game; {matching.Count} count as a match" +
                 (looks < matching.Count ? $" ({looks} separate, after counting near-identical burst shots once)." : "."),
-            $"{featureIds.Count} different unique feature(s) match across them ({nonMud} not mud or stains).",
+            $"{features} different unique feature(s) match across them ({nonMud} not mud or stains). Details of where badges and prints sit count as one at most.",
         };
         if (photos.Count - used.Count > 0) lines.Add($"{photos.Count - used.Count} photo(s) rejected by the examiner and left out.");
         if (confirmedByExaminer > 0) lines.Add($"{confirmedByExaminer} photo(s) confirmed as a match by the examiner, overriding the rules for those photos.");
         lines.Add(level switch
         {
             GameMatchLevel.Full when confirmedLooks >= FullMatchPhotos =>
-                $"Photo-matched: {confirmedLooks} separate photos confirmed as a match by the examiner, and nothing contradicts.",
-            GameMatchLevel.Full => "Photo-matched: 3 separate matching photos, enough different features, and nothing contradicts.",
+                $"Photo-matched: {confirmedLooks} separate photos confirmed as a match by the examiner.",
+            GameMatchLevel.Full => "Photo-matched: 3 separate matching photos, and enough different features.",
             GameMatchLevel.SinglePhoto when looks >= FullMatchPhotos =>
                 $"Partial photo match: {looks} photos match, but the 3-photo rule also needs {FullMatchFeatures} different unique features ({FullMatchNonMudFeatures} not mud).",
             GameMatchLevel.SinglePhoto => $"Photo-matched, 1–2 photos: {looks} matching photo(s), fewer than the {FullMatchPhotos} needed for a full photo match.",
             GameMatchLevel.Contradicted => $"Contradicted: {contradicting.Count} clear photo(s) from this game do not match your shirt.",
             _ => "No photo from this game counts as a match.",
         });
-        if (!confirmed) lines.Add("The game and date could not be confirmed from the photo captions.");
+        if (otherShirt.Count > 0) lines.Add($"{otherShirt.Count} photo(s) from this game look like a different shirt, so they were left out.");
+        if (!confirmed) lines.Add("The photos' details don't name the game.");
         if (aiSuggested > 0) lines.Add($"The AI reads {aiSuggested} more photo(s) from this game as a match; they count once the examiner confirms them.");
         if (aiContradictions > 0) lines.Add($"The AI reads {aiContradictions} photo(s) from this game as contradicting your shirt; waiting for the examiner's decision.");
 
-        return new GameScore(game, verdict, featureIds.Count, looks, photos.Count - looks, featureIds.Count, featureIds,
+        return new GameScore(game, verdict, features, looks, photos.Count - looks, features, featureIds,
             string.Join("\n", lines), level, confirmed, marksLineUp, nonMud,
-            matching.Select(m => m.Photo.ComparisonId).ToList(), contradicting.Select(c => c.Photo.ComparisonId).ToList(),
-            eventName, eventDate, aiSuggested, aiContradictions);
+            matching.Select(m => m.Photo.ComparisonId).ToList(), contradicting,
+            eventName, eventDate, aiSuggested, aiContradictions, otherShirt);
     }
 
     /// <summary>Picture hashes this close (bits out of 64) are the same moment: a burst, or the same photo re-saved.</summary>

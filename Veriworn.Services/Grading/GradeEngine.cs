@@ -22,7 +22,7 @@ namespace Veriworn.Services.Grading;
 /// The signature is graded separately: as an add-on its result is shown beside the shirt grade and never changes it; a
 /// signature-only check grades the signature alone (AUTHENTIC when it passes) and leaves the shirt ungraded.
 ///
-/// Human review is flagged for: any pre-check No; a matched game or date that can't be confirmed; provenance that
+/// Human review is flagged for: any pre-check No; a matched game the photos don't name; provenance that
 /// doesn't fit the evidence; a fail. A human signs off every report whatever this says.
 /// </summary>
 public static class GradeEngine
@@ -107,14 +107,13 @@ public static class GradeEngine
         var matched = qualifying.FirstOrDefault();
         if (qualifying.Count > 1)
             steps.Add($"Also photo-matched: {string.Join("; ", qualifying.Skip(1).Select(g => g.Game))}. The grade is set by {matched!.Game}.");
-        // The captions confirm the game when they name it and give its date. Failing that, the examiner confirms it by
-        // declaring this game and entering its date in the questionnaire.
-        var declaredDate = DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var dd) ? dd : (DateOnly?)null;
-        var examinerConfirmed = matched is not null && declaredDate is not null && SameGame(a.DeclaredGame, matched.Game);
+        // The photos' details name the game. Failing that, the examiner confirms it by declaring this game in the
+        // questionnaire. The match date is never needed.
+        var examinerConfirmed = matched is not null && SameGame(a.DeclaredGame, matched.Game);
         if (matched is { Confirmed: false } && !examinerConfirmed)
-            review.Add($"The game or date of {matched.Game} can't be confirmed from the captions. Declare this game and enter its date in the questionnaire to confirm it.");
+            review.Add($"The match photos don't name their game ({matched.Game}). Declare this game in the questionnaire to confirm it.");
         if (matched is { Confirmed: false } && examinerConfirmed)
-            steps.Add($"Game and date confirmed by the examiner: {matched.Game}, {declaredDate:d MMMM yyyy}.");
+            steps.Add($"Game confirmed by the examiner: {matched.Game}.");
 
         var photoMatch = matched?.Level switch
         {
@@ -124,8 +123,11 @@ public static class GradeEngine
         };
 
         var declared = string.IsNullOrWhiteSpace(a.DeclaredGame) ? null : games.FirstOrDefault(g => SameGame(g.Game, a.DeclaredGame));
-        // The examiner decides every photo. A photo the AI reads as contradicting the matched (or declared) game that
-        // hasn't been decided yet can't be ignored: it waits for a human (spec section 4, no contradictions in any clear photo).
+        // A player can wear more than one shirt in a game: with a confirmed photo, the ones that don't fit are another shirt's.
+        if (matched is { OtherShirtComparisonIds: { Count: > 0 } others })
+            steps.Add($"{others.Count} photo{(others.Count == 1 ? " looks" : "s look")} like a different shirt worn in {matched.Game}, and {(others.Count == 1 ? "was" : "were")} left out.");
+        // The examiner decides every photo. In a game with no confirmed photo, one the AI reads as contradicting the shirt
+        // can't be ignored: it waits for a human.
         foreach (var g in new[] { matched, declared }.OfType<GameScore>().Distinct().Where(g => g.AiContradictionsAwaiting > 0))
             review.Add($"{g.AiContradictionsAwaiting} photo(s) from {g.Game} that the AI reads as contradicting the shirt are waiting for your decision (Match or Not a match).");
         var declaredContradicted = declared?.Level == GameMatchLevel.Contradicted;

@@ -73,7 +73,7 @@
             <q-btn-toggle no-caps unelevated v-model="a.gameKnown" :options="GAME_KNOWN" class="wp-qn-ync" @update:model-value="gameKnownChanged" />
           </div>
           <div v-if="a.gameKnown" class="wp-qn-q" :class="{ 'is-error': err('declaredGame') }">
-            <div class="wp-qn-label"><q-icon name="stadium" class="wp-qn-icon" />Game the customer declared<span class="wp-qn-req">*</span><small>Pick a game from the results, or type the one the customer named. If its photos contradict the shirt, the grade is capped.</small><small v-if="err('declaredGame')" class="wp-qn-err"><q-icon name="error" />Enter the game, or answer No above</small></div>
+            <div class="wp-qn-label"><q-icon name="stadium" class="wp-qn-icon" />Game the customer declared<span class="wp-qn-req">*</span><small>Pick a game from the results, or type the one the customer named. If its photos contradict the shirt and none matches, the shirt fails.</small><small v-if="err('declaredGame')" class="wp-qn-err"><q-icon name="error" />Enter the game, or answer No above</small></div>
             <!-- Pick from the games in the results, or type one: the customer's claim can come before any analysis has run -->
             <q-select outlined v-model="a.declaredGame" :options="gameOptions" emit-value map-options clearable class="wp-qn-input" :error="err('declaredGame')" hide-bottom-space
                       use-input fill-input hide-selected input-debounce="0" new-value-mode="add-unique" @input-value="typedGame"

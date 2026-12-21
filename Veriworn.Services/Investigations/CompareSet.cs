@@ -9,8 +9,9 @@ namespace Veriworn.Services.Investigations;
 /// and the start of the request, which is the same for every photo of that side.
 /// </summary>
 /// <param name="RefImages">The reference photos by zoom name. Names are numbered over all the shirt's photos, so "ref2" is the same photo in every set.</param>
+/// <param name="ShowLandmarks">Close-ups around the logo, crest and sponsor are sent: only when a random pattern was recorded there.</param>
 internal sealed record CompareSet(CompareSide Side, List<ShirtFeature> Features, List<(string Name, ShirtImage Image)> RefImages,
-    InvestigationRunner.AlignmentPlan? Plan, List<VisionPart> Prefix)
+    InvestigationRunner.AlignmentPlan? Plan, List<VisionPart> Prefix, bool ShowLandmarks = false)
 {
     private readonly TaskCompletionSource _warm = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _started;

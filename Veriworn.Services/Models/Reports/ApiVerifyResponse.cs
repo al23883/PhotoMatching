@@ -23,4 +23,6 @@ public sealed record ApiVerifyResponse(
     string? CompanyPhone = null,
     string? CompanyEmail = null,
     string? CompanyLegalName = null,
-    string? CompanyCertificateTemplate = null);
+    string? CompanyCertificateTemplate = null,
+    // False for an old version whose signature image wasn't kept.
+    bool HasSignature = true);

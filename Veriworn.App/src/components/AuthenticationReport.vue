@@ -21,7 +21,7 @@
         <div v-if="!logoUrl || tpl.showLogo === false" class="wp-ar-company">{{ companyName }}</div>
         <div class="wp-ar-bandright">
           <div class="wp-ar-bandtitle">{{ quick ? 'Quick opinion' : 'Authentication Report' }}</div>
-          <div class="wp-ar-bandref">{{ refText }}</div>
+          <div class="wp-ar-bandref">{{ refLine }}</div>
           <div v-if="issuedOn" class="wp-ar-bandissued">Issued {{ issuedOn }}</div>
         </div>
       </header>
@@ -99,7 +99,7 @@
           </div>
         </div>
       </div>
-      <footer class="wp-ar-foot"><span>{{ footLeft }}</span><span>{{ refText }} · Page 1 of {{ pageCount }}</span></footer>
+      <footer class="wp-ar-foot"><span>{{ footLeft }}</span><span>{{ refLine }} · Page 1 of {{ pageCount }}</span></footer>
     </section>
 
     <!-- Evidence -->
@@ -109,7 +109,7 @@
         <div v-if="!logoUrl || tpl.showLogo === false" class="wp-ar-company">{{ companyName }}</div>
         <div class="wp-ar-bandright">
           <div class="wp-ar-bandtitle">Evidence</div>
-          <div class="wp-ar-bandref">{{ refText }}</div>
+          <div class="wp-ar-bandref">{{ refLine }}</div>
           <div v-if="issuedOn" class="wp-ar-bandissued">Issued {{ issuedOn }}</div>
         </div>
       </header>
@@ -180,7 +180,7 @@
           </div>
         </template>
       </div>
-      <footer class="wp-ar-foot"><span>{{ footLeft }}</span><span>{{ refText }} · Page {{ pi + 2 }} of {{ pageCount }}</span></footer>
+      <footer class="wp-ar-foot"><span>{{ footLeft }}</span><span>{{ refLine }} · Page {{ pi + 2 }} of {{ pageCount }}</span></footer>
     </section>
 
     <!-- Grading and verification -->
@@ -190,7 +190,7 @@
         <div v-if="!logoUrl || tpl.showLogo === false" class="wp-ar-company">{{ companyName }}</div>
         <div class="wp-ar-bandright">
           <div class="wp-ar-bandtitle">Grading and verification</div>
-          <div class="wp-ar-bandref">{{ refText }}</div>
+          <div class="wp-ar-bandref">{{ refLine }}</div>
           <div v-if="issuedOn" class="wp-ar-bandissued">Issued {{ issuedOn }}</div>
         </div>
       </header>
@@ -230,7 +230,7 @@
 
         <p v-if="smallPrint" class="wp-ar-small">{{ smallPrint }}</p>
       </div>
-      <footer class="wp-ar-foot"><span>{{ footLeft }}</span><span>{{ refText }} · Page {{ pageCount }} of {{ pageCount }}</span></footer>
+      <footer class="wp-ar-foot"><span>{{ footLeft }}</span><span>{{ refLine }} · Page {{ pageCount }} of {{ pageCount }}</span></footer>
     </section>
   </div>
 </template>
@@ -248,6 +248,8 @@ import RichText from './RichText.vue'
 
 const props = defineProps({
   report: { type: Object, required: true },
+  // Which version of the issued report this is (1 the first time, higher when re-issued); 0 for a draft.
+  version: { type: Number, default: 0 },
   shirtTitle: { type: String, default: '' },
   companyName: { type: String, default: '' },
   logoUrl: { type: String, default: '' },
@@ -270,6 +272,7 @@ const summary = computed(() => props.report.summary || [])
 const field = (...labels) => { for (const l of labels) { const v = summary.value.find((f) => f.label === l)?.value; if (v) return v } return '' }
 const blank = (v) => !v || v === '–'
 const refText = computed(() => { const r = field('Report reference'); return !r || r.startsWith('Assigned') ? 'Draft' : r })
+const refLine = computed(() => (props.version ? `${refText.value} · Version ${props.version}` : refText.value))
 const issuedOn = computed(() => { const d = field('Date issued'); return /not yet|draft/i.test(d) ? '' : d })
 
 // ---- The partner ----

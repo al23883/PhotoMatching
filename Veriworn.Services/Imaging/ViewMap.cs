@@ -37,8 +37,10 @@ public sealed class ViewMap
     /// <summary>
     /// One answer's boxes, all in thousandths of the picture each was given in. The model is asked for thousandths but
     /// sometimes measures close-ups in their pixels (a 1400 px wide close-up gives values past 1000). It does so for
-    /// every close-up in the answer while still giving whole-photo boxes in thousandths, so the two are judged apart: one
-    /// box out of range means all of its kind are pixels, and they are converted using the size the picture was shown at.
+    /// every close-up in the answer while still giving whole-photo boxes in thousandths, so the two are judged apart.
+    /// Close-ups: one box out of range means they are all pixels. Whole photos: only when at least half are out of range,
+    /// because one alone is a slip in that box (a real answer gave a width of 1180), and treating the other, correct ones as
+    /// pixels moved every circle on the shirt. Pixels are converted using the size the picture was shown at.
     /// A box that can't be converted (size not known, or off the picture) comes back null: no box beats a wrong box.
     /// </summary>
     /// <param name="defaultImage">The photo a box with no boxIn, or an unknown one, is on.</param>
@@ -47,9 +49,16 @@ public sealed class ViewMap
         var views = boxes.Select(b => Find(b.BoxIn) ?? _views.GetValueOrDefault(Key(defaultImage)) ?? new ViewArea(defaultImage, Whole)).ToList();
         bool IsWhole(int i) => views[i].Area.SequenceEqual(Whole);
         var inPixels = Enumerable.Range(0, boxes.Count).GroupBy(IsWhole)
-            .ToDictionary(g => g.Key, g => Boxes.LooksLikePixels(g.Select(i => boxes[i].Box)));
+            .ToDictionary(g => g.Key, g => g.Key ? MostlyOutOfRange(g.Select(i => boxes[i].Box)) : Boxes.LooksLikePixels(g.Select(i => boxes[i].Box)));
         return boxes.Select((b, i) => !inPixels[IsWhole(i)] ? b.Box
             : views[i].Size is { } size ? Boxes.FromPixels(b.Box, size.Width, size.Height) : null).ToList();
+    }
+
+    private static bool MostlyOutOfRange(IEnumerable<IReadOnlyList<int>?> boxes)
+    {
+        var given = boxes.Where(b => b is { Count: 4 }).ToList();
+        var outside = given.Count(b => !Boxes.InRange(b));
+        return outside > 0 && outside * 2 >= given.Count;
     }
 
     private ViewArea? Find(string? boxIn) => string.IsNullOrWhiteSpace(boxIn) ? null : _views.GetValueOrDefault(Key(boxIn));

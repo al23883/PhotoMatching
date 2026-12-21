@@ -58,6 +58,36 @@ public static class FeatureAreas
         _ => true,
     };
 
+    /// <summary>
+    /// Alignment details only say where a badge, sponsor, patch, name or number sits. They vary little from shirt to
+    /// shirt and are easy to misjudge in a photo, so they count for less than marks, damage and random patterns (see
+    /// <see cref="CountUnique"/>). A pattern crossing a badge, or a flaw in a print, is not alignment even when it is filed
+    /// under the badge's or print's area; a pattern that is the same on every shirt of the kit only shows alignment.
+    /// </summary>
+    public static bool IsAlignment(ShirtFeature f, bool patternVaries = true) =>
+        Of(f) is FeatureArea.CrestPlacement or FeatureArea.FrontSponsorPlacement or FeatureArea.BackSponsorPlacement
+            or FeatureArea.SleeveSponsorAndPatchPlacement or FeatureArea.NameAndNumberPrint
+        && f.Category switch
+        {
+            FeatureCategory.PatternAlignment => !patternVaries,
+            FeatureCategory.LetteringDefect or FeatureCategory.DamageOrRepair or FeatureCategory.MudOrStain => false,
+            _ => true,
+        };
+
+    /// <summary>Alignment details that must agree (or differ) before together they count as one feature.</summary>
+    public const int AlignmentGroup = 2;
+
+    /// <summary>
+    /// How many unique features these make: each different mark, flaw, damage or pattern detail counts as one; all the
+    /// alignment details together count as one at most, and only when at least <see cref="AlignmentGroup"/> of them agree.
+    /// </summary>
+    public static int CountUnique(IEnumerable<ShirtFeature> features, bool patternVaries = true)
+    {
+        var different = features.DistinctBy(f => f.Id).ToList();
+        var alignment = different.Count(f => IsAlignment(f, patternVaries));
+        return different.Count - alignment + (alignment >= AlignmentGroup ? 1 : 0);
+    }
+
     /// <summary>Mud and stains come and go; everything else unique (placement, pattern, damage) is permanent.</summary>
     public static bool IsMud(FeatureArea a) => a == FeatureArea.MudAndStains;
 

@@ -206,20 +206,40 @@ public class ReviewedGradeTests
     }
 
     [Fact]
-    public void A_permanent_feature_the_examiner_sets_to_no_match_contradicts_the_game()
+    public void A_photo_the_examiner_says_does_not_fit_is_another_shirt_once_a_photo_is_confirmed()
     {
         var f = Features();
-        var photos = Enumerable.Range(0, 3).Select(_ => Photo(f, ReviewStatus.Confirmed)).Append(Clear(f, FindingResult.Inconsistent)).ToList();
-        var pattern = photos[^1].Findings.Single(x => f[x.ShirtFeatureId!.Value].Area == FeatureArea.FabricPattern);
-        pattern.ExaminerAnswer = FeatureAnswer.NoMatch;
+        var photos = Enumerable.Range(0, 3).Select(_ => Photo(f, ReviewStatus.Confirmed)).Append(NoMatchOnPattern(f)).ToList();
         var o = Grade(photos, f);
-        Assert.Equal(PhotoMatchResult.No, o.PhotoMatch);
-        Assert.Equal(Veriworn.Core.Enum.Grade.Issued, o.Grade);
+        Assert.Equal(PhotoMatchResult.ThreePhotos, o.PhotoMatch);
+        Assert.Equal(Veriworn.Core.Enum.Grade.Matched, o.Grade);
+        Assert.Contains(o.Steps, s => s.Contains("looks like a different shirt"));
 
-        // Declared as the game it was worn in: the match photos contradict it, so it fails.
-        var declared = GradeEngine.Evaluate(Answers(true) with { DeclaredGame = InvestigationRunner.EventLabel(photos[0].Sighting!.SourceImage!) },
-            InvestigationRunner.ScoreGames(photos, f, washed: true, humanDecisions: true));
-        Assert.True(declared.Failed);
-        Assert.Null(declared.Grade);
+        // The same when the game is the one the customer declared: the shirt doesn't fail.
+        Assert.False(Declared(photos, f).Failed);
     }
+
+    [Fact]
+    public void A_photo_the_examiner_says_does_not_fit_fails_the_declared_game_when_no_photo_is_confirmed()
+    {
+        var f = Features();
+        // The AI reads one photo as a match, but nobody has confirmed it: that alone doesn't excuse the other.
+        Comparison[] photos = [Clear(f, FindingResult.Consistent), NoMatchOnPattern(f)];
+        var o = Declared(photos, f);
+        Assert.True(o.Failed);
+        Assert.Null(o.Grade);
+    }
+
+    /// <summary>A photo where the examiner set the fabric pattern to No match.</summary>
+    private static Comparison NoMatchOnPattern(Dictionary<int, ShirtFeature> f)
+    {
+        var photo = Clear(f, FindingResult.Inconsistent);
+        photo.Findings.Single(x => f[x.ShirtFeatureId!.Value].Area == FeatureArea.FabricPattern).ExaminerAnswer = FeatureAnswer.NoMatch;
+        return photo;
+    }
+
+    /// <summary>The grade when the photos' game is the one the customer declared.</summary>
+    private static GradeOutcome Declared(IReadOnlyList<Comparison> photos, Dictionary<int, ShirtFeature> f) =>
+        GradeEngine.Evaluate(Answers(true) with { DeclaredGame = InvestigationRunner.EventLabel(photos[0].Sighting!.SourceImage!) },
+            InvestigationRunner.ScoreGames(photos, f, washed: true, humanDecisions: true));
 }

@@ -21,7 +21,7 @@
 </template>
 
 <script setup>
-// boxes: [{ key, label, box: [x,y,w,h], tone: 'match' | 'mismatch' | 'ref' | 'neutral', shape?: 'circle' | 'box', active?, tooltip? }]
+// boxes: [{ key, label, box: [x,y,w,h], tone: 'match' | 'partial' | 'mismatch' | 'unverifiable' | 'ref' | 'neutral', shape?: 'circle' | 'box', active?, tooltip? }]
 import { ref, nextTick, watch } from 'vue'
 import { isLight } from '../utils/branding.js'
 
@@ -302,6 +302,16 @@ function tagPlace(b) {
   background: rgba(229, 72, 77, 0.08)
   .wp-box-tag
     background: #E5484D
+.wp-box--partial
+  border-color: #D97706
+  background: rgba(217, 119, 6, 0.08)
+  .wp-box-tag
+    background: #B45309
+.wp-box--unverifiable
+  border-color: #5E6B64
+  background: rgba(94, 107, 100, 0.08)
+  .wp-box-tag
+    background: #5E6B64
 .wp-box--ref
   border-color: #2B59FF
   background: rgba(43, 89, 255, 0.08)
@@ -426,6 +436,10 @@ function tagPlace(b) {
     --wp-ring-tone: #0B7A46
   &.wp-box--mismatch
     --wp-ring-tone: #E5484D
+  &.wp-box--partial
+    --wp-ring-tone: #D97706
+  &.wp-box--unverifiable
+    --wp-ring-tone: #5E6B64
   &.wp-box--ref
     --wp-ring-tone: #2B59FF
 // With nothing selected, a white edge keeps the line readable on any photo.

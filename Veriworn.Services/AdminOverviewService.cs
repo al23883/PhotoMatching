@@ -26,6 +26,7 @@ public sealed class AdminOverviewService(VeriwornDbContext db, UserManager<AppUs
             runsByStatus.ToDictionary(x => x.Status.ToString(), x => x.Count),
             await db.Runs.SumAsync(r => (long?)r.InputTokens) ?? 0,
             await db.Runs.SumAsync(r => (long?)r.OutputTokens) ?? 0,
-            lookupsByKind.ToDictionary(x => x.Kind.ToString(), x => x.Count));
+            lookupsByKind.ToDictionary(x => x.Kind.ToString(), x => x.Count),
+            await db.ReportAuditLogs.Select(l => l.Reference).Distinct().CountAsync());
     }
 }

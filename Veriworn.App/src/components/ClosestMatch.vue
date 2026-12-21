@@ -28,12 +28,17 @@
             </div>
             <div class="wp-cm-meta">
               <b>{{ g.attributesMatched }} of {{ g.attributesChecked }}</b> features match {{ inPhotos(g) }}
-              · <b>{{ tallyOf(g.photos).match }} of {{ tallyOf(g.photos).total }}</b> image matches
+              · <b>{{ tallyOf(g.countedPhotos).match }} of {{ tallyOf(g.countedPhotos).total }}</b> image matches
               <span v-if="g.attributesContradicted" class="text-negative"> · {{ g.attributesContradicted }} {{ g.attributesContradicted === 1 ? 'doesn’t' : 'don’t' }} match</span>
               <span v-if="g.attributesMixed" class="text-orange-9"> · {{ g.attributesMixed }} match in some photos but not others</span>
+              <span v-if="g.otherShirt.size"> · {{ photos(g.otherShirt.size) }} look{{ g.otherShirt.size === 1 ? 's' : '' }} like a different shirt
+                <q-tooltip max-width="280px">A player can wear more than one shirt in a game. These photos clearly don't fit yours while another one does, so they aren't counted. Open the game to check them.</q-tooltip></span>
             </div>
             <div v-if="g.sleeveDiffers" class="wp-cm-meta text-orange-9">
               <q-icon name="warning" size="14px" /> Sleeve length differs from the one recorded for your shirt in {{ photos(g.sleeveDiffers) }}. Check the shirt's details are right.
+            </div>
+            <div v-if="g.poppyDiffers" class="wp-cm-meta text-orange-9">
+              <q-icon name="warning" size="14px" /> {{ photos(g.poppyDiffers) }} discounted: only one of the shirts has a Remembrance poppy on the front.
             </div>
           </div>
           <DetailsButton @click.stop="info = g">
@@ -53,15 +58,20 @@
         <div v-if="open.has(g.game) && g.photos.length" class="wp-cm-photos">
           <!-- One photo: the match photo with its circles, beside its details (each to confirm) next to your shirt -->
           <div v-for="c in g.photos" :key="c.id" class="wp-cm-row">
+            <!-- What this photo shows, in words, and which photo it is -->
+            <div class="wp-cm-row-head" :class="`is-${photoTone(c)}`">
+              <q-icon :name="PHOTO_ICON[photoTone(c)]" size="20px" />
+              <b>{{ photoSummary(c) }}</b>
+              <span v-if="photoEvidence(c).meetsPhotoRule" class="wp-cm-row-pill">Counts as a match</span>
+              <span v-else-if="g.otherShirt.has(c.id)" class="wp-cm-row-pill is-other">Looks like a different shirt: not counted</span>
+              <span class="wp-cm-row-file">{{ (c.image.externalKey || '').split('/').pop() }}</span>
+            </div>
             <div class="wp-cm-photo" role="button" tabindex="0" @click="compare ??= { c, featureId: null }" @keydown.enter="compare = { c, featureId: null }">
               <BoxOverlay :src="apiUrl(`/api/source-images/${c.image.id}/file`)" :boxes="circles(c)" @select="(id) => (compare = { c, featureId: id })" />
               <q-btn unelevated dense no-caps size="sm" color="primary" icon="compare" label="Compare with my shirt" class="wp-cm-compare"
                      @click.stop="compare = { c, featureId: null }" />
-              <span class="wp-cm-photo-tag" :class="{ 'is-met': photoEvidence(c).meetsPhotoRule }">{{ photoEvidence(c).uniqueMatched }} unique</span>
-              <q-tooltip max-width="260px">{{ photoEvidence(c).uniqueMatched }} unique feature{{ photoEvidence(c).uniqueMatched === 1 ? '' : 's' }} matching
-                · {{ photoEvidence(c).contradictions }} not matching<span v-if="photoEvidence(c).meetsPhotoRule"> · meets the photo rule</span></q-tooltip>
             </div>
-            <PhotoDetails :comparison="c" :shirt-landmarks="shirtLandmarks" @open="(id) => (compare = { c, featureId: id })" />
+            <PhotoDetails :comparison="c" :shirt-landmarks="shirtLandmarks" :reference-images="referenceImages" @open="(id) => (compare = { c, featureId: id })" />
           </div>
         </div>
 
@@ -77,7 +87,7 @@
 
     <PhotoViewer :photos="viewing" v-model:index="viewIndex" />
     <!-- Side by side: the match photo next to your shirt's photos, feature by feature -->
-    <MatchCompare :comparison="compare?.c ?? null" :initial-feature="compare?.featureId ?? null" :reference-images="referenceImages" @close="compare = null" />
+    <MatchCompare :comparison="compare?.c ?? null" :initial-feature="compare?.featureId ?? null" :reference-images="referenceImages" :shirt-landmarks="shirtLandmarks" @close="compare = null" />
     <!-- Details: the details of the shirt that matched in one game's photos, with what the AI saw -->
     <q-dialog :model-value="!!info" @update:model-value="(v) => !v && (info = null)">
       <q-card v-if="info" class="wp-cm-info">
@@ -146,13 +156,24 @@ function view(g, i) {
     subtitle: [c.image.event, c.image.externalKey].filter(Boolean).join(' · '), boxes: circles(c) }))
   viewIndex.value = i
 }
+// One photo in words: how many unique features match in it, and how many clearly don't.
+const features = (n) => `${n} unique feature${n === 1 ? '' : 's'}`
+function photoSummary(c) {
+  const { uniqueMatched: yes, contradictions: no } = photoEvidence(c)
+  if (yes && no) return `${features(yes)} match${yes === 1 ? 'es' : ''}, ${no} ${no === 1 ? "doesn't" : "don't"}`
+  if (yes) return `${features(yes)} match${yes === 1 ? 'es' : ''}`
+  if (no) return `${features(no)} ${no === 1 ? "doesn't" : "don't"} match`
+  return 'No unique feature could be matched in this photo'
+}
+const photoTone = (c) => { const e = photoEvidence(c); return e.uniqueMatched && e.contradictions ? 'mixed' : e.uniqueMatched ? 'match' : e.contradictions ? 'nomatch' : 'unseen' }
+const PHOTO_ICON = { match: 'check_circle', mixed: 'rule', nomatch: 'cancel', unseen: 'visibility_off' }
 const shownGames = computed(() => (all.value ? allGames.value : allGames.value.slice(0, LIMIT)))
 
 // Every game starts closed: open one to see its photos.
 const open = ref(new Set())
 function toggle(game) { const s = new Set(open.value); s.has(game) ? s.delete(game) : s.add(game); open.value = s }
 
-const ICON = { match: 'check', mixed: 'rule', nomatch: 'close', unseen: 'visibility_off', none: 'remove' }
+const ICON = { match: 'check', mixed: 'rule', nomatch: 'close', partial: 'contrast', unseen: 'visibility_off', none: 'remove' }
 const areaName = (a) => CHECKLIST.find((x) => x.area === a)?.label || a
 const photos = (n) => `${n} photo${n === 1 ? '' : 's'}`
 // Where the features match: "in 1 photo" when every photo of the game shows a match, else "in 1 of 3 photos".
@@ -162,6 +183,7 @@ function tip(x) {
     match: `${x.label}: matches in ${photos(x.matchIn)}`,
     mixed: `${x.label}: matches in ${photos(x.matchIn)}, but doesn't match in ${photos(x.noMatchIn)}`,
     nomatch: `${x.label}: doesn't match in ${photos(x.noMatchIn)}`,
+    partial: `${x.label}: partly matches in ${photos(x.partialIn)}, so it isn't counted`,
     unseen: `${x.label}: couldn't be seen clearly in this game's photos`,
     none: `${x.label}: no detail of your shirt recorded here`,
   }[x.status]
@@ -194,6 +216,7 @@ function tip(x) {
 .wp-cm-item { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px;
   font-weight: 600; background: var(--wp-chip-neutral); color: #fff; }
 .wp-cm-item.is-match { background: var(--wp-chip); }
+.wp-cm-item.is-partial { background: #B45309; color: #fff; }
 .wp-cm-item.is-nomatch { background: var(--wp-chip-fail); }
 .wp-cm-item.is-mixed { background: var(--wp-chip-warn); }
 .wp-cm-item.is-none { opacity: 0.6; }
@@ -207,8 +230,14 @@ function tip(x) {
   border-radius: 8px; overflow: hidden; cursor: zoom-in; background: var(--wp-surface-2); }
 .wp-cm-photo :deep(.wp-boxes) { max-width: 100cqw; max-height: 100cqh; }
 .wp-cm-photo :deep(.wp-boxes img) { display: block; max-width: 100cqw; max-height: 100cqh; width: auto; height: auto; }
-.wp-cm-photo-tag { position: absolute; left: 6px; bottom: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(0,0,0,.6); color: #fff; }
-.wp-cm-photo-tag.is-met { background: #0B7A46; }
+.wp-cm-row-head { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 15px; color: var(--wp-text); }
+.wp-cm-row-head.is-match .q-icon { color: #0B7A46; }
+.wp-cm-row-head.is-mixed .q-icon { color: #B45309; }
+.wp-cm-row-head.is-nomatch .q-icon { color: #B3261E; }
+.wp-cm-row-head.is-unseen .q-icon { color: var(--wp-muted); }
+.wp-cm-row-pill { padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #0B7A46; color: #fff; }
+.wp-cm-row-pill.is-other { background: var(--wp-chip-neutral); }
+.wp-cm-row-file { margin-left: auto; min-width: 0; font-size: 12.5px; color: var(--wp-muted); overflow-wrap: anywhere; }
 .wp-cm-details { margin-top: 10px; border-top: 1px dashed var(--wp-line); padding-top: 8px; }
 .wp-cm-detail { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; padding: 10px 0; color: var(--wp-text); }
 .wp-cm-detail + .wp-cm-detail { border-top: 1px solid var(--wp-line); }

@@ -103,6 +103,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from '../../services/api.js'
 import { views, viewLabel, dialogButtons } from '../../utils/lib.js'
+import { removalWarning } from '../../utils/shirtPhotos.js'
 import PhotoCropper from '../PhotoCropper.vue'
 
 const props = defineProps({ shirt: { type: Object, required: true } })
@@ -211,7 +212,7 @@ async function makeDefault(img) {
   images.value.forEach((i) => { i.isDefault = i.id === img.id })
 }
 function removeImage(img) {
-  $q.dialog({ title: 'Remove Photo?', ...dialogButtons('Remove', 'delete', 'negative') })
+  $q.dialog({ title: 'Remove Photo?', message: removalWarning(props.shirt, img.id), ...dialogButtons('Remove', 'delete', 'negative') })
     .onOk(async () => { await api.del(`/api/shirt-images/${img.id}`); emit('changed'); checkPhotos() })
 }
 

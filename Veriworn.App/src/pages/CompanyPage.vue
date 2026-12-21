@@ -771,7 +771,7 @@ const sampleGradedCert = computed(() => ({
   grade: '10★', gradeName: 'Iconic', gradeSummary: 'Photo-matched in 3 images · Unwashed', signatureBadge: 'Authentic',
   player: 'Sam Smith', shirtLine: ['Example FC', '2025/26', 'Home', 'Short sleeve', 'SMITH 9'],
   matchedGame: 'Example FC v Sample Town', matchDate: '17 May 2026', signature: 'Authentic', issuedOn: today,
-  reference: `${rt.value.refPrefix}000123`, verifyUrl: '',
+  reference: `${rt.value.refPrefix}000123`, version: 1, verifyUrl: '',
   signers: [{ name: 'Alex Example', role: 'Head of Authentication' }, ...(rt.value.coSignerName ? [{ name: rt.value.coSignerName, role: rt.value.coSignerRole }] : [])],
 }))
 const sampleRun = { id: 123, companyId: null, finishedUtc: new Date().toISOString(), comparisons: [], games: [], referenceImages: [] }

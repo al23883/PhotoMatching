@@ -1,12 +1,11 @@
 <template>
   <q-layout view="hHh lpR fFf">
     <q-header v-if="auth.user" class="wp-header no-print">
-      <q-toolbar style="min-height: 96px" class="q-px-lg">
+      <q-toolbar style="min-height: 96px" class="q-px-lg wp-header-bar">
         <!-- Inside a company: its own logo (its name until it has one). Anywhere else: Veriworn's. -->
         <router-link v-if="company" :to="companyPath('/shirts')" class="wp-company-brand" :aria-label="`${company.name}: shirts`">
           <span v-if="company.hasLogo" class="wp-company-logo"><img :src="companyLogoUrl(company)" alt="" /></span>
           <span v-else class="wp-company-brand-name">{{ company.name }}</span>
-          <span class="wp-company-brand-by gt-xs">Powered by<BrandLogo :height="22" tone="onDark" /></span>
         </router-link>
         <router-link v-else to="/" class="row items-center no-wrap" style="text-decoration: none">
           <div>
@@ -17,7 +16,7 @@
             <div class="wp-tagline gt-sm">{{ PRODUCT.tagline }}</div>
           </div>
         </router-link>
-        <q-space />
+        <HeaderArt />
         <q-tabs shrink stretch inline-label class="wp-tabs" indicator-color="accent" active-color="white">
           <template v-if="company">
             <q-route-tab :to="companyPath('/shirts')" icon="checkroom" label="Shirts" />
@@ -105,6 +104,7 @@ import { applyAppColours } from './utils/appTheme.js'
 import { auth, logout, currentCompany } from './stores/auth.js'
 import { companyPath, companyLogoUrl } from './stores/companyAddress.js'
 import BrandLogo from './components/BrandLogo.vue'
+import HeaderArt from './components/HeaderArt.vue'
 
 const router = useRouter()
 const status = ref(null)
@@ -137,11 +137,15 @@ async function signOut() {
 .wp-key-bar-icon { flex: none; }
 .wp-key-bar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wp-key-bar-link { flex: none; color: inherit; font-weight: 700; text-decoration: underline; }
+/* The artwork (HeaderArt) lies behind everything else in the banner. */
+.wp-header-bar { position: relative; }
+.wp-header-bar > :not(.wp-header-pitch) { position: relative; z-index: 1; }
 .wp-company-brand { display: flex; align-items: center; gap: 14px; min-width: 0; color: var(--wp-header-text); text-decoration: none; }
 .wp-company-logo { display: inline-flex; flex: none; align-items: center; justify-content: center; max-width: 170px; }
 .wp-company-logo img { max-height: 60px; max-width: 100%; object-fit: contain; display: block; }
 .wp-company-brand-name { font: 700 20px/1.2 var(--wp-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wp-company-brand-by { display: flex; flex: none; flex-direction: column; gap: 5px; padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.22); font-size: 11px; line-height: 1; color: var(--wp-header-muted); white-space: nowrap; }
+/* On a phone the logo is kept small, so it never runs into the menu. */
+@media (max-width: 599px) { .wp-company-brand { flex-shrink: 0; max-width: 96px; } .wp-company-logo { max-width: 96px; } }
 .wp-company-active { color: inherit; background: rgba(var(--wp-lime-rgb), 0.08); }
 .wp-account-btn { flex: none; padding: 4px 6px 4px 4px !important; border-radius: 999px; }
 .wp-account-avatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;

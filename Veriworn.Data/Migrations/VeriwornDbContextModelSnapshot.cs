@@ -494,6 +494,14 @@ namespace Veriworn.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("PoppyInPhoto")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("PoppyOnShirt")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<string>("ReferenceSleeveLength")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -1421,6 +1429,9 @@ namespace Veriworn.Data.Migrations
                     b.Property<string>("FingerprintError")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("FingerprintNotes")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("FingerprintStatus")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1468,6 +1479,9 @@ namespace Veriworn.Data.Migrations
 
                     b.Property<bool>("PatternVaries")
                         .HasColumnType("bit");
+
+                    b.Property<DateTime?>("PhotosChangedUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("PlayerName")
                         .HasMaxLength(100)

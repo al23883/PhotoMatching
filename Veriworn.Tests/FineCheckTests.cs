@@ -77,9 +77,9 @@ public class FineCheckTests
         var first = features.Keys.First();
         Assert.All(new[] { spurs, roma }, c => Assert.Equal("Low", c.Findings.Single(f => f.ShirtFeatureId == first).Certainty));
         Assert.Contains(InvestigationRunner.KitControlMark, spurs.Findings[0].Observation);
-        // Tottenham keeps its other three features, so it still counts as a match.
+        // Tottenham keeps its other two pattern features, so it still counts as a match (the crest's place alone adds nothing).
         Assert.Equal(MatchVerdict.Match, spurs.Verdict);
-        Assert.Equal(3, spurs.Score);
+        Assert.Equal(2, spurs.Score);
     }
 
     [Fact]

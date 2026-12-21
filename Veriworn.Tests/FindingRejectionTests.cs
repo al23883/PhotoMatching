@@ -11,7 +11,7 @@ public class FindingRejectionTests
     private static (Comparison C, Dictionary<int, ShirtFeature> Features) Strong()
     {
         var features = Enumerable.Range(0, 4)
-            .Select(_ => new ShirtFeature { Id = ++_id, Permanence = Permanence.Permanent, Distinctiveness = 5, Category = FeatureCategory.NamePlacement })
+            .Select(_ => new ShirtFeature { Id = ++_id, Permanence = Permanence.Permanent, Distinctiveness = 5, Category = FeatureCategory.LetteringDefect })
             .ToDictionary(f => f.Id);
         var c = new Comparison
         {

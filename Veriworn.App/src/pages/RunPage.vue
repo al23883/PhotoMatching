@@ -253,7 +253,7 @@
             <span class="wp-ev-score">{{ photoEvidence(c).uniqueMatched }}<small> unique feature{{ photoEvidence(c).uniqueMatched === 1 ? '' : 's' }} matching (2 needed)</small></span>
             <span class="wp-ev-fact" :class="photoEvidence(c).contradictions ? 'is-bad' : ''"><q-icon :name="photoEvidence(c).contradictions ? 'cancel' : 'check'" />{{ photoEvidence(c).contradictions }} not matching</span>
             <span class="wp-ev-fact"><q-icon name="landscape" />{{ photoEvidence(c).mud }} mud/stain</span>
-            <span class="wp-ev-fact" :class="photoEvidence(c).captionConfirmed ? '' : 'is-short'"><q-icon :name="photoEvidence(c).captionConfirmed ? 'event_available' : 'event_busy'" />{{ photoEvidence(c).captionText }}<q-tooltip max-width="300px">{{ photoEvidence(c).captionHelp }}</q-tooltip></span>
+            <span v-if="photoEvidence(c).alignment" class="wp-ev-fact"><q-icon name="straighten" />{{ photoEvidence(c).alignment }} alignment<q-tooltip max-width="300px">Where a badge or print sits is nearly the same on every shirt, so these count for less: together they make one feature at most, and one on its own doesn’t count.</q-tooltip></span>
             <span v-if="photoEvidence(c).meetsPhotoRule" class="wp-pill wp-pill--probable">Meets the photo rule</span>
             <q-badge v-if="c.review !== 'Unreviewed'" color="grey-7" outline>
               <q-icon name="person" size="12px" class="q-mr-xs" />{{ c.review === 'Confirmed' ? 'Marked a match earlier' : 'Marked not a match earlier' }}
@@ -321,7 +321,7 @@
               </div>
               <div class="wp-finding-desc">{{ f.featureDescription }}</div>
               <div class="wp-finding-meta">
-                <q-badge :color="answerColor(shownAnswer(f))">{{ answerLabel(shownAnswer(f)) }}<template v-if="f.examinerAnswer || f.rejected"> (you)</template></q-badge>
+                <q-badge :color="answerColor(answerOf(f))">{{ answerLabel(answerOf(f)) }}<template v-if="f.examinerAnswer || f.rejected"> (you)</template></q-badge>
                 <span v-if="f.examinerAnswer || f.rejected" class="text-caption text-grey-5">AI said: {{ answerLabel(aiAnswer(f)) }}, {{ f.certainty }} certainty</span>
                 <span v-else class="text-caption text-grey-5">{{ f.certainty }} certainty</span>
                 <q-space />
@@ -348,7 +348,7 @@
 
     <PhotoViewer :photos="viewerPhotos" v-model:index="zoom" />
     <PhotoViewer :photos="candidatePhotos" v-model:index="candZoom" />
-    <MatchCompare :comparison="compare.c" :initial-feature="compare.featureId" :reference-images="run.referenceImages || []"
+    <MatchCompare :comparison="compare.c" :initial-feature="compare.featureId" :reference-images="run.referenceImages || []" :shirt-landmarks="run.shirtLandmarks"
                   @close="compare = { c: null, featureId: null }" />
     <AiLogDialog class="no-print" :filter="aiLog.filter" :title="aiLog.title" @close="aiLog = { filter: null, title: '' }" />
   </div>
@@ -374,7 +374,8 @@ import ClosestMatch from '../components/ClosestMatch.vue'
 import DetailsButton from '../components/DetailsButton.vue'
 import InconsistencyBanner from '../components/InconsistencyBanner.vue'
 import { rankGames, photoEvidence } from '../utils/closestMatch.js'
-import { shownAnswer } from '../utils/findingAnswer.js'
+import { answerOf, aiAnswer } from '../utils/findingAnswer.js'
+import { checkPhotosBeforeRun } from '../utils/shirtPhotos.js'
 import GradingEvidence from '../components/GradingEvidence.vue'
 import { REPORT_ENABLED } from '../constants/features.js'
 import { api } from '../services/api.js'
@@ -563,13 +564,13 @@ const methodStrip = [
 const methodFoot = 'Have a person check the findings before you rely on them. You can confirm or reject each photo above.'
 const methodPoints = [
   { point: 'We studied your photos to find what makes your shirt one of a kind.',
-    detail: 'Your reference photos were used to list the details that set your shirt apart from every other copy of the same kit, such as exactly where the name and number sit, how the fabric pattern lines up with the badge and sponsor, and any printing flaws. Each detail is rated on how permanent and how unusual it is.' },
+    detail: 'Your reference photos were used to list the details that set your shirt apart from every other copy of the same kit, such as marks and stains, damage, printing flaws and where the fabric pattern falls, starting with what you asked the AI to look for. Each detail is rated on how permanent and how unusual it is.' },
   { point: 'Every photo was searched for a player wearing your kit and number.',
     detail: 'Each photo in the set was scanned for players in the same kit, and the possible sightings were kept for a closer look.' },
   { point: 'Each possible sighting was checked detail by detail.',
     detail: 'An AI vision model (Claude) compared every sighting with your shirt one detail at a time, taking the camera angle, movement and photo quality into account.' },
   { point: "Scores come from fixed rules, not the AI's opinion.",
-    detail: 'The verdict and score for each photo are worked out by set rules from those findings. Matching unusual, permanent details (name and number placement, pattern alignment, printing flaws) counts the most, and a clear mismatch on one of those rules a photo out.' },
+    detail: 'The verdict and score for each photo are worked out by set rules from those findings. Marks, damage, printing flaws and where a random pattern falls count the most, and a clear mismatch on one of those rules a photo out. Where the badge, sponsor, name or number sits counts for much less, because it is nearly the same on every shirt.' },
   { point: "Mud and stains never count against a match.",
     detail: "They change from game to game, so a clean shirt in one photo and a muddy one in another can still be the same shirt. They're used to link photos from the same match together instead." },
   { point: 'Have a person check the findings before you rely on them.',
@@ -633,14 +634,6 @@ const notVisibleCount = (c) => c.findings.filter((f) => f.result === 'NotVisible
 // Photos where the details the AI couldn't see are shown too, so the examiner can answer them.
 const showUnseen = ref(new Set())
 function toggleShowAll(id) { const s = new Set(showUnseen.value); s.has(id) ? s.delete(id) : s.add(id); showUnseen.value = s; if (!expanded.value.has(id)) toggleDetail(id) }
-const ANSWER_OPTIONS = [
-  { label: 'Match', value: 'Match' },
-  { label: 'No match', value: 'NoMatch' },
-  { label: "Can't see", value: 'CantSee' },
-]
-// What the AI's own reading was, before any answer of yours (only Medium or High certainty counts either way).
-const aiAnswer = (f) => (f.certainty === 'Medium' || f.certainty === 'High')
-  ? ({ Consistent: 'Match', Inconsistent: 'NoMatch' }[f.result] || 'CantSee') : 'CantSee'
 const designLevelCount = (c) => c.findings.filter(isDesignLevel).length
 
 let timer
@@ -777,12 +770,14 @@ function runFromScratch() {
   const last = Number(run.value.costUsd || 0)
   $q.dialog({
     title: 'Run Again From Scratch?',
-    message: `This starts a new analysis that scans and compares every photo in "${run.value.library?.name}" again. Nothing is reused from earlier runs, so it costs a full run${last ? ` (this run cost $${last.toFixed(2)})` : ''}, and takes as long. Results #${run.value.id} is kept, with your decisions on it; the new run doesn't carry them over. The shirt's setup steps will show the new run.`,
+    message: `This analyses your shirt again, then scans and compares every photo in "${run.value.library?.name}" again. Nothing is reused from earlier runs, so it costs a full run${last ? ` (this run cost $${last.toFixed(2)})` : ''}, and takes as long. Results #${run.value.id} is kept, with your decisions on it; the new run doesn't carry them over. The details and circles on your shirt are redone, including any circles you moved; details you added or verified are kept. The shirt's setup steps will show the new run.`,
     ...dialogButtons('Run Again', 'restart_alt', 'warning'),
   }).onOk(async () => {
     restarting.value = true
     try {
-      const { id } = await api.post('/api/runs', { shirtId: run.value.shirt.id, libraryId: run.value.library.id, economy: run.value.economy, model: run.value.model, fromScratch: true })
+      const go = await checkPhotosBeforeRun($q, run.value.shirt.id, true)
+      if (!go) return
+      const { id } = await api.post('/api/runs', { shirtId: run.value.shirt.id, libraryId: run.value.library.id, economy: run.value.economy, model: run.value.model, fromScratch: true, reanalyse: go.reanalyse })
       $q.notify({ color: 'primary', textColor: 'white', icon: 'restart_alt', message: `Started Results #${id} from scratch.` })
       if (props.embedded) emit('restarted', id)
       else router.push(companyPath(`/results/${id}`))

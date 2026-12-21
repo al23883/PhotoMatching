@@ -2,6 +2,7 @@ using Veriworn.Core.Enum;
 using Veriworn.Core.Models;
 using Veriworn.Services.Imaging;
 using Veriworn.Services.Investigations;
+using Veriworn.Services.Vision;
 
 namespace Veriworn.Tests;
 
@@ -76,7 +77,7 @@ public class AlignmentTests
     public void A_misplaced_landmark_is_refused_rather_than_trusted()
     {
         // The scan boxed the "crest" on the shorts: the points no longer agree on one move.
-        var wrong = Match(crest: [Math.Max(0, MoveBox(RefCrest)[0] - 150), 800, 30, 30]);
+        var wrong = Match(crest: [Math.Max(0, MoveBox(RefCrest)[0] - 150), 800, MoveBox(RefCrest)[2], MoveBox(RefCrest)[3]]);
         Assert.Null(ShirtAlignment.Fit(Ref, wrong, RefAspect, MatchAspect));
     }
 
@@ -119,5 +120,59 @@ public class AlignmentTests
         Assert.Empty(InvestigationRunner.AlignSighting(plan, new Sighting { LandmarksJson = null }, MatchAspect));
         var withLandmarks = new Sighting { LandmarksJson = Match().ToJson() };
         Assert.Single(InvestigationRunner.AlignSighting(plan, withLandmarks, MatchAspect));
+    }
+
+    [Theory]
+    [InlineData(new[] { 100, 800, 40, 40 }, true)]   // the AI put it away from the spot
+    [InlineData(new[] { 300, 200, 500, 500 }, true)] // far bigger than the spot
+    [InlineData(new int[0], true)]                   // the AI gave no box
+    [InlineData(null, false)]                        // on the spot: the AI's own box is kept
+    public void A_circle_away_from_the_lined_up_spot_is_put_on_it(int[]? given, bool moved)
+    {
+        var feature = new ShirtFeature { Id = 1, RefImageId = 1, RefBox = "450,520,40,40", Distinctiveness = 4, Permanence = Permanence.Permanent, BestViews = "Front", Description = "d", Region = "r" };
+        var shirt = new Shirt { LandmarksJson = Ref.ToJson(), Images = [new ShirtImage { Id = 1, FileId = 101 }] };
+        var plan = InvestigationRunner.PlanAlignment(shirt, [feature], 10, _ => RefAspect);
+        var aligned = InvestigationRunner.AlignSighting(plan, new Sighting { LandmarksJson = Match().ToJson() }, MatchAspect);
+        var spot = aligned.Single().Spot!;
+        given ??= [spot[0] + 2, spot[1] + 2, spot[2], spot[3] - 2];
+
+        var c = InvestigationRunner.BuildComparison(1, new CompareResult("Yes", "Short", "Short", "", [new(1, "Consistent", "High", "seen", [.. given])], [], "", "High"),
+            new Dictionary<int, ShirtFeature> { [1] = feature }, aligned: aligned);
+        Assert.Equal(string.Join(",", moved ? spot : given), c.Findings.Single().MatchBox);
+
+        // Not visible in the photo: no circle at all.
+        var hidden = InvestigationRunner.BuildComparison(1, new CompareResult("Yes", "Short", "Short", "", [new(1, "NotVisible", "High", "hidden", [])], [], "", "High"),
+            new Dictionary<int, ShirtFeature> { [1] = feature }, aligned: aligned);
+        Assert.Null(hidden.Findings.Single().MatchBox);
+    }
+
+    [Fact]
+    public void A_logo_boxed_far_too_wide_is_left_out_of_the_fit()
+    {
+        // A real answer: the logo was boxed nearly three times its width, which pulled every circle sideways.
+        var logo = MoveBox(RefLogo);
+        var fit = ShirtAlignment.Fit(Ref, Match(logo: [logo[0], logo[1], logo[2] * 3, logo[3]]), RefAspect, MatchAspect);
+        var clean = ShirtAlignment.Fit(Ref, Match(), RefAspect, MatchAspect);
+        var (a, b) = (fit!.Predict([450, 520, 40, 40], margin: 0, minMargin: 0)!, clean!.Predict([450, 520, 40, 40], margin: 0, minMargin: 0)!);
+        Assert.InRange(a[0], b[0] - 4, b[0] + 4);
+        Assert.InRange(a[1], b[1] - 8, b[1] + 8);
+    }
+
+    [Fact]
+    public void The_closer_look_takes_in_everything_found_with_room_round_it()
+    {
+        Assert.Equal([200, 200, 600, 200], InvestigationRunner.CloserLook(new LandmarkSet(null, "350,250,40,30", "600,250,50,40", "350,300,300,50")));
+        Assert.Null(InvestigationRunner.CloserLook(new LandmarkSet(null, "100,100,100,100", null, "100,700,800,200")));   // already most of the photo
+    }
+
+    [Fact]
+    public void Landmarks_are_only_looked_for_when_they_can_help()
+    {
+        var shirt = new Shirt { LandmarksJson = Ref.ToJson(), Images = [new ShirtImage { Id = 1, FileId = 101 }] };
+        var plan = InvestigationRunner.PlanAlignment(shirt, [new ShirtFeature { Id = 1, RefImageId = 1, RefBox = "450,520,40,40" }], 10, _ => RefAspect);
+        Assert.True(InvestigationRunner.NeedsLandmarks(plan, new Sighting { ViewAngle = "Front" }));
+        Assert.False(InvestigationRunner.NeedsLandmarks(plan, new Sighting { ViewAngle = "BackThreeQuarter" }));
+        Assert.False(InvestigationRunner.NeedsLandmarks(plan, new Sighting { ViewAngle = "Front", LandmarksJson = Match().ToJson() }));
+        Assert.False(InvestigationRunner.NeedsLandmarks(null, new Sighting { ViewAngle = "Front" }));
     }
 }

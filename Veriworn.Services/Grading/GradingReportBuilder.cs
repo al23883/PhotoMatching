@@ -492,7 +492,7 @@ public static class GradingReportBuilder
         if (o.MatchedGame is { } game)
         {
             var date = game.EventDate is { } d ? $", {d:d MMMM yyyy}" : "";
-            yield return $"Found in {game.PhotosCombined} match photo{(game.PhotosCombined == 1 ? "" : "s")} from {game.EventName ?? game.Game}{date}, with nothing contradicting it.";
+            yield return $"Found in {game.PhotosCombined} match photo{(game.PhotosCombined == 1 ? "" : "s")} from {game.EventName ?? game.Game}{date}{(game.OtherShirtComparisonIds is { Count: > 0 } o2 ? $". {o2.Count} other photo{(o2.Count == 1 ? " from the game looks" : "s from the game look")} like a different shirt and {(o2.Count == 1 ? "was" : "were")} left out." : ", with nothing contradicting it.")}";
             // Every other game it is matched to, straight after (a shirt can be worn in more than one game).
             foreach (var other in o.AlsoMatched ?? [])
                 yield return $"Also found in {other.PhotosCombined} match photo{(other.PhotosCombined == 1 ? "" : "s")} from {other.EventName ?? other.Game}" +

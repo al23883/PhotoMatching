@@ -48,16 +48,8 @@
                 emit-value map-options clearable />
             </div>
             <div class="text-caption text-grey-5">Players in match photos whose shirt has the other sleeve length are ruled out automatically. A short sleeve over a long base layer counts as short. Left blank, it's read from the photos when the shirt is analysed.</div>
-            <q-input dense outlined class="wp-field" v-model="form.notes" label="Info for AI prompt" type="textarea" autogrow
-        hint="Anything the AI should know when it reads your photos and checks matches, e.g. provenance, repairs, which game you think it is from. Sent with every AI step." />
-            <q-select dense outlined class="wp-field" v-model="form.matchOn" :options="matchTargets"
-              multiple emit-value map-options use-chips options-dense label="What To Match On">
-              <template #selected-item="scope">
-                <q-chip dense removable color="primary" text-color="white" class="wp-match-chip"
-                  @remove="scope.removeAtIndex(scope.index)">{{ scope.opt.label }}</q-chip>
-              </template>
-            </q-select>
-            <div class="text-caption text-grey-5">Optional emphasis. Re-analyse after changing this to apply it.</div>
+            <AiLookFor v-model="form.notes" compact :error="v.error('notes')" :error-message="v.message('notes')"
+              :analysed="shirt.fingerprintStatus === 'Ready'" @blur="v.touch('notes')" />
           </q-card-section>
           <q-card-actions align="right"><q-btn flat color="primary" icon="save" label="Save Details" @click="save" /></q-card-actions>
         </q-card>
@@ -154,8 +146,8 @@
             <div>
               <div class="text-subtitle1 text-weight-medium row items-center"><span class="wp-sec-icon wp-sec-icon--sm q-mr-sm"><q-icon name="fingerprint" /></span>What Identifies This Shirt</div>
               <div class="text-caption text-grey-5">
-                The details that identify this individual shirt. Permanent ones (name/number placement, pattern
-                alignment, heat-press flaws) carry the most weight. Edit, verify or add your own — verified and manual
+                The details that identify this individual shirt. Marks, damage, print flaws and where a
+                random pattern falls carry the most weight; where the badge, sponsor, name or number sits counts for little. Edit, verify or add your own — verified and manual
                 details are kept when the shirt is re-analysed. This happens automatically when you find matches.
               </div>
             </div>
@@ -356,9 +348,12 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
-import { categories, permanences, views, angles, viewLabel, matchTargets, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars, AI_MODELS, DEFAULT_AI_MODEL, featureNo, numberFeatures, FEATURE_AREAS, areaLabel } from '../utils/lib.js'
+import { removalWarning, checkPhotosBeforeRun } from '../utils/shirtPhotos.js'
+import { categories, permanences, views, angles, viewLabel, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars, AI_MODELS, DEFAULT_AI_MODEL, featureNo, numberFeatures, FEATURE_AREAS, areaLabel } from '../utils/lib.js'
 import { lookups, clubOrCountryOptions } from '../stores/lookups.js'
 import ClubSwatch from '../components/ClubSwatch.vue'
+import AiLookFor from '../components/AiLookFor.vue'
+import { useValidation, required, scrollToFirstError } from '../composables/validation.js'
 import ShirtDocuments from '../components/ShirtDocuments.vue'
 import PhotoViewer from '../components/PhotoViewer.vue'
 import MatchPhotoPicker from '../components/MatchPhotoPicker.vue'
@@ -494,12 +489,15 @@ async function load() {
   checkPhotos()
   const s = shirt.value
   form.value = { title: s.title, club: s.club, isCountry: !!s.isCountry, season: s.season, kitType: s.kitType, manufacturer: s.manufacturer,
-    playerName: s.playerName, squadNumber: s.squadNumber, nameOnBack: s.nameOnBack, notes: s.notes, matchOn: s.matchOn || [],
+    playerName: s.playerName, squadNumber: s.squadNumber, nameOnBack: s.nameOnBack, notes: s.notes || '',
     sleeveLength: s.sleeveLength || null }
 }
 const sleeveOptions = [{ value: 'Short', label: 'Short-Sleeved' }, { value: 'Long', label: 'Long-Sleeved' }]
 
+// Only what the AI should look for is required here: every check is based on it.
+const v = useValidation(() => form.value || {}, { notes: [required('What the AI should look for', 'Tell the AI what to look for: every check is based on it')] })
 async function save() {
+  if (!v.validate()) return scrollToFirstError()
   await api.put(`/api/shirts/${props.id}`, form.value)
   $q.notify({ type: 'positive', message: 'Saved' })
   await load()
@@ -601,7 +599,7 @@ async function makeDefault(img) {
 }
 
 function removeImage(img) {
-  $q.dialog({ title: 'Remove Photo?', ...dialogButtons('Remove', 'delete', 'negative') }).onOk(async () => { await api.del(`/api/shirt-images/${img.id}`); await load() })
+  $q.dialog({ title: 'Remove Photo?', message: removalWarning(shirt.value, img.id), ...dialogButtons('Remove', 'delete', 'negative') }).onOk(async () => { await api.del(`/api/shirt-images/${img.id}`); await load() })
 }
 
 async function buildFingerprint() {
@@ -649,10 +647,12 @@ async function uploadMatchPhotos() {
 async function startRun() {
   starting.value = true
   try {
+    const go = await checkPhotosBeforeRun($q, props.id)
+    if (!go) return
     let libId = libraryId.value
     if (source.value === 'upload') libId = await uploadMatchPhotos()
     const { id } = await api.post('/api/runs', { shirtId: Number(props.id), libraryId: libId, economy: economy.value, model: model.value,
-      costCapUsd: Number(costCap.value) > 0 ? Number(costCap.value) : null })
+      costCapUsd: Number(costCap.value) > 0 ? Number(costCap.value) : null, reanalyse: go.reanalyse })
     runDialog.value = false
     router.push(companyPath(`/results/${id}`))
   } finally {

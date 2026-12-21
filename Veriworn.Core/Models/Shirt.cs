@@ -27,16 +27,22 @@ public class Shirt
     public string? PlayerName { get; set; }
     public string? SquadNumber { get; set; }
     public string? NameOnBack { get; set; }
+    /// <summary>What the AI should look for on this shirt, in the examiner's words. Required; sent with every AI step.</summary>
     public string? Notes { get; set; }
-    /// <summary>
-    /// Comma-separated <see cref="MatchTargets"/> keys: the kinds of identifying detail the examiner
-    /// has asked the fingerprint stage to concentrate on. Null/empty means weigh everything evenly.
-    /// </summary>
+    /// <summary>No longer used: the Match On choices from before <see cref="Notes"/> took over. Kept so older choices aren't lost.</summary>
     public string? MatchOn { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 
     public FingerprintStatus FingerprintStatus { get; set; } = FingerprintStatus.None;
     public DateTime? FingerprintUtc { get; set; }
+    /// <summary>When a photo of the shirt was last added or removed (not cropped or turned: its boxes move with it).</summary>
+    public DateTime? PhotosChangedUtc { get; set; }
+    /// <summary>The shirt was analysed, and its photos have changed since: its details may not fit the photos it has now.</summary>
+    public bool PhotosChanged => FingerprintStatus == FingerprintStatus.Ready && PhotosChangedUtc > FingerprintUtc;
+    /// <summary>What the AI was asked to look for (<see cref="Notes"/>) when the shirt was last analysed.</summary>
+    public string? FingerprintNotes { get; set; }
+    /// <summary>The shirt was analysed with something else (or nothing) to look for: its details don't come from <see cref="Notes"/> yet.</summary>
+    public bool NotesChanged => FingerprintStatus == FingerprintStatus.Ready && !string.IsNullOrWhiteSpace(Notes) && Notes.Trim() != FingerprintNotes?.Trim();
     public string? FingerprintSummary { get; set; }
     public string? FingerprintError { get; set; }
     /// <summary>The kit as the model identified it from the reference photos. Trusted over the typed details for searching.</summary>

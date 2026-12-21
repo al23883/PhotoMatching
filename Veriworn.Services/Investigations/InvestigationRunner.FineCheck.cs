@@ -42,13 +42,13 @@ public partial class InvestigationRunner
     {
         if (!Opts.FineCheck || Opts.FineCheckMaxPhotos <= 0) return;
         var byId = features.ToDictionary(f => f.Id);
-        // As in the first comparison, a photo with a view picked is checked only against that side of the shirt.
+        // As in the first comparison, a photo is checked only against the side of the shirt it shows.
         var fineSets = sets.ToDictionary(s => s.Key, s =>
         {
             var check = FineCheckFeatures(s.Value.Features, shirt.PatternVaries, Opts.FineCheckMaxFeatures);
-            return new CompareSet(s.Key, check, s.Value.RefImages, null, BuildFineCheckPrefix(shirt, check, s.Value.RefImages));
+            return new CompareSet(s.Key, check, s.Value.RefImages, null, BuildFineCheckPrefix(shirt, check, s.Value.RefImages, s.Value.ShowLandmarks), s.Value.ShowLandmarks);
         });
-        CompareSet SetOf(Comparison c) => fineSets[CompareSides.Of(c.Sighting!.SourceImage!.View)];
+        CompareSet SetOf(Comparison c) => fineSets[CompareSides.Of(c.Sighting!)];
         if (fineSets.Values.All(s => s.Features.Count == 0)) return;
 
         var comparisons = await db.Comparisons
@@ -75,7 +75,7 @@ public partial class InvestigationRunner
                 {
                     var sighting = c.Sighting!;
                     var matchFile = sighting.SourceImage!.FileId!.Value;
-                    var (parts, lin, lout, lcost) = await FineCheckPartsAsync(set.Prefix, sighting, token);
+                    var (parts, lin, lout, lcost) = await FineCheckPartsAsync(set.Prefix, sighting, set.ShowLandmarks, token);
                     tin += lin; tout += lout; tcost += lcost;
                     var zoomable = set.RefImages.ToDictionary(r => r.Name, r => r.Image.FileId);
                     zoomable["match"] = matchFile;
@@ -123,6 +123,7 @@ public partial class InvestigationRunner
         features
             .Where(f => FineCheckAreas.Contains(FeatureAreas.Of(f)) && FeatureAreas.IsUnique(FeatureAreas.Of(f), patternVaries))
             .OrderBy(f => FeatureAreas.Of(f) == FeatureArea.FabricPattern ? 0 : 1)
+            .ThenBy(f => FeatureAreas.IsAlignment(f, patternVaries)) // print flaws before where things sit
             .ThenBy(f => f.Permanence == Permanence.Permanent ? 0 : 1)
             .ThenByDescending(f => f.Distinctiveness).ThenBy(f => f.Id)
             .Take(Math.Max(0, max))
@@ -147,6 +148,7 @@ public partial class InvestigationRunner
         return comparisons
             .Where(c => c.SightingConfirmed && c.Review != ReviewStatus.Rejected && c.Verdict != MatchVerdict.NotMatch
                 && !EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength)
+                && !Poppies.Mismatch(c)
                 && !c.Findings.Any(f => f.Observation.Contains(FineCheckMark)))
             .Select(c => (C: c, Game: games[EventLabel(c.Sighting!.SourceImage!)]))
             .Where(x => x.Game.Level != GameMatchLevel.Contradicted)
@@ -163,7 +165,7 @@ public partial class InvestigationRunner
     /// Everything that is the same for every photo: the features to check, the reference shirt's landmark areas and a
     /// close-up of each feature. Cached after the first photo.
     /// </summary>
-    private List<VisionPart> BuildFineCheckPrefix(Shirt shirt, List<ShirtFeature> check, List<(string Name, ShirtImage Image)> refImages)
+    private List<VisionPart> BuildFineCheckPrefix(Shirt shirt, List<ShirtFeature> check, List<(string Name, ShirtImage Image)> refImages, bool showLandmarks)
     {
         var sb = new StringBuilder(FingerprintService.DescribeShirt(shirt));
         sb.AppendLine().AppendLine().AppendLine("FEATURES TO CHECK (answer every number):");
@@ -172,7 +174,7 @@ public partial class InvestigationRunner
         var prefix = new List<VisionPart> { VisionPart.FromText(sb.ToString()) };
 
         var refs = refImages.ToDictionary(r => r.Image.Id, r => r.Image);
-        if (LandmarkSet.Parse(shirt.LandmarksJson) is { ImageId: { } lmId } lm && refs.TryGetValue(lmId, out var lmImage))
+        if (showLandmarks && LandmarkSet.Parse(shirt.LandmarksJson) is { ImageId: { } lmId } lm && refs.TryGetValue(lmId, out var lmImage))
         {
             foreach (var (key, label, region) in lm.Regions())
             {
@@ -194,11 +196,11 @@ public partial class InvestigationRunner
     }
 
     /// <summary>
-    /// The match side: the whole photo, a close-up of the player's shirt, and the same landmark areas as the reference,
-    /// framed the same way. Landmarks the scan didn't record (economy scans don't) are found first with a cheap call.
+    /// The match side: the whole photo, a close-up of the player's shirt, and (when a pattern was recorded there) the same
+    /// landmark areas as the reference, framed the same way. Landmarks the scan didn't record (economy scans don't) are found first with a cheap call.
     /// </summary>
     private async Task<(List<VisionPart> Parts, long In, long Out, decimal Cost)> FineCheckPartsAsync(
-        List<VisionPart> prefix, Sighting sighting, CancellationToken ct)
+        List<VisionPart> prefix, Sighting sighting, bool showLandmarks, CancellationToken ct)
     {
         var matchFile = sighting.SourceImage!.FileId!.Value;
         var shirtBox = Boxes.Parse(sighting.ShirtBox);
@@ -207,21 +209,10 @@ public partial class InvestigationRunner
         decimal cost = 0;
 
         var lm = LandmarkSet.Parse(sighting.LandmarksJson);
-        if (lm is null)
+        if (showLandmarks && lm is null)
         {
-            int[] area = closeUp ?? [0, 0, 1000, 1000];
-            try
-            {
-                var r = await GatedAsync(() => vision.RequestAsync<LocateResult>("locate", Prompts.Locate,
-                    [VisionPart.FromCrop(matchFile, area), VisionPart.FromText($"The player to look at: {sighting.PositionInFrame}.")],
-                    Schemas.Locate, "low", null, 0, ct, Opts.FineCheckLocateModel), ct);
-                tin = r.InputTokens; tout = r.OutputTokens; cost = r.CostUsd;
-                lm = LocatedLandmarks(r.Value, area, shirtBox);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                log.LogWarning(ex, "Locating the landmarks failed for sighting {Id}", sighting.Id);
-            }
+            var located = await LocateLandmarksAsync(sighting, ct);
+            (lm, tin, tout, cost) = (located.Landmarks, located.In, located.Out, located.Cost);
         }
 
         var parts = new List<VisionPart>(prefix)
@@ -234,7 +225,7 @@ public partial class InvestigationRunner
             parts.Add(VisionPart.FromText($"CLOSE-UP of the player's shirt at full resolution (match box [{string.Join(", ", closeUp)}]):"));
             parts.Add(VisionPart.FromCrop(matchFile, closeUp));
         }
-        var regions = lm?.Regions() ?? [];
+        var regions = showLandmarks ? lm?.Regions() ?? [] : [];
         if (regions.Count > 0)
         {
             parts.Add(VisionPart.FromText("MATCH SHIRT, the same areas framed the same way as the reference close-ups, so each printed element " +
@@ -247,13 +238,60 @@ public partial class InvestigationRunner
                 parts.Add(VisionPart.FromCrop(matchFile, region, enhanced: true, minLongEdge: FineCropEdge));
             }
         }
-        else
+        else if (showLandmarks)
         {
             parts.Add(VisionPart.FromText("The logo, crest and sponsor could not be located automatically on this match shirt: use the zoom " +
                 "tool on \"match\" to find each one and frame it as in the reference close-ups."));
         }
         parts.Add(VisionPart.FromText($"Check the player at: {sighting.PositionInFrame}. Seen from: {SeenFrom(sighting)}.\n{ImageMetaText(sighting.SourceImage)}"));
         return (parts, tin, tout, cost);
+    }
+
+    /// <summary>
+    /// Finds the logo, crest and sponsor on the player's shirt, when the scan didn't record them: a first look at the whole
+    /// shirt, then a second one zoomed in on what it found, because boxes measured on a wide picture were often well off.
+    /// No landmarks when none can be found or the request fails: the comparison then goes ahead without them.
+    /// </summary>
+    private async Task<(LandmarkSet? Landmarks, long In, long Out, decimal Cost)> LocateLandmarksAsync(Sighting sighting, CancellationToken ct)
+    {
+        var shirtBox = Boxes.Parse(sighting.ShirtBox);
+        int[] area = shirtBox is null ? [0, 0, 1000, 1000] : Expand(shirtBox, 60);
+        LandmarkSet? found = null;
+        long tin = 0, tout = 0;
+        decimal cost = 0;
+        try
+        {
+            for (var look = 1; look <= 2; look++)
+            {
+                var shown = area;
+                var r = await GatedAsync(() => vision.RequestAsync<LocateResult>("locate", Prompts.Locate,
+                    [VisionPart.FromCrop(sighting.SourceImage!.FileId!.Value, shown), VisionPart.FromText($"The player to look at: {sighting.PositionInFrame}.")],
+                    Schemas.Locate, "low", null, 0, ct, Opts.FineCheckLocateModel), ct);
+                tin += r.InputTokens; tout += r.OutputTokens; cost += r.CostUsd;
+                // The closer look replaces the first one; when it finds nothing usable, the first one stands.
+                found = LocatedLandmarks(r.Value, area, shirtBox) ?? found;
+                if (found is null || CloserLook(found) is not { } closer) break;
+                area = closer;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex, "Locating the landmarks failed for sighting {Id}", sighting.Id);
+        }
+        return (found, tin, tout, cost);
+    }
+
+    /// <summary>
+    /// The part of the photo to look at more closely: round everything found, with as much again on every side in case the
+    /// first look was off. Null when that is most of the photo anyway.
+    /// </summary>
+    internal static int[]? CloserLook(LandmarkSet found)
+    {
+        var boxes = new[] { found.Logo, found.Crest, found.Sponsor }.Select(Boxes.Parse).OfType<int[]>().ToList();
+        if (boxes.Count == 0) return null;
+        int x0 = boxes.Min(b => b[0]), y0 = boxes.Min(b => b[1]), x1 = boxes.Max(b => b[0] + b[2]), y1 = boxes.Max(b => b[1] + b[3]);
+        var area = ShirtAlignment.Grow([x0, y0, x1 - x0, y1 - y0], margin: 0.5, minMargin: 40);
+        return area[2] > 850 && area[3] > 850 ? null : area;
     }
 
     /// <summary>

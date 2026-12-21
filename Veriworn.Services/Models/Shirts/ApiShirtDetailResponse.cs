@@ -5,7 +5,7 @@ using Veriworn.Services.Models.ShirtImages;
 
 namespace Veriworn.Services.Models.Shirts;
 
-/// <summary>A shirt with its reference photos and (non-archived) features.</summary>
+/// <summary>A shirt with its reference photos and (non-archived) features. PhotosChanged: photos were added or removed since it was last analysed. NotesChanged: what the AI should look for was changed since then.</summary>
 public sealed record ApiShirtDetailResponse(
     int Id,
     string Title,
@@ -17,7 +17,6 @@ public sealed record ApiShirtDetailResponse(
     string? SquadNumber,
     string? NameOnBack,
     string? Notes,
-    string[] MatchOn,
     FingerprintStatus FingerprintStatus,
     DateTime? FingerprintUtc,
     string? FingerprintSummary,
@@ -26,4 +25,6 @@ public sealed record ApiShirtDetailResponse(
     List<ApiShirtImageResponse> Images,
     List<ApiFeatureResponse> Features,
     string? SleeveLength = null,
-    bool IsCountry = false);
+    bool IsCountry = false,
+    bool PhotosChanged = false,
+    bool NotesChanged = false);

@@ -135,6 +135,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStatusService, StatusService>();
         services.AddScoped<IAiLogService, AiLogService>();
         services.AddScoped<IAdminOverviewService, AdminOverviewService>();
+        services.AddScoped<IAdminIssuedReportService, AdminIssuedReportService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IAdminCompanyService, AdminCompanyService>();
         services.AddScoped<IAdminLookupService, AdminLookupService>();

@@ -131,6 +131,29 @@ public class ViewMapTests
         Assert.Equal("120,800,50,90", Box(3));
     }
 
+    [Fact]
+    public void One_whole_photo_box_with_a_slip_does_not_move_the_others()
+    {
+        // A real answer: one width was given as 1180, and the eight correct boxes were shrunk as if they were pixels.
+        int[][] boxes = [[290, 430, 500, 230], [520, 300, 120, 230], [640, 240, 220, 300], [120, 200, 780, 200], [290, 590, 480, 130],
+            [280, 330, 420, 160], [260, 230, 1180, 450], [300, 640, 500, 300], [480, 500, 80, 140]];
+        var views = new ViewMap().Add("ref1", "ref1", size: (1932, 2576)).Add("ref2", "ref2", size: (1932, 2576));
+        var placed = FingerprintService.PlaceAll(boxes.Select((b, i) => Fp(i < 5 ? 1 : 2, [.. b], i < 5 ? "ref1" : "ref2")).ToList(), views, 2, out var lost);
+        Assert.Equal(1, lost);
+        Assert.Null(placed[6]);
+        for (var i = 0; i < boxes.Length; i++)
+            if (i != 6) Assert.Equal(string.Join(",", boxes[i]), placed[i]!.Value.Box);
+    }
+
+    [Fact]
+    public void Whole_photo_boxes_really_given_in_pixels_are_still_converted()
+    {
+        var views = new ViewMap().Add("ref1", "ref1", size: (2000, 2500));
+        var placed = FingerprintService.PlaceAll([Fp(1, [500, 1000, 1000, 500], "ref1"), Fp(1, [600, 1500, 200, 250], "ref1"), Fp(1, [200, 250, 400, 250], "ref1")], views, 1, out var lost);
+        Assert.Equal(0, lost);
+        Assert.Equal(["250,400,500,200", "300,600,100,100", "100,100,200,100"], placed.Select(p => p!.Value.Box));
+    }
+
     [Theory]
     [InlineData(new[] { 1300, 0, 300, 700 }, new[] { 929, 0, 71, 500 })]   // over the edge: cut off there
     [InlineData(new[] { 1500, 0, 100, 100 }, null)]                        // off the picture
@@ -163,6 +186,38 @@ public class ViewMapTests
         // A photo that doesn't exist, or no box.
         Assert.Null(FingerprintService.PlaceOnReference(Fp(4, [100, 100, 50, 50], null), views, 3));
         Assert.Null(FingerprintService.PlaceOnReference(Fp(1, [], "ref1"), views, 3));
+    }
+
+    /// <summary>A real answer (a goalkeeper shirt): close-ups measured in their pixels, whole photos in thousandths.</summary>
+    [Fact]
+    public void A_fingerprint_with_close_ups_in_pixels_keeps_every_box()
+    {
+        var views = FingerprintService.ReferenceViews([null, null, null, null, null, null],
+        [
+            new ZoomView("zoom-4", "ref4", [0, 220, 250, 250], (1050, 1400)),
+            new ZoomView("zoom-6", "ref4", [300, 380, 450, 200], (1400, 829)),
+            new ZoomView("zoom-8", "ref6", [340, 320, 300, 450], (526, 1400)),
+        ]);
+        var placed = FingerprintService.PlaceAll(
+        [
+            Fp(4, [280, 350, 850, 480], "zoom-6"), Fp(6, [100, 1230, 300, 80], "zoom-8"),
+            Fp(4, [0, 150, 650, 450], "zoom-4"),   // in range, but pixels like the rest of the close-ups
+            Fp(2, [280, 240, 180, 360], "ref2"),   // a whole photo: already thousandths
+        ], views, 6, out var lost);
+
+        Assert.Equal(0, lost);
+        Assert.Equal([(4, "390,464,273,116"), (6, "397,716,171,25"), (4, "0,247,155,80"), (2, "280,240,180,360")], placed.Select(p => p!.Value));
+    }
+
+    [Fact]
+    public void A_box_that_cannot_be_converted_is_lost_without_losing_the_others()
+    {
+        var views = FingerprintService.ReferenceViews([null, null], [new ZoomView("zoom-1", "ref1", [0, 0, 500, 500])]); // size not known
+        var placed = FingerprintService.PlaceAll([Fp(1, [900, 900, 400, 400], "zoom-1"), Fp(2, [100, 100, 50, 50], "ref2"), Fp(2, [], "ref2")], views, 2, out var lost);
+        Assert.Equal(1, lost);
+        Assert.Null(placed[0]);
+        Assert.Equal((2, "100,100,50,50"), placed[1]);
+        Assert.Null(placed[2]);
     }
 
     [Fact]

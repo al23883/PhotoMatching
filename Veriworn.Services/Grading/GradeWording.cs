@@ -23,16 +23,16 @@ public static class GradeWording
             return $"Your shirt did not pass authentication. Details were found that don't fit the claimed {(outcome.DoesNotFit.Count > 0 ? string.Join(" / ", outcome.DoesNotFit) : "shirt")}, so no grade is given.";
         if (outcome.Grade is not { } g) return "Not graded yet.";
         var game = outcome.MatchedGame?.EventName ?? outcome.MatchedGame?.Game ?? "the matched game";
-        var date = outcome.MatchedGame?.EventDate is { } d ? d.ToString("d MMMM yyyy") : "an unconfirmed date";
+        var date = outcome.MatchedGame?.EventDate is { } d ? $" on {d:d MMMM yyyy}" : "";
         var photos = outcome.MatchedGame?.PhotosCombined ?? 0;
         var images = $"{photos} match image{(photos == 1 ? "" : "s")}";
         return g switch
         {
-            Grade.Iconic => $"Your shirt has been photo-matched to {game} on {date} in {images} and remains unwashed.",
-            Grade.Proven => $"Your shirt has been photo-matched to {game} on {date} in {images} and remains unwashed.",
+            Grade.Iconic => $"Your shirt has been photo-matched to {game}{date} in {images} and remains unwashed.",
+            Grade.Proven => $"Your shirt has been photo-matched to {game}{date} in {images} and remains unwashed.",
             Grade.Matched => answers.Alterations.Count > 0
-                ? $"Your shirt has been photo-matched to {game} on {date} in {images}. It has been altered since the match."
-                : $"Your shirt has been photo-matched to {game} on {date} in {images}. It has since been washed.",
+                ? $"Your shirt has been photo-matched to {game}{date} in {images}. It has been altered since the match."
+                : $"Your shirt has been photo-matched to {game}{date} in {images}. It has since been washed.",
             Grade.Issued => answers.PlayerSpec == YesNoCantTell.Yes
                 ? $"Your shirt was made for {Or(player, "the player")}, {Or(season, "the season")}{(answers.ProvenanceLinksGame && !string.IsNullOrWhiteSpace(answers.ProvenanceGame) ? $", and is documented to {answers.ProvenanceGame.Trim()}" : "")}. It hasn't been proven worn."
                 : $"Your shirt is a match-issued shirt prepared for {Or(answers.ProvenanceGame, "a named game")}, confirmed by documented provenance. It hasn't been proven worn.",

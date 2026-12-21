@@ -17,8 +17,9 @@ public class GradingReportTests
 
     private static int _id = 40_000;
 
+    // Where a random pattern crosses each area, so every one counts in full (plain alignment counts for less).
     private static ShirtFeature Feature(FeatureArea area, int refImage = 1, string refBox = "400,300,50,50") =>
-        new() { Id = ++_id, Area = area, Category = FeatureCategory.Other, Permanence = Permanence.Permanent, RefImageId = refImage, RefBox = refBox };
+        new() { Id = ++_id, Area = area, Category = FeatureCategory.PatternAlignment, Permanence = Permanence.Permanent, RefImageId = refImage, RefBox = refBox };
 
     private static Shirt Shirt() => new()
     {

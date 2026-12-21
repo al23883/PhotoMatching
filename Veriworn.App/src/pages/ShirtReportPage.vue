@@ -63,7 +63,7 @@
 
     <q-banner v-if="r.issued" rounded class="q-mb-md bg-green-1 text-green-10">
       <template #avatar><q-icon name="verified" /></template>
-      Issued as {{ r.reference }}{{ r.issue > 1 ? ` (issue ${r.issue})` : '' }} on {{ fmtDate(r.issuedUtc) }} by {{ r.signerName }}, {{ r.signerRole }}.
+      Issued as {{ r.reference }}, version {{ r.issue }}, on {{ fmtDate(r.issuedUtc) }} by {{ r.signerName }}, {{ r.signerRole }}.
       Photos analysed: {{ r.issued.imagesAnalysed }} · photos shown (to license): {{ r.issued.imagesLicensed }}.
       <span v-if="r.draftDiffersFromIssued" class="text-weight-bold"> The current draft has changed since it was issued (photos or confirmed details): it is shown below. Re-issue to update the issued report.</span>
       <div v-if="r.reviewNote" class="q-mt-xs">Review decision: {{ r.reviewNote }}</div>
@@ -73,10 +73,10 @@
       Draft. Photos analysed: {{ r.draft.imagesAnalysed }} · photos shown (to license): {{ r.draft.imagesLicensed }}.
     </div>
 
-    <q-expansion-item v-if="r.history.length > 1" dense icon="history" :label="`Re-grade history (${r.history.length} issues under ${r.reference})`" class="q-mb-md bg-white rounded-borders">
+    <q-expansion-item v-if="r.history.length > 1" dense icon="history" :label="`Version history (${r.history.length} versions of ${r.reference})`" class="q-mb-md bg-white rounded-borders">
       <q-list dense separator>
         <q-item v-for="h in r.history" :key="h.issue">
-          <q-item-section><q-item-label>Issue {{ h.issue }}: {{ h.headline }}</q-item-label>
+          <q-item-section><q-item-label>Version {{ h.issue }}: {{ h.headline }}</q-item-label>
             <q-item-label caption>{{ fmtDate(h.issuedUtc) }} · {{ h.signerName }}{{ h.signerRole ? `, ${h.signerRole}` : '' }}</q-item-label></q-item-section>
         </q-item>
       </q-list>
@@ -156,7 +156,7 @@ const signatures = ref([])
 const form = ref({ signatureId: null, reviewConfirmed: false, reviewNote: '' })
 
 const shown = computed(() => (show.value === 'issued' && r.value.issued) || r.value.draft)
-const docProps = computed(() => ({ report: shown.value, shirtTitle: r.value.shirtTitle, companyName: r.value.companyName,
+const docProps = computed(() => ({ report: shown.value, version: show.value === 'issued' ? r.value.issue : 0, shirtTitle: r.value.shirtTitle, companyName: r.value.companyName,
   logoUrl: r.value.companyHasLogo ? apiUrl('/api/settings/logo') : '',
   signatureUrl: show.value === 'issued' && r.value.hasSignature ? apiUrl(`/api/shirts/${props.id}/report/signature?v=${r.value.issue}`) : '',
   signerName: show.value === 'issued' ? r.value.signerName : '', signerRole: show.value === 'issued' ? r.value.signerRole : '',
@@ -222,7 +222,7 @@ async function issue() {
     show.value = 'issued'
     emit('loaded', r.value)
     issueDialog.value = false
-    $q.notify({ type: 'positive', icon: 'verified', message: `Issued as ${r.value.reference}.` })
+    $q.notify({ type: 'positive', icon: 'verified', message: `Issued as ${r.value.reference}, version ${r.value.issue}.` })
   } catch (e) {
     $q.notify({ type: 'negative', message: e.message })
   } finally { issuing.value = false }
@@ -241,7 +241,7 @@ async function download() {
     const ref = shown.value.summary.find((f) => f.label === 'Report reference')?.value
     // The report prints its own footer (company, website, reference and page numbers) on every page.
     const pdf = await pagesPdf(pages, null)
-    pdf.save(`${fileName(r.value.shirtTitle)} - Authentication Report${show.value === 'issued' && ref ? ` ${ref}` : ' (draft)'}.pdf`)
+    pdf.save(`${fileName(r.value.shirtTitle)} - Authentication Report${show.value === 'issued' && ref ? ` ${ref} v${r.value.issue}` : ' (draft)'}.pdf`)
   } catch (e) {
     $q.notify({ type: 'negative', message: `Couldn't make the PDF: ${e.message}` })
   } finally { busy.value = false; staging.value = false }

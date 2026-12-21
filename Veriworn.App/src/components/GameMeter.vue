@@ -21,7 +21,7 @@
         <div class="wp-gm-label">{{ m.label }}</div>
       </div>
     </div>
-    <div v-if="!game.confirmed" class="wp-gm-warn"><q-icon name="event_busy" /> Game or date not confirmed from the captions</div>
+    <div v-if="!game.confirmed" class="wp-gm-warn"><q-icon name="event_busy" /> The photos don't name this game</div>
   </div>
 </template>
 

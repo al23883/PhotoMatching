@@ -41,6 +41,27 @@ public class ExaminerOverrideTests
         Assert.Equal(FeatureAnswer.NoMatch, FeatureAreas.AnswerOf(c.Findings[2]));
     }
 
+    /// <summary>In between, or impossible to check: neither helps the photo match nor rules it out.</summary>
+    [Theory]
+    [InlineData(FeatureAnswer.Partial, "3 of 4")]
+    [InlineData(FeatureAnswer.CantSee, "2 of 4")]
+    public void A_partial_or_unverifiable_detail_counts_neither_way(FeatureAnswer answer, string seen)
+    {
+        var features = Features();
+        var c = Unclear(features);
+        c.Findings[0].ExaminerAnswer = FeatureAnswer.Match;
+        c.Findings[1].ExaminerAnswer = answer;
+        InvestigationRunner.Rescore(c, features);
+        Assert.Equal((MatchVerdict.Inconclusive, 1), (c.Verdict, c.Score));   // not a second match
+
+        c.Findings[2].ExaminerAnswer = FeatureAnswer.Match;
+        InvestigationRunner.Rescore(c, features);
+        Assert.Equal((MatchVerdict.Match, 2), (c.Verdict, c.Score));          // and not a contradiction
+        Assert.Equal(0, c.Findings[1].Weight);
+        Assert.Contains($"{seen} features could be seen clearly", c.ScoringExplanation);
+        Assert.False(FeatureAreas.IsConfirmed(c.Findings[1], FeatureArea.FabricPattern));
+    }
+
     [Fact]
     public void A_confirmed_photo_counts_as_a_match_for_its_game()
     {

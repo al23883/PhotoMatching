@@ -35,6 +35,7 @@
               · {{ count(g, 'Rejected') }} not a match
               · {{ count(g, 'Unreviewed') }} to decide
               <b v-if="issueCount(g)" class="text-orange-9"> · {{ issueCount(g) }} don't fit</b>
+              <span v-if="g.otherShirt.size"> · {{ g.otherShirt.size }} look{{ g.otherShirt.size === 1 ? 's' : '' }} like a different shirt</span>
               <span v-if="g.rank"> · {{ g.rank.attributesMatched }} of {{ g.rank.attributesChecked }} features match</span>
             </div>
             <div v-if="starHint(g)" class="wp-pc-star"><q-icon name="star" size="14px" />{{ starHint(g) }}</div>
@@ -47,7 +48,7 @@
           </q-btn>
           <q-btn v-if="open.has(g.game) && readyToConfirm(g).length" flat dense no-caps size="sm" color="positive" icon="done_all"
                  :label="`Confirm ${readyToConfirm(g).length} meeting the photo rule`" @click.stop="confirmAll(g)">
-            <q-tooltip max-width="280px">Confirms every photo of this game that is still to decide and meets the photo rule (2+ unique features matching, nothing contradicting, game and date in the caption).</q-tooltip>
+            <q-tooltip max-width="280px">Confirms every photo of this game that is still to decide and meets the photo rule (2+ unique features matching, nothing contradicting).</q-tooltip>
           </q-btn>
           <q-icon :name="open.has(g.game) ? 'expand_less' : 'expand_more'" size="20px" color="grey-6" />
         </div>
@@ -61,24 +62,27 @@
             <div class="wp-pc-body">
               <div v-if="c.review === 'Confirmed'" class="wp-pc-confirmed"><q-icon name="check_circle" size="16px" />Confirmed match</div>
               <!-- Why this photo counts against the shirt, until you decide it -->
-              <div v-if="issues(c).length" class="wp-pc-issue">
+              <div v-if="g.otherShirt.has(c.id)" class="wp-pc-other">
+                <q-icon name="checkroom" size="16px" />
+                <div><b>Looks like a different shirt</b> worn in this game, so it isn't counted. Turn Confirm match on if the AI is wrong.</div>
+              </div>
+              <div v-else-if="issues(c).length" class="wp-pc-issue">
                 <q-icon name="report_problem" size="16px" />
                 <div><b>Doesn't fit the shirt:</b> {{ issues(c).join('; ') }}.
                   <span class="wp-pc-issue-how">Turn Confirm match on if the AI is wrong, or </span>
                   <a href="#" class="wp-pc-issue-link" @click.prevent="setMatch(c, false)">mark it not a match</a>.</div>
               </div>
               <div class="wp-pc-facts">
-                <span><b class="text-positive">{{ tallyOf([c]).match }}</b> of {{ tallyOf([c]).total }} details match</span>
+                <span><b class="text-positive">{{ tallyOf([c]).match }}</b> of {{ tallyOf([c]).total }} details match<template v-if="tallyRest(tallyOf([c]))"> · {{ tallyRest(tallyOf([c])) }}</template></span>
                 <span><b>{{ ev(c).uniqueMatched }}</b> unique matching (2 needed)</span>
                 <span :class="ev(c).contradictions ? 'text-negative' : ''">{{ ev(c).contradictions }} clearly different</span>
                 <span>{{ ev(c).mud }} mud/stain</span>
-                <span :class="ev(c).captionConfirmed ? '' : 'text-orange-9'">{{ ev(c).captionText }}<q-tooltip max-width="300px">{{ ev(c).captionHelp }}</q-tooltip></span>
               </div>
               <div class="wp-pc-areas">
                 <!-- Every detail with its answer, the same list as the compare window; click one to open it there -->
-                <button v-for="f in photoDetails(c)" :key="f.shirtFeatureId" type="button" class="wp-pc-area" :class="{ 'is-no': !isMatch(f) }" @click="openCompare(c, f.shirtFeatureId)">
-                  <q-icon :name="isMatch(f) ? 'check' : 'close'" size="12px" />{{ featureNo(f.shirtFeatureId) }} {{ areaLabel(f.area) || splitWords(f.category) }}
-                  <q-tooltip max-width="320px" class="pre-wrap">{{ [isMatch(f) ? 'Match' : unproven(f) ? 'No match (not seen clearly, so not held against the shirt)' : 'No match', f.featureDescription, f.observation].filter(Boolean).join('\n') }}</q-tooltip>
+                <button v-for="f in photoDetails(c)" :key="f.shirtFeatureId" type="button" class="wp-pc-area" :class="`is-${answerInfo(f).tone}`" @click="openCompare(c, f.shirtFeatureId)">
+                  <q-icon :name="answerInfo(f).icon" size="12px" />{{ featureNo(f.shirtFeatureId) }} {{ areaLabel(f.area) || splitWords(f.category) }}
+                  <q-tooltip max-width="320px" class="pre-wrap">{{ [`${answerInfo(f).label}: ${answerInfo(f).help}`, f.featureDescription, f.observation].filter(Boolean).join('\n') }}</q-tooltip>
                 </button>
                 <span v-if="!photoDetails(c).length" class="text-caption text-grey-6">No detail of your shirt could be read in this photo</span>
               </div>
@@ -124,7 +128,7 @@
       </div>
     </template>
 
-    <MatchCompare :comparison="compare?.c ?? null" :initial-feature="compare?.featureId ?? null" :reference-images="run?.referenceImages || []" @close="closeCompare" />
+    <MatchCompare :comparison="compare?.c ?? null" :initial-feature="compare?.featureId ?? null" :reference-images="run?.referenceImages || []" :shirt-landmarks="run?.shirtLandmarks" @close="closeCompare" />
   </div>
 </template>
 
@@ -134,10 +138,10 @@ import { ref, computed, watch, inject, unref, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
 import { dialogButtons, numberFeatures, runFeatureIds, featureNo, areaLabel, splitWords } from '../utils/lib.js'
-import { isMatch, unproven, photoDetails, tallyOf } from '../utils/findingAnswer.js'
+import { answerInfo, photoDetails, tallyOf, tallyRest } from '../utils/findingAnswer.js'
 import { onDataChanged } from '../stores/dataChanged.js'
 import BoxOverlay from './BoxOverlay.vue'
-import { rankGames, photoEvidence, photoInconsistencies, anotherPlayer } from '../utils/closestMatch.js'
+import { rankGames, photoEvidence, photoInconsistencies, otherShirtPhotos, anotherPlayer, poppyDiffers } from '../utils/closestMatch.js'
 import { UNKNOWN_GAME } from '../utils/reportDoc.js'
 import MatchCompare from './MatchCompare.vue'
 
@@ -201,6 +205,8 @@ const games = computed(() => {
   const pos = (g) => { const i = order.indexOf(g); return i < 0 ? Infinity : i }
   return [...by].map(([game, photos]) => ({
     game, rank: ranking.value.find((r) => r.game === game) || null,
+    // As the grade sees it: photos that don't fit are another shirt's once you've confirmed one that does.
+    otherShirt: otherShirtPhotos(photos, true),
     photos: photos.sort((a, b) => photoEvidence(b).uniqueMatched - photoEvidence(a).uniqueMatched),
   })).sort((a, b) => pos(a.game) - pos(b.game) || a.game.localeCompare(b.game))
 })
@@ -215,11 +221,11 @@ watch(candidateGame, (g) => { if (g && !open.value.size) open.value = new Set([g
 const gameConfirmed = (g) => g.photos.some((c) => c.review === 'Confirmed')
 const confirmedGames = computed(() => games.value.filter(gameConfirmed))
 const deciding = ref(null)
-// Confirm: every photo of the game not set aside becomes a confirmed match (all of them, if every one was set aside).
+// Confirm: every photo of the game not set aside (or discounted for a poppy, or clearly another shirt) becomes a confirmed match (all of them, if every one was set aside).
 // Unconfirm: its confirmed photos go back to undecided.
 async function toggleGame(g) {
   const on = gameConfirmed(g)
-  const kept = g.photos.filter((c) => c.review !== 'Rejected')
+  const kept = g.photos.filter((c) => c.review !== 'Rejected' && !poppyDiffers(c) && !photoEvidence(c).ruledOut)
   const change = on ? g.photos.filter((c) => c.review === 'Confirmed') : (kept.length ? kept : g.photos)
   deciding.value = g.game
   try { for (const c of change) await save(c, on ? 'Unreviewed' : 'Confirmed', c.reviewNote ?? null) }
@@ -232,9 +238,9 @@ function toggle(game) { const s = new Set(open.value); s.has(game) ? s.delete(ga
 
 const ev = (c) => photoEvidence(c)
 const issues = (c) => photoInconsistencies(c, props.washed)
-const issueCount = (g) => g.photos.filter((c) => issues(c).length).length
+const issueCount = (g) => g.photos.filter((c) => !g.otherShirt.has(c.id) && issues(c).length).length
 const count = (g, status) => g.photos.filter((c) => c.review === status).length
-const circles = (c) => photoDetails(c).filter((f) => f.matchBox).map((f) => ({ key: f.shirtFeatureId, box: f.matchBox, tone: isMatch(f) ? 'match' : 'mismatch', shape: 'circle' }))
+const circles = (c) => photoDetails(c).filter((f) => f.matchBox).map((f) => ({ key: f.shirtFeatureId, box: f.matchBox, tone: answerInfo(f).tone, shape: 'circle' }))
 // Mud or stain marks the AI read as lining up in this photo, or that you confirmed.
 const marks = (c) => (c.findings || []).filter((f) => f.area === 'MudAndStains' && !f.rejected
   && (f.examinerAnswer === 'Match' || (f.result === 'Consistent' && !f.examinerAnswer)))
@@ -306,6 +312,9 @@ function confirmAll(g) {
 .wp-pc-toggle { font-size: 13px; font-weight: 600; color: var(--wp-muted); white-space: nowrap; }
 .wp-pc-toggle.is-confirmed { color: #0B7A46; }
 .wp-pc-toggle.is-rejected { color: #B3261E; }
+.wp-pc-other { display: flex; gap: 6px; align-items: flex-start; padding: 6px 10px; border-radius: 8px; font-size: 12.5px;
+  background: var(--wp-surface-2); border: 1px solid var(--wp-line); color: var(--wp-text); }
+.wp-pc-other .q-icon { color: var(--wp-muted); margin-top: 1px; flex: none; }
 .wp-pc-issue { display: flex; gap: 6px; align-items: flex-start; padding: 6px 10px; border-radius: 8px; font-size: 12.5px;
   background: var(--wp-warn-bg); border: 1px solid var(--wp-warn-line); color: var(--wp-warn-text); }
 .wp-pc-issue .q-icon { color: var(--wp-warn); margin-top: 1px; flex: none; }
@@ -331,7 +340,9 @@ function confirmAll(g) {
 .wp-pc-areas { display: flex; flex-wrap: wrap; gap: 4px; }
 .wp-pc-area { border: 0; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px;
   background: var(--wp-chip); color: #fff; }
-.wp-pc-area.is-no { background: var(--wp-chip-fail); }
+.wp-pc-area.is-partial { background: #B45309; }
+.wp-pc-area.is-mismatch { background: var(--wp-chip-fail); }
+.wp-pc-area.is-unverifiable { background: var(--wp-chip-neutral); }
 .wp-pc-area:hover { text-decoration: underline; }
 .wp-pc-mark { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 2px 8px; border-radius: 6px;
   background: var(--wp-warn-bg); border: 1px solid var(--wp-warn-line); color: var(--wp-warn-text); }

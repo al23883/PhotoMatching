@@ -19,6 +19,10 @@ public class Comparison
     public string? ReferenceSleeveLength { get; set; }
     /// <summary>Sleeve length of the shirt on the player in the match photo: "Short", "ShortWithBaseLayer", "Long" or "Unknown".</summary>
     public string? ObservedSleeveLength { get; set; }
+    /// <summary>Whether the shirt's own front photos show a Remembrance poppy: "Yes", "No" or "Unsure"; null when it was never asked.</summary>
+    public string? PoppyOnShirt { get; set; }
+    /// <summary>Whether the shirt in the match photo has one: "Yes", "No" or "Unsure"; null when it was never asked.</summary>
+    public string? PoppyInPhoto { get; set; }
     public string AngleAndConditions { get; set; } = "";
     public string Assessment { get; set; } = "";
     /// <summary>Plain-English list of why the scorer reached its verdict.</summary>

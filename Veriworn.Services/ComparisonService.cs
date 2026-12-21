@@ -80,7 +80,7 @@ public sealed class ComparisonService(VeriwornDbContext db, ICurrentUser current
         var finding = c.Findings.FirstOrDefault(f => f.ShirtFeatureId == featureId);
         var feature = await db.ShirtFeatures.AsNoTracking().FirstOrDefaultAsync(f => f.Id == featureId && f.ShirtId == run.ShirtId, ct);
         if (finding is null || feature is null) return ServiceError.NotFound();
-        if (FeatureAreas.AnswerOf(finding) == FeatureAnswer.CantSee) return ServiceError.BadRequest("Choose Match or No match first.");
+        if (FeatureAreas.AnswerOf(finding) == FeatureAnswer.CantSee) return ServiceError.BadRequest("Choose Match, Partial match or No match first.");
         var shirtFile = await db.ShirtImages.Where(i => i.Id == feature.RefImageId).Select(i => (int?)i.FileId).FirstOrDefaultAsync(ct);
         if (shirtFile is not int shirtFileId || c.Sighting.SourceImage?.FileId is not int matchFileId)
             return ServiceError.BadRequest("This detail has no photo of both shirts to write from.");

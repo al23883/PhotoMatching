@@ -24,7 +24,12 @@ public static class FindingRewriteRequest
         var onShirt = Around(Boxes.Parse(feature.RefBox) ?? [0, 0, 1000, 1000]);
         var placed = Boxes.Parse(finding.MatchBox);
         var onMatch = placed is not null ? Around(placed) : playerBox ?? [0, 0, 1000, 1000];
-        var match = FeatureAreas.AnswerOf(finding) == FeatureAnswer.Match;
+        var decision = FeatureAreas.AnswerOf(finding) switch
+        {
+            FeatureAnswer.Match => "MATCHES",
+            FeatureAnswer.Partial => "PARTLY MATCHES",
+            _ => "DOES NOT MATCH",
+        };
         return
         [
             VisionPart.FromText($"The detail, as recorded on the shirt: {feature.Description}"),
@@ -37,7 +42,7 @@ public static class FindingRewriteRequest
             VisionPart.FromCrop(matchFileId, onMatch, minLongEdge: CropEdge),
             VisionPart.FromCrop(matchFileId, onMatch, enhanced: true, minLongEdge: CropEdge),
             VisionPart.FromText($"An earlier reading of this detail, which may disagree with the examiner: {finding.Observation}"),
-            VisionPart.FromText($"The examiner's decision: this detail {(match ? "MATCHES" : "DOES NOT MATCH")}."),
+            VisionPart.FromText($"The examiner's decision: this detail {decision}."),
         ];
     }
 

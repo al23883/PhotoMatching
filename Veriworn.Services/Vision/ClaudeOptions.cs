@@ -77,7 +77,8 @@ public class ClaudeOptions
     public int FineCheckMaxFeatures { get; set; } = 12;
     public string FineCheckEffort { get; set; } = "high";
     public int FineCheckMaxZooms { get; set; } = 4;
-    /// <summary>Finds the logo, crest and sponsor on a match shirt when the scan didn't (economy scans don't): a cheap call.</summary>
+    /// <summary>Finds the logo, crest and sponsor on a match shirt when the scan didn't (economy scans don't): a cheap call, made before each
+    /// economy comparison of a front photo and by the fine check.</summary>
     public string FineCheckLocateModel { get; set; } = "claude-sonnet-5-5";
     public string EconomyScanEffort { get; set; } = "low";
     public string EconomyPrescreenModel { get; set; } = "claude-sonnet-5-5";

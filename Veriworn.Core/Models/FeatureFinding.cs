@@ -32,7 +32,7 @@ public class FeatureFinding
     public string? MatchBox { get; set; }
     public bool Rejected { get; set; }
     /// <summary>
-    /// The examiner's own answer for this feature (Match / NoMatch / CantSee), set on the results page. When set it
+    /// The examiner's own answer for this feature (Match / Partial / NoMatch / CantSee), set on the results page. When set it
     /// replaces the AI's reading, and the grading rules run on it. Null = the AI's answer stands.
     /// </summary>
     public FeatureAnswer? ExaminerAnswer { get; set; }

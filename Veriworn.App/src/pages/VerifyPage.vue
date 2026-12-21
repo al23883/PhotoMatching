@@ -24,14 +24,14 @@
       <q-banner rounded class="bg-green-1 text-green-10 q-mt-lg">
         <template #avatar><q-icon name="verified" /></template>
         <div class="text-weight-bold">{{ v.reference }} is a genuine report issued by {{ v.companyName }}.</div>
-        <div>{{ v.report.headline }} · issued {{ fmtDay(v.issuedUtc) }}<span v-if="v.issue > 1"> (re-graded: this is issue {{ v.issue }}, which replaces the earlier ones)</span>.</div>
+        <div>{{ v.report.headline }} · issued {{ fmtDay(v.issuedUtc) }} · version {{ v.issue }}<span v-if="v.issue > 1">, which replaces the earlier ones</span>.</div>
       </q-banner>
 
       <q-list v-if="v.history.length > 1" bordered separator dense class="rounded-borders q-mt-md bg-white">
         <q-item-label header>History of this reference</q-item-label>
         <q-item v-for="h in v.history" :key="h.issue">
           <q-item-section>
-            <q-item-label>Issue {{ h.issue }}: {{ h.headline }}</q-item-label>
+            <q-item-label>Version {{ h.issue }}: {{ h.headline }}</q-item-label>
             <q-item-label caption>{{ fmtDay(h.issuedUtc) }} · {{ h.signerName }}{{ h.signerRole ? `, ${h.signerRole}` : '' }}</q-item-label>
           </q-item-section>
           <q-item-section side v-if="h.issue === v.issue"><q-badge color="positive">Current</q-badge></q-item-section>
@@ -39,7 +39,7 @@
       </q-list>
 
       <div class="q-mt-lg wp-verify-doc">
-        <AuthenticationReport :report="v.report" :company-name="v.companyName" shirt-title=""
+        <AuthenticationReport :report="v.report" :version="v.issue" :company-name="v.companyName" shirt-title=""
           :logo-url="v.companyHasLogo ? `${base}/logo` : ''" :signature-url="`${base}/signature`"
           :signer-name="signer.name" :signer-role="signer.role" :photo-src="photoSrc" :branding="reportBranding(v)" />
       </div>

@@ -148,19 +148,27 @@ public class GradeEngineTests
 
 
     [Fact]
-    public void Unconfirmed_caption_goes_to_review_unless_the_examiner_declares_the_game_and_its_date()
+    public void A_game_the_photos_do_not_name_goes_to_review_unless_the_examiner_declares_it()
     {
         var game = Game(GameMatchLevel.Full, marks: true, confirmed: false);
-        Assert.Contains(GradeEngine.Evaluate(Answers(), [game]).ReviewReasons, r => r.Contains("can't be confirmed from the captions"));
+        Assert.Contains(GradeEngine.Evaluate(Answers(), [game]).ReviewReasons, r => r.Contains("don't name their game"));
 
-        var declared = GradeEngine.Evaluate(Answers() with { DeclaredGame = game.Game, DeclaredGameDate = "2024-05-19" }, [game]);
-        Assert.DoesNotContain(declared.ReviewReasons, r => r.Contains("can't be confirmed"));
-        Assert.Contains(declared.Steps, s => s.StartsWith("Game and date confirmed by the examiner"));
-
-        // A date without declaring that game (or a game without a date) doesn't confirm it.
-        Assert.Contains(GradeEngine.Evaluate(Answers() with { DeclaredGameDate = "2024-05-19" }, [game]).ReviewReasons, r => r.Contains("can't be confirmed"));
-        Assert.Contains(GradeEngine.Evaluate(Answers() with { DeclaredGame = game.Game }, [game]).ReviewReasons, r => r.Contains("can't be confirmed"));
+        // Declaring the game is enough: no date is needed.
+        var declared = GradeEngine.Evaluate(Answers() with { DeclaredGame = game.Game }, [game]);
+        Assert.DoesNotContain(declared.ReviewReasons, r => r.Contains("don't name their game"));
+        Assert.Contains(declared.Steps, s => s.StartsWith("Game confirmed by the examiner"));
     }
+
+    [Fact]
+    public void The_summary_leaves_the_date_out_when_it_is_not_known()
+    {
+        var o = GradeEngine.Evaluate(Answers(), [Game(GameMatchLevel.Full, marks: true) with { EventDate = null }]);
+        var text = GradeWording.Summary(o, Answers(), "Saka", "2023/24");
+        Assert.DoesNotContain("date", text);
+        Assert.Contains(" in 3 match images", text);
+        Assert.DoesNotContain(" on ", text);
+    }
+
     [Fact]
     public void Missing_answers_mean_no_grade()
     {

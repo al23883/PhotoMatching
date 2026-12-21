@@ -95,12 +95,12 @@ const capsFor = (n) => limits.value.filter((l) => l.max < n).map((l) => l.text)
 // The reasoning modal (explain): the rung that's open, and what each grade needs, as the grading engine decides it.
 const open = ref(null)
 const NEEDS = [
-  ['The shirt is not genuine: a reproduction, a fake, or details altered to mislead.', 'Or a detail doesn\'t fit the claimed season, game or player.', 'Or the photos from the declared game contradict the shirt.'],
+  ['The shirt is not genuine: a reproduction, a fake, or details altered to mislead.', 'Or a detail doesn\'t fit the claimed season, game or player.', 'Or the photos from the declared game contradict the shirt, and none of them matches it.'],
   ['A genuine shirt with correct details.', 'No link to the player or a match proven.'],
   ['No photo match.', 'Made for the player (confirmed player issue), or documents link it to a named game.', 'Not proven worn.'],
   ['Photo-matched to one game, confirmed by you.', 'Washed since the match (or altered after it).'],
-  ['Photo-matched in 1 or 2 confirmed match images from one game, nothing contradicting.', 'Unwashed, no alterations after the match.'],
-  ['Photo-matched in 3 or more confirmed match images from one game, nothing contradicting.', 'Unwashed, no alterations after the match.'],
+  ['Photo-matched in 1 or 2 confirmed match images from one game.', 'Unwashed, no alterations after the match.'],
+  ['Photo-matched in 3 or more confirmed match images from one game.', 'Unwashed, no alterations after the match.'],
 ]
 function statusOf(r) {
   if (r.n === current.value) return r.n === 0

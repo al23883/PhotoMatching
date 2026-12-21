@@ -127,7 +127,7 @@
             class="wp-final-closeups" />
         </template>
         </template>
-        <div class="wp-final-game-note pdf-block">How a game is matched: a photo counts as a match when at least 2 unique features match and nothing contradicts. A game is photo-matched when 3 separate photos match, with at least 4 different unique features (2 of them not mud or stains), and no clear photo from the game contradicts your shirt.</div>
+        <div class="wp-final-game-note pdf-block">How a game is matched: a photo counts as a match when at least 2 unique features match and nothing contradicts. A game is photo-matched when 3 separate photos match, with at least 4 different unique features (2 of them not mud or stains). A player can wear more than one shirt in a game, so photos that clearly show a different shirt are left out. Details of where badges and prints sit count as one feature at most.</div>
       </template>
 
       <div class="row q-col-gutter-lg pdf-block" v-if="on(b.caveats).length || on(b.nextSteps).length">

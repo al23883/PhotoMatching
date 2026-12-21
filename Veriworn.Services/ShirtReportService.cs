@@ -79,18 +79,18 @@ public sealed class ShirtReportService(
         // The issued report keeps its own copy of the signature, so it never changes if the signer edits or deletes theirs.
         var signatureBytes = await files.ReadAsync(signature.FileId)
             ?? throw new InvalidOperationException("The signature image is missing.");
-        var replacedSignature = report.SignatureFileId;
         var signatureFile = files.Add(signatureBytes, "signature.png", "image/png", StoredFileKind.ReportSignature,
             report.CompanyId, shirtId: report.ShirtId, ownerId: uid);
         report.ReviewNote = reviewNote;
         report.ImagesAnalysed = built.ImagesAnalysed;
         report.ImagesLicensed = built.ImagesLicensed;
-        report.Issues.Add(new ShirtReportIssue
+        var version = new ShirtReportIssue
         {
             Issue = report.Issue, IssuedUtc = issuedUtc, Kind = report.Kind, Grade = report.Grade, SignatureResult = signatureResult,
             Headline = built.Headline ?? "", SnapshotJson = snapshot, IssuedById = uid, SignerName = signerName, SignerRole = signerRole,
             ReviewNote = reviewNote, ImagesAnalysed = built.ImagesAnalysed, ImagesLicensed = built.ImagesLicensed,
-        });
+        };
+        report.Issues.Add(version);
         // In the same save as the report, so there is never one without the other.
         db.ReportAuditLogs.Add(new ReportAuditLog
         {
@@ -98,9 +98,9 @@ public sealed class ShirtReportService(
             UserId = uid, UserEmail = user.Email, SignerName = signerName,
         });
         await db.SaveChangesAsync();
-        report.SignatureFileId = signatureFile.Id;
+        // The signature on the version before stays with that version, so it can still be opened as it was signed.
+        report.SignatureFileId = version.SignatureFileId = signatureFile.Id;
         await db.SaveChangesAsync();
-        await files.DeleteAsync(replacedSignature);
 
         return await BuildResponseAsync(shirt, request.BaseUrl);
     }
@@ -141,9 +141,9 @@ public sealed class ShirtReportService(
 
     // ---- public verification ------------------------------------------------------------------
 
-    public async Task<ServiceResult<ApiVerifyResponse>> VerifyAsync(string reference)
+    public async Task<ServiceResult<ApiVerifyResponse>> VerifyAsync(string reference, int? version = null)
     {
-        var r = await IssuedAsync(reference);
+        var r = await IssuedAsync(reference, version);
         if (r is null) return ServiceError.NotFound();
         var company = await db.Companies.AsNoTracking().Where(c => c.Id == r.CompanyId)
             .Select(c => new { c.Name, HasLogo = c.LogoFileId != null, c.PrimaryColor, c.SecondaryColor, c.ReportTemplateJson,
@@ -151,12 +151,13 @@ public sealed class ShirtReportService(
         var report = JsonSerializer.Deserialize<GradingReport>(r.SnapshotJson, Json)!;
         return new ApiVerifyResponse(r.Reference, company.Name, company.HasLogo, report, r.IssuedUtc, r.Issue, await HistoryAsync(r.Id),
             company.PrimaryColor, company.SecondaryColor, company.ReportTemplateJson,
-            company.Website, company.Phone, company.Email, company.LegalName, company.CertificateTemplateJson);
+            company.Website, company.Phone, company.Email, company.LegalName, company.CertificateTemplateJson,
+            r.SignatureFileId is not null);
     }
 
-    public async Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side, int? mark = null, string? part = null)
+    public async Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side, int? mark = null, string? part = null, int? version = null)
     {
-        var r = await IssuedAsync(reference);
+        var r = await IssuedAsync(reference, version);
         if (r is null) return ServiceError.NotFound();
         var report = JsonSerializer.Deserialize<GradingReport>(r.SnapshotJson, Json)!;
         // The shirt's main photo as shown on page 1 (n is ignored).
@@ -219,17 +220,28 @@ public sealed class ShirtReportService(
         return await fileService.SendAsync(logo);
     }
 
-    public async Task<ServiceResult<ApiFileResponse>> VerifySignatureAsync(string reference) =>
-        await fileService.SendAsync((await IssuedAsync(reference))?.SignatureFileId, noCache: true);
+    public async Task<ServiceResult<ApiFileResponse>> VerifySignatureAsync(string reference, int? version = null) =>
+        await fileService.SendAsync((await IssuedAsync(reference, version))?.SignatureFileId, noCache: true);
 
     // ---- helpers ------------------------------------------------------------------------------
 
-    /// <summary>An issued report by its reference (case and spaces ignored); null for unknown or never-issued references.</summary>
-    private async Task<ShirtReport?> IssuedAsync(string reference)
+    /// <summary>
+    /// An issued report by its reference (case and spaces ignored); null for unknown or never-issued references. With a
+    /// version, the report as that version had it (never saved: the row isn't tracked); null when there is no such version.
+    /// </summary>
+    private async Task<ShirtReport?> IssuedAsync(string reference, int? version = null)
     {
         var key = (reference ?? "").Trim().ToUpperInvariant();
         if (key.Length is 0 or > 40) return null;
-        return await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(r => r.Reference == key && r.Issue > 0);
+        var report = await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(r => r.Reference == key && r.Issue > 0);
+        if (report is null || version is null) return report;
+        var issue = await db.ShirtReportIssues.AsNoTracking().FirstOrDefaultAsync(i => i.ShirtReportId == report.Id && i.Issue == version);
+        if (issue is null) return null;
+        report.Issue = issue.Issue;
+        report.IssuedUtc = issue.IssuedUtc;
+        report.SnapshotJson = issue.SnapshotJson;
+        report.SignatureFileId = issue.SignatureFileId;
+        return report;
     }
 
 

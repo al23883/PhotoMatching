@@ -22,6 +22,7 @@ export const routes = [
   { path: '/admin', component: () => import('../layouts/AdminLayout.vue'), meta: { admin: true, title: 'Administration' }, children: [
     { path: '', redirect: '/admin/overview' },
     { path: ':section(overview|users|companies)', component: () => import('../pages/AdminPage.vue'), props: true },
+    { path: 'issued-reports', component: () => import('../pages/IssuedReportsPage.vue') },
     { path: 'data', redirect: '/admin/data/kit-types' },
     { path: 'data/:kind', component: () => import('../pages/DataManagementPage.vue'), props: true },
     { path: 'shirt-sizes', redirect: '/admin/shirt-sizes/spider' },

@@ -105,6 +105,7 @@ public sealed class GradingService(VeriwornDbContext db, ICurrentUser currentUse
                     .Include(c => c.Findings)
                     .Where(c => c.Sighting!.RunId == id).ToListAsync())
                 .Where(c => !excluded.Contains(InvestigationRunner.EventLabel(c.Sighting!.SourceImage!))).ToList();
+            InvestigationRunner.ApplyCurrentRules(comparisons, features);
             // The grade follows the examiner's decisions on the results page; the AI's readings are only suggestions.
             games = InvestigationRunner.ScoreGames(comparisons, features, shirt.PatternVaries, answers.Washed, humanDecisions: true)
                 // The closest game first, as the results page ranks it: level, photos, then unique details matching.

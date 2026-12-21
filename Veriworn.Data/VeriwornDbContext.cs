@@ -247,6 +247,7 @@ public class VeriwornDbContext(DbContextOptions<VeriwornDbContext> options) : Id
         {
             e.HasIndex(x => new { x.ShirtReportId, x.Issue }).IsUnique();
             e.HasOne(x => x.Report).WithMany(r => r.Issues).HasForeignKey(x => x.ShirtReportId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<StoredFile>().WithMany().HasForeignKey(x => x.SignatureFileId).OnDelete(DeleteBehavior.NoAction);
             e.Property(x => x.Headline).HasMaxLength(200);
             e.Property(x => x.SignerName).HasMaxLength(200);
             e.Property(x => x.SignerRole).HasMaxLength(200);
@@ -407,6 +408,8 @@ public class VeriwornDbContext(DbContextOptions<VeriwornDbContext> options) : Id
             e.Property(x => x.ModelConfidence).HasMaxLength(20);
             e.Property(x => x.ReferenceSleeveLength).HasMaxLength(20);
             e.Property(x => x.ObservedSleeveLength).HasMaxLength(20);
+            e.Property(x => x.PoppyOnShirt).HasMaxLength(10);
+            e.Property(x => x.PoppyInPhoto).HasMaxLength(10);
             e.HasIndex(x => x.SightingId).IsUnique();
             e.HasOne(x => x.Sighting).WithOne(x => x.Comparison).HasForeignKey<Comparison>(x => x.SightingId).OnDelete(DeleteBehavior.Cascade);
         });

@@ -10,6 +10,7 @@ export const SHIRT_REQUIRED = [
   ['playerName', 'player'],
   ['squadNumber', 'number'],
   ['nameOnBack', 'nameset'],
+  ['notes', 'what the AI should look for'],
 ]
 
 /** The labels of the required details that are blank in a shirt or form. */

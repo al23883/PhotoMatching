@@ -109,11 +109,13 @@ public static class Schemas
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["sightingConfirmed","referenceSleeveLength","observedSleeveLength","angleAndConditions","findings","additionalObservations","overallAssessment","confidence"],
+      "required": ["sightingConfirmed","referenceSleeveLength","observedSleeveLength","poppyOnShirt","poppyInPhoto","angleAndConditions","findings","additionalObservations","overallAssessment","confidence"],
       "properties": {
         "sightingConfirmed": { "type": "string", "enum": ["Yes","No","Unsure"] },
         "referenceSleeveLength": { "type": "string", "enum": ["Short","Long","Unknown"] },
         "observedSleeveLength": { "type": "string", "enum": ["Short","ShortWithBaseLayer","Long","Unknown"] },
+        "poppyOnShirt": { "type": "string", "enum": ["Yes","No","Unsure"] },
+        "poppyInPhoto": { "type": "string", "enum": ["Yes","No","Unsure"] },
         "angleAndConditions": { "type": "string" },
         "findings": {
           "type": "array",

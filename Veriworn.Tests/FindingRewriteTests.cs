@@ -13,6 +13,7 @@ public class FindingRewriteTests
 
     [Theory]
     [InlineData(FeatureAnswer.Match, "this detail MATCHES.")]
+    [InlineData(FeatureAnswer.Partial, "this detail PARTLY MATCHES.")]
     [InlineData(FeatureAnswer.NoMatch, "this detail DOES NOT MATCH.")]
     public void States_the_examiners_decision_not_the_ais(FeatureAnswer answer, string expected) =>
         Assert.EndsWith(expected, Parts(answer, "0,0,50,50").Last().Text);

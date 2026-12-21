@@ -29,6 +29,7 @@ public sealed class ShirtService(
     public async Task<ServiceResult<ApiIdResponse>> CreateAsync(ApiShirtRequest request)
     {
         if (currentCompany.Id is not int cid) return ServiceError.NoCompany();
+        if (LookFor.IsMissing(request.Notes)) return ServiceError.BadRequest(LookFor.Required);
         var shirt = new Shirt().Apply(request);
         shirt.OwnerId = currentUser.Id;
         shirt.CompanyId = cid;
@@ -74,6 +75,7 @@ public sealed class ShirtService(
     {
         var s = await FindAsync(id);
         if (s is null) return ServiceError.NotFound();
+        if (LookFor.IsMissing(request.Notes)) return ServiceError.BadRequest(LookFor.Required);
         s.Apply(request);
         await db.SaveChangesAsync();
         return ServiceResult.Success();
@@ -93,8 +95,8 @@ public sealed class ShirtService(
     public async Task<ServiceResult<List<int>>> UploadImagesAsync(int id, ApiUploadShirtImagesRequest request)
     {
         var uid = currentUser.Id;
-        var companyId = await db.Shirts.Where(x => x.Id == id && x.CompanyId == currentCompany.Id).Select(x => (int?)x.CompanyId).FirstOrDefaultAsync();
-        if (companyId is null) return ServiceError.NotFound();
+        var shirt = await db.Shirts.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == currentCompany.Id);
+        if (shirt is null) return ServiceError.NotFound();
         if (!Enum.TryParse<ShirtView>(request.View, out var view))
             return ServiceError.BadRequest("view is required (Front, Back, Left, Right, Collar, ClubBadge, ManufacturerLogo, Sponsor, LeftSleeve, RightSleeve).");
         if (request.Files.FirstOrDefault(f => !ImageLoader.IsSupported(f.FileName)) is { } bad)
@@ -106,9 +108,10 @@ public sealed class ShirtService(
             await using (var s = file.OpenReadStream()) bytes = await FileStore.ReadAllAsync(s);
             // Stored under the shirt and its company, and the person who uploaded it.
             var stored = files.Add(bytes, file.FileName, ImageLoader.MediaTypeFor(file.FileName), StoredFileKind.ShirtPhoto,
-                companyId, shirtId: id, ownerId: uid);
+                shirt.CompanyId, shirtId: id, ownerId: uid);
             var img = new ShirtImage { ShirtId = id, File = stored, OriginalFileName = file.FileName, View = view, Notes = request.Notes };
             db.ShirtImages.Add(img);
+            shirt.PhotosChangedUtc = DateTime.UtcNow;
             await db.SaveChangesAsync();
             added.Add(img.Id);
         }
@@ -118,6 +121,8 @@ public sealed class ShirtService(
     public async Task<ServiceResult> BuildFingerprintAsync(int id, CancellationToken ct)
     {
         if (!await IsMineAsync(id)) return ServiceError.NotFound();
+        if (LookFor.IsMissing(await db.Shirts.Where(s => s.Id == id).Select(s => s.Notes).FirstAsync(ct)))
+            return ServiceError.BadRequest(LookFor.Required);
         try
         {
             await fingerprints.BuildAsync(id, ct);

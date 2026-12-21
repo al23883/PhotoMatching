@@ -20,13 +20,14 @@ public static class ShirtMapper
     /// <summary>A shirt with its photos (by view) and its live features (permanent first, most distinctive first).</summary>
     public static ApiShirtDetailResponse ToDetail(this Shirt s) => new(
         s.Id, s.Title, s.Club, s.Season, s.KitType, s.Manufacturer, s.PlayerName, s.SquadNumber, s.NameOnBack, s.Notes,
-        string.IsNullOrEmpty(s.MatchOn) ? [] : s.MatchOn.Split(','),
         s.FingerprintStatus, s.FingerprintUtc, s.FingerprintSummary, s.FingerprintError, s.ObservedKit,
         s.Images.OrderBy(i => i.View).Select(i => i.ToResponse()).ToList(),
         s.Features.Where(f => !f.Archived).OrderBy(f => f.Permanence).ThenByDescending(f => f.Distinctiveness).ThenBy(f => f.Id)
             .Select(f => f.ToResponse()).ToList(),
         s.SleeveLength,
-        s.IsCountry);
+        s.IsCountry,
+        s.PhotosChanged,
+        s.NotesChanged);
 
     /// <summary>Copies the request onto the shirt, tidying the text.</summary>
     public static Shirt Apply(this Shirt s, ApiShirtRequest r)
@@ -34,7 +35,6 @@ public static class ShirtMapper
         s.Title = string.IsNullOrWhiteSpace(r.Title) ? "Untitled shirt" : r.Title.Trim();
         s.Club = Text.Clean(r.Club); s.IsCountry = r.IsCountry; s.Season = Text.Clean(r.Season); s.KitType = Text.Clean(r.KitType); s.Manufacturer = Text.Clean(r.Manufacturer);
         s.PlayerName = Text.Clean(r.PlayerName); s.SquadNumber = Text.Clean(r.SquadNumber); s.NameOnBack = Text.Clean(r.NameOnBack); s.Notes = Text.Clean(r.Notes);
-        s.MatchOn = MatchTargets.Normalize(r.MatchOn);
         s.SleeveLength = Sleeves.ShirtSleeve(r.SleeveLength);
         return s;
     }

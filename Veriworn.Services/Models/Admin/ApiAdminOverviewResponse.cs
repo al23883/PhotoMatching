@@ -13,4 +13,5 @@ public sealed record ApiAdminOverviewResponse(
     Dictionary<string, int> RunsByStatus,
     long InputTokens,
     long OutputTokens,
-    Dictionary<string, int> LookupsByKind);
+    Dictionary<string, int> LookupsByKind,
+    int IssuedReports);

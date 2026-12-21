@@ -22,6 +22,9 @@ public class FindingWordingTests
     [InlineData(FindingResult.Inconsistent, "Medium", FeatureAnswer.NoMatch, false, Ai)]
     [InlineData(FindingResult.NotVisible, "Low", null, false, Ai)]
     [InlineData(FindingResult.NotVisible, "Low", FeatureAnswer.Match, false, FindingWording.Match)]
+    [InlineData(FindingResult.Consistent, "High", FeatureAnswer.Partial, false, FindingWording.Partial)]
+    [InlineData(FindingResult.Consistent, "High", FeatureAnswer.CantSee, false, FindingWording.Unverifiable)]
+    [InlineData(FindingResult.NotVisible, "Low", FeatureAnswer.CantSee, false, Ai)]
     public void The_text_follows_the_answer(FindingResult result, string certainty, FeatureAnswer? mine, bool rejected, string expected) =>
         Assert.Equal(expected, FindingWording.Of(Finding(result, certainty, mine, rejected)));
 

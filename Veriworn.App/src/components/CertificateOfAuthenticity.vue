@@ -43,7 +43,7 @@
           <div class="wp-cert-facts">
             <div><span class="wp-cert-label">{{ t.numberLabel }}</span><span class="wp-cert-mono">{{ cert.number }}</span></div>
             <div><span class="wp-cert-label">{{ t.issuedLabel }}</span><span>{{ issued }}</span></div>
-            <div><span class="wp-cert-label">{{ t.reportLabel }}</span><span class="wp-cert-mono">{{ reportRef }}</span></div>
+            <div><span class="wp-cert-label">{{ t.reportLabel }}</span><span class="wp-cert-mono">{{ reportRef }}{{ version ? ` · Version ${version}` : '' }}</span></div>
           </div>
           <div v-if="t.showSeal" class="wp-cert-seal">
             <img v-if="!t.showProductBrand && br.logo" :src="br.logo" alt="" class="wp-cert-seal-logo" />
@@ -84,6 +84,7 @@ const props = defineProps({
   signature: Object,
   imageId: Number,
   reportRef: String,
+  version: Number, // which version of the issued report it goes with (none for a draft)
   paper: Boolean, // exactly A4 landscape (1123 x 794 px at 96 dpi), for making the PDF
   branding: Object, // the company brand copied into the report (see branding.js)
   shirtTitle: String, // for {shirt} in the wording (defaults to the title)

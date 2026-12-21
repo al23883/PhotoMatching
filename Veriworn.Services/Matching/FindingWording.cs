@@ -14,6 +14,8 @@ public static class FindingWording
 {
     public const string Match = "This detail looks the same in this photo as on your shirt. Set by the examiner.";
     public const string NoMatch = "This detail looks different in this photo from your shirt. Set by the examiner.";
+    public const string Partial = "This detail partly matches your shirt in this photo, but not clearly enough to count. Set by the examiner.";
+    public const string Unverifiable = "This detail can't be verified in this photo. Set by the examiner.";
     public const string NotCounted = "This detail isn't counted as a match in this photo. Set by the examiner.";
 
     public static string Of(FeatureFinding f) => OwnWords(f) ?? WithoutOwnWords(f);
@@ -31,6 +33,8 @@ public static class FindingWording
         {
             FeatureAnswer.Match => Match,
             FeatureAnswer.NoMatch => NoMatch,
+            FeatureAnswer.Partial => Partial,
+            _ when f.ExaminerAnswer == FeatureAnswer.CantSee => Unverifiable,
             _ => NotCounted,
         };
     }

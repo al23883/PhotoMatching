@@ -25,11 +25,19 @@ export const stepHelp = {
         ],
       },
       {
-        heading: 'Title & Notes', icon: 'edit_note',
+        heading: 'What Should The AI Look For?', icon: 'travel_explore',
+        points: [
+          'The most important field here, and required: the AI checks these things first, in every photo.',
+          'Describe what makes this shirt different from every other copy, and say exactly where it is: “brown stain the size of a coin under the last letter of the sponsor” beats “some mud”.',
+          'Best: mud and stains, rips and pulls, peeling or cracked print, and where a random pattern crosses a letter or badge.',
+          'How the badge lines up with the sponsor counts for little, because it is nearly the same on every shirt.',
+          'You can add anything else that helps, such as repairs or the game you think it is from. Keep personal details out of it.',
+        ],
+      },
+      {
+        heading: 'Title', icon: 'edit_note',
         points: [
           'Title: leave it blank and one is built from the details, e.g. 2003/04 Arsenal Home — Henry #14.',
-          'Match On: optional. Pick the kinds of detail the analyser should concentrate on for this shirt, such as mud and stains, lettering flaws or sleeve patches. Leave it empty to weigh every kind of detail evenly.',
-          'Notes For The AI: anything that helps, such as provenance, repairs, or which game you think it is from. It is sent with every AI step, so keep personal details out of it.',
         ],
       },
       {
@@ -230,7 +238,7 @@ export const sectionHelp = {
         ],
       },
     ],
-    tips: ['Use Title & Notes for a custom title, what the analyser should concentrate on, and notes for the AI.'],
+    tips: ['Spend the most time on What Should The AI Look For?: the clearer it is, the better the matches.'],
   },
 
   opinion: {
@@ -252,7 +260,7 @@ export const sectionHelp = {
 
   claim: {
     icon: 'assignment',
-    tip: { title: 'What The Customer Claims', text: 'Record the game and competition the customer says the shirt is from. If the photos contradict a declared game, the grade is capped.' },
+    tip: { title: 'What The Customer Claims', text: 'Record the game and competition the customer says the shirt is from. If the photos of a declared game contradict the shirt and none matches, the shirt fails.' },
     title: 'Game Details',
     intro: 'What the customer says about the shirt, and which search results are graded.',
     sections: [

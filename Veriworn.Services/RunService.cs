@@ -38,12 +38,12 @@ public sealed class RunService(
     {
         var uid = currentUser.Id;
         // The shirt and the library must both belong to this company.
-        var shirtCompany = await db.Shirts.Where(s => s.Id == request.ShirtId && s.CompanyId == currentCompany.Id)
-            .Select(s => (int?)s.CompanyId).FirstOrDefaultAsync();
-        if (shirtCompany is not int cid) return ServiceError.BadRequest("Unknown shirt.");
+        var shirt = await db.Shirts.FirstOrDefaultAsync(s => s.Id == request.ShirtId && s.CompanyId == currentCompany.Id);
+        if (shirt?.CompanyId is not { } cid) return ServiceError.BadRequest("Unknown shirt.");
         if (!await db.Libraries.AnyAsync(l => l.Id == request.LibraryId && l.CompanyId == cid))
             return ServiceError.BadRequest("Unknown library. The shirt and the photo library must belong to the same company.");
         if (!await db.ShirtImages.AnyAsync(i => i.ShirtId == request.ShirtId)) return ServiceError.BadRequest("Upload reference photos of the shirt first.");
+        if (LookFor.IsMissing(shirt.Notes)) return ServiceError.BadRequest(LookFor.Required);
         var model = string.IsNullOrWhiteSpace(request.Model) ? null : request.Model.Trim();
         if (model is not null && !Pricing.Models.Contains(model))
             return ServiceError.BadRequest($"Unknown AI model. Choose one of: {string.Join(", ", Pricing.Models)}.");
@@ -54,6 +54,9 @@ public sealed class RunService(
             OwnerId = uid, CompanyId = cid, StatusMessage = "Waiting to start...",
         };
         db.Runs.Add(run);
+        // The run analyses any shirt that isn't Ready before it starts searching. From scratch includes the shirt itself, so its
+        // details and circles are redone too.
+        if ((request.Reanalyse || request.FromScratch) && shirt.FingerprintStatus == FingerprintStatus.Ready) shirt.FingerprintStatus = FingerprintStatus.None;
         await db.SaveChangesAsync();
         await queue.Writer.WriteAsync(run.Id);
         return new ApiIdResponse(run.Id);
@@ -70,6 +73,7 @@ public sealed class RunService(
             .Include(c => c.Sighting!).ThenInclude(s => s.SourceImage)
             .Include(c => c.Findings)
             .Where(c => c.Sighting!.RunId == id).AsNoTracking().ToListAsync();
+        InvestigationRunner.ApplyCurrentRules(comparisons, features);
 
         var items = comparisons
             .OrderBy(c => Array.IndexOf(VerdictOrder, c.Verdict)).ThenByDescending(c => c.Score)
@@ -175,6 +179,7 @@ public sealed class RunService(
             .Where(c => c.Sighting!.RunId == id)
             .ToListAsync();
         var features = run.Shirt!.Features.ToDictionary(f => f.Id);
+        InvestigationRunner.ApplyCurrentRules(comparisons, features);
         var shirt = run.Shirt!;
 
         using var buffer = new MemoryStream();

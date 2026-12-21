@@ -4,8 +4,9 @@ using Veriworn.Core.Models;
 namespace Veriworn.Services.Matching;
 
 /// <summary>
-/// A match photo is compared only with the side of the shirt picked for it: front with front, back with back, a side with
-/// the same side. Nothing is guessed: a photo with no view picked is compared with the whole shirt.
+/// A match photo is compared only with the side of the shirt it shows: front with front, back with back, a side with the
+/// same side. The view picked for the photo decides; without one, whether the scan saw the player from the front or the
+/// back. Only a photo neither can place is compared with the whole shirt.
 /// </summary>
 public static class CompareSides
 {
@@ -19,6 +20,24 @@ public static class CompareSides
         ShirtView.Sleeve => CompareSide.Left | CompareSide.Right,   // older photos: which sleeve isn't known
         _ => CompareSide.All,
     };
+
+    /// <summary>
+    /// The side a player in a match photo is seen from. As the scan read it, a front view can still show the sides and
+    /// sleeves, but never the back (and the other way round). A side view shows some of both, so it is left whole.
+    /// </summary>
+    public static CompareSide Of(Sighting s) => s.SourceImage?.View is { } picked && Of(picked) != CompareSide.All ? Of(picked) : s.ViewAngle switch
+    {
+        "Front" or "FrontThreeQuarter" => SeenFront,
+        "Back" or "BackThreeQuarter" => SeenBack,
+        _ => CompareSide.All,
+    };
+
+    public const CompareSide SeenFront = CompareSide.Front | CompareSide.Left | CompareSide.Right;
+    public const CompareSide SeenBack = CompareSide.Back | CompareSide.Left | CompareSide.Right;
+
+    /// <summary>Every side a match photo can be compared as.</summary>
+    public static IEnumerable<CompareSide> Every =>
+        System.Enum.GetValues<ShirtView>().Select(v => Of(v)).Append(SeenFront).Append(SeenBack).Append(CompareSide.All).Distinct();
 
     /// <summary>
     /// The side a feature is on: that of the photo it was found in. Without one (added by hand, say) it goes by the views
@@ -38,8 +57,8 @@ public static class CompareSides
     /// <summary>How a side is named to people: "front", "left side"...</summary>
     public static string Label(CompareSide side) => side switch
     {
-        CompareSide.Front => "front",
-        CompareSide.Back => "back",
+        CompareSide.Front or SeenFront => "front",
+        CompareSide.Back or SeenBack => "back",
         CompareSide.Left => "left side",
         CompareSide.Right => "right side",
         CompareSide.Left | CompareSide.Right => "sides",

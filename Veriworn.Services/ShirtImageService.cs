@@ -24,6 +24,7 @@ public sealed class ShirtImageService(VeriwornDbContext db, IFileStore files, IF
         var img = await FindAsync(id);
         if (img is null) return ServiceError.NotFound();
         db.ShirtImages.Remove(img);
+        img.Shirt!.PhotosChangedUtc = DateTime.UtcNow;
         // Features located on this photo lose their highlight box.
         await db.ShirtFeatures.Where(f => f.RefImageId == id)
             .ExecuteUpdateAsync(s => s.SetProperty(f => f.RefImageId, (int?)null).SetProperty(f => f.RefBox, (string?)null));

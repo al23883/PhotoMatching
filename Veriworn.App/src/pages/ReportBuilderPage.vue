@@ -221,7 +221,7 @@
     <div v-if="generating" class="wp-pdf-stage" aria-hidden="true">
       <AuthenticationReport v-if="sr" ref="paperReport" :report="gr" v-bind="reportProps" />
       <CertificateOfAuthenticity v-if="b.certificate.issue" ref="paperCert" paper :branding="b.branding" :cert="b.certificate" :title="b.title" :subtitle="b.subtitle"
-        :signature="b.signature" :image-id="certificateImageId(run)" :report-ref="reportRef(run, b)" />
+        :signature="b.signature" :image-id="certificateImageId(run)" :report-ref="reportRef(run, b)" :version="reportProps.version" />
     </div>
 
     <PhotoViewer :photos="viewerPhotos" v-model:index="viewerIndex" />
@@ -336,6 +336,7 @@ const reportProps = computed(() => {
   const sig = b.value?.signature || {}
   const issuedSig = showIssued.value && sr.value.hasSignature
   return {
+    version: showIssued.value ? sr.value.issue : 0,
     shirtTitle: sr.value?.shirtTitle || run.value?.shirt?.title || '',
     companyName: b.value?.branding?.name || b.value?.branding?.organisation || sr.value?.companyName || '',
     logoUrl: b.value?.branding?.logo || (sr.value?.companyHasLogo ? apiUrl('/api/settings/logo') : ''),
@@ -467,7 +468,7 @@ async function generate() {
 
     generatingWhat.value = 'Making the report…'
     const report = await pagesPdf(paperReport.value.pages(), null)
-    report.save(`${name} - Authentication Report${showIssued.value ? ` ${sr.value.reference}` : ' (draft)'}.pdf`)
+    report.save(`${name} - Authentication Report${showIssued.value ? ` ${sr.value.reference} v${sr.value.issue}` : ' (draft)'}.pdf`)
     made.push('report')
 
     if (b.value.certificate.issue) {

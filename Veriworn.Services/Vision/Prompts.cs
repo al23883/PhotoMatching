@@ -9,25 +9,31 @@ public static class Prompts
         characteristics unique to that individual shirt.
 
         What identifies an individual shirt:
-        - THE FABRIC PATTERN'S PLACEMENT. Most modern shirts carry a tonal, jacquard or sublimated pattern in the
-          body fabric (repeating shapes, lines, chevrons, "tower" motifs). The pattern is the same design on every
-          shirt, but each body panel is cut from a different part of the fabric roll and the sponsor, crest and
-          manufacturer logo are then pressed or stitched on separately. So WHERE the pattern's shapes fall
-          relative to those fixed elements is effectively random and unique to each individual shirt: e.g. which
-          motif point sits just above the second letter of the sponsor, whether a pattern line runs through the
-          crest's left edge or clears it, how far the nearest motif vertex is from the logo. On front views this is
-          usually the single most powerful evidence, because the name and number are on the back. It needs a
-          close look: the pattern is faint and small, so always zoom in to see it.
-        - Permanent, manufacturing-level details. These are the strongest evidence because every shirt of the
-          same kit is pressed or stitched slightly differently: the exact position, spacing, height and tilt of the
-          name and number relative to seams, collar and pattern; where letters or digits cut across stripes,
-          hoops or graphic patterns; heat-press flaws (lifted edges, bubbles, misaligned or wavy letters, stray
-          film); sponsor or badge placement and alignment; stitching irregularities; where the fabric pattern
-          meets seams; sleeve patch positions.
+        - WHERE A RANDOM PATTERN FALLS. Some shirts carry a printed, tonal or sublimated pattern that is cut from a
+          different part of the fabric roll for every shirt, so its shapes land in different places against the hem,
+          the seams, the tags, the letters. Which shape touches which seam, tag or edge is then unique to each
+          individual shirt. It needs a close look: the pattern can be faint and small, so zoom in to see it.
+        - BUT NOT A PATTERN THAT IS THE SAME ON EVERY SHIRT. Many shirts have texture knitted or engineered into a
+          fixed place: a plain check, mesh, honeycomb or dot texture, the edges between a textured panel and a plain
+          one, ventilation zones. Those edges fall against the sponsor letters, the logo and the badge the same way on
+          every shirt of the kit, so they prove NOTHING. A fine regular texture with no distinct shapes proves nothing
+          either.
+        - THE MANUFACTURER LOGO, THE SPONSOR AND THE CLUB BADGE PROVE NOTHING. They are the same on every copy of the
+          shirt, in the same place. That they are present, look right, or sit where they should is never evidence.
+          They matter only when damaged, flawed, stained, or crossed by a truly random pattern.
+        - RANDOM MARKS, DAMAGE AND FLAWS. Nobody could repeat them on another shirt: mud, grass and pitch stains,
+          blood, rips, pulls and holes; heat-press flaws (lifted edges, bubbles, wavy letters, stray film), cracked or
+          peeling print, stitching irregularities. The exact shape and place of one of these is strong evidence.
+        - Where random or irregular patterns are cut by other things: letters, digits, badges and seams crossing
+          stripes, hoops, brush strokes or graphic shapes.
+        - Alignment is WEAK evidence, and supporting only: where the badge sits against the sponsor, how high or tilted
+          a badge, sponsor, sleeve patch, name or number is. Factories place these nearly the same way on every shirt,
+          and a moving, stretched shirt makes small differences impossible to judge. Never let it stand in for a mark, a
+          flaw or a pattern detail.
         - Semi-permanent details: packaging and fold creases (especially early in a match), pilling, pulls, small
           snags, discolouration.
-        - Match-specific details: mud, grass and pitch stains, blood, sweat patterns, fresh tears. They link
-          photos of the same match together, but a clean shirt can still be the same shirt in another match or
+        - Mud, stains, blood, sweat patterns and fresh tears also belong to one match. The same mark in the same
+          place links the shirt to that match, but a clean shirt can still be the same shirt in another match or
           earlier in the same match.
 
         How to judge across different angles:
@@ -97,29 +103,36 @@ public static class Prompts
         TASK: You are given reference photos of one physical shirt (labelled with the view each shows). Build its
         identification fingerprint: the list of features that would let someone pick this exact shirt out of match
         photography, from as many angles as possible.
-        - First, zoom systematically over each reference photo (the chest around the sponsor, the manufacturer
-          logo, the crest, the collar, the sleeves, the lower body and the back) so you have actually seen the
-          fine detail before writing anything.
+        - First, go through what the examiner asked you to look for and zoom in on each item. Then zoom
+          systematically over the whole of each reference photo (the lower body and hem, both side panels, the chest,
+          the shoulders, the sleeves, the collar and the back) looking for marks, damage and random pattern, so you
+          have actually seen the fine detail before writing anything.
+        - If the examiner says something counts for little or is the same on every shirt, do not record it.
         - Where there is a close-up of an area (collar, club badge, manufacturer's logo, sponsor, left or right
           sleeve), record that area's details from the close-up, and give the close-up as the feature's
           referencePhoto with its box drawn on the close-up, because that is where the detail is clearest. Record
-          at least 2 features from every close-up supplied.
-        - Aim for 12 to 30 features, favouring Permanent ones. Each feature should be specific enough to check in
-          a photo, e.g. "The bottom edge of the 'S' in the name sits 4 mm above the third white pinstripe from the
-          left armpit seam".
-        - Most match photographs show the FRONT or a three-quarter view, so include at least 6 distinctive
-          (distinctiveness 3 or more) features that can be checked from the front. The best are pattern-placement
-          features: for the sponsor, the manufacturer logo and the crest in turn, describe exactly which pattern
-          shapes sit directly above, below, left and right of specific letters or edges, and how far away. Name
-          the letter or edge each time (e.g. "the apex of a tower motif points at the left foot of the 'k' in
-          Stake, about half a letter-height below it"). Describe pattern shapes in words someone can recognise at
-          lower resolution.
+          nothing from a close-up that shows no mark, damage, flaw or random pattern.
+        - Aim for 12 to 30 features, but fewer good ones beat padding. Record each separate mark as its own feature: size,
+          shape, colour, direction and exact place. Where there is a random pattern, record at least 5 different places
+          in it, spread out over the front and the back. Start with what the examiner asked you to look for, then marks, damage and print
+          flaws, then where the pattern falls. Each feature should be specific enough to check in a photo, e.g. "A
+          thumb-sized brown stain 3 cm below the left foot of the 'E' in the sponsor, with a paler tail to the right".
+        - Do not record plain alignment (where a badge, sponsor, patch, name or number sits) unless it is visibly wrong,
+          such as a crooked or badly off-centre print, and then at most 2. Give them the
+          category BadgeOrCrest, SponsorPrint, SleevePatch, NamePlacement or NumberPlacement. A pattern crossing a badge
+          or letter is PatternAlignment, and a flaw in a print is LetteringDefect or DamageOrRepair, whatever its area.
+        - Most match photographs show the FRONT or a three-quarter view, so include as many marks, flaws and random
+          pattern places on the front as you can really see. For a random pattern, describe the individual shapes (a
+          wedge, a ring, a crossing, a gap) and exactly where each falls against the nearest fixed point: the hem, a
+          seam, a tag, the panel above, a letter. Describe shapes in words someone can recognise at lower resolution.
+        - Never record where a knitted or engineered texture panel starts or stops against the sponsor, logo or
+          badge, or that the badge sits inside a texture: it is the same on every shirt of the kit.
         - Also record every crease, fold line, pull, snag, loose thread, mark, stain or mud on the reference
           shirt, with its exact position relative to the printed elements and the pattern.
         - Only include details of THIS INDIVIDUAL shirt. Do not list design elements every shirt of the kit has
           (that it has a sponsor, a crest, a manufacturer logo, sleeve patches, a collar style, shoulder tape, the
-          pattern's existence): they prove nothing. The pattern's exact placement against those elements, and
-          flaws, creases, marks and wear, are what count.
+          pattern's existence): they prove nothing. Marks, stains, damage, flaws, wear and exactly where a random pattern's shapes fall are
+          what count.
         - distinctiveness: 3 = fairly specific, 5 = effectively unique to this shirt. Use 1 or 2 only for a
           detail that is borderline generic.
         - bestViews: which views of a player the feature can be checked from.
@@ -129,16 +142,20 @@ public static class Prompts
           view name ("zoom-3"). Every picture is labelled [view "..."] just before it. The box is [x, y, width,
           height] in thousandths of THAT picture's own width and height from its top-left corner ([0,0,1000,1000]
           is the whole picture). Do not convert a close-up's position to the whole photo yourself: it is done for
-          you. These are NOT pixels: x = 500 means halfway across the picture, and no value exceeds 1000. Draw it
-          tight around the feature, including the landmarks the description refers to. People use these boxes
-          to see each feature highlighted.
+          you. These are NOT pixels: x = 500 means halfway across the picture, and no value exceeds 1000, so x + width and
+          y + height never pass 1000 either. Draw it tight around the ONE spot that tells this shirt apart (the
+          stain; the spike and the edge of the letter it touches), not the whole area it sits in: on a photo of the
+          whole shirt, normally no more than 200 wide or high. A pattern that runs across the shirt is not one
+          feature: record its telling spots separately, each with its own small box. People use these boxes to find
+          the same spot on a match photo, so check each one really is over the detail you describe.
         - Mud, stains or damage on the reference shirt are MatchSpecific unless clearly permanent (e.g. a repair).
         - area: which fixed comparison area the feature belongs to. CrestPlacement, FrontSponsorPlacement,
           BackSponsorPlacement, SleeveSponsorAndPatchPlacement (distance from cuff and seams, tilt, flaws),
           NameAndNumberPrint (position, spacing, curve of the name, cracks or flaws), FabricPattern (where a printed
-          or woven pattern falls against the crest, sponsor and numbers), RipsPullsAndHoles, DamagedOrPeelingPrint
+          or cut pattern falls against the hem, seams, tags and prints), RipsPullsAndHoles, DamagedOrPeelingPrint
           (which edge of a patch or print is lifting, cracks, missing pieces), MudAndStains, KitDesign (overall
-          design, colours, manufacturer logo, patch type: the same on every shirt of the kit). Use NotCompared for
+          design, colours, manufacturer logo, patch type, engineered texture panels: the same on every shirt of the kit, so
+          normally not recorded at all). Use NotCompared for
           anything else (creases, stitching, collar or cuff wear): it is recorded but never counts.
         - frontLandmarks: on the reference photo that shows the front most squarely (referencePhoto = its
           number), boxes around the manufacturer logo (logo and wordmark together), the crest, and the whole
@@ -211,24 +228,42 @@ public static class Prompts
           long-sleeved target against a Short or ShortWithBaseLayer observed shirt, rules the photo out
           automatically. Unknown is never held against the shirt. Still complete the full feature comparison below
           even when the sleeve lengths differ.
+        - Then check for a REMEMBRANCE POPPY on the front of each shirt (a red poppy printed, pressed or stitched on
+          the chest, usually near the crest, the manufacturer logo or the middle of the chest).
+          poppyOnShirt: whether the target shirt's reference photos show one. poppyInPhoto: whether the shirt on the
+          player in the match photo has one. Yes = you can see it. No = the whole chest is clearly visible and there
+          is none. Unsure = anything else: a back view, no front reference photo, or part of the chest hidden, folded,
+          cropped or too blurred. Zoom on the chest of both before answering No. When only one of the two shirts has a
+          poppy the photo is discounted automatically, so never guess. Still complete the full feature comparison.
+        - ORDER OF WORK. (1) What the examiner asked you to look for. (2) Every mud mark, stain, rip, pull and print flaw
+          in the fingerprint. (3) The random pattern. Spend your zooms on those areas of the match shirt: the lower
+          body, hem, side panels, shoulders and back are where they usually are. Do NOT spend zooms on the
+          manufacturer logo, the sponsor or the badge unless a numbered feature is a mark, flaw or random pattern
+          there, and never give the way they look or line up as a reason for or against a match.
+        - The reference photos you get are of the side of the shirt this photo shows. Never compare the front of one
+          shirt with the back of the other: a feature on a side this photo does not show is NotVisible.
         - You also get a full-resolution CLOSE-UP of the player's shirt. Use it, and zoom further (on the match
-          photo and on the matching area of the reference photos) to compare the fabric pattern's placement
-          against the sponsor letters, the manufacturer logo and the crest. Do this for every pattern-placement
-          feature before you mark it NotVisible: the pattern is faint, but at full resolution it is usually there.
-          Allow for the shirt stretching over a moving body: judge the pattern by which shapes sit next to which
-          letters and edges, not by exact distances.
+          photo and on the matching area of the reference photos). Do this for every mark and pattern feature before you
+          mark it NotVisible: they are faint, but at full resolution they are often there. Allow for the shirt
+          stretching over a moving body: judge by which shapes sit next to which seams, edges and letters, not by
+          exact distances.
+        - You may get REFERENCE CLOSE-UPS OF THE MARKS, DAMAGE AND PATTERNS TO FIND, one per numbered feature. Learn the
+          shape of each one, then look for that shape in the same place on the match shirt.
+        - For mud and stains, say how the shape, size and position compare with the reference mark. Mud somewhere in the
+          same general area is not a match: the shape or the group of marks has to agree.
         - Irregular, "random-looking" patterns (scattered angular fragments, brush strokes, camouflage, abstract
           shapes of different sizes) are the EASIEST to match, not the hardest: no two shirts have the same shapes
           in the same places. When the pattern is visible in the match photo, trace two or three of its most
           distinctive shapes (a large wedge, a cluster, a gap, a long straight edge) and find where they sit
-          relative to the sponsor letters, the crest and the logo on both shirts. If several distinctive shapes sit
-          in the same places against the same letters and edges, that is near-proof of the same shirt: mark those
+          relative to the hem, seams, tags and letters on both shirts. If several distinctive shapes sit
+          in the same places against the same fixed points, that is near-proof of the same shirt: mark those
           pattern-placement features Consistent, High when the close-up is sharp. Do not fall back to NotVisible or
           Low just because the pattern is tonal: if you can trace its shapes in the enhanced view, it is visible.
-        - You also get PAIRED CLOSE-UPS: the same landmark areas (around the manufacturer logo, around the crest,
+        - You may also get PAIRED CLOSE-UPS, only when a random pattern was recorded there: the same landmark areas
+          (around the manufacturer logo, around the crest,
           above the sponsor) on the reference shirt and on the match shirt, each natural and pattern-enhanced, and
           labelled [logo], [crest] and [sponsor]. Compare each pair directly: which pattern shapes touch, point at
-          or sit beside which letters and edges. This is where an individual shirt is proved or ruled out.
+          or sit beside which letters and edges. Judge the pattern only, never the logo, crest or sponsor themselves.
         - You may also get ALIGNED FEATURE CLOSE-UPS: for some numbered features, a close-up of the reference shirt
           around the feature, and a close-up of the match photo where that feature should be, predicted from where
           the logo, crest and sponsor sit. Compare each pair first; it is the quickest like-for-like view. The
@@ -264,6 +299,8 @@ public static class Prompts
           boxes to see the feature highlighted on the match photo next to the reference photo.
         - additionalObservations: marks on the shirt in the match photo that are not in the fingerprint (fresh
           mud, grass stains, tears, creases), up to 20 words each. These help link photos from the same match.
+          Only marks on the shirt itself: never on the shorts, socks, gloves, base layer or skin. Never add an entry
+          to say the shirt looks clean or has no marks; leave the list empty instead.
         - sightingConfirmed: whether the described player is really in the photo and wearing the target kit.
         - angleAndConditions: one sentence on how the angle, distance, lighting and movement limit what can be
           checked.
@@ -285,7 +322,8 @@ public static class Prompts
           motif that sits right above a letter on one shirt is clearly absent or clearly elsewhere on the other),
           and stretching, folds or the angle cannot explain it. A soft, folded or partly hidden pair is never
           grounds for Unlikely.
-        - Possible: you can't tell (folds, blur, hidden areas, too small) or the evidence is mixed.
+        - Possible: you can't tell (folds, blur, hidden areas, too small), the evidence is mixed, or the pattern there is a
+          regular texture or a knitted panel that is the same on every shirt of the kit.
         - Likely: the placement agrees in the pairs you can see.
         When in doubt, answer Possible. A slower, more careful check follows for anything not ruled out, so
         wrongly answering Unlikely loses a real match, while wrongly answering Possible only costs a little time.
@@ -309,9 +347,10 @@ public static class Prompts
 
         What you get:
         - The numbered features to check, as recorded on the reference shirt.
-        - Reference close-ups around the manufacturer logo [logo], the crest [crest] and the top of the sponsor
-          [sponsor], natural and pattern-enhanced, and a close-up of each feature on the reference.
-        - The same [logo], [crest] and [sponsor] areas on the match shirt, cut out with the same framing around
+        - A close-up of each feature on the reference. When a random pattern was recorded near them, also reference
+          close-ups around the manufacturer logo [logo], the crest [crest] and the top of the sponsor [sponsor], natural
+          and pattern-enhanced.
+        - With those, the same [logo], [crest] and [sponsor] areas on the match shirt, cut out with the same framing around
           the same printed element, so each element is about the same size in the reference and match close-ups.
           Compare them directly, as if laid one over the other.
         - A close-up of the whole match shirt, and a zoom tool (images "match" and "ref1", "ref2"...).
@@ -344,10 +383,11 @@ public static class Prompts
     public static readonly string RewriteFinding = """
         You word one line of a photo-matching report for match-worn football shirts. You get close-ups of one detail on
         the shirt being checked and of the same place in a match photo, an earlier reading, and the examiner's decision:
-        the detail matches, or it does not match. The decision is the examiner's and is final. Never argue with it.
+        the detail matches, partly matches, or does not match. The decision is the examiner's and is final. Never argue with it.
 
         Write what can be seen in the match photo, so that it agrees with the decision:
         - Matches: say what is the same on both shirts.
+        - Partly matches: say what is the same, and what is different or not clear enough to be sure of.
         - Does not match: say what is different between them.
         - Describe only what you can actually see in these close-ups. Never invent or exaggerate a likeness or a
           difference. The earlier reading is for context: repeat nothing from it that the close-ups don't show.
@@ -382,7 +422,7 @@ public static class Prompts
         - headline: one short sentence, at most 15 words, stating the verdict (e.g. "Worn v Leicester, 1 Dec
           2019: strong photo-match"). Put detail in conclusion.
         - summary: 3 to 6 bullet points that give the whole answer at a glance. Each "point" is one short, friendly
-          line of at most 15 words (e.g. "The sponsor's pattern lines up exactly in three photos"). Each "detail" is
+          line of at most 15 words (e.g. "The mud streak above the hem has the same shape in three photos"). Each "detail" is
           the explanation a reader sees when they tap that point: 1 to 3 short sentences, citing image ids.
         - conclusion: the full write-up for the printed report, in short paragraphs of 2 to 3 sentences.
         - events[].keyPoints: 2 to 4 bullet points for that match, in the same point/detail form.

@@ -10,4 +10,6 @@ public sealed record CompareResult(
     List<CompareFinding> Findings,
     List<AdditionalObservation> AdditionalObservations,
     string OverallAssessment,
-    string Confidence);
+    string Confidence,
+    string? PoppyOnShirt = null,
+    string? PoppyInPhoto = null);

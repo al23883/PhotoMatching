@@ -50,9 +50,10 @@
         <div v-if="s.role" class="wp-gc-sigrole">{{ s.role }}</div>
       </div>
 
-      <div class="wp-gc-refblock">
+      <div class="wp-gc-refblock" :class="{ 'has-version': data.version }">
         <div class="wp-gc-l">Reference</div>
         <div class="wp-gc-ref">{{ data.reference || 'Draft' }}</div>
+        <div v-if="data.version" class="wp-gc-ver">Version {{ data.version }}</div>
         <div class="wp-gc-scan">Scan to verify</div>
       </div>
       <div class="wp-gc-qrsmall">
@@ -70,7 +71,7 @@
         <span v-else>QR code added when issued</span>
       </div>
       <div class="wp-gc-vtext">
-        <div class="wp-gc-vref">{{ data.reference || 'Draft' }}</div>
+        <div class="wp-gc-vref">{{ data.reference || 'Draft' }}{{ data.version ? ` · Version ${data.version}` : '' }}</div>
         <div v-if="tpl.verifyLead" class="wp-gc-vline"><RichText :text="tpl.verifyLead" :ctx="ctx" /></div>
         <a v-if="verifyBase" :href="verifyHref" class="wp-gc-vurl" target="_blank" rel="noopener noreferrer">{{ verifyBase }}</a>
         <p class="wp-gc-vline wp-gc-vpara"><RichText :text="tpl.verifyText" :ctx="ctx" /></p>
@@ -95,7 +96,7 @@ import RichText from './RichText.vue'
 
 // branding: the company's brand ({ name, website, phone, email, primary, logo, report, certificate }).
 // data: { grade, gradeName, gradeSummary, signatureBadge, signatureGrade, player, shirtLine (text or list), matchedGame,
-//   matchDate, signature, issuedOn, reference, verifyUrl, signers: [{ name, role, image }], imageUrl }.
+//   matchDate, signature, issuedOn, reference, version, verifyUrl, signers: [{ name, role, image }], imageUrl }.
 const props = defineProps({
   branding: { type: Object, default: null },
   data: { type: Object, required: true },
@@ -235,6 +236,8 @@ watch(() => props.data.verifyUrl, async (url) => {
 .wp-gc-sigrole { margin-top: 4px; font-size: 10.5px; color: var(--gc-muted); }
 
 .wp-gc-refblock { position: absolute; right: 223px; top: 652px; text-align: right; }
+.wp-gc-refblock.has-version { top: 635px; }
+.wp-gc-ver { font-family: var(--gc-cond); font-weight: 600; font-size: 14px; line-height: 1.1; color: var(--gc-gold); margin-top: 3px; letter-spacing: .02em; }
 .wp-gc-ref { font-family: var(--gc-cond); font-weight: 700; font-size: 20px; line-height: 1.1; color: var(--gc-gold); margin-top: 8px; letter-spacing: .02em; }
 .wp-gc-scan { font-size: 12px; color: var(--gc-muted); margin-top: 3px; }
 .wp-gc-qrsmall { position: absolute; left: 917px; top: 607px; width: 106px; height: 106px; display: grid; place-items: center; text-align: center;

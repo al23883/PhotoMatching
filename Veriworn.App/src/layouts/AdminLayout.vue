@@ -37,7 +37,7 @@ const compact = (n) => new Intl.NumberFormat('en-GB', { notation: 'compact', max
 // The figures beside the menu items. Pages call refreshAdminCounts after adding or deleting something.
 async function refresh() {
   const [o, d] = await Promise.all([api.get('/api/admin/overview').catch(() => null), api.get('/api/admin/data/summary').catch(() => null)])
-  if (o) Object.assign(counts, { users: o.users, companies: o.companies, ...(o.lookupsByKind || {}) })
+  if (o) Object.assign(counts, { users: o.users, companies: o.companies, issuedReports: o.issuedReports, ...(o.lookupsByKind || {}) })
   if (d) Object.assign(counts, { players: d.players, records: d.records, sources: d.sources, runs: d.runs, pages: d.pages })
 }
 provide('refreshAdminCounts', refresh)

@@ -11,7 +11,7 @@ namespace Veriworn.Tests;
 public class ScoringTests
 {
     private static int _id;
-    private static ShirtFeature F(Permanence p, int d) => new() { Id = ++_id, Permanence = p, Distinctiveness = d, Category = FeatureCategory.NamePlacement };
+    private static ShirtFeature F(Permanence p, int d) => new() { Id = ++_id, Permanence = p, Distinctiveness = d, Category = FeatureCategory.LetteringDefect };
     private static ScoredFinding S(ShirtFeature f, FindingResult r, string c = "High") => new(f, r, c, "obs");
 
     [Fact]

@@ -98,7 +98,7 @@ const cert = computed(() => {
     matchedGame: /^not matched|^none/i.test(field('Matched game')) ? '' : field('Matched game'),
     matchDate: field('Match date'),
     signature: r.signatureGrade ? 'Authentic' : sigOk ? 'Authentic' : r.signature && r.signature !== 'No signature' ? r.signature : 'Not signed',
-    issuedOn: report.value.issuedUtc, reference: report.value.reference, verifyUrl: field('Verify online'),
+    issuedOn: report.value.issuedUtc, reference: report.value.reference, version: report.value.issue, verifyUrl: field('Verify online'),
     signers: [
       { name: report.value.signerName || field('Authenticated by'), role: report.value.signerRole || '',
         image: report.value.hasSignature ? apiUrl(`/api/shirts/${props.shirtId}/report/signature?v=${report.value.issue}`) : '' },
@@ -123,7 +123,7 @@ async function download() {
     await nextTick()
     await imagesReady(document.querySelector('.wp-docs .wp-pdf-stage'))
     const pdf = await certificatePagesPdf(paperCert.value.pages(), branding.value?.certificate?.paperColor)
-    pdf.save(`${fileName(report.value.shirtTitle)} - Certificate Of Authenticity ${cert.value.reference}.pdf`)
+    pdf.save(`${fileName(report.value.shirtTitle)} - Certificate Of Authenticity ${cert.value.reference} v${cert.value.version}.pdf`)
     $q.notify({ type: 'positive', icon: 'download_done', message: 'Downloaded the certificate as a PDF.' })
   } catch (e) {
     $q.notify({ type: 'negative', message: `Couldn't make the certificate: ${e.message}` })

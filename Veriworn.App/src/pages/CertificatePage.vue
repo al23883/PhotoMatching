@@ -21,7 +21,7 @@
     </q-banner>
 
     <CertificateOfAuthenticity v-if="b.certificate?.issue" :branding="b.branding" :cert="b.certificate" :title="b.title" :subtitle="b.subtitle"
-      :signature="b.signature" :image-id="certificateImageId(run)" :report-ref="reportRef(run, b)" />
+      :signature="b.signature" :image-id="certificateImageId(run)" :report-ref="reportRef(run, b)" :version="version" />
 
     <q-card v-else>
       <q-card-section class="text-center q-pa-xl">
@@ -36,7 +36,7 @@
     <div v-if="busy" class="wp-pdf-overlay"><q-spinner-dots size="48px" color="primary" />Making the certificate…</div>
     <div v-if="busy" class="wp-pdf-stage" aria-hidden="true">
       <CertificateOfAuthenticity ref="paperCert" paper :branding="b.branding" :cert="b.certificate" :title="b.title" :subtitle="b.subtitle"
-        :signature="b.signature" :image-id="certificateImageId(run)" :report-ref="reportRef(run, b)" />
+        :signature="b.signature" :image-id="certificateImageId(run)" :report-ref="reportRef(run, b)" :version="version" />
     </div>
   </div>
   <PageSkeleton v-else />
@@ -57,6 +57,8 @@ const run = ref(null)
 const b = ref(null)
 const busy = ref(false)
 const paperCert = ref(null)
+// The issued report's version, as in the report builder: none while the report is a draft or has changed since it was issued.
+const version = ref(0)
 
 // The certificate's own checks, plus the signature it carries.
 const issues = computed(() => validateBuilder(b.value, run.value)
@@ -82,6 +84,8 @@ onMounted(async () => {
   numberFeatures(runFeatureIds(loaded))
   run.value = loaded
   b.value = (await loadBuilder(run.value, null, await loadRunCompany(run.value))).b
+  const report = await api.get(`/api/shirts/${loaded.shirt.id}/report`).catch(() => null)
+  if (report?.issued && !report.draftDiffersFromIssued) version.value = report.issue
 })
 </script>
 

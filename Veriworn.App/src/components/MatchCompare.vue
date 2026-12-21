@@ -22,7 +22,7 @@
           </q-menu>
         </q-btn>
         <!-- What you have set in this photo, counted as you go (not the AI's overall verdict for the photo). -->
-        <span class="wp-compare-tally q-mr-sm"><b class="text-positive">{{ tally.match }}</b> of {{ tally.total }} match</span>
+        <span class="wp-compare-tally q-mr-sm"><b class="text-positive">{{ tally.match }}</b> of {{ tally.total }} match<template v-if="tallyRest(tally)"> · {{ tallyRest(tally) }}</template></span>
         <q-btn flat round dense icon="close" @click="$emit('close')" />
       </q-card-section>
       <q-separator />
@@ -61,12 +61,10 @@
                               movable resizable @change="(k, box) => saveBox('shirt', k, box)"
                               @load="refPane?.focusOn(refFocus)" />
                 </ZoomPane>
-                <div v-else-if="referenceImages.length" class="text-grey-5 q-pa-lg">
-                  None of these features has been located on your reference photos, so there is nothing to circle on your
-                  shirt. Re-analyse the shirt on its shirt page, then run it again.
-                </div>
                 <div v-else class="text-grey-5 q-pa-lg">No reference photos.</div>
               </div>
+              <div v-if="refId && selectedFinding && !selectedFinding.refBox" class="text-caption text-orange-9 q-mt-xs">
+                Where detail {{ featureNo(selected) }} is on your shirt wasn't recorded, so there's no circle here. The whole photo is shown.</div>
               <div class="text-caption text-grey-5 q-mt-xs no-print">Scroll to zoom, drag to move, double-click to zoom in or out. Drag a circle to move it, or its edge to resize it.</div>
             </div>
           </div>
@@ -76,8 +74,8 @@
             <span class="wp-compare-num" :class="`is-${tone(selectedFinding)}`">{{ featureNo(selectedFinding.shirtFeatureId) }}</span>
             <div class="col">
               <div class="text-weight-medium">{{ splitWords(selectedFinding.category) }}
-                <span class="text-caption text-grey-6">· {{ LABEL[shownAnswer(selectedFinding)] }} ·
-                  <template v-if="changed(selectedFinding)">you changed it (AI read: {{ LABEL[aiAnswer(selectedFinding)].toLowerCase() }})</template>
+                <span class="text-caption text-grey-6">· {{ answerInfo(selectedFinding).label }} ·
+                  <template v-if="changed(selectedFinding)">you changed it (AI read: {{ answerLabel(aiAnswer(selectedFinding)).toLowerCase() }})</template>
                   <template v-else-if="selectedFinding.examinerAnswer">confirmed by you</template>
                   <template v-else>{{ selectedFinding.certainty }} certainty</template></span>
                 <q-btn v-if="!edit" class="no-print q-ml-sm" flat dense no-caps size="sm" color="primary" icon="edit" label="Edit Text" @click="startEdit" />
@@ -89,7 +87,7 @@
                 <q-input v-model="edit.description" outlined dense autogrow maxlength="1000" label="What the detail is" class="q-mt-sm"
                          hint="Used for this detail on every photo" :error="!edit.description.trim()" error-message="Say what the detail is" />
                 <q-input v-model="edit.observation" outlined dense autogrow maxlength="1000" label="What was seen in this photo" class="q-mt-sm"
-                         hint="Printed on the report. Leave blank to let it follow your Match or No match" />
+                         hint="Printed on the report. Leave blank to let it follow your answer" />
                 <div v-if="edit.draft && edit.observation === edit.draft" class="text-caption q-mt-xs" :class="edit.supported ? 'text-grey-7' : 'text-orange-9'">
                   <q-icon :name="edit.supported ? 'auto_awesome' : 'warning'" size="14px" />
                   {{ edit.supported ? 'Written by the AI. Check it against the photos before you save.' : 'The AI couldn’t clearly see this in the photos. Check your decision and this wording before you save.' }}</div>
@@ -103,20 +101,20 @@
                 <div class="text-caption text-grey-6 wp-compare-words">{{ selectedFinding.featureDescription }}</div>
                 <div class="text-body2 q-mt-xs wp-compare-words">{{ selectedFinding.observation }}</div>
                 <div v-if="unproven(selectedFinding)" class="text-caption text-grey-7 q-mt-xs">
-                  <q-icon name="info" size="14px" /> {{ selectedFinding.rejected ? 'Unticked' : 'Not seen clearly by the AI' }}, so it isn't held against the shirt or shown on the report. Click Match or No match to include it.</div>
-                <div v-else-if="!selectedFinding.examinerAnswer && shownAnswer(selectedFinding) === 'NoMatch'" class="text-caption text-grey-7 q-mt-xs">
+                  <q-icon name="info" size="14px" /> {{ selectedFinding.examinerAnswer ? 'You marked it unverifiable' : selectedFinding.rejected ? 'You took it out' : 'The AI couldn’t see it clearly' }}, so it counts neither for nor against the shirt and isn't shown on the report.</div>
+                <div v-else-if="answerOf(selectedFinding) === 'Partial'" class="text-caption text-grey-7 q-mt-xs">
+                  <q-icon name="info" size="14px" /> A partial match counts neither for nor against the shirt and isn't shown on the report.</div>
+                <div v-else-if="!selectedFinding.examinerAnswer && answerOf(selectedFinding) === 'NoMatch'" class="text-caption text-grey-7 q-mt-xs">
                   <q-icon name="info" size="14px" /> This is the AI's reading. Click No match to confirm it, or Match if the AI is wrong.</div>
                 <div v-else-if="!selectedFinding.examinerAnswer && selectedFinding.area === 'MudAndStains'" class="text-caption text-grey-7 q-mt-xs">
                   <q-icon name="info" size="14px" /> This is the AI's reading. Click Match to confirm this mark: 10★ needs a mark you confirmed.</div>
               </template>
             </div>
             <div class="wp-compare-answer no-print">
-              <q-btn unelevated dense no-caps size="sm" icon="check" label="Match" :loading="busy === `${selectedFinding.shirtFeatureId}:Match`"
-                     :class="['wp-ca-btn', { 'is-on is-yes': answerOf(selectedFinding) === 'Match' }]" @click="answer(selectedFinding, 'Match')">
-                <q-tooltip>This detail matches your shirt</q-tooltip></q-btn>
-              <q-btn unelevated dense no-caps size="sm" icon="close" label="No match" :loading="busy === `${selectedFinding.shirtFeatureId}:NoMatch`"
-                     :class="['wp-ca-btn', { 'is-on is-no': shownAnswer(selectedFinding) === 'NoMatch' }]" @click="answer(selectedFinding, 'NoMatch')">
-                <q-tooltip>This detail does not match your shirt: it counts against it</q-tooltip></q-btn>
+              <q-btn v-for="a in ANSWERS" :key="a.value" unelevated dense no-caps size="sm" :icon="a.icon" :label="a.label"
+                     :loading="busy === `${selectedFinding.shirtFeatureId}:${a.value}`" :aria-pressed="answerOf(selectedFinding) === a.value"
+                     :class="['wp-ca-btn', answerOf(selectedFinding) === a.value && `is-on is-${a.tone}`]" @click="answer(selectedFinding, a.value)">
+                <q-tooltip max-width="260px">{{ a.help }}</q-tooltip></q-btn>
             </div>
           </div>
           <div v-else class="wp-compare-current wp-compare-current--empty">
@@ -136,7 +134,7 @@
               No feature locations were recorded for this comparison. Re-analyse the shirt and run it again.
             </div>
             <button v-for="f in ordered" :key="f.shirtFeatureId" type="button" class="wp-compare-pick"
-                    :class="{ active: f.shirtFeatureId === selected, faint: !comparable(f) }" @click="toggle(f.shirtFeatureId)">
+                    :class="{ active: f.shirtFeatureId === selected, faint: !f.matchBox }" @click="toggle(f.shirtFeatureId)">
               <span class="wp-compare-num" :class="`is-${tone(f)}`">{{ featureNo(f.shirtFeatureId) }}</span>
               <q-tooltip anchor="center left" self="center right" max-width="280px">
                 {{ splitWords(f.category) }}: {{ f.featureDescription }}</q-tooltip>
@@ -155,14 +153,16 @@ import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import BoxOverlay from './BoxOverlay.vue'
 import ZoomPane from './ZoomPane.vue'
 import { api } from '../services/api.js'
-import { splitWords, featureNo } from '../utils/lib.js'
-import { aiAnswer, answerOf, isMatch, shownAnswer, unproven, setAnswer, saveText, draftText, photoDetails, tallyOf } from '../utils/findingAnswer.js'
+import { splitWords, featureNo, answerLabel } from '../utils/lib.js'
+import { ANSWERS, aiAnswer, answerOf, answerInfo, unproven, setAnswer, saveText, draftText, photoDetails, tallyOf, tallyRest, shirtPhotoFor } from '../utils/findingAnswer.js'
 import { ringStyle, resetRingStyle, RING_LIMITS } from '../stores/ringStyle.js'
 import { useQuasar } from 'quasar'
 
 const props = defineProps({
   comparison: { type: Object, default: null },
   referenceImages: { type: Array, default: () => [] },
+  // Your shirt's landmark areas: says which of its photos shows the front most squarely.
+  shirtLandmarks: { type: Object, default: null },
   initialFeature: { type: Number, default: null },
 })
 defineEmits(['close'])
@@ -184,8 +184,7 @@ const refFocus = computed(() => (autoZoom.value && focusAt.value?.refImageId ===
 // Every detail checked in the photo, the same list (and order) as its cards on the results page.
 const visible = computed(() => photoDetails(props.comparison))
 
-const LABEL = { Match: 'Match', NoMatch: 'No match', CantSee: 'Not seen clearly' } // the last only for what the AI read
-// The details set to Match and to No match in this photo.
+// How many of this photo's details have each answer.
 const tally = computed(() => tallyOf([props.comparison]))
 const changed = (f) => answerOf(f) !== aiAnswer(f)
 // The detail's words, while they are being edited.
@@ -215,7 +214,7 @@ async function rewrite() {
     edit.value = { description: f.featureDescription || '', observation: res.observation, draft: res.observation, supported: res.supported }
   } catch { /* already shown */ } finally { drafting.value = null }
 }
-// Match / No match: your answer counts everywhere a match does (the candidate, the photo rule, the grade, the report).
+// Your answer (one of ANSWERS). A Match counts everywhere a match does (the candidate, the photo rule, the grade, the report).
 const busy = ref(null)
 async function answer(f, want) {
   // One or the other: your answer can't be cleared. Agreeing with the AI is saved too, as your own answer.
@@ -223,22 +222,22 @@ async function answer(f, want) {
   busy.value = `${f.shirtFeatureId}:${want}`
   const before = f.observation || ''
   try {
-    await setAnswer(props.comparison, f, want, { own: true })
+    await setAnswer(props.comparison, f, want)
     // While the words are being edited: the standard text (or an AI draft for the old answer) is swapped for the new
     // one, anything typed is left alone.
     if (edit.value && [before, edit.value.draft].includes(edit.value.observation)) edit.value.observation = f.observation || ''
   } catch { /* already shown */ } finally { busy.value = null }
 }
 const located = computed(() => visible.value.filter((f) => f.matchBox || f.refBox))
-// Comparable = located on both photos, so it can be shown side by side. Others are listed last, very faint.
+// Comparable = located on both photos, so it can be circled on both. One with no place on the match photo is listed faint.
 const comparable = (f) => !!(f.matchBox && f.refBox && f.refImageId)
 
 // How many features are located on both this match photo and one of your photos (used to pick the photo to open on).
 const onBoth = (id) => visible.value.filter((f) => comparable(f) && f.refImageId === id).length
 const ordered = visible
 // Every feature is a circle; its colour follows the answer that counts (yours, or the AI's): green = match,
-// red = no match. The same colour on both photos, so the pair reads at a glance.
-const tone = (f) => (isMatch(f) ? 'match' : 'mismatch')
+// amber = partial match, red = no match, grey = unverifiable. The same colour on both photos, so the pair reads at a glance.
+const tone = (f) => answerInfo(f).tone
 
 // With a feature selected, only its circle is drawn (on both photos); the rest come back when it is unselected.
 const shown = (f) => selected.value === null || f.shirtFeatureId === selected.value
@@ -282,11 +281,12 @@ async function onDrawn(box) {
   if (!unproven(f) || props.comparison !== c) return
   $q.dialog({
     title: `Does Detail ${featureNo(f.shirtFeatureId)} Match?`,
-    message: 'Your circle is saved. Say whether this detail matches your shirt, so both close-ups show on the report. A No match counts against the shirt.',
+    message: 'Your circle is saved. Only a Match or No match shows on the report, and a No match counts against the shirt.',
+    options: { type: 'radio', model: '', items: ANSWERS.map((a) => ({ label: a.label, value: a.value })), isValid: (v) => !!v },
     persistent: true,
-    ok: { label: 'Match', icon: 'check', color: 'positive', unelevated: true },
-    cancel: { label: 'No match', icon: 'close', color: 'negative', outline: true },
-  }).onOk(() => answer(f, 'Match')).onCancel(() => answer(f, 'NoMatch'))
+    ok: { label: 'Save', color: 'primary', unelevated: true, noCaps: true },
+    cancel: { label: 'Not Now', color: 'grey-8', flat: true, noCaps: true },
+  }).onOk((want) => answer(f, want))
 }
 // Esc stops drawing without closing the window (caught before the dialog hears it).
 const onEsc = (e) => {
@@ -303,7 +303,7 @@ function select(id) {
   selected.value = id
   const f = visible.value.find((x) => x.shirtFeatureId === id)
   focusAt.value = f ? { match: f.matchBox ? [...f.matchBox] : null, ref: f.refBox ? [...f.refBox] : null, refImageId: f.refImageId } : null
-  if (f?.refImageId) refId.value = f.refImageId
+  if (f) refId.value = f.refImageId ?? shirtPhotoFor(props.comparison, props.referenceImages, props.shirtLandmarks)
   setTimeout(() => document.querySelector('.wp-compare-pick.active')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30)
 }
 
@@ -316,8 +316,9 @@ function toggle(id) {
 // On open: start on the requested feature, else the strongest located agreement, else any detail circled on the match photo.
 watch(() => props.comparison, (c) => {
   if (!c) return
-  // Start on the reference photo holding the most features located on both photos; none if no photo has any.
-  refId.value = [...props.referenceImages].sort((a, b) => onBoth(b.id) - onBoth(a.id)).find((r) => onBoth(r.id) > 0)?.id ?? null
+  // Start on the reference photo holding the most features located on both photos, else one of the same side.
+  refId.value = [...props.referenceImages].sort((a, b) => onBoth(b.id) - onBoth(a.id)).find((r) => onBoth(r.id) > 0)?.id
+    ?? shirtPhotoFor(c, props.referenceImages, props.shirtLandmarks)
   const start = props.initialFeature
     ?? located.value.find((f) => f.result === 'Consistent' && f.matchBox && f.refBox)?.shirtFeatureId
     ?? located.value.find((f) => f.matchBox)?.shirtFeatureId
@@ -478,9 +479,17 @@ watch(() => props.comparison, (c) => {
     background: #0B7A46
     border-color: #0B7A46
     color: #fff
+  &.is-partial
+    background: #B45309
+    border-color: #B45309
+    color: #fff
   &.is-mismatch
     background: #E5484D
     border-color: #E5484D
+    color: #fff
+  &.is-unverifiable
+    background: #5E6B64
+    border-color: #5E6B64
     color: #fff
 @media (max-width: 900px)
   .wp-compare-body
@@ -504,7 +513,8 @@ watch(() => props.comparison, (c) => {
   color: var(--wp-muted)
   white-space: nowrap
 .wp-compare-answer
-  display: flex
+  display: grid
+  grid-template-columns: 1fr 1fr
   gap: 4px
   margin-left: 12px
   align-self: center
@@ -515,11 +525,19 @@ watch(() => props.comparison, (c) => {
   border: 1px solid var(--wp-line)
   border-radius: 8px
   padding: 2px 10px
-  &.is-yes
+  &.is-match
     background: #0B7A46 !important
     color: #fff !important
     border-color: #0B7A46
-  &.is-no
+  &.is-partial
+    background: #B45309 !important
+    color: #fff !important
+    border-color: #B45309
+  &.is-unverifiable
+    background: #5E6B64 !important
+    color: #fff !important
+    border-color: #5E6B64
+  &.is-mismatch
     background: #B3261E !important
     color: #fff !important
     border-color: #B3261E

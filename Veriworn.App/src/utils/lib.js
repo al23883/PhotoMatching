@@ -99,22 +99,6 @@ export const seasons = (() => {
   })
 })()
 
-// What the analyser should concentrate on when fingerprinting a shirt (optional emphasis hints).
-// Keys must stay in step with Veriworn.Core.Helpers.MatchTargets on the backend.
-export const matchTargets = [
-  { value: 'patterns', label: 'Patterns on shirt' },
-  { value: 'badgeSponsor', label: 'Alignment of badge & sponsor' },
-  { value: 'namesetNumbers', label: 'Alignment of namesets & numbers' },
-  { value: 'mud', label: 'Mud & stains' },
-  { value: 'creases', label: 'Creases & folds' },
-  { value: 'pressFlaws', label: 'Heat-press & lettering flaws' },
-  { value: 'patches', label: 'Sleeve patches' },
-  { value: 'stitching', label: 'Stitching & seams' },
-  { value: 'damage', label: 'Damage & repairs' },
-  { value: 'wear', label: 'Fabric wear & pilling' },
-  { value: 'collar', label: 'Collar & cuffs' },
-].sort((a, b) => a.label.localeCompare(b.label))
-
 export const verdictColor = (v) => ({ Match: 'primary', ProbableMatch: 'positive', Inconclusive: 'grey-7', NotMatch: 'negative' }[v] || 'grey')
 export const verdictLabel = (v) => ({ Match: 'Match', ProbableMatch: 'Photo-matched, 1–2 photos', Inconclusive: 'Inconclusive', NotMatch: 'Not a match' }[v] || v)
 export const resultColor = (r) => ({ Consistent: 'positive', Inconsistent: 'negative', NotVisible: 'grey-6' }[r] || 'grey')
@@ -162,6 +146,7 @@ const COST = {
   scan: { standard: 0.035, economy: 0.001 },
   compare: [0.35, 0.5],
   prescreen: [0.03, 0.06],
+  locate: [0.01, 0.03], // economy only: finding the logo, crest and sponsor before a detailed check
   economyKeeps: [0.3, 0.4], // share of candidates the economy pre-check passes on to the detailed check
   fixed: 1.1, // studying the shirt (when it hasn't been yet) and writing the report
 }
@@ -183,7 +168,7 @@ export function estimateRunCost(photos, economy, model = DEFAULT_AI_MODEL) {
   const scan = photos * (economy ? COST.scan.economy : COST.scan.standard * m)
   const [low, high] = [0, 1].map((i) => {
     const compared = economy ? cands[i] * COST.economyKeeps[i] : cands[i]
-    const pre = economy ? cands[i] * COST.prescreen[i] : 0
+    const pre = economy ? cands[i] * COST.prescreen[i] + compared * COST.locate[i] : 0
     return COST.fixed * m + scan + pre + compared * COST.compare[i] * m
   })
   return { low, high }
@@ -216,5 +201,5 @@ export const areaLabel = (a) => FEATURE_AREAS.find((x) => x.value === a)?.label 
 export const isStandardArea = (a) => a === 'KitDesign' || a === 'NotCompared'
 /** A finding that counts towards a photo match: a clear Match on a unique feature. */
 export const isUniqueMatch = (f) => !f.rejected && f.answer === 'Match' && !isStandardArea(f.area)
-export const answerLabel = (a) => ({ Match: 'Match', NoMatch: 'No match', CantSee: 'Can’t see' }[a] || a)
-export const answerColor = (a) => ({ Match: 'positive', NoMatch: 'negative', CantSee: 'grey-7' }[a] || 'grey')
+export const answerLabel = (a) => ({ Match: 'Match', Partial: 'Partial match', NoMatch: 'No match', CantSee: 'Unverifiable' }[a] || a)
+export const answerColor = (a) => ({ Match: 'positive', Partial: 'amber-9', NoMatch: 'negative', CantSee: 'grey-7' }[a] || 'grey')

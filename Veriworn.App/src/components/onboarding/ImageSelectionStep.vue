@@ -95,7 +95,9 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { useQuasar } from 'quasar'
 import { api } from '../../services/api.js'
+import { checkPhotosBeforeRun } from '../../utils/shirtPhotos.js'
 import { uploadPhotoSet, photoSetLabel, estimateRunCost, dollars, AI_MODELS, DEFAULT_AI_MODEL } from '../../utils/lib.js'
 import MatchPhotoPicker from '../MatchPhotoPicker.vue'
 import LibraryPhotoViews from '../LibraryPhotoViews.vue'
@@ -161,8 +163,12 @@ onMounted(async () => {
   if (libraries.value.length === 1 && !libraryId.value) libraryId.value = libraries.value[0].id
 })
 
-// Uploads the chosen photos (if any), starts the analysis and returns the new run's id.
+// Uploads the chosen photos (if any), starts the analysis and returns the new run's id. Null when it was called off at
+// the warning that the shirt's own photos have changed.
+const $q = useQuasar()
 async function submit() {
+  const go = await checkPhotosBeforeRun($q, props.shirt.id)
+  if (!go) { rerun.value = false; return null }
   let libId = libraryId.value
   if (source.value === 'upload') {
     try {
@@ -171,7 +177,7 @@ async function submit() {
     } finally { uploadProgress.value = null }
   }
   const { id } = await api.post('/api/runs', { shirtId: Number(props.shirt.id), libraryId: libId, economy: economy.value, model: model.value,
-    costCapUsd: Number(costCap.value) > 0 ? Number(costCap.value) : null })
+    costCapUsd: Number(costCap.value) > 0 ? Number(costCap.value) : null, reanalyse: go.reanalyse })
   return id
 }
 // status: what's chosen. start: start the analysis now, as Next would.

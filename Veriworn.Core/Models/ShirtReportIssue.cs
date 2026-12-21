@@ -20,6 +20,11 @@ public class ShirtReportIssue
     public string? IssuedById { get; set; }
     public string SignerName { get; set; } = "";
     public string? SignerRole { get; set; }
+    /// <summary>
+    /// The signature image as signed on this version. Null when it wasn't kept: before December 2026 a re-issue deleted
+    /// the one before it.
+    /// </summary>
+    public int? SignatureFileId { get; set; }
     public string? ReviewNote { get; set; }
     public int ImagesAnalysed { get; set; }
     public int ImagesLicensed { get; set; }

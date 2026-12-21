@@ -19,15 +19,15 @@ public interface IShirtReportService
     /// <summary>The signature image as it was signed on the issued report.</summary>
     Task<ServiceResult<ApiFileResponse>> GetSignatureAsync(int shirtId);
 
-    // ---- public verification (no sign-in) ----
+    // ---- public verification (no sign-in): always the latest version. Only Administration asks for an older one. ----
 
     /// <summary>The issued report for a reference, as anyone may see it.</summary>
-    Task<ServiceResult<ApiVerifyResponse>> VerifyAsync(string reference);
+    Task<ServiceResult<ApiVerifyResponse>> VerifyAsync(string reference, int? version = null);
 
     /// <summary>An evidence image of an issued report: photo n (0-based), side "shirt" or "match", cropped as issued.</summary>
-    Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side, int? mark = null, string? part = null);
+    Task<ServiceResult<ApiFileResponse>> VerifyPhotoAsync(string reference, int n, string side, int? mark = null, string? part = null, int? version = null);
 
     Task<ServiceResult<ApiFileResponse>> VerifyLogoAsync(string reference);
 
-    Task<ServiceResult<ApiFileResponse>> VerifySignatureAsync(string reference);
+    Task<ServiceResult<ApiFileResponse>> VerifySignatureAsync(string reference, int? version = null);
 }

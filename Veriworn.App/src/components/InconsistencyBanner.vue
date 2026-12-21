@@ -32,7 +32,7 @@ import { companyPath } from '../stores/companyAddress.js'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { api } from '../services/api.js'
 import { onDataChanged } from '../stores/dataChanged.js'
-import { photoInconsistencies } from '../utils/closestMatch.js'
+import { photoInconsistencies, otherShirtPhotos } from '../utils/closestMatch.js'
 import { UNKNOWN_GAME } from '../utils/reportDoc.js'
 
 // shirtId: the shirt graded. comparisons: the results' checked photos (the run page already has them).
@@ -61,7 +61,10 @@ const messages = computed(() => {
 // Each game's photos that don't fit, with the reasons.
 const games = computed(() => {
   const by = new Map()
+  const inGame = Map.groupBy(props.comparisons, (c) => c.image?.event || UNKNOWN_GAME)
+  const otherShirt = new Set([...inGame.values()].flatMap((photos) => [...otherShirtPhotos(photos, true)]))
   for (const c of props.comparisons) {
+    if (otherShirt.has(c.id)) continue // another shirt the player wore: it doesn't count against this one
     const reasons = photoInconsistencies(c, washed.value)
     if (!reasons.length) continue
     const g = c.image?.event || UNKNOWN_GAME

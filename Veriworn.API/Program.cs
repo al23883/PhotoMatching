@@ -12,6 +12,8 @@ builder.Services.AddAndConfigureAuthentication();
 builder.Services.AddAndConfigureServices(builder.Configuration);
 builder.Services.AddAndConfigureControllers();
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 200_000_000);
+// The same 200 MB limit when hosted in IIS / Azure App Service on Windows (see web.config for IIS's own limit).
+builder.Services.Configure<Microsoft.AspNetCore.Builder.IISServerOptions>(o => o.MaxRequestBodySize = 200_000_000);
 
 var app = builder.Build();
 

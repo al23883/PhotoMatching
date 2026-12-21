@@ -70,11 +70,12 @@ public partial class InvestigationRunner(
 
             // The keys capture everything each stage's answer depends on; matching keys let us reuse earlier results.
             var scanPrefix = BuildScanPrefix(shirt);
-            // Feature alignment needs the scan's landmark boxes, which economy scans don't keep, so economy runs skip it.
-            var alignPlan = Opts.AlignedCloseUps && !run.Economy ? PlanAlignment(shirt, features, Opts.AlignedMaxFeatures, imageLoader.AspectOf) : null;
-            // A photo with a view picked is compared only with that side of the shirt. The key covers the whole shirt; the
+            // Feature alignment needs the logo, crest and sponsor on the match shirt. Economy scans don't keep them, so economy
+            // runs find them with a small request just before each comparison (LocateLandmarksAsync).
+            var alignPlan = Opts.AlignedCloseUps ? PlanAlignment(shirt, features, Opts.AlignedMaxFeatures, imageLoader.AspectOf) : null;
+            // A photo is compared only with the side of the shirt it shows. The key covers the whole shirt; the
             // side each earlier comparison was made against is checked photo by photo (ReuseEarlierScansAsync).
-            var compareSets = Enum.GetValues<ShirtView>().Select(v => CompareSides.Of(v)).Append(CompareSide.All).Distinct()
+            var compareSets = CompareSides.Every
                 .ToDictionary(side => side, side => BuildCompareSet(shirt, features, side, alignPlan, Opts.AlignedCropEdge));
             var comparePrefix = compareSets[CompareSide.All].Prefix;
             // Economy runs scan with a different model, so their scans are kept apart from full-price ones.
@@ -117,7 +118,7 @@ public partial class InvestigationRunner(
                 var toPrescreen = stillToCompare.Where(c => c.Prescreen is null).ToList();
                 var toCompare = stillToCompare.Where(c => c.Prescreen is not null).ToList();
                 if (toPrescreen.Count > 0)
-                    toCompare.AddRange(await PrescreenAsync(run, shirt, toPrescreen, ct));
+                    toCompare.AddRange(await PrescreenAsync(run, shirt, features, toPrescreen, ct));
                 await SetStatus(run, RunStatus.Comparing, $"Comparing {toCompare.Count} candidate sightings feature by feature" +
                     (run.ComparedCount > 0 ? $" ({run.ComparedCount} reused from earlier runs)..." : "..."), ct);
                 await CompareAsync(run, AsAsync(toCompare), compareSets, shirt.SleeveLength, ct);
@@ -346,7 +347,7 @@ public partial class InvestigationRunner(
         var findings = c.Findings.Where(f => f.ShirtFeatureId is { } id && features.ContainsKey(id)).ToList();
         var scored = findings.Select(f => ToScored(f, features[f.ShirtFeatureId!.Value])).ToList();
         var sleeveMismatch = EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength);
-        var outcome = EvidenceScorer.Score(scored, c.SightingConfirmed, sleeveMismatch, patternVaries);
+        var outcome = EvidenceScorer.Score(scored, c.SightingConfirmed, sleeveMismatch, patternVaries, poppyMismatch: Poppies.Mismatch(c));
         c.Verdict = c.Review == ReviewStatus.Confirmed ? MatchVerdict.Match : outcome.Verdict;
         c.Score = outcome.Score;
         c.ScoringExplanation = c.Review == ReviewStatus.Confirmed
@@ -356,27 +357,23 @@ public partial class InvestigationRunner(
     }
 
     /// <summary>
-    /// Marks (mud, stains, blood) the comparison saw in the match photo that aren't on the shirt. On an unwashed shirt
-    /// each one contradicts the photo (spec section 3, mud and stain rule).
+    /// Results saved before the poppy and alignment rules keep their old verdict: this scores the ones those rules can
+    /// change again as they are read. No AI is used.
     /// </summary>
-    public static int MarksMissingOnShirt(string? additionalObservationsJson)
+    internal static void ApplyCurrentRules(IEnumerable<Comparison> comparisons, IReadOnlyDictionary<int, ShirtFeature> features)
     {
-        if (string.IsNullOrWhiteSpace(additionalObservationsJson)) return 0;
-        try
-        {
-            return JsonSerializer.Deserialize<List<AdditionalObservation>>(additionalObservationsJson, JsonOptions)?
-                .Count(o => o.Category == nameof(FeatureCategory.MudOrStain)) ?? 0;
-        }
-        catch (JsonException) { return 0; }
+        foreach (var c in comparisons.Where(c => Poppies.Mismatch(c) || c.Findings.Any(f =>
+                     f.ShirtFeatureId is { } id && features.TryGetValue(id, out var feature) && FeatureAreas.IsAlignment(feature)
+                     && FeatureAreas.AnswerOf(f) is FeatureAnswer.Match or FeatureAnswer.NoMatch)))
+            Rescore(c, features);
     }
-
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static ScoredFinding ToScored(FeatureFinding f, ShirtFeature feature) => f.ExaminerAnswer switch
     {
         FeatureAnswer.Match => new ScoredFinding(feature, FindingResult.Consistent, "High", "Matched, set by the examiner. " + FindingWording.Of(f), ByExaminer: true, SetByExaminer: true),
         FeatureAnswer.NoMatch => new ScoredFinding(feature, FindingResult.Inconsistent, "High", "Does not match, set by the examiner. " + FindingWording.Of(f), ByExaminer: true, SetByExaminer: true),
-        FeatureAnswer.CantSee => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Can't see, set by the examiner.", ByExaminer: true, SetByExaminer: true),
+        FeatureAnswer.Partial => new ScoredFinding(feature, FindingResult.Consistent, "Low", "Partly matches, set by the examiner. " + FindingWording.Of(f), ByExaminer: true, SetByExaminer: true, Partial: true),
+        FeatureAnswer.CantSee => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Unverifiable, set by the examiner.", ByExaminer: true, SetByExaminer: true),
         _ when f.Rejected => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Removed by the examiner."),
         // A clear reading stands as confirmed until the examiner unticks it on the results page (confirmed by default).
         _ => new ScoredFinding(feature, f.Result, f.Certainty, f.Observation, ByExaminer: FeatureAreas.IsConfirmed(f, FeatureAreas.Of(feature))),
@@ -407,6 +404,8 @@ public partial class InvestigationRunner(
             SightingConfirmed = c.SightingConfirmed,
             ReferenceSleeveLength = c.ReferenceSleeveLength,
             ObservedSleeveLength = c.ObservedSleeveLength,
+            PoppyOnShirt = c.PoppyOnShirt,
+            PoppyInPhoto = c.PoppyInPhoto,
             AngleAndConditions = c.AngleAndConditions,
             Assessment = c.Assessment,
             ScoringExplanation = c.ScoringExplanation,
@@ -499,10 +498,11 @@ public partial class InvestigationRunner(
     {
         var refs = shirt.Images.OrderBy(i => i.View).ThenBy(i => i.Id).Select((img, i) => (Name: $"ref{i + 1}", Image: img))
             .Where(r => CompareSides.CanCompare(side, CompareSides.Of(r.Image.View))).ToList();
-        var ofSide = features.Where(f => CompareSides.CanCompare(side, CompareSides.Of(f, shirt.Images))).ToList();
+        var ofSide = CheckList.For(features.Where(f => CompareSides.CanCompare(side, CompareSides.Of(f, shirt.Images))), shirt.PatternVaries);
         // The features lined up are all on one reference photo: no use to a photo of the other side.
         var sidePlan = plan is not null && refs.Any(r => r.Image.FileId == plan.RefFileId) ? plan : null;
-        return new CompareSet(side, ofSide, refs, sidePlan, BuildComparePrefix(shirt, ofSide, refs, sidePlan, cropEdge));
+        return new CompareSet(side, ofSide, refs, sidePlan, BuildComparePrefix(shirt, ofSide, refs, sidePlan, cropEdge),
+            side.HasFlag(CompareSide.Front) && CheckList.PatternNearLandmarks(LandmarkSet.Parse(shirt.LandmarksJson), ofSide, shirt.PatternVaries));
     }
 
     /// <summary>
@@ -518,9 +518,9 @@ public partial class InvestigationRunner(
             prefix.Add(VisionPart.FromText($"Reference photo {name} of the target shirt: {ShirtViews.Describe(image.View)} (zoom name \"{name}\")."));
             prefix.Add(VisionPart.FromImage(image.FileId, cacheAfter: false));
         }
-        // Full-resolution close-ups of the reference shirt around its fixed landmarks, natural and pattern-enhanced.
-        // Each comparison gets the same areas of the match shirt, so like is compared with like.
-        if (LandmarkSet.Parse(shirt.LandmarksJson) is { ImageId: { } lmId } lm && refs.FirstOrDefault(r => r.Image.Id == lmId).Image is { } lmImage)
+        // Full-resolution close-ups of the reference shirt around its fixed landmarks, natural and pattern-enhanced, when a
+        // random pattern was recorded there. Each comparison gets the same areas of the match shirt.
+        if (LandmarkSet.Parse(shirt.LandmarksJson) is { ImageId: { } lmId } lm && CheckList.PatternNearLandmarks(lm, features, shirt.PatternVaries) && refs.FirstOrDefault(r => r.Image.Id == lmId).Image is { } lmImage)
         {
             prefix.Add(VisionPart.FromText("REFERENCE SHIRT CLOSE-UPS around the fixed landmarks (the match shirt's matching close-ups follow the match photograph):"));
             foreach (var (key, label, region) in lm.Regions())
@@ -544,9 +544,24 @@ public partial class InvestigationRunner(
                 prefix.Add(VisionPart.FromCrop(plan.RefFileId, a.RefCrop, enhanced: a.Enhanced, minLongEdge: cropEdge));
             }
         }
+        // The marks, damage and patterns themselves, close up, so the AI knows exactly what to look for on the match shirt.
+        var planned = plan?.Features.Select(a => a.Feature.Id).ToHashSet() ?? [];
+        var evidence = features.Where(f => !planned.Contains(f.Id) && CheckList.IsEvidence(f, shirt.PatternVaries) && Boxes.Parse(f.RefBox) is not null
+            && refs.Any(r => r.Image.Id == f.RefImageId)).Take(MaxEvidenceCloseUps).ToList();
+        if (evidence.Count > 0)
+            prefix.Add(VisionPart.FromText("REFERENCE CLOSE-UPS OF THE MARKS, DAMAGE AND PATTERNS TO FIND (look for each of these on the match shirt):"));
+        foreach (var f in evidence)
+        {
+            var enhanced = CheckList.IsPattern(f);
+            prefix.Add(VisionPart.FromText($"Reference, feature #{f.Id} ({f.Category}) - {(enhanced ? "pattern-enhanced" : "natural colour")}:"));
+            prefix.Add(VisionPart.FromCrop(refs.First(r => r.Image.Id == f.RefImageId).Image.FileId, ShirtAlignment.Grow(Boxes.Parse(f.RefBox)!), enhanced: enhanced, minLongEdge: cropEdge));
+        }
         prefix[^1] = prefix[^1] with { CacheAfter = true };
         return prefix;
     }
+
+    /// <summary>Reference close-ups of single details sent with each comparison: about 600 image tokens each, cached for the run.</summary>
+    private const int MaxEvidenceCloseUps = 12;
 
     /// <summary>The reference side of feature alignment: the landmarks, and the features that can be mapped from them.</summary>
     internal sealed record AlignmentPlan(LandmarkSet Reference, int RefFileId, double RefAspect, IReadOnlyList<AlignedFeature> Features);
@@ -558,7 +573,7 @@ public partial class InvestigationRunner(
 
     /// <summary>
     /// Which features can be lined up: those located on the same reference photo as the landmarks (others, e.g. on
-    /// the back, can't be mapped from front landmarks). Permanent, distinctive ones first.
+    /// the back, can't be mapped from front landmarks). Marks, damage and patterns first, then permanent, distinctive ones.
     /// </summary>
     internal static AlignmentPlan? PlanAlignment(Shirt shirt, IEnumerable<ShirtFeature> features, int max, Func<int, double?> aspectOf)
     {
@@ -567,7 +582,8 @@ public partial class InvestigationRunner(
         if (aspectOf(lmImage.FileId) is not { } aspect) return null;
         var chosen = features
             .Where(f => f.RefImageId == lmId && Boxes.Parse(f.RefBox) is not null)
-            .OrderBy(f => f.Permanence == Permanence.Permanent ? 0 : 1).ThenByDescending(f => f.Distinctiveness).ThenBy(f => f.Id)
+            .OrderByDescending(f => CheckList.IsEvidence(f, shirt.PatternVaries))
+            .ThenBy(f => f.Permanence == Permanence.Permanent ? 0 : 1).ThenByDescending(f => f.Distinctiveness).ThenBy(f => f.Id)
             .Take(max)
             .Select(f =>
             {
@@ -580,9 +596,9 @@ public partial class InvestigationRunner(
 
     /// <summary>
     /// The match side: for each planned feature, where it should be on this sighting's shirt. Empty when the shirt
-    /// can't be lined up (landmarks missing, e.g. a back view or an economy scan, or the fit was refused).
+    /// can't be lined up (landmarks missing, e.g. a back view, or the fit was refused).
     /// </summary>
-    internal static List<(AlignedFeature Feature, int[] MatchCrop)> AlignSighting(AlignmentPlan? plan, Sighting sighting, double? matchAspect)
+    internal static List<AlignedSpot> AlignSighting(AlignmentPlan? plan, Sighting sighting, double? matchAspect)
     {
         if (plan is null || matchAspect is not { } aspect) return [];
         var fit = ShirtAlignment.Fit(plan.Reference, LandmarkSet.Parse(sighting.LandmarksJson), plan.RefAspect, aspect);
@@ -592,9 +608,17 @@ public partial class InvestigationRunner(
         return plan.Features
             .Select(a => (Feature: a, MatchCrop: fit.Predict(a.RefBox, shirtBox, margin: 0.6, minMargin: 25)))
             .Where(x => x.MatchCrop is not null)
-            .Select(x => (x.Feature, x.MatchCrop!))
+            .Select(x => new AlignedSpot(x.Feature, x.MatchCrop!, fit.Predict(x.Feature.RefBox, shirtBox, margin: 0, minMargin: 0)))
             .ToList();
     }
+
+    /// <summary>
+    /// Whether to look for the logo, crest and sponsor before comparing: only when they are used (features to line up),
+    /// the scan didn't record them, and the photo doesn't show the back, where there are none.
+    /// </summary>
+    internal static bool NeedsLandmarks(AlignmentPlan? plan, Sighting sighting) =>
+        plan is not null && LandmarkSet.Parse(sighting.LandmarksJson) is null
+        && (sighting.SourceImage?.View is not null || !sighting.ViewAngle.StartsWith("Back", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Compares candidates as they arrive (from a list, or from the scans while they are still running).</summary>
     private async Task CompareAsync(InvestigationRun run, IAsyncEnumerable<Sighting> candidates,
@@ -602,7 +626,7 @@ public partial class InvestigationRunner(
     {
         await WarmThenParallelAsync(candidates, ct, async (sighting, token) =>
         {
-            var set = sets[CompareSides.Of(sighting.SourceImage!.View)];
+            var set = sets[CompareSides.Of(sighting)];
             // Nothing recorded on this side of the shirt: no AI request, but the photo (and its game) still gets a result.
             if (set.Features.Count == 0)
             {
@@ -622,6 +646,17 @@ public partial class InvestigationRunner(
                 if (OverCap(run)) { run.CostCapReached = true; return; }
                 using var trace = AiTraceScope.Begin(new(SourceImageId: sighting.SourceImageId, SightingId: sighting.Id));
                 var matchFile = sighting.SourceImage!.FileId!.Value;
+                // Economy scans don't record the logo, crest and sponsor: find them now, so the features can be lined up.
+                if (run.Economy && NeedsLandmarks(set.Plan, sighting))
+                {
+                    var located = await LocateLandmarksAsync(sighting, token);
+                    await WithDb(async () =>
+                    {
+                        sighting.LandmarksJson = located.Landmarks?.ToJson();
+                        run.InputTokens += located.In; run.OutputTokens += located.Out; run.CostUsd += located.Cost;
+                        await db.SaveChangesAsync(CancellationToken.None);
+                    });
+                }
                 var aligned = AlignSighting(set.Plan, sighting, set.Plan is null ? null : imageLoader.AspectOf(matchFile));
                 // Every picture of the match photo is named, so the model can give each finding's box in the picture it
                 // saw the feature in; the box is mapped back onto the whole photo here, not by the model.
@@ -652,7 +687,7 @@ public partial class InvestigationRunner(
                     parts.Add(VisionPart.FromText("ALIGNED FEATURE CLOSE-UPS from the match photograph: for each feature below, the spot where it " +
                         "should be on this shirt, predicted from where the logo, crest and sponsor sit. Set each beside the reference " +
                         "close-up of the same feature. The prediction is approximate, so look around the spot; the box is given so you can zoom nearby."));
-                    foreach (var (a, crop) in aligned)
+                    foreach (var (a, crop, _) in aligned)
                     {
                         var name = ViewMap.FeatureView(a.Feature.Id);
                         views.Add(name, "match", crop, imageLoader.ShownSize(matchFile, crop, Opts.AlignedCropEdge));
@@ -660,8 +695,9 @@ public partial class InvestigationRunner(
                         parts.Add(VisionPart.FromCrop(matchFile, crop, enhanced: a.Enhanced, minLongEdge: Opts.AlignedCropEdge));
                     }
                 }
-                // The same landmark areas on the match shirt, to set beside the reference close-ups (which are of the front).
-                if (set.Side.HasFlag(CompareSide.Front) && LandmarkSet.Parse(sighting.LandmarksJson) is { } matchLm)
+                // The same landmark areas on the match shirt (when a pattern was recorded there), to set beside the reference close-ups (which are of the front).
+                // Six more full-size pictures, so economy runs leave them out: the lined-up close-ups above are enough there.
+                if (set.ShowLandmarks && !run.Economy && LandmarkSet.Parse(sighting.LandmarksJson) is { } matchLm)
                 {
                     foreach (var (key, label, region) in matchLm.Regions())
                     {
@@ -691,7 +727,7 @@ public partial class InvestigationRunner(
                         zoomable, aligned.Count > 0 ? Math.Min(Opts.CompareMaxZooms, Opts.CompareMaxZoomsAligned) : Opts.CompareMaxZooms, token), token);
                     tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd; callId = result.CallId;
                     comparison = BuildComparison(sighting.Id, result.Value, set.Features.ToDictionary(f => f.Id), shirtSleeve, Boxes.Parse(sighting.ShirtBox),
-                        views.AddZooms(result.ZoomViews));
+                        views.AddZooms(result.ZoomViews), aligned);
                     comparison.ComparedView = sighting.SourceImage.View;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -718,7 +754,7 @@ public partial class InvestigationRunner(
     /// <summary>The result for a photo of a side the shirt has no features on: no details compared, and no AI request.</summary>
     internal static Comparison NothingToCompare(Sighting sighting, string? shirtSleeve, CompareSide side)
     {
-        var why = $"This photo is set as showing the {CompareSides.Label(side)} of the shirt, and no details are recorded for the {CompareSides.Label(side)} of this shirt to compare it with.";
+        var why = $"This photo shows the {CompareSides.Label(side)} of the shirt, and no details are recorded for the {CompareSides.Label(side)} of this shirt to compare it with.";
         var result = new CompareResult("Yes", "Unknown", string.IsNullOrWhiteSpace(sighting.SleeveLength) ? "Unknown" : sighting.SleeveLength, "", [], [], why, "Low");
         var c = BuildComparison(sighting.Id, result, new Dictionary<int, ShirtFeature>(), shirtSleeve);
         c.ComparedView = sighting.SourceImage?.View;
@@ -728,14 +764,21 @@ public partial class InvestigationRunner(
     /// <summary>The side the AI is told the photo shows: the view picked for it, otherwise as the scan read it.</summary>
     private static string SeenFrom(Sighting s) => s.SourceImage?.View is { } v ? CompareSides.Label(CompareSides.Of(v)) : s.ViewAngle;
 
+    /// <summary>True when a box is centred on the spot (or just off it) and no more than twice, or less than half, its size.</summary>
+    private static bool SameSpot(IReadOnlyList<int>? box, int[] spot) =>
+        box is { Count: 4 } && Boxes.InRange(box) && Boxes.CentreNear(box, spot, margin: 0.1)
+        && box[2] <= spot[2] * 2 && box[2] * 2 >= spot[2] && box[3] <= spot[3] * 2 && box[3] * 2 >= spot[3];
+
     public const string NoUniqueMatchNote = "Not a match automatically: no unique feature matched.";
 
     /// <param name="shirtBox">The player's shirt on the match photo (the scan's box); feature boxes far off it are dropped.</param>
     /// <param name="views">The pictures of the match photo the model was shown (and its zooms), to map each box from the
     /// picture it names onto the whole photo. Null: boxes are taken as whole-photo boxes.</param>
     /// <param name="features">The features the photo was compared on (only those of its own side, when a view is picked for it).</param>
+    /// <param name="aligned">Where each lined-up feature should be on the match photo. A box missing, away from that spot or of
+    /// quite another size is put on it, so both photos ring the same part of the shirt.</param>
     internal static Comparison BuildComparison(int sightingId, CompareResult r, IReadOnlyDictionary<int, ShirtFeature> features, string? shirtSleeve = null,
-        int[]? shirtBox = null, ViewMap? views = null)
+        int[]? shirtBox = null, ViewMap? views = null, IReadOnlyList<AlignedSpot>? aligned = null)
     {
         var reported = r.Findings.Where(f => features.ContainsKey(f.FeatureNumber))
             .GroupBy(f => f.FeatureNumber).ToDictionary(g => g.Key, g => g.First());
@@ -761,9 +804,13 @@ public partial class InvestigationRunner(
         if (shirtBox is { Length: 4 } && Boxes.InRange(shirtBox))
             foreach (var (id, b) in boxes.ToList())
                 if (b is { Count: 4 } && Boxes.InRange(b) && !Boxes.CentreNear(b, shirtBox)) boxes[id] = null;
+        foreach (var (a, _, spot) in aligned ?? [])
+            if (spot is not null && boxes.TryGetValue(a.Feature.Id, out var b) && !SameSpot(b, spot))
+                boxes[a.Feature.Id] = [.. spot];
         var referenceSleeve = Sleeves.ShirtSleeve(shirtSleeve) ?? r.ReferenceSleeveLength;
         var sleeveMismatch = EvidenceScorer.SleeveLengthMismatch(referenceSleeve, r.ObservedSleeveLength);
-        var outcome = EvidenceScorer.Score(scored, r.SightingConfirmed != "No", sleeveMismatch);
+        var outcome = EvidenceScorer.Score(scored, r.SightingConfirmed != "No", sleeveMismatch,
+            poppyMismatch: Poppies.Mismatch(r.PoppyOnShirt, r.PoppyInPhoto));
         // A photo where no unique feature matches can't count towards a photo match: it starts as Not a match on the
         // grading page (the examiner can still confirm it).
         var anyUniqueMatch = scored.Any(f => FeatureAreas.IsUnique(FeatureAreas.Of(f.Feature))
@@ -776,6 +823,8 @@ public partial class InvestigationRunner(
             SightingConfirmed = r.SightingConfirmed != "No",
             ReferenceSleeveLength = referenceSleeve,
             ObservedSleeveLength = r.ObservedSleeveLength,
+            PoppyOnShirt = Poppies.Known(r.PoppyOnShirt),
+            PoppyInPhoto = Poppies.Known(r.PoppyInPhoto),
             Verdict = outcome.Verdict,
             Score = outcome.Score,
             ModelConfidence = r.Confidence,
@@ -819,6 +868,8 @@ public partial class InvestigationRunner(
             .Include(c => c.Sighting!).ThenInclude(s => s.SourceImage)
             .Include(c => c.Findings).ThenInclude(f => f.ShirtFeature)
             .Where(c => c.Sighting!.RunId == run.Id).AsNoTracking().ToListAsync(ct);
+
+        ApplyCurrentRules(comparisons, shirt.Features.ToDictionary(f => f.Id));
 
         // Games the examiner excluded on the evidence page (saved with the report builder) are left out entirely,
         // so a rewritten report never mentions them.
@@ -936,15 +987,17 @@ public partial class InvestigationRunner(
     /// Economy pre-screen: a mid-size model with a few zooms compares the pattern around the logo, crest and
     /// sponsor on the match shirt against the reference close-ups of those areas. It finds those areas itself
     /// (the cheap scan's landmark boxes aren't reliable enough). Candidates it judges Unlikely are dropped;
-    /// everything else goes on to the full comparison.
+    /// everything else goes on to the full comparison. Skipped when no random pattern was recorded in those areas: they
+    /// look the same on every shirt of the kit, so they can't rule a photo out.
     /// </summary>
-    private async Task<List<Sighting>> PrescreenAsync(InvestigationRun run, Shirt shirt, List<Sighting> candidates, CancellationToken ct)
+    private async Task<List<Sighting>> PrescreenAsync(InvestigationRun run, Shirt shirt, List<ShirtFeature> features, List<Sighting> candidates, CancellationToken ct)
     {
         var refLm = LandmarkSet.Parse(shirt.LandmarksJson);
         var refImage = refLm?.ImageId is { } lmId ? shirt.Images.FirstOrDefault(i => i.Id == lmId) : null;
-        if (refLm is null || refImage is null) return candidates;   // nothing to pre-screen against: check all properly
-        // The pre-screen only looks at areas on the landmarks' side: photos set to another side go straight to the comparison.
-        var otherSide = candidates.Where(c => !CompareSides.CanCompare(CompareSides.Of(c.SourceImage!.View), CompareSides.Of(refImage.View))).ToList();
+        if (refLm is null || refImage is null || !CheckList.PatternNearLandmarks(refLm, features, shirt.PatternVaries))
+            return candidates;   // nothing to pre-screen against: check all properly
+        // The pre-screen only looks at areas on the landmarks' side: photos of another side go straight to the comparison.
+        var otherSide = candidates.Where(c => !CompareSides.CanCompare(CompareSides.Of(c), CompareSides.Of(refImage.View))).ToList();
         candidates = candidates.Except(otherSide).ToList();
         if (candidates.Count == 0) return otherSide;
 
@@ -1022,7 +1075,7 @@ public partial class InvestigationRunner(
                             .Select(f => ToScored(f, features[f.ShirtFeatureId!.Value])).ToList(),
                         c.Sighting!.SourceImage!.PictureHash, c.SightingConfirmed,
                         EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength),
-                        MarksMissingOnShirt(c.AdditionalObservationsJson))).ToList(),
+                        MissingMarks.Of(c).Count, Poppies.Mismatch(c))).ToList(),
                     image.EventName, image.EventDate, patternVaries, washed, humanDecisions);
             })
             .ToList();
@@ -1074,7 +1127,7 @@ public partial class InvestigationRunner(
         var sb = new StringBuilder();
         sb.AppendLine(FingerprintService.DescribeShirt(shirt));
         sb.AppendLine();
-        sb.AppendLine("FINGERPRINT (check every numbered feature):");
+        sb.AppendLine("FINGERPRINT (check every numbered feature, in this order: the ones that matter most come first):");
         foreach (var f in features)
             sb.AppendLine($"#{f.Id} [{FeatureAreas.Label(FeatureAreas.Of(f))}; {f.Category}; {f.Permanence}; best seen from {Or(f.BestViews)}] " +
                           $"Where: {f.Region}. What: {f.Description}{(f.UserVerified ? " (verified by examiner)" : "")}");
