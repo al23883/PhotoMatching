@@ -1788,6 +1788,9 @@ namespace Veriworn.Data.Migrations
                     b.Property<int>("ShirtReportId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("SignatureFileId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("SignatureResult")
                         .HasColumnType("int");
 
@@ -1805,6 +1808,8 @@ namespace Veriworn.Data.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SignatureFileId");
 
                     b.HasIndex("ShirtReportId", "Issue")
                         .IsUnique();
@@ -2496,6 +2501,11 @@ namespace Veriworn.Data.Migrations
                         .HasForeignKey("ShirtReportId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Veriworn.Core.Models.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("SignatureFileId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Report");
                 });
