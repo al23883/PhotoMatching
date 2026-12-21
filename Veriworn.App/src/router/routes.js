@@ -23,6 +23,7 @@ export const routes = [
     { path: '', redirect: '/admin/overview' },
     { path: ':section(overview|users|companies)', component: () => import('../pages/AdminPage.vue'), props: true },
     { path: 'issued-reports', component: () => import('../pages/IssuedReportsPage.vue') },
+    { path: 'issued-reports/:reference/:version(\\d+)', component: () => import('../pages/ReportVersionPage.vue'), props: true },
     { path: 'data', redirect: '/admin/data/kit-types' },
     { path: 'data/:kind', component: () => import('../pages/DataManagementPage.vue'), props: true },
     { path: 'shirt-sizes', redirect: '/admin/shirt-sizes/spider' },

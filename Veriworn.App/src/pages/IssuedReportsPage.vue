@@ -2,7 +2,7 @@
   <!-- Administration > Issued Reports: a row per shirt, which opens to a grid of every version issued for it. -->
   <div class="page">
     <PageHeader icon="verified" title="Issued Reports" tab-title="Administration · Issued Reports"
-      subtitle="Every report that has been signed off and issued. Open a shirt to see each version, when it was issued and who by." />
+      subtitle="Every report that has been signed off and issued. Click a shirt to see its versions, then open any of them as it was issued." />
 
     <PageSkeleton v-if="!loaded" variant="table" bare />
     <EmptyState v-else-if="!reports.length" icon="verified" title="No Reports Issued Yet" text="A report appears here as soon as it is signed off and issued." />
@@ -39,9 +39,14 @@
           </q-tr>
           <tr v-if="p.expand" class="wp-issued-child">
             <td :colspan="p.cols.length">
-              <q-table flat bordered dense hide-bottom class="wp-table" :rows="p.row.versions" :columns="versionColumns" row-key="version" :pagination="{ rowsPerPage: 0 }">
+              <q-table flat bordered dense hide-bottom class="wp-table" :class="{ 'wp-table--click': p.row.shirtTitle }" :rows="p.row.versions" :columns="versionColumns" row-key="version" :pagination="{ rowsPerPage: 0 }"
+                @row-click="(e, v) => p.row.shirtTitle && $router.push(versionPath(p.row, v))">
                 <template #body-cell-version="v">
                   <q-td :props="v">Version {{ v.value }}<q-badge v-if="v.value === p.row.latestVersion" color="positive" class="q-ml-sm">Latest</q-badge></q-td>
+                </template>
+                <template #body-cell-open="v">
+                  <q-td :props="v"><q-btn v-if="p.row.shirtTitle" flat dense no-caps size="sm" color="grey-8" icon="visibility" label="Open"
+                    :aria-label="`Open version ${v.row.version} of ${p.row.reference}`" :to="versionPath(p.row, v.row)" @click.stop /></q-td>
                 </template>
               </q-table>
             </td>
@@ -62,6 +67,8 @@ const loaded = ref(false)
 const expanded = ref([])
 const search = ref('')
 
+// A deleted shirt's report went with it: only its line in the log is left, so there is nothing to open.
+const versionPath = (r, v) => `/admin/issued-reports/${r.reference}/${v.version}`
 const shirtName = (r) => r.shirtTitle || 'Deleted shirt'
 const columns = [
   { name: 'open', label: '', field: 'reference', align: 'left', style: 'width: 48px' },
@@ -78,6 +85,7 @@ const versionColumns = [
   { name: 'result', label: 'Result', field: (v) => v.result || '—', align: 'left' },
   { name: 'signerName', label: 'Signed By', field: 'signerName', align: 'left', sortable: true },
   { name: 'issuedBy', label: 'Account', field: (v) => v.issuedBy || '—', align: 'left', sortable: true },
+  { name: 'open', label: '', field: 'version', align: 'right' },
 ]
 function match(rows, term) {
   const t = (term || '').trim().toLowerCase()
@@ -91,7 +99,7 @@ onMounted(async () => { reports.value = await api.get('/api/admin/issued-reports
 <style scoped>
 .wp-issued-search { width: 380px; max-width: 100%; }
 .wp-issued-child > td { height: auto; padding: 6px 16px 18px 64px; background: var(--wp-surface-2); cursor: default; white-space: normal; }
-.wp-issued-child :deep(tbody tr) { cursor: default; }
+.wp-issued-child :deep(.wp-table:not(.wp-table--click) tbody tr) { cursor: default; }
 .wp-issued-child :deep(.q-table td) { height: 42px; }
 @media (max-width: 599px) { .wp-issued-child > td { padding-left: 16px; } }
 </style>
