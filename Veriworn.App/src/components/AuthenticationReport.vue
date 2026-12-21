@@ -132,8 +132,10 @@
             <div class="wp-ar-pair">
               <div v-for="side in ['shirt', 'match']" :key="side" class="wp-ar-fig">
                 <div class="wp-ar-pic" :style="{ height: `${it.boxH}px` }">
-                  <div v-if="pairSrc(it, side)" class="wp-ar-picwrap">
-                    <img :src="pairSrc(it, side)" :style="{ maxHeight: `${it.boxH - 2}px` }" alt="" @load="(ev) => onPic(it, side, ev)" />
+                  <div v-if="gone.has(pairSrc(it, side))" class="wp-ar-phlabel">Photo no longer available</div>
+                  <div v-else-if="pairSrc(it, side)" class="wp-ar-picwrap">
+                    <img :src="pairSrc(it, side)" :style="{ maxHeight: `${it.boxH - 2}px` }" alt="" @load="(ev) => onPic(it, side, ev)"
+                      @error="gone.add(pairSrc(it, side))" />
                     <span v-if="ringOn(it, side)" class="wp-ar-ring" :class="{ bad: !it.mark.matches }" :style="ringOn(it, side)"><i /></span>
                   </div>
                   <div v-else class="wp-ar-phlabel">{{ side === 'shirt' ? 'Your photo' : 'Match photo' }}</div>
@@ -239,7 +241,7 @@
 import { apiUrl } from '../stores/companyAddress.js'
 // report: the server's GradingReport (draft or issued). Images are crops served by /api/crop, or by photoSrc (the
 // public verification page passes one that serves the issued crops without signing in).
-import { ref, computed, watch } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import QRCode from 'qrcode'
 import { GRADE_MEANINGS, SCALE_INTRO, SIGNED_SHIRTS, gradeRow } from '../constants/gradingGuide.js'
 import { coverBackground, readableOn, isColour, reportTemplate, fill, bareUrl, gradedTones, brandContext } from '../utils/branding.js'
@@ -264,6 +266,8 @@ const props = defineProps({
 })
 
 const root = ref(null)
+// Photos that wouldn't load: ones deleted from the shirt since the report was issued.
+const gone = reactive(new Set())
 // Every page in order (each becomes one PDF page). Each page prints its own footer.
 defineExpose({ pages: () => [...(root.value?.querySelectorAll(':scope > .wp-ar-page') || [])], ownFooter: true })
 

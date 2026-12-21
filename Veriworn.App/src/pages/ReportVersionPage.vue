@@ -1,8 +1,8 @@
 <template>
-  <!-- Administration > Issued Reports > one version of a report, exactly as it was issued, including replaced ones. -->
+  <!-- Administration > Issued Reports > one version of a report with its contents as issued, including replaced ones. The branding is today's. -->
   <div class="page">
     <PageHeader back="/admin/issued-reports" icon="history" :title="`${reference} · Version ${version}`"
-      :tab-title="`Administration · ${reference} Version ${version}`" subtitle="The report exactly as it was issued.">
+      :tab-title="`Administration · ${reference} Version ${version}`" subtitle="The report’s contents as they were issued, shown in the company’s current branding.">
       <q-select v-if="versions.length > 1" :model-value="Number(version)" :options="versions" class="wp-field wp-version-pick" outlined dense emit-value map-options
         label="Version" @update:model-value="(n) => $router.replace(`/admin/issued-reports/${reference}/${n}`)" />
     </PageHeader>

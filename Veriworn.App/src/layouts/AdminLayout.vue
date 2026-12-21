@@ -5,7 +5,8 @@
       <div class="wp-admin-nav-title"><q-icon name="admin_panel_settings" size="20px" />Administration</div>
       <div v-for="(group, i) in adminNav" :key="i" class="wp-admin-nav-group">
         <div v-if="group.label" class="wp-admin-nav-label">{{ group.label }}</div>
-        <router-link v-for="item in group.items" :key="item.to" :to="item.to" class="wp-admin-nav-item" active-class="is-active">
+        <router-link v-for="item in group.items" :key="item.to" :to="item.to" class="wp-admin-nav-item" active-class="is-active"
+          :class="{ 'is-active': route.path.startsWith(`${item.to}/`) }">
           <q-icon :name="item.icon" size="18px" />
           <span class="wp-admin-nav-text">{{ item.label }}</span>
           <span v-if="item.count && counts[item.count] != null" class="wp-admin-nav-count">{{ compact(counts[item.count]) }}</span>
