@@ -28,9 +28,4 @@ public class CompanyRoutesTests
             Assert.Single(c.GetCustomAttributes<CompanyAccessAttribute>(inherit: true));
         }
     }
-
-    [Fact]
-    public void Only_settings_let_a_site_admin_in_without_being_a_member() =>
-        Assert.Equal([nameof(CompanySettingsController)],
-            Controllers.Where(t => t.GetCustomAttribute<CompanyAccessAttribute>(inherit: true)?.AllowSiteAdmin == true).Select(t => t.Name));
 }

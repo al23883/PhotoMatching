@@ -17,9 +17,9 @@ public sealed class AdminCompanyService(VeriwornDbContext db, UserManager<AppUse
     {
         var name = Text.Clean(request.Name);
         if (name is null) return ServiceError.BadRequest("Give the company a name.");
-        var owner = await users.FindByEmailAsync(request.OwnerEmail?.Trim() ?? "");
-        if (owner is null) return ServiceError.BadRequest("Choose an existing user to own the company.");
-        var c = await db.CreateCompanyAsync(name.Length > 200 ? name[..200] : name, owner.Id);
+        var admin = await users.FindByEmailAsync(request.AdminEmail?.Trim() ?? "");
+        if (admin is null) return ServiceError.BadRequest("Choose an existing user to be the Company Admin.");
+        var c = await db.CreateCompanyAsync(name.Length > 200 ? name[..200] : name, admin.Id);
         return new ApiIdResponse(c.Id);
     }
 }

@@ -52,7 +52,7 @@
                 </q-item-section>
                 <q-item-section>
                   <q-item-label class="ellipsis">{{ c.name }}</q-item-label>
-                  <q-item-label caption>{{ c.role }}</q-item-label>
+                  <q-item-label caption>{{ myRoleLabel(c.role) }}</q-item-label>
                 </q-item-section>
               </q-item>
               <q-item clickable to="/" exact v-close-popup>
@@ -101,7 +101,7 @@ import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from './services/api.js'
 import { applyAppColours } from './utils/appTheme.js'
-import { auth, logout, currentCompany } from './stores/auth.js'
+import { auth, logout, currentCompany, myRoleLabel } from './stores/auth.js'
 import { companyPath, companyLogoUrl } from './stores/companyAddress.js'
 import BrandLogo from './components/BrandLogo.vue'
 import HeaderArt from './components/HeaderArt.vue'

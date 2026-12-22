@@ -25,15 +25,36 @@ The provider projects (Claude, Getty, Mws) depend on Services and implement its 
 
 ## Setup
 
-1. The Claude API key is set per company, not in configuration: after signing in, an owner or admin opens
+1. The Claude API key is set per company, not in configuration: after signing in, a Company Admin opens
    the company's **Settings > AI** and pastes the key. It is stored encrypted on the company (ASP.NET Core Data Protection)
    and every AI request for that company's shirts and reports uses it.
-2. SQL Server on `localhost`, database `Wornprint`. Migrations are applied automatically when the API starts.
+2. SQL Server on `localhost`, database `Wornprint` (development only: the server's is `Veriworn`). Migrations are applied automatically when the API starts.
 3. Build the frontend once: `cd Veriworn.App && npm install && npm run build` (outputs to the API's `wwwroot`).
 4. Run `Veriworn.API` (Visual Studio, or `dotnet run -c Release --project Veriworn.API`) and open http://localhost:5090.
    For frontend work run `npm run dev` in `Veriworn.App` and use http://localhost:5174.
 
 New migration: `dotnet ef migrations add <Name> --project Veriworn.Data --startup-project Veriworn.API`
+
+## Releasing to the server
+
+The server is Windows Server with IIS and SQL Server Express. Scripts are in `deploy/`.
+
+1. **Once, on a new server:** run `Setup-IIS.ps1` there (PowerShell as administrator). It creates the IIS site and
+   `appsettings.Local.json`, which points the site at the `Veriworn` database. After the database is restored, run it
+   again with `-GrantSql`. For a new install with nothing to restore, use `-CreateDatabase` instead.
+2. **Each release, on your PC:** `.\deploy\New-Release.ps1`. It builds the web app, runs the tests, publishes the
+   API for 64-bit Windows and builds the database updater, then writes `release\Veriworn-<date>-<commit>.zip`.
+3. **On the server:** unzip it and run `Install-Release.ps1` (as administrator). It backs up the database, takes the
+   site offline, applies the missing migrations and one-off scripts, copies in the new files (keeping
+   `appsettings.Local.json` and `App_Data`) and brings the site back. Add `-Preview` to see what it would do first.
+
+**HTTP Error 500.30** means the site stopped while starting. The reason is in Event Viewer > Windows Logs > Application,
+under `.NET Runtime`. "CREATE DATABASE permission denied" means the site couldn't open the database named in that error:
+if the name is wrong, run `Setup-IIS.ps1 -Database Veriworn`; if it is right, restore it and run `Setup-IIS.ps1 -GrantSql`.
+`appsettings.Local.json` is read last, so it overrides every other setting, including environment variables.
+
+One-off SQL changes that aren't migrations go in `deploy/sql` (see the README there). The EF tool version is pinned
+in `dotnet-tools.json`.
 
 ## How it works
 
@@ -58,16 +79,25 @@ New migration: `dotnet ef migrations add <Name> --project Veriworn.Data --startu
 ## Companies and branding
 
 Shirts, photo libraries and reports belong to a **company**, not a user. Every user belongs to one or more companies
-(roles: Member, Admin, Owner). Signing in opens the dashboard (`/`) with every company they belong to.
+with a role in each (see below). Signing in opens the dashboard (`/`) with every company they belong to.
 
 The company is part of every address: pages are `/{company}/shirts/68`, the API is `/api/c/{company}/shirts/68`, and its
 name there (`Company.Slug`) is the only thing that says which company a request is for. `CompanyAccessAttribute` checks it
 on every request, then services filter on `ICurrentCompany.Id`. A company you aren't in, one that doesn't exist, and an
 item of another company all give the same 404. A controller for something a company owns derives from
-`CompanyBaseController` (a test checks this). Site admins who aren't members can open a company's settings only. There is no public sign-up: site admins
+`CompanyBaseController` (a test checks this). Site admins can open every company. There is no public sign-up: site admins
 create accounts in Admin > Users, joining a company or starting a new one. On a new, empty database the sign-in page opens a
-one-time setup page (`/setup`) instead, which creates the first account as the admin. Admins and owners add
-existing accounts by email on the company's Members tab. Site admins manage every company from Admin > Companies.
+one-time setup page (`/setup`) instead, which creates the first account as the admin. Company Admins add
+existing accounts by email on the company's Members tab, and set each member's role there. Site admins manage every company from Admin > Companies.
+
+| Role | Where | What they can do |
+| --- | --- | --- |
+| Admin | Every company | Everything: open any company, change anything in it, create companies, delete empty ones, and use Administration (site-wide, not per company) |
+| Company Admin | Their company | Use its shirts, photo libraries and reports; change its details, logo and colours, app style, report and certificate templates, AI key and members; read the AI log |
+| User | Their company | Use its shirts, photo libraries and reports; see its settings but not change them |
+
+"Site admin" in the code and below means Admin. A company always keeps at least one Company Admin. The API checks the role on
+every change (`CompanyMapper.CanManage`); the web app only hides what a role can't use.
 
 Each company has its details, contact information, logo, primary/secondary colours, and a **report template** and
 **certificate template** (`/{company}/settings`). The templates are JSON owned by the web app (`Veriworn.App/src/utils/branding.js` holds
@@ -185,5 +215,5 @@ The product name and tagline live in `Veriworn.App/src/constants/product.js`; ch
 is in `Veriworn.App/src/assets/brand`, used as supplied: `BrandLogo.vue` shows the full logo and `BrandMark.vue` the shirt on its own, in
 two colours or plain white or black (`brandTone` in `branding.js` picks the one that reads on a background). The browser icons are
 in `Veriworn.App/public`. The
-database is still called `Wornprint`, and so are the two names that stored Claude API keys are encrypted under (`SetApplicationName`
+development database is still called `Wornprint` (the server's is `Veriworn`), and so are the two names that stored Claude API keys are encrypted under (`SetApplicationName`
 and the purpose in `ClaudeKeys`): changing either would make the saved keys unreadable.

@@ -18,7 +18,7 @@ public class LookForTests
     {
         var db = new VeriwornDbContext(new DbContextOptionsBuilder<VeriwornDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         db.Users.Add(new AppUser { Id = "ann", UserName = "ann" });
-        db.Companies.Add(new Company { Id = 1, Name = "Iconic", Slug = "iconic", Members = [new() { UserId = "ann", Role = CompanyRole.Owner }] });
+        db.Companies.Add(new Company { Id = 1, Name = "Iconic", Slug = "iconic", Members = [new() { UserId = "ann", Role = CompanyRole.CompanyAdmin }] });
         db.Shirts.Add(new Shirt { Id = 10, CompanyId = 1, Title = "Shirt", Notes = notes, MatchOn = "mud" });
         db.Libraries.Add(new ImageLibrary { Id = 5, CompanyId = 1, Name = "Photos" });
         db.ShirtImages.Add(new ShirtImage { Id = 7, ShirtId = 10, FileId = 1 });

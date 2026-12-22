@@ -11,5 +11,5 @@ public sealed record ServiceError(ServiceErrorKind Kind, string? Message = null)
 
     /// <summary>For actions that need a current company when the user belongs to none.</summary>
     public static ServiceError NoCompany() =>
-        BadRequest("You don't belong to a company yet. Create one, or ask a company admin to add you.");
+        BadRequest("You don't belong to a company yet. Ask a company admin to add you.");
 }

@@ -29,6 +29,8 @@ public sealed class LibraryService(
     public async Task<ServiceResult<ApiLibraryCreatedResponse>> CreateAsync(ApiCreateLibraryRequest request, CancellationToken ct)
     {
         if (request.Kind == LibraryKind.Uploaded) return ServiceError.BadRequest("Upload photos to make an uploaded photo set.");
+        // A folder is read from the server's own disk, where another company's photos may be: only a site admin can point at one.
+        if (request.Kind != LibraryKind.Uploaded && !currentUser.IsSiteAdmin) return ServiceError.Forbidden();
         if (request.Kind == LibraryKind.Folder && !Directory.Exists(Environment.ExpandEnvironmentVariables(request.Location)))
             return ServiceError.BadRequest($"Folder not found: {request.Location}");
         if (currentCompany.Id is not int cid) return ServiceError.NoCompany();

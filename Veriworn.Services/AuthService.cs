@@ -36,7 +36,7 @@ public sealed class AuthService(
         // The first account is the admin, and joins any companies left with nobody in them.
         await users.AddToRoleAsync(user, Roles.Admin);
         var empty = await db.Companies.Where(c => !c.Members.Any()).Select(c => c.Id).ToListAsync();
-        db.CompanyMembers.AddRange(empty.Select(id => new CompanyMember { CompanyId = id, UserId = user.Id, Role = CompanyRole.Owner }));
+        db.CompanyMembers.AddRange(empty.Select(id => new CompanyMember { CompanyId = id, UserId = user.Id, Role = CompanyRole.CompanyAdmin }));
         await db.SaveChangesAsync();
         await signIn.SignInAsync(user, isPersistent: true);
         return await MeAsync(user);
@@ -76,11 +76,9 @@ public sealed class AuthService(
         return await MeAsync(user);
     }
 
-    private async Task<ApiMeResponse> MeAsync(AppUser user) =>
-        new(
-            user.Id,
-            user.Email,
-            user.DisplayName,
-            await users.IsInRoleAsync(user, Roles.Admin),
-            await companies.GetMyCompaniesAsync(user.Id));
+    private async Task<ApiMeResponse> MeAsync(AppUser user)
+    {
+        var isAdmin = await users.IsInRoleAsync(user, Roles.Admin);
+        return new(user.Id, user.Email, user.DisplayName, isAdmin, await companies.GetMyCompaniesAsync(user.Id, isAdmin));
+    }
 }

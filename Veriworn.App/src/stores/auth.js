@@ -1,3 +1,4 @@
+import { roleLabel } from '../constants/companyRoles.js'
 import { PRODUCT } from '../constants/product.js'
 import { reactive } from 'vue'
 import { api } from '../services/api.js'
@@ -100,8 +101,10 @@ export async function logout() {
 // ---- Companies ----
 /** The open company, named by the page's address ({ id, slug, name, role, hasLogo, logoVersion, primaryColor, secondaryColor }), or null. */
 export const currentCompany = () => auth.user?.companies?.find((c) => c.slug === companySlug.value) || null
-/** True when the user can change a company's branding and members (its owners and admins, and site admins). */
-export const canManageCompany = (c = currentCompany()) => !!c && (c.role === 'Owner' || c.role === 'Admin' || !!auth.user?.isAdmin)
+/** True when the user can change a company's settings and members (its Company Admins, and site admins). */
+export const canManageCompany = (c = currentCompany()) => !!c && (c.role === 'CompanyAdmin' || !!auth.user?.isAdmin)
+/** What to call the user's own role in a company: a site admin is an Admin in all of them. */
+export const myRoleLabel = (role) => (auth.user?.isAdmin ? 'Admin' : roleLabel(role))
 
 /** Re-reads the user (and their companies) from the server, e.g. after a company is renamed or its logo changes. */
 export async function refreshMe() {

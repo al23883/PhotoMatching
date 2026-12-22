@@ -1,14 +1,14 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
-using Veriworn.Core.Enum;
 using Veriworn.Core.Models;
 using Veriworn.Data;
+using Veriworn.Services.Helpers;
 using Veriworn.Services.Interfaces;
 using Veriworn.Services.Models.AiLogs;
 
 namespace Veriworn.Services;
 
-public sealed class AiLogService(VeriwornDbContext db, ICurrentUser currentUser, ICurrentCompany currentCompany) : IAiLogService
+public sealed class AiLogService(VeriwornDbContext db, ICurrentCompany currentCompany) : IAiLogService
 {
     /// <summary>Most rows one list returns (newest first); the totals still cover every matching row.</summary>
     private const int MaxRows = 500;
@@ -56,9 +56,9 @@ public sealed class AiLogService(VeriwornDbContext db, ICurrentUser currentUser,
         return new ApiAiLogDetailResponse(ToSummaryFn(log), log.ItemId, log.BatchId, log.MessageId, log.RequestJson, log.ResponseJson);
     }
 
-    /// <summary>Null when the user may read the company's AI log (its owners and admins, and site admins in it); otherwise the error to return.</summary>
+    /// <summary>Null when the user may read the company's AI log (its Company Admins, and site admins); otherwise the error to return.</summary>
     private ServiceError? Denied() =>
         currentCompany.Id is null ? ServiceError.NotFound()
-        : currentUser.IsSiteAdmin || currentCompany.Role is CompanyRole.Owner or CompanyRole.Admin ? null
+        : CompanyMapper.CanManage(currentCompany.Role) ? null
         : ServiceError.Forbidden();
 }

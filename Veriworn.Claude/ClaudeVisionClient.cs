@@ -224,7 +224,7 @@ public class ClaudeVisionClient : IClaudeVisionClient
             });
             if (ex is Anthropic.Exceptions.AnthropicUnauthorizedException)
                 throw new InvalidOperationException(
-                    "The company's Claude API key was refused. An owner or admin can check or replace it under Company Settings > AI.");
+                    "The company's Claude API key was refused. A Company Admin can check or replace it under Company Settings > AI.");
             // The services only know the provider-neutral exception.
             if (ex is Anthropic.Exceptions.AnthropicException) throw new VisionRequestException(ex.Message, ex);
             throw;

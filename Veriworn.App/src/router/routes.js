@@ -52,8 +52,7 @@ export const routes = [
     { path: 'results/:id', component: () => import('../pages/RunPage.vue'), props: ownParams, meta: { title: 'Results' } },
     { path: 'results/:id/builder', component: () => import('../pages/ReportBuilderPage.vue'), props: ownParams, meta: { title: 'Report Builder' } },
     { path: 'results/:id/certificate', component: () => import('../pages/CertificatePage.vue'), props: ownParams, meta: { title: 'Certificate' } },
-    // Site admins can open any company's settings, as they manage every company.
-    { path: 'settings', component: () => import('../pages/CompanyPage.vue'), meta: { title: 'Company Settings', siteAdmin: true } },
+    { path: 'settings', component: () => import('../pages/CompanyPage.vue'), meta: { title: 'Company Settings' } },
   ] },
   { path: '/:rest(.*)*', redirect: '/' },
 ]

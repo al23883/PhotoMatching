@@ -14,12 +14,11 @@ public interface ICurrentCompany
     /// <summary>The company's name in web addresses.</summary>
     string? Slug { get; }
 
-    /// <summary>The user's role in the company.</summary>
+    /// <summary>The user's role in the company. A site admin has the highest in every company.</summary>
     CompanyRole? Role { get; }
 
     /// <summary>
-    /// Opens the company for this request if the user belongs to it. A site admin who isn't a member gets in only where
-    /// allowSiteAdmin says so (its settings and members, never its shirts or results). False: treat it as not found.
+    /// Opens the company for this request if the user belongs to it, or is a site admin. False: treat it as not found.
     /// </summary>
-    Task<bool> OpenAsync(string? slug, bool allowSiteAdmin = false, CancellationToken ct = default);
+    Task<bool> OpenAsync(string? slug, CancellationToken ct = default);
 }

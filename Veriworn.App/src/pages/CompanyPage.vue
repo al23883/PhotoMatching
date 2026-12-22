@@ -3,8 +3,8 @@
     <Breadcrumbs :items="[{ label: 'Settings' }]" />
     <PageHeader eyebrow="Company" icon="business" :title="company.name" :tab-title="`${company.name} · Company`"
       :subtitle="canManage ? 'Your company’s details, brand and how its reports and certificates look. Everyone in the company shares its shirts, photo libraries and reports.'
-        : 'Only the company’s owners and admins can change these settings.'">
-      <q-badge outline color="primary" :label="`You: ${company.myRole}`" class="q-mr-sm" />
+        : 'Only a Company Admin can change these settings.'">
+      <q-badge outline color="primary" :label="`You: ${myRoleLabel(company.myRole)}`" class="q-mr-sm" />
     </PageHeader>
 
     <q-tabs v-model="tab" inline-label no-caps align="left" class="q-mb-md wp-tabs-dark" active-color="primary" indicator-color="primary">
@@ -35,7 +35,7 @@
               v-if="company.claudeApiKeyUpdatedUtc">, saved {{ new Date(company.claudeApiKeyUpdatedUtc).toLocaleDateString('en-GB', { dateStyle: 'medium' }) }}</span>.
           </template>
           <template v-else>
-            No key yet: shirts can’t be studied and reports can’t be run until {{ canManage ? 'you add one' : 'an owner or admin adds one' }}.
+            No key yet: shirts can’t be studied and reports can’t be run until {{ canManage ? 'you add one' : 'a Company Admin adds one' }}.
           </template>
         </q-banner>
         <q-form v-if="canManage" class="column" style="gap: 10px; max-width: 640px" @submit.prevent="saveClaudeKey">
@@ -456,8 +456,8 @@
           <q-btn v-if="canManage" color="primary" unelevated icon="person_add" label="Add Member" @click="openAdd" />
         </div>
         <div class="text-caption text-grey-6 q-mb-md">
-          Everyone here shares the company’s shirts, photo libraries and reports. <b>Admins</b> and <b>owners</b> can also change
-          the branding and templates and manage members; only owners can delete the company. To add someone, they need an
+          Everyone here shares the company’s shirts, photo libraries and reports. <b>Company Admins</b> can also change
+          every setting here and manage members; <b>Users</b> can only look at them. To add someone, they need an
           account first: ask a site administrator to create one, then add them by email.
         </div>
         <q-list separator bordered class="rounded-borders">
@@ -469,9 +469,9 @@
             </q-item-section>
             <q-item-section side>
               <div class="row items-center no-wrap" style="gap: 6px">
-                <q-select v-if="canManage" :model-value="m.role" :options="roles" dense outlined options-dense class="wp-field" style="min-width: 130px"
+                <q-select v-if="canManage" :model-value="m.role" :options="companyRoles" emit-value map-options dense outlined options-dense class="wp-field" style="min-width: 160px"
                   @update:model-value="(r) => setRole(m, r)" />
-                <q-badge v-else outline color="primary" :label="m.role" />
+                <q-badge v-else outline color="primary" :label="roleLabel(m.role)" />
                 <q-btn v-if="canManage || m.userId === auth.user.id" flat round dense color="negative"
                   :icon="m.userId === auth.user.id ? 'logout' : 'person_remove'" @click="removeMember(m)">
                   <q-tooltip>{{ m.userId === auth.user.id ? 'Leave this company' : 'Remove from the company' }}</q-tooltip>
@@ -480,7 +480,7 @@
             </q-item-section>
           </q-item>
         </q-list>
-        <div v-if="company.myRole === 'Owner'" class="q-mt-lg">
+        <div v-if="auth.user.isAdmin" class="q-mt-lg">
           <q-btn flat color="negative" icon="delete_forever" label="Delete This Company" @click="deleteCompany" />
           <div class="text-caption text-grey-6">Only an empty company (no shirts, libraries or reports) can be deleted.</div>
         </div>
@@ -498,7 +498,7 @@
         </div>
         <q-card-section class="wp-form-body column" style="gap: 12px">
           <q-input v-model="add.email" class="wp-field" outlined type="email" label="Their Email" autofocus />
-          <q-select v-model="add.role" :options="roles" outlined class="wp-field" label="Role" />
+          <q-select v-model="add.role" :options="companyRoles" emit-value map-options outlined class="wp-field" label="Role" />
         </q-card-section>
         <div class="wp-form-actions">
           <q-btn flat icon="close" label="Cancel" v-close-popup />
@@ -513,12 +513,13 @@
 <script setup>
 import { companyPath, companyLogoUrl } from '../stores/companyAddress.js'
 import { PRODUCT } from '../constants/product.js'
+import { companyRoles, roleLabel } from '../constants/companyRoles.js'
 import { ref, computed, watch, onMounted, onBeforeUnmount, defineComponent, h } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar, QBtn, QIcon, QBanner, QChip } from 'quasar'
 import { api } from '../services/api.js'
 import { dialogButtons } from '../utils/lib.js'
-import { auth, refreshMe, currentCompany } from '../stores/auth.js'
+import { auth, refreshMe, currentCompany, myRoleLabel } from '../stores/auth.js'
 import { item, reportRef } from '../utils/reportDoc.js'
 import { reportTemplate, certificateTemplate, reportDefaults, certificateDefaults, changedOnly, documentFonts, placeholders, fill, contactOf, bareUrl, richText, brandContext,
   docPrimary, isColour, contrast } from '../utils/branding.js'
@@ -565,7 +566,6 @@ const coverStyles = [
 ]
 const borders = [{ value: 'double', label: 'Double Line' }, { value: 'single', label: 'Single Line' }, { value: 'none', label: 'No Border' }]
 const photoShapes = [{ value: 'circle', label: 'Circle' }, { value: 'rounded', label: 'Rounded Square' }, { value: 'square', label: 'Square' }]
-const roles = ['Member', 'Admin', 'Owner']
 const headingFields = [
   { key: 'shortAnswer', label: 'The Short Answer' }, { key: 'shirt', label: 'Your Shirt' }, { key: 'events', label: 'Where It Was Worn' },
   { key: 'photos', label: 'Photo Evidence' }, { key: 'caveats', label: 'Worth Knowing' },
@@ -722,8 +722,8 @@ function removeClaudeKey() {
 
 // ---- Members ----
 const addDialog = ref(false)
-const add = ref({ email: '', role: 'Member' })
-function openAdd() { add.value = { email: '', role: 'Member' }; addDialog.value = true }
+const add = ref({ email: '', role: 'User' })
+function openAdd() { add.value = { email: '', role: 'User' }; addDialog.value = true }
 async function addMember() {
   saving.value = 'member'
   try {

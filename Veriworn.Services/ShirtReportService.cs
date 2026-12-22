@@ -54,7 +54,8 @@ public sealed class ShirtReportService(
             report = new ShirtReport { ShirtId = shirtId, CompanyId = shirt.CompanyId, Reference = $"pending-{Guid.NewGuid():N}", Issue = 0 };
             db.ShirtReports.Add(report);
             await db.SaveChangesAsync();
-            report.Reference = $"{await PrefixAsync(shirt.CompanyId)}{report.Id:D6}";
+            // Reports issued before the random code was added keep the reference they were printed with.
+            report.Reference = ReportReference.New(await PrefixAsync(shirt.CompanyId), report.Id);
         }
 
         var issuedUtc = DateTime.UtcNow;
@@ -226,13 +227,12 @@ public sealed class ShirtReportService(
     // ---- helpers ------------------------------------------------------------------------------
 
     /// <summary>
-    /// An issued report by its reference (case and spaces ignored); null for unknown or never-issued references. With a
+    /// An issued report by its reference (case and spaces ignored; the old ones without a code still work); null for unknown or never-issued references. With a
     /// version, the report as that version had it (never saved: the row isn't tracked); null when there is no such version.
     /// </summary>
     private async Task<ShirtReport?> IssuedAsync(string reference, int? version = null)
     {
-        var key = (reference ?? "").Trim().ToUpperInvariant();
-        if (key.Length is 0 or > 40) return null;
+        if (ReportReference.Normalise(reference) is not { } key) return null;
         var report = await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(r => r.Reference == key && r.Issue > 0);
         if (report is null || version is null) return report;
         var issue = await db.ShirtReportIssues.AsNoTracking().FirstOrDefaultAsync(i => i.ShirtReportId == report.Id && i.Issue == version);

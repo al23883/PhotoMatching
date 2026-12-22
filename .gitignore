@@ -6,3 +6,4 @@ Veriworn.API/App_Data/
 *.user
 .vs/
 appsettings.Local.json
+release/

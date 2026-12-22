@@ -28,7 +28,7 @@ export const placeholders = [
   { key: '{company}', help: 'Your company name (Details & Contact), e.g. Iconic Football Shirts' },
   { key: '{shortName}', help: 'Your short name (Authentication Report settings), e.g. Iconic; your company name when not set' },
   { key: '{shirt}', help: 'The report title (usually the shirt)' },
-  { key: '{reportRef}', help: 'The report reference, e.g. TM-000123' },
+  { key: '{reportRef}', help: 'The report reference, e.g. TM-000123-K7QF-9XM2' },
   { key: '{certificateNumber}', help: 'The certificate number' },
   { key: '{date}', help: 'Today’s date' },
   { key: '{website}', help: 'Your website (Details & Contact)' },

@@ -13,13 +13,10 @@ public sealed class CompanyAccessAttribute : Attribute, IAsyncAuthorizationFilte
 {
     public const string RouteKey = "company";
 
-    /// <summary>Lets a site admin in without being a member: for a company's settings only.</summary>
-    public bool AllowSiteAdmin { get; init; }
-
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var company = context.HttpContext.RequestServices.GetRequiredService<ICurrentCompany>();
         var slug = context.RouteData.Values[RouteKey] as string;
-        if (!await company.OpenAsync(slug, AllowSiteAdmin, context.HttpContext.RequestAborted)) context.Result = new NotFoundResult();
+        if (!await company.OpenAsync(slug, context.HttpContext.RequestAborted)) context.Result = new NotFoundResult();
     }
 }

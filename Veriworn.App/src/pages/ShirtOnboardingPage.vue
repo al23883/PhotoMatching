@@ -41,7 +41,7 @@
       <GradingPanel v-else-if="step === 'grading'" key="grading" ref="stepRef" part="grading" :shirt-id="Number(shirt.id)" @status="(v) => (live.grading = v)" @questions="go('details')" />
       <ImageSelectionStep v-else-if="step === 'images'" ref="stepRef" :shirt="shirt" :latest-run="latestRun" @status="(v) => (live.images = v)" @start="next" />
       <RunPage v-if="step === 'result'" :key="`run-${latestRun.id}`" :id="String(latestRun.id)" embedded @restarted="loadRuns" />
-      <ShirtDocumentsStep v-else-if="step === 'documents'" :shirt-id="Number(shirt.id)" :shirt="shirt" @changed="(r) => (report = { issued: !!r.issued, reference: r.reference, blockers: r.blockers })" />
+      <ShirtDocumentsStep v-else-if="step === 'documents'" :shirt-id="Number(shirt.id)" :shirt="shirt" @changed="(r) => (report = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers })" />
       <template v-else-if="step === 'report'">
         <ReportBuilderPage :key="`builder-${latestRun.id}`" :id="String(latestRun.id)" embedded />
       </template>
@@ -272,7 +272,7 @@ const steps = computed(() => {
     : run.status === 'Failed' ? { done: false, attention: true, hint: 'Analysis failed' }
     : { done: false, busy: true, hint: run.status === 'Queued' ? 'Queued…' : 'Analysing…' }
 
-  const reportStep = report.value?.issued ? { done: true, hint: `Issued ${report.value.reference}` }
+  const reportStep = report.value?.issued ? { done: true, hint: `Issued, version ${report.value.version}` }
     : run?.status === 'Completed' ? { done: false, attention: !!report.value?.blockers?.length, hint: report.value?.blockers?.length ? 'Grading needed first' : 'Draft' }
     : { done: false, hint: '' }
 
@@ -472,7 +472,7 @@ async function loadReport() {
   if (!props.id || latestRun.value?.status !== 'Completed') { report.value = null; return }
   try {
     const r = await api.get(`/api/shirts/${props.id}/report`)
-    report.value = { issued: !!r.issued, reference: r.reference, blockers: r.blockers }
+    report.value = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers }
   } catch { report.value = null }
 }
 

@@ -14,7 +14,7 @@
       </q-card>
     </div>
     <EmptyState v-else-if="!libraries.length" icon="photo_library" title="Add Your First Library"
-      text="Drop in a folder of match photos, with one sub-folder per game, or link a folder on this computer. Your shirts are then searched against it.">
+      :text="`Drop in a folder of match photos, with one sub-folder per game${canLink ? ', or link a folder on this computer' : ''}. Your shirts are then searched against it.`">
       <q-btn color="primary" unelevated icon="add" label="Add Photos" @click="openAdd" />
     </EmptyState>
 
@@ -52,7 +52,7 @@
       <button type="button" class="wp-lib wp-lib-add" @click="openAdd">
         <span class="wp-lib-add-icon"><q-icon name="add" /></span>
         <span class="wp-lib-add-title">Add Photos</span>
-        <span class="wp-lib-add-text">Upload folders of match photos, or link a folder on this computer</span>
+        <span class="wp-lib-add-text">Upload folders of match photos{{ canLink ? ', or link a folder on this computer' : '' }}</span>
       </button>
     </div>
 
@@ -66,7 +66,7 @@
           <q-btn flat round dense icon="close" class="wp-form-close" v-close-popup :disable="adding" />
         </div>
         <q-card-section class="wp-form-body column" style="gap: 12px">
-          <q-btn-toggle v-model="mode" spread no-caps unelevated toggle-color="primary" color="white" text-color="grey-7"
+          <q-btn-toggle v-if="canLink" v-model="mode" spread no-caps unelevated toggle-color="primary" color="white" text-color="grey-7"
             class="wp-view-toggle" :disable="adding" :options="[
               { label: 'Upload Folders', value: 'upload', icon: 'cloud_upload' },
               { label: 'Link A Local Folder', value: 'link', icon: 'link' }]" />
@@ -129,6 +129,7 @@ import { apiUrl } from '../stores/companyAddress.js'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
+import { auth } from '../stores/auth.js'
 import { fmtDate, uploadPhotoSet, photoSetLabel, dialogButtons } from '../utils/lib.js'
 import { useValidation, required, maxLength, scrollToFirstError } from '../composables/validation.js'
 import PhotoViewer from '../components/PhotoViewer.vue'
@@ -143,6 +144,8 @@ const busy = ref(null)
 const suggested = 'C:\\Users\\you\\OneDrive\\Desktop\\Shirt Photos'
 const form = ref({ name: '', location: '' })
 const mode = ref('upload')
+// Linking reads a folder on the server's own disk, so only a site admin can (the server checks this too).
+const canLink = computed(() => !!auth.user?.isAdmin)
 const photos = ref([]) // [{ file, path, top, event }] from MatchPhotoPicker
 const progress = ref(null)
 const stage = ref('')

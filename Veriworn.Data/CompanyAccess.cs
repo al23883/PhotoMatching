@@ -14,12 +14,12 @@ public static class CompanyAccess
     public static Task<CompanyRole?> RoleInAsync(this VeriwornDbContext db, string? uid, int companyId) =>
         db.CompanyMembers.Where(m => m.UserId == uid && m.CompanyId == companyId).Select(m => (CompanyRole?)m.Role).FirstOrDefaultAsync();
 
-    /// <summary>Creates a company with the user as its owner, with a web address name made from its name.</summary>
-    public static async Task<Company> CreateCompanyAsync(this VeriwornDbContext db, string name, string ownerId)
+    /// <summary>Creates a company with the user as its Company Admin, with a web address name made from its name.</summary>
+    public static async Task<Company> CreateCompanyAsync(this VeriwornDbContext db, string name, string adminId)
     {
         name = name.Trim();
         var company = new Company { Name = name, Slug = await db.FreeSlugAsync(name) };
-        company.Members.Add(new CompanyMember { UserId = ownerId, Role = CompanyRole.Owner });
+        company.Members.Add(new CompanyMember { UserId = adminId, Role = CompanyRole.CompanyAdmin });
         db.Companies.Add(company);
         await db.SaveChangesAsync();
         return company;

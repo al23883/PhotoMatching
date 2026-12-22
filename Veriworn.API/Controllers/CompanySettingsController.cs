@@ -1,13 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
-using Veriworn.API.Filters;
 using Veriworn.API.Helpers;
 using Veriworn.Services.Interfaces;
 using Veriworn.Services.Models.Companies;
 
 namespace Veriworn.API.Controllers;
 
-/// <summary>One company's details, branding, templates, AI key and members. Site admins can manage any company's.</summary>
-[CompanyAccess(AllowSiteAdmin = true)]
+/// <summary>One company's details, branding, templates, AI key and members. Company Admins can change them.</summary>
 [Route(Prefix + "settings")]
 public sealed class CompanySettingsController(ICompanyService companies, ICurrentCompany company) : CompanyBaseController
 {

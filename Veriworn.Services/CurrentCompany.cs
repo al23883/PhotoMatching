@@ -12,7 +12,7 @@ public sealed class CurrentCompany(VeriwornDbContext db, ICurrentUser currentUse
     public string? Slug { get; private set; }
     public CompanyRole? Role { get; private set; }
 
-    public async Task<bool> OpenAsync(string? slug, bool allowSiteAdmin = false, CancellationToken ct = default)
+    public async Task<bool> OpenAsync(string? slug, CancellationToken ct = default)
     {
         (Id, Slug, Role) = (null, null, null);
         if (currentUser.Id is not { } uid || string.IsNullOrWhiteSpace(slug)) return false;
@@ -20,7 +20,7 @@ public sealed class CurrentCompany(VeriwornDbContext db, ICurrentUser currentUse
             .Select(c => new { c.Id, c.Slug, Role = c.Members.Where(m => m.UserId == uid).Select(m => (CompanyRole?)m.Role).FirstOrDefault() })
             .FirstOrDefaultAsync(ct);
         if (found is null) return false;
-        var role = found.Role ?? (allowSiteAdmin && currentUser.IsSiteAdmin ? CompanyRole.Owner : null);
+        var role = currentUser.IsSiteAdmin ? CompanyRole.CompanyAdmin : found.Role;
         if (role is null) return false;
         (Id, Slug, Role) = (found.Id, found.Slug, role);
         return true;

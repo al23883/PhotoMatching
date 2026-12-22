@@ -15,8 +15,8 @@ public class CompanyIsolationTests
         var db = new VeriwornDbContext(new DbContextOptionsBuilder<VeriwornDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         db.Users.AddRange(new AppUser { Id = "ann", UserName = "ann" }, new AppUser { Id = "bob", UserName = "bob" });
         db.Companies.AddRange(
-            new Company { Id = 1, Name = "Iconic", Slug = "iconic", Members = [new() { UserId = "ann", Role = CompanyRole.Owner }] },
-            new Company { Id = 2, Name = "Other", Slug = "other", Members = [new() { UserId = "ann", Role = CompanyRole.Member }, new() { UserId = "bob", Role = CompanyRole.Owner }] });
+            new Company { Id = 1, Name = "Iconic", Slug = "iconic", Members = [new() { UserId = "ann", Role = CompanyRole.CompanyAdmin }] },
+            new Company { Id = 2, Name = "Other", Slug = "other", Members = [new() { UserId = "ann", Role = CompanyRole.User }, new() { UserId = "bob", Role = CompanyRole.CompanyAdmin }] });
         db.Shirts.AddRange(new Shirt { Id = 10, CompanyId = 1, Title = "Iconic shirt" }, new Shirt { Id = 20, CompanyId = 2, Title = "Other shirt" });
         await db.SaveChangesAsync();
         return db;
@@ -39,12 +39,16 @@ public class CompanyIsolationTests
     }
 
     [Fact]
-    public async Task A_site_admin_gets_into_a_company_they_are_not_in_for_its_settings_only()
+    public async Task A_site_admin_opens_every_company_and_what_is_in_it()
     {
         using var db = await SeedAsync();
-        var company = new CurrentCompany(db, new FakeCurrentUser("bob", siteAdmin: true));
-        Assert.False(await company.OpenAsync("iconic"));
-        Assert.True(await company.OpenAsync("iconic", allowSiteAdmin: true));
+        var user = new FakeCurrentUser("bob", siteAdmin: true);
+        var company = new CurrentCompany(db, user);
+        Assert.True(await company.OpenAsync("iconic"));
+        Assert.Equal(CompanyRole.CompanyAdmin, company.Role);
+        Assert.NotNull(await new GradingService(db, user, company).MyShirtAsync(10));
+        Assert.Null(await new GradingService(db, user, company).MyShirtAsync(20)); // the address still decides which company
+        Assert.False(await company.OpenAsync("no-such-co"));
     }
 
     [Fact]

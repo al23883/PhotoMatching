@@ -51,10 +51,10 @@
               :options="companies.map((c) => ({ label: c.name, value: c.id }))" :rules="[(v) => !!v || 'Choose their company']" />
             <q-select v-model="form.companyRole" class="wp-field" outlined emit-value map-options label="Role In The Company" :options="roles" />
           </template>
-          <q-input v-else v-model="form.newCompanyName" class="wp-field" outlined label="New Company Name" hint="They’ll own it"
+          <q-input v-else v-model="form.newCompanyName" class="wp-field" outlined label="New Company Name" hint="They’ll be its Company Admin"
             :rules="[(v) => !!v.trim() || 'Name the company']" />
           <q-toggle v-model="form.isAdmin" color="primary" :label="`${PRODUCT.name} Administrator`" />
-          <div v-if="form.isAdmin" class="text-caption text-negative">Administrators can see every company and manage every account.</div>
+          <div v-if="form.isAdmin" class="text-caption text-negative">Administrators have full access to every company and manage every account.</div>
         </q-card-section>
         <div class="wp-form-actions">
           <q-btn flat icon="close" label="Cancel" :disable="saving" v-close-popup />
@@ -69,6 +69,7 @@
 import { ref, watch } from 'vue'
 import { copyToClipboard, useQuasar } from 'quasar'
 import { PRODUCT } from '../constants/product.js'
+import { companyRoles } from '../constants/companyRoles.js'
 import { api } from '../services/api.js'
 import { isEmail, passwordRules } from '../stores/auth.js'
 
@@ -77,11 +78,7 @@ const props = defineProps({ companies: { type: Array, default: () => [] } })
 const emit = defineEmits(['created'])
 
 const $q = useQuasar()
-const roles = [
-  { label: 'Member: shirts, libraries and reports', value: 'Member' },
-  { label: 'Admin: also branding and members', value: 'Admin' },
-  { label: 'Owner: everything in the company', value: 'Owner' },
-]
+const roles = companyRoles.map((r) => ({ label: `${r.label}: ${r.can}`, value: r.value }))
 const signInAddress = `${window.location.origin}/login`
 const form = ref({})
 const created = ref(null)
@@ -106,7 +103,7 @@ function newPassword() {
 watch(open, (isOpen) => {
   if (!isOpen) { created.value = null; form.value.password = ''; return }
   form.value = { displayName: '', email: '', password: newPassword(), joining: props.companies.length > 0, companyId: null,
-    companyRole: 'Member', newCompanyName: '', isAdmin: false }
+    companyRole: 'User', newCompanyName: '', isAdmin: false }
 })
 
 async function save() {

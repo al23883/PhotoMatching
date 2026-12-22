@@ -62,11 +62,11 @@ public class ClaudeKeys(VeriwornDbContext db, IDataProtectionProvider protection
     /// app's configuration.
     /// </summary>
     public const string NoKeyMessage =
-        "This company has no Claude API key yet. An owner or admin can add one under Company Settings > AI.";
+        "This company has no Claude API key yet. A Company Admin can add one under Company Settings > AI.";
 
     public const string UnreadableKeyMessage =
         "This company's Claude API key is saved but can't be read by this server (it was saved under different encryption keys). " +
-        "An owner or admin can enter it again under Company Settings > AI.";
+        "A Company Admin can enter it again under Company Settings > AI.";
 
     // ---- Keys saved under the old default application name ----
 

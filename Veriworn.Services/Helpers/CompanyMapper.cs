@@ -12,8 +12,8 @@ public static class CompanyMapper
     public static readonly Expression<Func<CompanyMember, ApiCompanyMemberResponse>> ToMember = m => new ApiCompanyMemberResponse(
         m.UserId, m.User!.Email, m.User.DisplayName, m.Role, m.JoinedUtc);
 
-    /// <summary>True for roles that can change a company's settings and members.</summary>
-    public static bool CanManage(CompanyRole? r) => r is CompanyRole.Owner or CompanyRole.Admin;
+    /// <summary>True for the role that can change a company's settings and members.</summary>
+    public static bool CanManage(CompanyRole? r) => r is CompanyRole.CompanyAdmin;
 
     public static ApiCompanySettingsResponse ToSettings(this Company c, CompanyRole access) => new(
         c.Id, c.Slug, c.Name, c.LegalName, c.Tagline, c.RegistrationNumber,

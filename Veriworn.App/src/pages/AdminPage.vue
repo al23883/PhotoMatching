@@ -71,7 +71,7 @@
             <template #body-cell-companies="p">
               <q-td :props="p">
                 <q-chip v-for="c in p.row.companies" :key="c.id" dense square size="sm" color="grey-7" text-color="white" clickable @click="$router.push(companyPath('/settings', c.slug))">
-                  {{ c.name }}<span v-if="c.role !== 'Member'" class="q-ml-xs">· {{ c.role }}</span>
+                  {{ c.name }}<span v-if="c.role !== 'User'" class="q-ml-xs">· {{ roleLabel(c.role) }}</span>
                 </q-chip>
                 <span v-if="!p.row.companies.length" class="text-negative text-caption">None</span>
               </q-td>
@@ -118,7 +118,7 @@
                   </span>
                   <div style="min-width: 0">
                     <div class="text-weight-medium ellipsis">{{ p.row.name }}</div>
-                    <div class="text-caption text-grey-7 ellipsis">{{ p.row.owners.join(', ') || 'No owner' }}</div>
+                    <div class="text-caption text-grey-7 ellipsis">{{ p.row.companyAdmins.join(', ') || 'No Company Admin' }}</div>
                   </div>
                 </div>
               </q-td>
@@ -166,6 +166,7 @@ import { ref, computed, inject, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
 import { fmtDate, dialogButtons } from '../utils/lib.js'
+import { roleLabel } from '../constants/companyRoles.js'
 import { auth } from '../stores/auth.js'
 import CreateAccountDialog from '../components/CreateAccountDialog.vue'
 
@@ -245,12 +246,12 @@ const companyCols = [
   { name: 'actions', label: '', field: 'id', align: 'right' },
 ]
 function addCompany() {
-  $q.dialog({ title: 'Add A Company', message: 'Its owner must already have an account (create it from Users). They can add others from the company’s settings.',
+  $q.dialog({ title: 'Add A Company', message: 'Its Company Admin must already have an account (create it from Users). They can add others from the company’s settings.',
     prompt: { model: '', type: 'text', label: 'Company Name', isValid: (v) => !!v.trim() }, ...dialogButtons('Next', 'arrow_forward') })
-    .onOk((name) => $q.dialog({ title: `Owner Of ${name}`, message: 'The email of the person who will own it.',
-      prompt: { model: auth.user?.email || '', type: 'email', label: 'Owner Email', isValid: (v) => /.+@.+\..+/.test(v) }, ...dialogButtons('Add Company', 'add_business') })
-      .onOk(async (ownerEmail) => {
-        await api.post('/api/admin/companies', { name, ownerEmail })
+    .onOk((name) => $q.dialog({ title: `Company Admin Of ${name}`, message: 'The email of the person who will run it.',
+      prompt: { model: auth.user?.email || '', type: 'email', label: 'Company Admin Email', isValid: (v) => /.+@.+\..+/.test(v) }, ...dialogButtons('Add Company', 'add_business') })
+      .onOk(async (adminEmail) => {
+        await api.post('/api/admin/companies', { name, adminEmail })
         $q.notify({ type: 'positive', message: `Added ${name}` })
         await Promise.all([loadCompanies(), loadUsers(), loadOverview()])
       }))

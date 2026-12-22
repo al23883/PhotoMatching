@@ -10,7 +10,7 @@ public sealed record ApiAdminCompanyResponse(
     bool HasLogo,
     DateTime? LogoVersion,
     int Members,
-    List<string?> Owners,
+    List<string?> CompanyAdmins,
     int Shirts,
     int Libraries,
     int Runs);

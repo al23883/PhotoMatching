@@ -35,6 +35,13 @@ var staticFiles = new StaticFileOptions
         else if (ctx.Context.Request.Path.StartsWithSegments("/assets")) h.CacheControl = "public, max-age=31536000, immutable";
     },
 };
+// On the server, always use HTTPS. The redirect does nothing until the IIS site has an HTTPS binding.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
 app.UseDefaultFiles();
 app.UseStaticFiles(staticFiles);
 

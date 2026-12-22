@@ -8,12 +8,12 @@
         <template #table><q-icon name="view_list" /><q-tooltip>Table</q-tooltip></template>
         <template #grid><q-icon name="grid_view" /><q-tooltip>Grid</q-tooltip></template>
       </q-btn-toggle>
-      <q-btn color="primary" unelevated icon="add_business" label="New Company" @click="newCompany" />
+      <q-btn v-if="auth.user?.isAdmin" color="primary" unelevated icon="add_business" label="New Company" @click="newCompany" />
     </PageHeader>
 
     <EmptyState v-if="!companies.length" icon="business" title="No Companies Yet"
-      text="Ask a company’s owner to add you to it, or create a company of your own.">
-      <q-btn color="primary" unelevated icon="add_business" label="New Company" @click="newCompany" />
+      :text="auth.user?.isAdmin ? 'Create the first company to get started.' : 'Ask a company’s admin to add you to it.'">
+      <q-btn v-if="auth.user?.isAdmin" color="primary" unelevated icon="add_business" label="New Company" @click="newCompany" />
     </EmptyState>
 
     <!-- Table view -->
@@ -61,7 +61,7 @@
           </div>
         </router-link>
         <div class="wp-company-foot">
-          <span class="text-caption text-grey-7">You: {{ c.role }}</span>
+          <span class="text-caption text-grey-7">You: {{ myRoleLabel(c.role) }}</span>
           <q-btn v-if="canManageCompany(c)" flat dense no-caps size="sm" color="grey-8" icon="tune" label="Settings" :to="companyPath('/settings', c.slug)" />
         </div>
       </q-card>
@@ -74,7 +74,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
-import { auth, refreshMe, canManageCompany } from '../stores/auth.js'
+import { auth, refreshMe, canManageCompany, myRoleLabel } from '../stores/auth.js'
 import { companyPath, companyLogoUrl } from '../stores/companyAddress.js'
 import { appColours } from '../utils/appTheme.js'
 import { dialogButtons } from '../utils/lib.js'
@@ -94,7 +94,7 @@ const columns = [
   { name: 'shirts', label: 'Shirts', field: 'shirts', align: 'right', sortable: true },
   { name: 'results', label: 'Results', field: 'results', align: 'right', sortable: true },
   { name: 'members', label: 'Members', field: 'members', align: 'right', sortable: true },
-  { name: 'role', label: 'Your Role', field: 'role', align: 'left', sortable: true },
+  { name: 'role', label: 'Your Role', field: (c) => myRoleLabel(c.role), align: 'left', sortable: true },
   { name: 'settings', label: '', field: 'id', align: 'right' },
 ]
 
@@ -104,7 +104,7 @@ onMounted(refreshMe)
 function newCompany() {
   $q.dialog({
     title: 'New Company',
-    message: 'You’ll be its owner. You can add people and set up its branding next.',
+    message: 'You’ll be its Company Admin. You can add people and set up its branding next.',
     prompt: { model: '', type: 'text', label: 'Company Name', isValid: (v) => !!v.trim() },
     ...dialogButtons('Create Company', 'add_business'),
   }).onOk(async (name) => {

@@ -24,7 +24,7 @@ public sealed record ApiCompanySettingsResponse(
     JsonElement? AppStyle,
     CompanyRole MyRole,
     bool CanManage,
-    // The company's Claude API key: whether one is set, and (for owners and admins) its last few characters. The
+    // The company's Claude API key: whether one is set, and (for Company Admins) its last few characters. The
     // key itself is never sent back.
     bool HasClaudeApiKey,
     string? ClaudeApiKeyHint,

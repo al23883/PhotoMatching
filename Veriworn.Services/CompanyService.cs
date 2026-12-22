@@ -22,28 +22,29 @@ public sealed partial class CompanyService(
     private const int MaxLogoEdge = 1200;
     private const int MaxTemplateChars = 200_000;
     private const int MaxAppStyleChars = 4_000;
-    private const string NeedsOwner = "A company needs at least one owner. Make someone else an owner first.";
+    private const string NeedsAdmin = "A company needs at least one Company Admin. Make someone else one first.";
 
     // ------------------------------------------------------------------ the user's companies
 
-    public async Task<List<ApiMyCompanyResponse>> GetMyCompaniesAsync(string? uid) =>
-        (await db.CompanyMembers.Where(m => m.UserId == uid).OrderBy(m => m.Company!.Name)
-            .Select(m => new
+    public async Task<List<ApiMyCompanyResponse>> GetMyCompaniesAsync(string? uid, bool isSiteAdmin) =>
+        (await db.Companies.Where(c => isSiteAdmin || c.Members.Any(m => m.UserId == uid)).OrderBy(c => c.Name)
+            .Select(c => new
             {
-                m.CompanyId, m.Company!.Slug, m.Company.Name, m.Company.Tagline, m.Role, HasLogo = m.Company.LogoFileId != null, m.Company.LogoUpdatedUtc,
-                m.Company.PrimaryColor, m.Company.SecondaryColor, m.Company.AppStyleJson,
-                Shirts = db.Shirts.Count(s => s.CompanyId == m.CompanyId), Results = db.Runs.Count(r => r.CompanyId == m.CompanyId),
-                Members = m.Company.Members.Count,
+                c.Id, c.Slug, c.Name, c.Tagline, HasLogo = c.LogoFileId != null, c.LogoUpdatedUtc, c.PrimaryColor, c.SecondaryColor, c.AppStyleJson,
+                Role = c.Members.Where(m => m.UserId == uid).Select(m => (CompanyRole?)m.Role).FirstOrDefault(),
+                Shirts = db.Shirts.Count(s => s.CompanyId == c.Id), Results = db.Runs.Count(r => r.CompanyId == c.Id),
+                Members = c.Members.Count,
             })
             .ToListAsync())
-        .Select(m => new ApiMyCompanyResponse(m.CompanyId, m.Slug, m.Name, m.Tagline, m.Role, m.HasLogo, m.LogoUpdatedUtc?.Ticks,
-            m.PrimaryColor, m.SecondaryColor, CompanyMapper.ParseJson(m.AppStyleJson), m.Shirts, m.Results, m.Members))
+        .Select(c => new ApiMyCompanyResponse(c.Id, c.Slug, c.Name, c.Tagline, isSiteAdmin ? CompanyRole.CompanyAdmin : c.Role!.Value,
+            c.HasLogo, c.LogoUpdatedUtc?.Ticks, c.PrimaryColor, c.SecondaryColor, CompanyMapper.ParseJson(c.AppStyleJson), c.Shirts, c.Results, c.Members))
         .ToList();
 
-    public Task<List<ApiMyCompanyResponse>> ListMineAsync() => GetMyCompaniesAsync(currentUser.Id);
+    public Task<List<ApiMyCompanyResponse>> ListMineAsync() => GetMyCompaniesAsync(currentUser.Id, currentUser.IsSiteAdmin);
 
     public async Task<ServiceResult<ApiCompanyCreatedResponse>> CreateAsync(ApiCreateCompanyRequest request)
     {
+        if (!currentUser.IsSiteAdmin) return ServiceError.Forbidden();
         var name = Text.Clean(request.Name, 200);
         if (name is null) return ServiceError.BadRequest("Give the company a name.");
         var c = await db.CreateCompanyAsync(name, currentUser.Id!);
@@ -197,10 +198,7 @@ public sealed partial class CompanyService(
 
     public async Task<ServiceResult<List<ApiCompanyMemberResponse>>> AddMemberAsync(int id, ApiAddMemberRequest request)
     {
-        var access = await AccessAsync(id);
-        if (!CompanyMapper.CanManage(access)) return ServiceError.Forbidden();
-        if (request.Role == CompanyRole.Owner && access != CompanyRole.Owner && !currentUser.IsSiteAdmin)
-            return ServiceError.BadRequest("Only an owner can add another owner.");
+        if (!CompanyMapper.CanManage(await AccessAsync(id))) return ServiceError.Forbidden();
         var target = await users.FindByEmailAsync(request.Email?.Trim() ?? "");
         if (target is null) return ServiceError.BadRequest("There's no account with that email. Ask an administrator to create one first, then add them here.");
         if (await db.IsMemberAsync(target.Id, id)) return ServiceError.BadRequest("They're already a member of this company.");
@@ -211,14 +209,11 @@ public sealed partial class CompanyService(
 
     public async Task<ServiceResult<List<ApiCompanyMemberResponse>>> UpdateMemberRoleAsync(int id, string userId, ApiMemberRoleRequest request)
     {
-        var access = await AccessAsync(id);
-        if (!CompanyMapper.CanManage(access)) return ServiceError.Forbidden();
+        if (!CompanyMapper.CanManage(await AccessAsync(id))) return ServiceError.Forbidden();
         var m = await db.CompanyMembers.FirstOrDefaultAsync(x => x.CompanyId == id && x.UserId == userId);
         if (m is null) return ServiceError.NotFound();
-        if ((m.Role == CompanyRole.Owner || request.Role == CompanyRole.Owner) && access != CompanyRole.Owner && !currentUser.IsSiteAdmin)
-            return ServiceError.BadRequest("Only an owner can make or change an owner.");
-        if (m.Role == CompanyRole.Owner && request.Role != CompanyRole.Owner && await OwnerCountAsync(id) <= 1)
-            return ServiceError.BadRequest(NeedsOwner);
+        if (m.Role == CompanyRole.CompanyAdmin && request.Role != CompanyRole.CompanyAdmin && await AdminCountAsync(id) <= 1)
+            return ServiceError.BadRequest(NeedsAdmin);
         m.Role = request.Role;
         await db.SaveChangesAsync();
         return await MembersAsync(id);
@@ -232,10 +227,8 @@ public sealed partial class CompanyService(
         if (!self && !CompanyMapper.CanManage(access)) return ServiceError.Forbidden();
         var m = await db.CompanyMembers.FirstOrDefaultAsync(x => x.CompanyId == id && x.UserId == userId);
         if (m is null) return ServiceError.NotFound();
-        if (m.Role == CompanyRole.Owner && !self && access != CompanyRole.Owner && !currentUser.IsSiteAdmin)
-            return ServiceError.BadRequest("Only an owner can remove an owner.");
-        if (m.Role == CompanyRole.Owner && await OwnerCountAsync(id) <= 1)
-            return ServiceError.BadRequest(NeedsOwner);
+        if (m.Role == CompanyRole.CompanyAdmin && await AdminCountAsync(id) <= 1)
+            return ServiceError.BadRequest(NeedsAdmin);
         if (await db.CompanyMembers.CountAsync(x => x.UserId == userId) <= 1)
             return ServiceError.BadRequest(self ? "You can't leave your only company." : "That's their only company. Everyone must belong to at least one.");
         db.CompanyMembers.Remove(m);
@@ -245,7 +238,7 @@ public sealed partial class CompanyService(
 
     public async Task<ServiceResult> DeleteAsync(int id)
     {
-        if (await AccessAsync(id) != CompanyRole.Owner) return ServiceError.Forbidden();
+        if (!currentUser.IsSiteAdmin) return ServiceError.Forbidden();
         if (await db.Shirts.AnyAsync(s => s.CompanyId == id) || await db.Libraries.AnyAsync(l => l.CompanyId == id) || await db.Runs.AnyAsync(r => r.CompanyId == id))
             return ServiceError.BadRequest("Only an empty company can be deleted. Delete its shirts, photo libraries and reports first.");
         var stranded = await db.CompanyMembers.Where(m => m.CompanyId == id)
@@ -258,26 +251,24 @@ public sealed partial class CompanyService(
     // ------------------------------------------------------------------ helpers
 
     /// <summary>
-    /// The caller's role in the company, or null if they can't see it. Site admins are treated as owners of every
-    /// company (they can manage settings and members, but still only see shirts and reports of companies they belong to).
+    /// The caller's role in the company, or null if they can't see it. Site admins have full access to
+    /// every company, whatever their own role in it.
     /// </summary>
     private async Task<CompanyRole?> AccessAsync(int id)
     {
-        var role = await db.RoleInAsync(currentUser.Id, id);
-        if (role is not null) return role;
-        if (currentUser.IsSiteAdmin && await db.Companies.AnyAsync(c => c.Id == id)) return CompanyRole.Owner;
-        return null;
+        if (currentUser.IsSiteAdmin) return await db.Companies.AnyAsync(c => c.Id == id) ? CompanyRole.CompanyAdmin : null;
+        return await db.RoleInAsync(currentUser.Id, id);
     }
 
     /// <summary>The company's settings as the caller sees them (after a change they were allowed to make).</summary>
     private async Task<ApiCompanySettingsResponse> SettingsAsync(Company c) => c.ToSettings((await AccessAsync(c.Id))!.Value);
 
-    private Task<int> OwnerCountAsync(int id) =>
-        db.CompanyMembers.CountAsync(m => m.CompanyId == id && m.Role == CompanyRole.Owner);
+    private Task<int> AdminCountAsync(int id) =>
+        db.CompanyMembers.CountAsync(m => m.CompanyId == id && m.Role == CompanyRole.CompanyAdmin);
 
     private Task<List<ApiCompanyMemberResponse>> MembersAsync(int id) =>
         db.CompanyMembers.Where(m => m.CompanyId == id)
-            .OrderByDescending(m => m.Role).ThenBy(m => m.User!.Email)
+            .OrderBy(m => m.Role == CompanyRole.CompanyAdmin ? 0 : 1).ThenBy(m => m.User!.Email)
             .Select(CompanyMapper.ToMember)
             .ToListAsync();
 

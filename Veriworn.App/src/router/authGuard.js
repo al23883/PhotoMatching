@@ -1,5 +1,5 @@
 import { Notify } from 'quasar'
-import { auth, loadMe, needsSetup } from '../stores/auth.js'
+import { auth, loadMe, needsSetup, refreshMe } from '../stores/auth.js'
 import { loadLookups } from '../stores/lookups.js'
 
 // Auth guard: load the user once, gate private, admin and company pages. This only decides which page to show: the server
@@ -15,7 +15,7 @@ export async function authGuard(to) {
   if (!auth.user) return { path: '/login', query: { redirect: to.fullPath } }
   if (to.meta.admin && !auth.user.isAdmin) return '/'
   if (to.meta.noCompany) return withCompany(to)
-  if (to.meta.company && !canOpen(to)) {
+  if (to.meta.company && !await canOpen(to)) {
     Notify.create({ type: 'warning', message: 'That company doesn’t exist, or you don’t have access to it.', timeout: 5000 })
     return '/'
   }
@@ -23,7 +23,9 @@ export async function authGuard(to) {
   return true
 }
 
-const canOpen = (to) => auth.user.companies.some((c) => c.slug === to.params.company) || (to.meta.siteAdmin && auth.user.isAdmin)
+const isMine = (to) => !!auth.user?.companies.some((c) => c.slug === to.params.company)
+// Site admins can open every company, including one added since they signed in: look again before refusing.
+const canOpen = async (to) => isMine(to) || (auth.user.isAdmin && (await refreshMe(), isMine(to)))
 
 // An old address without a company: carry on if it can only mean one, otherwise choose on the dashboard.
 function withCompany(to) {

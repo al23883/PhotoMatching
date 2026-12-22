@@ -5,7 +5,7 @@ using Veriworn.Services.Models.Companies;
 
 namespace Veriworn.API.Controllers;
 
-/// <summary>The companies the user has access to (the dashboard), and creating one.</summary>
+/// <summary>The companies the user has access to (the dashboard), and creating one (site admins only).</summary>
 [Authorize]
 [Route("api/companies")]
 public sealed class CompaniesController(ICompanyService companies) : BaseController
