@@ -18,20 +18,39 @@
     </div>
 
     <Breadcrumbs v-if="!embedded" :items="[{ label: 'Results', to: companyPath('/results') }, { label: `Results #${run.id}${run.shirt?.title ? ' · ' + run.shirt.title : ''}` }]" />
-    <PageHeader no-print :back="embedded ? undefined : companyPath('/results')" eyebrow="Results" icon="fact_check" :title="`Results #${run.id}`"
+    <PageHeader no-print :back="embedded ? undefined : companyPath('/results')" icon="fact_check" :title="`Results #${run.id}`"
       :tab-title="`Results #${run.id}${run.shirt?.title ? ' · ' + run.shirt.title : ''}`"
       :subtitle="run.shirt?.title">
-      <q-btn v-if="finished" outline icon="delete" color="negative" label="Delete" @click="remove" />
-      <q-btn v-if="canManageCompany()" outline color="primary" icon="smart_toy" label="AI Log" @click="openAiLog()">
-        <q-tooltip max-width="260px">Every request sent to the AI for these results (scans, comparisons, fine checks, the summary) and what came back.</q-tooltip>
+      <!-- The buttons used less often, so the main ones fit on one line -->
+      <q-btn v-if="finished || canManageCompany()" outline color="primary" icon="more_horiz" label="More" :loading="rewriting">
+        <q-menu anchor="bottom right" self="top right" :offset="[0, 6]">
+          <q-list style="width: 320px; max-width: 90vw">
+            <q-item v-if="canManageCompany()" clickable v-close-popup @click="openAiLog()">
+              <q-item-section avatar><q-icon name="smart_toy" color="primary" /></q-item-section>
+              <q-item-section>
+                <q-item-label>AI Log</q-item-label>
+                <q-item-label caption>Every request sent to the AI for these results, and what came back.</q-item-label>
+              </q-item-section>
+            </q-item>
+            <q-item v-if="run.status === 'Completed'" clickable v-close-popup @click="rewriteReport">
+              <q-item-section avatar><q-icon name="auto_fix_high" color="primary" /></q-item-section>
+              <q-item-section>
+                <q-item-label>Rewrite Summary</q-item-label>
+                <q-item-label caption>Writes the summary again from the checks already done. Nothing is scanned or compared again.</q-item-label>
+              </q-item-section>
+            </q-item>
+            <template v-if="finished">
+              <q-separator />
+              <q-item clickable v-close-popup class="text-negative" @click="remove">
+                <q-item-section avatar><q-icon name="delete" /></q-item-section>
+                <q-item-section>Delete Results</q-item-section>
+              </q-item>
+            </template>
+          </q-list>
+        </q-menu>
       </q-btn>
       <q-btn v-if="finished" outline color="warning" icon="restart_alt" label="Run Again From Scratch" :loading="restarting" @click="runFromScratch">
         <q-tooltip max-width="280px">Start a new analysis of the same shirt and photo library, scanning and comparing every photo again. Nothing is reused, so it costs a full run.</q-tooltip>
-      </q-btn>
-      <q-btn v-if="run.status === 'Completed'" outline color="primary" icon="auto_fix_high" label="Rewrite Summary"
-        :loading="rewriting" @click="rewriteReport">
-        <q-tooltip max-width="260px">Writes the summary again in the latest style (short bullet points, friendlier wording) from the checks already done. Nothing is scanned or compared again.</q-tooltip>
-        <template #loading><q-spinner size="16px" class="q-mr-sm" />Rewriting…</template>
       </q-btn>
       <q-btn v-if="run.status === 'Completed'" outline color="primary" icon="folder_zip" label="Evidence Pack" :href="apiUrl(`/api/runs/${run.id}/evidence-pack`)">
         <q-tooltip max-width="280px">Download everything behind this report as a zip: the checked photos, every finding and the shirt's fingerprint (as spreadsheets), and your shirt photos. For buyers, auction houses or an independent expert.</q-tooltip>

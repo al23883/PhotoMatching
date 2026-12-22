@@ -1,7 +1,7 @@
 <template>
   <!--
-    One game against the photo-match rule (spec section 4): 3 matching photos, 4 unique features, 2 of them not mud.
-    Each target is a row of dots that fill as the evidence comes in.
+    One game's photo match: the matching photos as a row of dots (3 are needed for 10★), and how many unique features
+    match across them.
   -->
   <div class="wp-gm" :class="`wp-gm--${tone}`">
     <div class="wp-gm-head">
@@ -16,7 +16,8 @@
       <div v-for="m in meters" :key="m.label" class="wp-gm-meter">
         <div class="wp-gm-dots">
           <span v-for="n in m.target" :key="n" class="wp-gm-dot" :class="{ 'is-on': n <= m.value }" />
-          <span v-if="m.value > m.target" class="wp-gm-extra">+{{ m.value - m.target }}</span>
+          <span v-if="!m.target" class="wp-gm-extra">{{ m.value }}</span>
+          <span v-else-if="m.value > m.target" class="wp-gm-extra">+{{ m.value - m.target }}</span>
         </div>
         <div class="wp-gm-label">{{ m.label }}</div>
       </div>
@@ -42,8 +43,8 @@ const icon = computed(() => lvl.value.icon)
 const levelLabel = computed(() => lvl.value.label)
 const meters = computed(() => [
   { label: 'Matching photos', value: props.game.photosCombined ?? 0, target: 3 },
-  { label: 'Unique features', value: props.game.distinctiveAgreements ?? 0, target: 4 },
-  { label: 'Not mud or stains', value: props.game.nonMudAgreements ?? 0, target: 2 },
+  { label: 'Unique features', value: props.game.distinctiveAgreements ?? 0 },
+  { label: 'Not mud or stains', value: props.game.nonMudAgreements ?? 0 },
 ])
 </script>
 

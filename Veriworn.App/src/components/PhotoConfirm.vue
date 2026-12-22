@@ -86,7 +86,7 @@
                 </button>
                 <span v-if="!photoDetails(c).length" class="text-caption text-grey-6">No detail of your shirt could be read in this photo</span>
               </div>
-              <!-- Match marks (10★): each mud or stain mark the AI found lining up, for you to confirm -->
+              <!-- Match marks: each mud or stain mark the AI found lining up, for you to confirm -->
               <div v-for="f in marks(c)" :key="f.shirtFeatureId" class="wp-pc-mark" :class="{ 'is-on': f.examinerAnswer === 'Match' }">
                 <q-icon name="landscape" size="16px" />
                 <span class="wp-pc-mark-text">{{ f.featureDescription }}<q-tooltip v-if="f.observation" max-width="320px">{{ f.observation }}</q-tooltip></span>
@@ -95,7 +95,7 @@
                        :label="f.examinerAnswer === 'Match' ? 'Match' : 'Mark as a match'"
                        :loading="busyMark === `${c.id}-${f.shirtFeatureId}`" @click="confirmMark(c, f)">
                   <q-tooltip max-width="280px">{{ f.examinerAnswer === 'Match' ? 'Undo: back to the AI\'s reading'
-                    : 'This mark is in the same place, with the same shape, in this match photo. Needed for 10★ on an unwashed shirt, in a confirmed photo.' }}</q-tooltip>
+                    : 'This mark is in the same place, with the same shape, in this match photo. Extra evidence on an unwashed shirt.' }}</q-tooltip>
                 </q-btn>
               </div>
               <div v-if="c.reviewNote" class="text-caption text-grey-6">Note: {{ c.reviewNote }}</div>
@@ -244,17 +244,14 @@ const circles = (c) => photoDetails(c).filter((f) => f.matchBox).map((f) => ({ k
 // Mud or stain marks the AI read as lining up in this photo, or that you confirmed.
 const marks = (c) => (c.findings || []).filter((f) => f.area === 'MudAndStains' && !f.rejected
   && (f.examinerAnswer === 'Match' || (f.result === 'Consistent' && !f.examinerAnswer)))
-// Why a game isn't reaching 10★ on its marks, when that's the thing holding it back.
+// How close a game with a confirmed photo is to 10★: 3 confirmed photos on an unwashed shirt.
+const STAR_PHOTOS = 3
 function starHint(g) {
-  if (props.washed === true) return ''
-  const confirmed = g.photos.filter((c) => c.review === 'Confirmed')
-  if (confirmed.some((c) => marks(c).some((f) => f.examinerAnswer === 'Match')))
-    return props.washed === false ? 'Match marks confirmed: 10★ possible' : 'Match marks confirmed: answer Unwashed in the questionnaire for 10★'
-  const anyMarks = g.photos.some((c) => marks(c).length)
-  if (!anyMarks) return ''
-  return confirmed.some((c) => marks(c).length)
-    ? 'For 10★, confirm a mud or stain mark lining up in one of the confirmed photos'
-    : 'For 10★, confirm the photo and a mud or stain mark lining up in it'
+  const confirmed = count(g, 'Confirmed')
+  if (props.washed === true || !confirmed) return ''
+  if (confirmed >= STAR_PHOTOS) return props.washed === false ? 'Enough confirmed photos for 10★' : 'Enough confirmed photos for 10★ if the shirt is unwashed'
+  const more = STAR_PHOTOS - confirmed
+  return `${more} more confirmed photo${more === 1 ? '' : 's'} needed for 10★${props.washed === false ? '' : ' (unwashed shirts only)'}`
 }
 // Confirming a mark sets your answer on that detail (Match); clicking again goes back to the AI's reading.
 const busyMark = ref(null)

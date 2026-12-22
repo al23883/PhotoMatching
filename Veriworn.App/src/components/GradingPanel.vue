@@ -174,7 +174,7 @@
         <div v-if="part === 'all'" class="col-12 col-md-6">
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="photo_camera" /><div><div class="gp-sect-title">Photo match</div>
-              <div class="gp-sect-sub">3 photos and 4 unique features (2 not mud). Photos of another shirt the player wore aren't counted.</div></div></div>
+              <div class="gp-sect-sub">One confirmed photo is a match; 3 or more give 10★ on an unwashed shirt. Photos of another shirt the player wore aren't counted.</div></div></div>
             <q-select outlined v-model="form.runId" :options="runOptions" emit-value map-options label="Results whose photos are graded"
                       :hint="data.runs.length ? '' : 'No completed search yet: the grade is set without a photo match.'" />
             <q-select outlined class="q-mt-sm" v-model="form.answers.declaredGame" :options="gameOptions" emit-value map-options clearable

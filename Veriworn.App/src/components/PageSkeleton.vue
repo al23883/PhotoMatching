@@ -6,8 +6,8 @@
       <div class="row items-center q-mb-lg no-wrap">
         <q-skeleton type="QAvatar" size="44px" class="q-mr-md" style="border-radius: 10px" />
         <div class="col">
-          <q-skeleton type="text" width="90px" height="18px" />
-          <q-skeleton type="text" width="40%" height="44px" />
+          <q-skeleton type="text" width="40%" height="34px" />
+          <q-skeleton type="text" width="60%" height="18px" />
         </div>
         <q-skeleton type="QBtn" width="140px" class="gt-xs" />
       </div>

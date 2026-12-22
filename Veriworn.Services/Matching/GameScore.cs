@@ -10,7 +10,7 @@ namespace Veriworn.Services.Matching;
 /// <param name="Confirmed">
 /// The photos' details name the game. The match date isn't needed: it is only shown when it is known.
 /// </param>
-/// <param name="MarksLineUp">On an unwashed shirt, a mud or stain mark lines up in at least one matching photo (needed for 10★).</param>
+/// <param name="MarksLineUp">On an unwashed shirt, a mud or stain mark lines up in at least one matching photo (extra evidence; no grade needs it).</param>
 /// <param name="AiSuggestedMatches">Graded from the examiner's decisions: photos not yet reviewed that the AI reads as a match.</param>
 /// <param name="AiContradictionsAwaiting">Graded from the examiner's decisions: photos not yet reviewed that the AI reads as contradicting the shirt.</param>
 /// <param name="OtherShirtComparisonIds">Photos that clearly don't fit in a game with a matching photo: another shirt the player wore, left out.</param>

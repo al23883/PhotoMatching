@@ -3,7 +3,7 @@
   <div class="page" v-if="run && b">
     <Breadcrumbs :items="[{ label: 'Results', to: companyPath('/results') }, { label: `Results #${run.id}`, to: companyPath(`/results/${run.id}`) },
       { label: 'Report Builder', to: companyPath(`/results/${run.id}/builder`) }, { label: 'Certificate' }]" />
-    <PageHeader :back="companyPath(`/results/${run.id}/builder`)" :eyebrow="`Results #${run.id}`" icon="workspace_premium" title="Certificate Of Authenticity"
+    <PageHeader :back="companyPath(`/results/${run.id}/builder`)" icon="workspace_premium" title="Certificate Of Authenticity"
       :tab-title="`Certificate · Results #${run.id}`"
       subtitle="One landscape page, downloaded as its own PDF. Edit its wording in the report builder.">
       <q-btn flat icon="edit" label="Edit In Report Builder" color="grey-8" class="q-mr-sm" :to="companyPath(`/results/${run.id}/builder`)" />

@@ -1,7 +1,7 @@
 <template>
   <q-layout view="hHh lpR fFf">
     <q-header v-if="auth.user" class="wp-header no-print">
-      <q-toolbar style="min-height: 96px" class="q-px-lg wp-header-bar">
+      <q-toolbar class="wp-header-bar">
         <!-- Inside a company: its own logo (its name until it has one). Anywhere else: Veriworn's. -->
         <router-link v-if="company" :to="companyPath('/shirts')" class="wp-company-brand" :aria-label="`${company.name}: shirts`">
           <span v-if="company.hasLogo" class="wp-company-logo"><img :src="companyLogoUrl(company)" alt="" /></span>
@@ -10,14 +10,14 @@
         <router-link v-else to="/" class="row items-center no-wrap" style="text-decoration: none">
           <div>
             <div class="row items-center no-wrap" style="gap: 8px">
-              <BrandLogo :height="42" tone="onDark" />
+              <BrandLogo :height="34" tone="onDark" />
               <span class="wp-beta">BETA</span>
             </div>
             <div class="wp-tagline gt-sm">{{ PRODUCT.tagline }}</div>
           </div>
         </router-link>
         <HeaderArt />
-        <q-tabs shrink stretch inline-label class="wp-tabs" indicator-color="accent" active-color="white">
+        <q-tabs shrink stretch :inline-label="$q.screen.gt.xs" class="wp-tabs" indicator-color="accent" active-color="white">
           <template v-if="company">
             <q-route-tab :to="companyPath('/shirts')" icon="checkroom" label="Shirts" />
             <q-route-tab :to="companyPath('/libraries')" icon="photo_library" label="Photo Libraries" />
@@ -77,7 +77,7 @@
         </q-btn>
       </q-toolbar>
       <!-- A slim one-line warning: no Claude API key for the open company -->
-      <div v-if="company && status && !status.apiKeyConfigured" class="wp-key-bar bg-warning text-black">
+      <div v-if="company && status && !status.apiKeyConfigured" class="wp-key-bar">
         <q-icon name="key" size="18px" class="wp-key-bar-icon" />
         <span v-if="status.canManageCompany" class="wp-key-bar-text">Connect your Claude API key to start analysing shirts and building reports.</span>
         <span v-else class="wp-key-bar-text">Shirt analysis and reports are paused until a company admin connects a Claude API key.</span>
@@ -134,22 +134,31 @@ async function signOut() {
 
 <style>
 /* Always one line: the message is cut short with "…" on narrow screens, the link never wraps. */
-.wp-key-bar { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 clamp(12px, 3vw, 48px); font-size: 14px; line-height: 42px; white-space: nowrap; overflow: hidden; }
-.wp-key-bar-icon { flex: none; }
+.wp-key-bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 clamp(16px, 3vw, 48px); font-size: 14px; line-height: 40px;
+  background: var(--wp-warn-bg); color: var(--wp-warn-text); border-bottom: 1px solid var(--wp-warn-line); white-space: nowrap; overflow: hidden; }
+.wp-key-bar-icon { flex: none; color: var(--wp-warn-strong); }
 .wp-key-bar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wp-key-bar-link { flex: none; color: inherit; font-weight: 700; text-decoration: underline; }
 /* The artwork (HeaderArt) lies behind everything else in the banner. */
-.wp-header-bar { position: relative; }
+.wp-header-bar { position: relative; min-height: 72px; padding: 0 clamp(16px, 3vw, 48px); }
 .wp-header-bar > :not(.wp-header-pitch) { position: relative; z-index: 1; }
 .wp-company-brand { display: flex; align-items: center; gap: 14px; min-width: 0; color: var(--wp-header-text); text-decoration: none; }
 .wp-company-logo { display: inline-flex; flex: none; align-items: center; justify-content: center; max-width: 170px; }
-.wp-company-logo img { max-height: 60px; max-width: 100%; object-fit: contain; display: block; }
+.wp-company-logo img { max-height: 52px; max-width: 100%; object-fit: contain; display: block; }
 .wp-company-brand-name { font: 700 20px/1.2 var(--wp-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* On a phone the logo is kept small, so it never runs into the menu. */
-@media (max-width: 599px) { .wp-company-brand { flex-shrink: 0; max-width: 96px; } .wp-company-logo { max-width: 96px; } }
+/* On a phone the menu has a row of its own under the logo, so every page is there to tap. */
+@media (max-width: 599px) {
+  .wp-header-bar { flex-wrap: wrap; min-height: 0; padding: 8px 12px 0; }
+  .wp-company-brand { max-width: calc(100% - 90px); }
+  .wp-company-logo img { max-height: 40px; }
+  .wp-header-bar .wp-tabs { order: 1; flex: 0 0 100%; margin-top: 4px; }
+  .wp-header-bar .wp-tabs .q-tab { flex: 1 1 0; min-width: 0; min-height: 50px; padding: 0 2px; }
+  .wp-header-bar .wp-tabs .q-tab__label { font-size: 11.5px; line-height: 1.3; }
+  .wp-header-bar .wp-tabs .q-tab__icon { font-size: 21px; width: 21px; height: 21px; }
+}
 .wp-company-active { color: inherit; background: rgba(var(--wp-lime-rgb), 0.08); }
 .wp-account-btn { flex: none; padding: 4px 6px 4px 4px !important; border-radius: 999px; }
-.wp-account-avatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+.wp-account-avatar { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
   background: var(--wp-fill); color: #FFFFFF; font: 700 14px/1 var(--wp-display); letter-spacing: 0.02em; }
 .wp-account-avatar--lg { width: 44px; height: 44px; font-size: 16px; }
 </style>

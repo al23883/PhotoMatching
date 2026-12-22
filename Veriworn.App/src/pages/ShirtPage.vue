@@ -1,7 +1,7 @@
 <template>
   <div class="page" v-if="shirt">
     <Breadcrumbs :items="[{ label: 'Shirts', to: companyPath('/shirts') }, { label: shirt.title || `Shirt #${shirt.id}` }]" />
-    <PageHeader back="/" eyebrow="Shirt" icon="checkroom" :title="shirt.title || `Shirt #${shirt.id}`"
+    <PageHeader back="/" icon="checkroom" :title="shirt.title || `Shirt #${shirt.id}`"
       :subtitle="[shirt.club, shirt.season, shirt.kitType, shirt.playerName, shirt.squadNumber && `#${shirt.squadNumber}`].filter(Boolean).join(' · ') || 'Add the shirt’s details and photos, then search for the games it was worn in.'">
       <q-btn flat color="negative" icon="delete" label="Delete" @click="remove" />
       <q-btn v-if="canManageCompany()" outline color="primary" icon="smart_toy" label="AI Log" @click="aiLog = { shirtId: shirt.id }">

@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <Breadcrumbs :items="[{ label: 'Accuracy' }]" />
-    <PageHeader eyebrow="Quality" icon="fact_check" title="Accuracy"
+    <PageHeader icon="fact_check" title="Accuracy"
       subtitle="How the app's verdicts compare with the photos you and your team have confirmed or rejected. The more photos you review, the more this tells you." />
 
     <PageSkeleton v-if="!data" variant="table" bare />

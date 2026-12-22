@@ -56,7 +56,7 @@ watch(() => route.path, refresh, { immediate: true })
   font-size: 14px; border-left: 3px solid transparent;
 }
 .wp-admin-nav-item:hover { background: rgba(0, 0, 0, 0.04); }
-.wp-admin-nav-item.is-active { background: rgba(0, 0, 0, 0.06); border-left-color: var(--q-primary); font-weight: 600; }
+.wp-admin-nav-item.is-active { background: var(--wp-tint); border-left-color: var(--q-primary); font-weight: 600; }
 .wp-admin-nav-item.is-active .q-icon { color: var(--q-primary); }
 .wp-admin-nav-text { flex: 1; min-width: 0; }
 .wp-admin-nav-count { font-size: 12px; color: var(--wp-muted, #6b7280); font-variant-numeric: tabular-nums; }
@@ -64,11 +64,12 @@ watch(() => route.path, refresh, { immediate: true })
 /* The pages inside bring their own .page padding; inside the layout it is already applied once. */
 .wp-admin-main :deep(> .page) { padding: 0; }
 
-/* Narrow screens: the menu goes above the page as a scrolling row of groups. */
+/* Narrow screens: the menu goes above the page as one scrolling row. */
 @media (max-width: 900px) {
   .wp-admin { grid-template-columns: 1fr; gap: 16px; }
-  .wp-admin-nav { position: static; flex-direction: row; overflow-x: auto; gap: 16px; padding-bottom: 8px; }
-  .wp-admin-nav-title { display: none; }
-  .wp-admin-nav-group { flex: none; }
+  .wp-admin-nav { position: static; flex-direction: row; overflow-x: auto; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--wp-line); scrollbar-width: thin; }
+  .wp-admin-nav-title, .wp-admin-nav-label { display: none; }
+  .wp-admin-nav-group { flex: none; flex-direction: row; }
+  .wp-admin-nav-item { white-space: nowrap; border-left: 0; }
 }
 </style>

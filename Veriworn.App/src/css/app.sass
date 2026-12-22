@@ -51,6 +51,9 @@
   --wp-warn-line: #F3D9AE
   --wp-red: #C0392B
   --wp-ease: cubic-bezier(0.2, 0.8, 0.2, 1)
+  // Depth: cards rest just above the page, lift a little when they can be clicked, and dialogs float.
+  --wp-shadow: 0 1px 2px rgba(14, 42, 36, 0.05), 0 2px 8px rgba(14, 42, 36, 0.04)
+  --wp-shadow-lift: 0 2px 4px rgba(14, 42, 36, 0.06), 0 12px 28px rgba(14, 42, 36, 0.10)
   // Gentler at the start than --wp-ease, so a whole page can be seen to move.
   --wp-page-ease: cubic-bezier(0.25, 0.6, 0.3, 1)
 
@@ -866,12 +869,12 @@ body
 // ---- Shared page header (PageHeader.vue) ----------------------------------------
 .wp-page-head
   display: flex
-  align-items: flex-end
+  align-items: center
   flex-wrap: wrap
   gap: 12px 16px
-  margin-bottom: 28px
+  margin-bottom: 24px
   h1.wp-title
-    margin: 6px 0 0
+    margin: 0
     padding: 0
 .wp-page-head-back
   align-self: center
@@ -884,7 +887,7 @@ body
   font-size: 15px
   line-height: 1.45
   color: var(--wp-muted)
-  max-width: 720px
+  max-width: 860px
 .wp-page-head-actions
   display: flex
   align-items: center
@@ -894,7 +897,15 @@ body
     margin: 0 !important
 @media (max-width: 599px)
   .wp-page-head .wp-title
-    font-size: 30px
+    font-size: 22px
+  // The back arrow sits beside the title, in place of its icon, rather than on a line of its own.
+  .wp-page-head-back
+    align-self: flex-start
+    margin-top: -6px
+    & + .wp-page-head-text
+      flex: 1 1 0
+      .wp-title-icon
+        display: none !important
   .wp-page-head-actions
     width: 100%
 
@@ -963,7 +974,6 @@ body
 // A filled button never has dark lettering, whatever its colour; amber ones deepen so the white reads.
 .q-btn.bg-accent, .q-btn.bg-warning
   color: #FFFFFF !important
-  font-weight: 700
 .q-btn.bg-warning
   background: var(--wp-warn-strong) !important
 .q-badge.bg-primary, .q-chip.bg-primary, .q-badge.bg-accent, .q-chip.bg-accent
@@ -986,9 +996,9 @@ body
   font-family: var(--wp-display) !important
   letter-spacing: -0.02em !important
 .wp-title
-  font-weight: 800
-  font-size: 36px
-  line-height: 1.1
+  font-weight: 700
+  font-size: 28px
+  line-height: 1.2
   color: var(--wp-text)
 .wp-form-title, .wp-auth-title
   font-weight: 700
@@ -1006,23 +1016,14 @@ body
   background: var(--wp-header)
   color: var(--wp-header-text)
   border-bottom: none
-  box-shadow: 0 4px 18px rgba(14, 42, 36, 0.18)
-.wp-header::after
-  content: ''
-  position: absolute
-  left: 0
-  right: 0
-  bottom: 0
-  height: 2px
-  background: linear-gradient(90deg, transparent 0%, var(--wp-header-accent) 18%, var(--wp-header-accent) 82%, transparent 100%)
-  opacity: 0.85
+  box-shadow: 0 1px 0 rgba(14, 42, 36, 0.12), 0 4px 16px rgba(14, 42, 36, 0.10)
 .wp-tagline
   font-size: 10px
   font-weight: 600
   letter-spacing: 0.24em
   text-transform: uppercase
   color: var(--wp-header-muted)
-  margin-top: 7px
+  margin-top: 5px
 .wp-tabs .q-tab
   font-weight: 600
   color: var(--wp-header-muted)
@@ -1058,29 +1059,28 @@ body
   border-radius: 0.3em !important
   background: var(--wp-tint) !important
   color: var(--wp-lime) !important
-  font-size: 0.6em
-  width: 1.7em
-  height: 1.7em
-  margin-right: 0.45em
-  top: -0.06em
-.wp-page-head
-  padding-bottom: 20px
-  border-bottom: 1px solid var(--wp-line)
+  font-size: 20px
+  width: 38px
+  height: 38px
+  margin-right: 12px
+  top: -2px
 .wp-page-head-sub
-  font-size: 15px
+  font-size: 14.5px
+  text-wrap: pretty
 
 // Surfaces: white cards with a hairline and a whisper of shadow.
 .q-card, .q-table__card, .q-table--bordered
   background: var(--wp-surface)
   border: 1px solid var(--wp-line)
   border-radius: 12px
-  box-shadow: 0 1px 2px rgba(14, 42, 36, 0.05)
+  box-shadow: var(--wp-shadow)
 .q-dialog .q-card
   border: none
   box-shadow: 0 24px 64px rgba(14, 42, 36, 0.25)
 .q-card.cursor-pointer:hover
-  border-color: rgba(var(--wp-lime-rgb), 0.5)
-  box-shadow: 0 0 0 3px var(--wp-lime-soft), 0 14px 32px rgba(14, 42, 36, 0.12)
+  border-color: rgba(var(--wp-lime-rgb), 0.45)
+  transform: translateY(-2px)
+  box-shadow: var(--wp-shadow-lift)
 .q-table thead tr
   background: var(--wp-surface-2)
 .q-table tbody tr:hover
@@ -1096,14 +1096,23 @@ body
 // Buttons and fields
 .q-btn
   border-radius: 8px
+  font-weight: 600
+.q-btn--rectangle:not(.q-btn--dense)
+  min-height: 40px
+.q-btn .q-btn__content .q-icon.on-left
+  font-size: 1.35em
+// Keyboard users always see where they are.
+.q-btn:focus-visible, a:focus-visible, .q-tab:focus-visible
+  outline: 2px solid var(--wp-lime)
+  outline-offset: 2px
+.wp-header :is(.q-btn, a, .q-tab):focus-visible
+  outline-color: var(--wp-header-text)
 // Outlined and flat buttons: the border and icon in the brand colour, the label readable on white.
 .q-btn--outline.text-primary, .q-btn--flat.text-primary
   .q-btn__content > .block
     color: var(--wp-accent-text)
-.q-btn.bg-primary
-  font-weight: 700
 .q-btn.bg-primary:hover
-  box-shadow: 0 0 0 4px var(--wp-lime-soft), 0 6px 18px rgba(var(--wp-lime-rgb), 0.25)
+  box-shadow: 0 4px 14px rgba(var(--wp-lime-rgb), 0.28)
 .q-field--outlined .q-field__control, .wp-field .q-field__control
   border-radius: 8px
 .wp-field .q-field__control
@@ -1127,7 +1136,9 @@ body
 // Empty states
 .wp-empty
   background: var(--wp-surface)
+  border: 1px solid var(--wp-line)
   border-radius: 12px
+  box-shadow: var(--wp-shadow)
 .wp-empty-icon
   border-radius: 14px
   background: var(--wp-tint)
@@ -1258,7 +1269,7 @@ body
   transition: border-color 0.2s var(--wp-ease), box-shadow 0.2s var(--wp-ease)
   &:hover
     border-color: rgba(var(--wp-lime-rgb), 0.45)
-    box-shadow: 0 0 0 3px var(--wp-lime-soft), 0 20px 40px rgba(0, 0, 0, 0.4)
+    box-shadow: var(--wp-shadow-lift)
 // A 2×2 peek at the library's photos (fewer photos fill the space instead).
 .wp-lib-mosaic
   position: relative
@@ -1275,9 +1286,8 @@ body
     display: block
     min-height: 0
     transition: transform 0.5s var(--wp-ease), filter 0.3s
-    filter: saturate(0.9) brightness(0.92)
   &:hover img
-    filter: none
+    transform: scale(1.03)
 .wp-lib-mosaic--1 img
   grid-column: 1 / -1
   grid-row: 1 / -1
@@ -1319,29 +1329,24 @@ body
 .wp-lib-name
   font-family: var(--wp-display)
   font-weight: 700
-  font-size: 24px
-  line-height: 1.05
+  font-size: 18px
+  line-height: 1.25
+  letter-spacing: -0.01em
   color: var(--wp-text)
 .wp-lib-stats
   display: flex
-  gap: 22px
-  margin: 10px 0 8px
+  gap: 16px
+  margin: 6px 0 4px
+  font-size: 14px
   div
     display: flex
-    flex-direction: column
+    align-items: baseline
+    gap: 5px
   b
-    font-family: var(--wp-display)
-    font-weight: 800
-    font-size: 28px
-    line-height: 1
-    color: var(--wp-lime)
+    font-weight: 700
+    color: var(--wp-text)
   span
-    font-size: 11px
-    font-weight: 600
-    letter-spacing: 0.14em
-    text-transform: uppercase
     color: var(--wp-muted)
-    margin-top: 3px
 .wp-lib-path
   font-family: 'JetBrains Mono', monospace
   font-size: 12px
@@ -1411,21 +1416,29 @@ body
 .wp-lib-tips-head
   font-weight: 600
 
+// A delete button that only turns red when you go to use it, so a page of cards isn't a page of warnings.
+.wp-quiet-delete
+  color: var(--wp-muted)
+  &:hover, &:focus-visible
+    color: var(--q-negative)
+
 // ---- Tables: one style everywhere (class "wp-table") ------------------------------
 .wp-table
   background: var(--wp-surface)
-  border-radius: 10px
+  border-radius: 12px
+  overflow: hidden
   .q-table th
     height: 44px
-    font-size: 11px
-    font-weight: 700
-    letter-spacing: 0.14em
-    text-transform: uppercase
+    font-size: 12.5px
+    font-weight: 600
+    letter-spacing: 0
+    text-transform: none
     color: var(--wp-muted)
     background: var(--wp-surface-2)
   .q-table td
-    height: 56px
+    height: 58px
     font-size: 14px
+    font-variant-numeric: tabular-nums
   .q-table tbody tr:hover
     background: var(--wp-surface-2)
   .q-table__bottom
@@ -1664,6 +1677,11 @@ body
   display: flex
   align-items: center
   gap: 12px
+.wp-sec-title
+  font-size: 18px
+  font-weight: 700
+  line-height: 1.25
+  color: var(--wp-text)
 .wp-sec-icon
   display: inline-flex
   align-items: center
@@ -1685,6 +1703,9 @@ body
     font-size: 17px
 
 // ---- Verdict hero -----------------------------------------------------------------
+// Nothing to note: no empty gap under the figures.
+.wp-hero-notes:empty
+  display: none
 .wp-hero-report
   display: grid
   grid-template-columns: 1.5fr auto
@@ -1747,10 +1768,8 @@ body
     color: var(--wp-muted)
     font-weight: 600
 .wp-stat-l
-  font-size: 11px
-  font-weight: 600
-  letter-spacing: 0.08em
-  text-transform: uppercase
+  font-size: 13px
+  font-weight: 500
   color: var(--wp-muted)
   margin-top: 7px
 // The icon in front of each figure: in the accent, a touch smaller than the number.
@@ -2259,6 +2278,15 @@ body
   align-items: center
   gap: 8px
 // The footer's minimise / maximise button. Minimised, it carries the grade, tinted pass green or fail red.
+.wp-ob-nav .q-btn .q-btn__content
+  flex-wrap: nowrap
+  white-space: nowrap
+// On a phone the three buttons share one line.
+@media (max-width: 599px)
+  .wp-ob-nav .q-btn
+    padding-left: 10px
+    padding-right: 10px
+    min-width: 0
 .wp-gf-toggle
   font-weight: 600
   padding: 4px 12px

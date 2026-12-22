@@ -6,7 +6,7 @@
   <div :class="embedded ? 'wp-rep-embedded' : 'page'" v-if="r">
     <template v-if="!embedded">
       <Breadcrumbs :items="[{ label: 'Shirts', to: companyPath('/shirts') }, { label: r.shirtTitle, to: companyPath(`/shirts/${id}`) }, { label: 'Authentication Report' }]" />
-      <PageHeader :back="companyPath(`/shirts/${id}`)" eyebrow="Authentication report" icon="verified" :title="r.shirtTitle"
+      <PageHeader :back="companyPath(`/shirts/${id}`)" icon="verified" :title="r.shirtTitle"
         :tab-title="`Report · ${r.shirtTitle}`"
         subtitle="Fixed layout and wording, filled only from the grade and its evidence. A named person signs it off before it is issued.">
         <q-btn-toggle v-if="r.issued" v-model="show" class="q-mr-sm" unelevated toggle-color="primary"

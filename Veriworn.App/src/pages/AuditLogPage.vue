@@ -15,8 +15,10 @@
         <q-select class="wp-field" outlined dense clearable emit-value map-options options-dense v-model="filters.area" :options="auditAreas" label="Area" />
         <q-input class="wp-field" outlined dense clearable stack-label type="date" v-model="filters.from" label="From" />
         <q-input class="wp-field" outlined dense clearable stack-label type="date" v-model="filters.to" label="To" />
-        <q-toggle v-model="filters.failedOnly" label="Failed Only" />
-        <q-toggle v-model="filters.hidePageViews" label="Hide Page Views" />
+        <div class="wp-audit-toggles">
+          <q-toggle v-model="filters.failedOnly" label="Failed Only" />
+          <q-toggle v-model="filters.hidePageViews" label="Hide Page Views" />
+        </div>
       </q-card-section>
 
       <q-table flat class="wp-table wp-table--click" :rows="rows" :columns="columns" row-key="id" :loading="loading" v-model:pagination="pagination"
@@ -113,6 +115,7 @@ onMounted(async () => {
 
 <style scoped>
 .wp-audit-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.wp-audit-filters .wp-field { width: 170px; }
-.wp-audit-filters .wp-audit-search { width: 320px; max-width: 100%; }
+.wp-audit-filters .wp-field { flex: 1 1 150px; min-width: 0; }
+.wp-audit-toggles { display: flex; flex-wrap: wrap; gap: 4px 16px; flex: 1 1 100%; margin-left: -8px; }
+.wp-audit-filters .wp-audit-search { flex: 2 1 240px; }
 </style>

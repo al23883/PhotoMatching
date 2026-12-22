@@ -1,7 +1,7 @@
 <template>
   <div class="page wp-builder-page" :class="{ 'wp-embedded': embedded }" v-if="run && b">
     <Breadcrumbs v-if="!embedded" :items="[{ label: 'Results', to: companyPath('/results') }, { label: `Results #${run.id}`, to: companyPath(`/results/${run.id}`) }, { label: 'Report Builder' }]" />
-    <PageHeader :back="embedded ? undefined : companyPath(`/results/${run.id}`)" :eyebrow="`Results #${run.id}`" icon="edit_note" title="Report Builder"
+    <PageHeader :back="embedded ? undefined : companyPath(`/results/${run.id}`)" icon="edit_note" title="Report Builder"
       :tab-title="`Report Builder · Results #${run.id}`"
       subtitle="The report follows the fixed grading template: the grade, its wording and the evidence photos come from the grading answers and the photo match. Here you set the branding, sign it and choose whether to issue a certificate, then generate the documents." />
 

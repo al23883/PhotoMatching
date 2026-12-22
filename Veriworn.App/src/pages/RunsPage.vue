@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <Breadcrumbs :items="[{ label: 'Results' }]" />
-    <PageHeader eyebrow="History" icon="fact_check" title="Results"
+    <PageHeader icon="fact_check" title="Results"
       subtitle="Every photo-library search you've run. Open one to see the evidence, then build the final report from it in the Report Builder." />
 
     <PageSkeleton v-if="!loaded" variant="table" bare />
@@ -11,7 +11,7 @@
     </EmptyState>
 
     <!-- Compact list: the shirt first, then status and matches. Everything else is in the details popup. -->
-    <q-table v-else :rows="runs" :columns="columns" row-key="id" flat bordered class="wp-table wp-table--click"
+    <q-table :wrap-cells="$q.screen.lt.sm" :visible-columns="$q.screen.lt.sm ? PHONE_COLUMNS : columns.map((c) => c.name)" v-else :rows="runs" :columns="columns" row-key="id" flat bordered class="wp-table wp-table--click"
              :pagination="{ rowsPerPage: 10 }" :rows-per-page-options="[10, 25, 50, 0]"
              no-data-label="No reports yet. Open a shirt and choose ‘Goto Library’."
              @row-click="(_, r) => $router.push(companyPath(`/results/${r.id}`))">
@@ -103,6 +103,8 @@ import { fmtDate } from '../utils/lib.js'
 const runs = ref([])
 const loaded = ref(false)
 const details = ref(null)
+// A phone has room for the photo, the shirt and the status; the rest is a tap away.
+const PHONE_COLUMNS = ['thumb', 'shirt', 'status']
 const columns = [
   { name: 'thumb', label: '', field: 'shirtCoverImageId', align: 'left' },
   { name: 'shirt', label: 'Shirt', field: 'shirtTitle', align: 'left', sortable: true },

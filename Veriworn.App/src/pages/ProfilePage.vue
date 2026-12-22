@@ -1,7 +1,7 @@
 <template>
   <div class="page" v-if="profile">
     <Breadcrumbs :items="[{ label: 'My Profile' }]" />
-    <PageHeader eyebrow="Account" icon="badge" title="My Profile"
+    <PageHeader icon="badge" title="My Profile"
       subtitle="Your details, password and signatures. Your company’s logo, colours and templates are in its settings." />
 
     <div class="row q-col-gutter-lg">

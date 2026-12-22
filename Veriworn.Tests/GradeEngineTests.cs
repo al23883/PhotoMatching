@@ -123,6 +123,17 @@ public class GradeEngineTests
     }
 
     [Fact]
+    public void A_match_waiting_in_another_game_holds_off_the_fail()
+    {
+        var declared = Game(GameMatchLevel.Contradicted, name: "Spurs v Arsenal") with { ContradictingComparisonIds = [1, 2] };
+        var other = Game(GameMatchLevel.None, photos: 0) with { AiSuggestedMatches = 1 };
+        var o = GradeEngine.Evaluate(Answers() with { DeclaredGame = declared.Game }, [declared, other]);
+        Assert.False(o.Failed);
+        Assert.Equal(Grade.Issued, o.Grade);
+        Assert.Contains(o.ReviewReasons, r => r.Contains("Arsenal v Everton") && r.Contains("waiting for you to confirm"));
+    }
+
+    [Fact]
     public void A_contradicted_game_the_customer_did_not_claim_does_not_lower_the_grade() =>
         Assert.Equal(Grade.Iconic, G(Answers() with { DeclaredGame = "Something else" },
             Game(GameMatchLevel.Full), Game(GameMatchLevel.Contradicted, name: "Spurs v Arsenal")));

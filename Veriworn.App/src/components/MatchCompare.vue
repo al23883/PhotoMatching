@@ -107,7 +107,7 @@
                 <div v-else-if="!selectedFinding.examinerAnswer && answerOf(selectedFinding) === 'NoMatch'" class="text-caption text-grey-7 q-mt-xs">
                   <q-icon name="info" size="14px" /> This is the AI's reading. Click No match to confirm it, or Match if the AI is wrong.</div>
                 <div v-else-if="!selectedFinding.examinerAnswer && selectedFinding.area === 'MudAndStains'" class="text-caption text-grey-7 q-mt-xs">
-                  <q-icon name="info" size="14px" /> This is the AI's reading. Click Match to confirm this mark: 10★ needs a mark you confirmed.</div>
+                  <q-icon name="info" size="14px" /> This is the AI's reading. Click Match to confirm this mark: mud and stains only count once you confirm them.</div>
               </template>
             </div>
             <div class="wp-compare-answer no-print">

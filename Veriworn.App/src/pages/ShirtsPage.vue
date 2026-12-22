@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <Breadcrumbs :items="[{ label: 'Shirts' }]" />
-    <PageHeader eyebrow="Collection" icon="checkroom" title="Shirts"
+    <PageHeader icon="checkroom" title="Shirts"
       subtitle="Every shirt you're photo-matching. Open one to add photos, or to search for the games it was worn in.">
       <q-btn-toggle v-if="shirts.length" v-model="view" class="wp-view-toggle" unelevated no-caps toggle-color="primary"
         color="white" text-color="grey-7" :options="[
@@ -22,6 +22,7 @@
     <!-- Table view (default) -->
     <q-table v-else-if="view === 'table'" class="wp-table wp-table--click" flat bordered :rows="shirts" :columns="columns" row-key="id"
       :pagination="{ rowsPerPage: 10 }" :rows-per-page-options="[10, 25, 50, 0]"
+      :visible-columns="$q.screen.lt.sm ? PHONE_COLUMNS : columns.map((c) => c.name)" :wrap-cells="$q.screen.lt.sm"
       @row-click="(e, row) => $router.push(companyPath(`/shirts/${row.id}/setup/details`))">
       <template #body-cell-club="props">
         <q-td :props="props">
@@ -83,7 +84,7 @@ const view = ref(localStorage.getItem('wp-shirts-view') || 'table')
 watch(view, (v) => localStorage.setItem('wp-shirts-view', v))
 const columns = [
   { name: 'thumb', label: '', field: 'coverImageId', align: 'left', style: 'width: 58px' },
-  { name: 'title', label: 'Shirt', field: 'title', align: 'left', sortable: true },
+  { name: 'title', label: 'Shirt', field: 'title', align: 'left', sortable: true, classes: 'text-weight-medium' },
   { name: 'club', label: 'Club / Country', field: 'club', align: 'left', sortable: true },
   { name: 'season', label: 'Season', field: 'season', align: 'left', sortable: true },
   { name: 'kit', label: 'Kit', field: 'kitType', align: 'left', sortable: true },
@@ -91,6 +92,9 @@ const columns = [
   { name: 'number', label: 'No.', field: 'squadNumber', align: 'left', sortable: true },
   { name: 'status', label: 'Status', field: 'fingerprintStatus', align: 'left', sortable: true },
 ]
+
+// A phone has room for the photo, the name and the status; the rest is a tap away.
+const PHONE_COLUMNS = ['thumb', 'title', 'status']
 
 const fpColor = (s) => ({ Ready: 'positive', Building: 'info', Failed: 'negative' }[s] || 'grey-7')
 const fpLabel = (s) => ({ Ready: 'Ready', Building: 'Analysing…', Failed: 'Needs attention' }[s] || 'Not analysed yet')

@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <Breadcrumbs :items="[{ label: 'Photo Libraries' }]" />
-    <PageHeader eyebrow="Sources" icon="photo_library" title="Photo Libraries"
+    <PageHeader icon="photo_library" title="Photo Libraries"
       subtitle="The match photos your shirts are searched against, organised by game.">
       <q-btn color="primary" unelevated icon="add" label="Add Photos" @click="openAdd" />
     </PageHeader>
@@ -44,7 +44,7 @@
             <q-tooltip>Copy in new or changed photos from the folder, and mark removed ones</q-tooltip>
           </q-btn>
           <q-space />
-          <q-btn flat dense round icon="delete" color="negative" @click="remove(lib)"><q-tooltip>Remove Library</q-tooltip></q-btn>
+          <q-btn flat dense round icon="delete_outline" class="wp-quiet-delete" aria-label="Remove library" @click="remove(lib)"><q-tooltip>Remove Library</q-tooltip></q-btn>
         </div>
       </q-card>
 

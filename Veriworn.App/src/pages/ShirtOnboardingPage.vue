@@ -1,7 +1,7 @@
 <template>
   <div class="page wp-ob-page">
     <Breadcrumbs :items="[{ label: 'Shirts', to: companyPath('/shirts') }, ...(shirt ? [{ label: shirt.title || `Shirt #${shirt.id}`, to: companyPath(`/shirts/${shirt.id}`) }] : []), { label: shirt ? 'Setup' : 'New Shirt' }]" />
-    <PageHeader back="/" eyebrow="New Shirt" icon="add_circle" :title="shirt?.title || 'New Shirt'"
+    <PageHeader back="/" icon="add_circle" :title="shirt?.title || 'New Shirt'"
       :tab-title="`${current.label} · ${shirt?.title || 'New Shirt'}`"
       :subtitle="current.blurb">
       <template v-if="shirt">
@@ -40,9 +40,9 @@
       <ShirtPhotosStep v-else-if="step === 'photos'" ref="stepRef" :shirt="shirt" @changed="loadShirt" @status="(v) => (live.photos = v)" />
       <GradingPanel v-else-if="step === 'grading'" key="grading" ref="stepRef" part="grading" :shirt-id="Number(shirt.id)" @status="(v) => (live.grading = v)" @questions="go('details')" />
       <ImageSelectionStep v-else-if="step === 'images'" ref="stepRef" :shirt="shirt" :latest-run="latestRun" @status="(v) => (live.images = v)" @start="next" />
-      <RunPage v-if="step === 'result'" :key="`run-${latestRun.id}`" :id="String(latestRun.id)" embedded @restarted="loadRuns" />
+      <RunPage v-if="step === 'result' && latestRun" :key="`run-${latestRun.id}`" :id="String(latestRun.id)" embedded @restarted="loadRuns" />
       <ShirtDocumentsStep v-else-if="step === 'documents'" :shirt-id="Number(shirt.id)" :shirt="shirt" @changed="(r) => (report = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers })" />
-      <template v-else-if="step === 'report'">
+      <template v-else-if="step === 'report' && latestRun">
         <ReportBuilderPage :key="`builder-${latestRun.id}`" :id="String(latestRun.id)" embedded />
       </template>
     </div>
@@ -87,7 +87,7 @@
         <GradeLadder v-if="!gradeNow.quick && !gradeNow.sigOnly" compact class="wp-gf-ladder" :grade="gradeNow.grade" :passed="gradeNow.passed" :caps="gradeNow.caps" :steps="gradeNow.steps" explain />
       </div>
       <div class="wp-ob-nav">
-        <q-btn v-if="index > 0" flat no-caps icon="arrow_back" :label="`Back: ${steps[index - 1].label}`" :disable="busy" @click="go(steps[index - 1].key)" />
+        <q-btn v-if="index > 0" flat no-caps icon="arrow_back" :label="$q.screen.gt.xs ? `Back: ${steps[index - 1].label}` : 'Back'" :disable="busy" @click="go(steps[index - 1].key)" />
         <!-- The grade panel is closed with its cross; closed, the grade shows on this button, which opens it again -->
         <q-btn v-if="showGrade && footerMin" flat dense no-caps class="wp-gf-toggle" :class="gradeTone" icon="open_in_full"
                :label="`Grade ${gradeNow.quick ? '–' : shownGrade ?? '–'}`" @click="footerMin = false">
@@ -96,7 +96,7 @@
         <q-space />
         <span v-if="nextHint" class="text-caption text-grey-6 q-mr-sm gt-xs">{{ nextHint }}</span>
         <q-btn color="primary" unelevated no-caps :icon-right="index === steps.length - 1 ? 'check' : 'arrow_forward'"
-          :label="nextLabel" :loading="busy" :disable="!canNext" @click="next" />
+          :label="$q.screen.gt.xs ? nextLabel : nextLabel.replace(/^Continue To .*/, 'Continue')" :loading="busy" :disable="!canNext" @click="next" />
       </div>
     </div>
     <AiLogDialog v-if="shirt" :filter="aiLog" :title="shirt.title || `Shirt #${shirt.id}`" @close="aiLog = null" />
@@ -196,7 +196,8 @@ const shownGrade = computed(() => gradeNow.value?.grade ?? gradeNow.value?.lastG
 const gradeTone = computed(() => (gradeNow.value?.passed === true ? 'is-pass' : gradeNow.value?.passed === false ? 'is-fail' : ''))
 // The grade shows in the footer on the questionnaire and from Library Images on (what feeds it), once grading has loaded.
 // The footer's grade panel can be minimised; the choice is remembered on this device.
-const footerMin = ref(localStorage.getItem('wp-footer-min') === '1')
+// Closed to begin with on a phone, where it would cover the questions.
+const footerMin = ref((localStorage.getItem('wp-footer-min') ?? (window.innerWidth < 600 ? '1' : '0')) === '1')
 watch(footerMin, (v) => localStorage.setItem('wp-footer-min', v ? '1' : '0'))
 const showGrade = computed(() => GRADING_ENABLED && !!shirt.value && (index.value >= 2 || step.value === 'details') && !!gradeNow.value?.loaded)
 
@@ -259,7 +260,7 @@ const steps = computed(() => {
     : run?.status === 'Failed' ? { done: false, attention: true, hint: 'Results failed' }
     : !g?.loaded ? { done: false, hint: shirt.value ? 'Not started' : '' }
     : g.dirty ? { done: !!g.grade, busy: true, hint: 'Saving…' }
-    : g.missing ? { done: false, attention: true, hint: `${plural(g.missing, 'question')} to answer` }
+    : g.missing ? { done: false, attention: true, hint: `${g.missing} to answer` }
     : g.grade ? { done: true, hint: 'Graded' }
     : g.sigOnly && g.passed != null ? { done: true, hint: g.passed ? 'Signature passed' : 'Signature failed' }
     : { done: false, attention: true, hint: 'Needs review' }
@@ -274,7 +275,7 @@ const steps = computed(() => {
     : { done: false, busy: true, hint: run.status === 'Queued' ? 'Queued…' : 'Analysing…' }
 
   const reportStep = report.value?.issued ? { done: true, hint: `Issued, version ${report.value.version}` }
-    : run?.status === 'Completed' ? { done: false, attention: !!report.value?.blockers?.length, hint: report.value?.blockers?.length ? 'Grading needed first' : 'Draft' }
+    : run?.status === 'Completed' ? { done: false, attention: !!report.value?.blockers?.length, hint: report.value?.blockers?.length ? 'Needs grading' : 'Draft' }
     : { done: false, hint: '' }
 
   // Step 1 covers both tabs: it needs attention until the details are complete, then shows the questionnaire's progress.

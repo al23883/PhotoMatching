@@ -24,7 +24,7 @@
         </span>
         <q-tooltip v-if="s.locked && s.lockedHint">{{ s.lockedHint }}</q-tooltip>
         <q-tooltip v-else-if="s.detail" max-width="260px">{{ s.detail }}</q-tooltip>
-        <q-tooltip v-else-if="s.key !== modelValue">Go to {{ s.label }}</q-tooltip>
+        <q-tooltip v-else-if="s.key !== modelValue">Go to {{ s.label }}<template v-if="s.hint"> ({{ s.hint }})</template></q-tooltip>
       </button>
       <span v-if="i < steps.length - 1" class="wp-stepper-bar" :class="{ 'is-done': s.done }" />
     </template>
@@ -129,6 +129,15 @@ defineEmits(['update:modelValue'])
 .wp-stepper-step.is-attention:not(.is-active) .wp-stepper-dot { border-color: var(--wp-warn); color: var(--wp-warn-strong); background: var(--wp-warn-bg); }
 .wp-stepper-step.is-busy:not(.is-active) .wp-stepper-dot { border-color: var(--wp-stp-line, var(--q-primary)); color: var(--wp-stp-line, var(--q-primary)); }
 
+/* Small laptops and tablets: the names in full, without the notes and the lines between steps (the note is in the tooltip, and
+   the number's colour still says what needs doing). */
+@media (max-width: 1200px) {
+  .wp-stepper { gap: 4px; padding: 14px 16px; }
+  .wp-stepper-step { gap: 7px; padding-right: 4px; }
+  .wp-stepper-dot { width: 34px; height: 34px; }
+  .wp-stepper-label { font-size: 13px; }
+  .wp-stepper-bar, .wp-stepper-hint { display: none; }
+}
 /* Narrow screens: numbers only, with the active step's label kept. */
 @media (max-width: 900px) {
   .wp-stepper { padding: 14px 16px; }

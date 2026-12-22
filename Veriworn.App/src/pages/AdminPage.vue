@@ -10,7 +10,7 @@
             <q-card-section>
               <div class="row items-center no-wrap">
                 <q-icon :name="s.icon" size="22px" color="primary" class="q-mr-sm" />
-                <div class="wp-eyebrow">{{ s.label }}</div>
+                <div class="wp-admin-stat-label">{{ s.label }}</div>
               </div>
               <div class="wp-admin-stat-value">{{ s.value }}</div>
               <div class="text-caption text-grey-7">{{ s.sub }}</div>
@@ -36,7 +36,7 @@
             <q-space />
             <q-btn color="primary" unelevated icon="person_add" label="Create Account" @click="createDialog = true" />
           </q-card-section>
-          <q-table flat class="wp-table" :rows="users" :columns="userCols" row-key="id" :filter="userSearch" :filter-method="filterUsers"
+          <q-table flat class="wp-table wp-admin-users" :rows="users" :columns="userCols" row-key="id" :filter="userSearch" :filter-method="filterUsers"
             :pagination="{ rowsPerPage: 10, sortBy: 'name' }" :rows-per-page-options="[10, 25, 50, 0]"
             no-results-label="No users match your search." no-data-label="No users yet.">
             <template #body-cell-name="p">
@@ -80,15 +80,15 @@
               <q-td :props="p">{{ compact(p.value) }}</q-td>
             </template>
             <template #body-cell-lastActiveUtc="p">
-              <q-td :props="p"><span :class="p.value ? '' : 'text-grey-6'">{{ p.value ? fmtDate(p.value) : 'Never' }}</span></q-td>
+              <q-td :props="p"><span v-if="p.value">{{ new Date(p.value).toLocaleDateString('en-GB', { dateStyle: 'medium' }) }}<q-tooltip>{{ fmtDate(p.value) }}</q-tooltip></span><span v-else class="text-grey-6">Never</span></q-td>
             </template>
             <template #body-cell-actions="p">
               <q-td :props="p" class="text-right no-wrap">
-                <q-btn flat dense size="sm" icon="edit" @click="editUser(p.row)"><q-tooltip>Edit</q-tooltip></q-btn>
-                <q-btn flat dense size="sm" icon="password" @click="resetPw(p.row)"><q-tooltip>Set password</q-tooltip></q-btn>
-                <q-btn flat dense size="sm" :icon="p.row.isLocked ? 'lock_open' : 'lock'" :disable="p.row.id === auth.user?.id"
+                <q-btn flat dense round size="sm" icon="edit" @click="editUser(p.row)"><q-tooltip>Edit</q-tooltip></q-btn>
+                <q-btn flat dense round size="sm" icon="password" @click="resetPw(p.row)"><q-tooltip>Set password</q-tooltip></q-btn>
+                <q-btn flat dense round size="sm" :icon="p.row.isLocked ? 'lock_open' : 'lock'" :disable="p.row.id === auth.user?.id"
                   @click="setLocked(p.row, !p.row.isLocked)"><q-tooltip>{{ p.row.isLocked ? 'Unlock' : 'Lock (block sign-in)' }}</q-tooltip></q-btn>
-                <q-btn flat dense size="sm" icon="delete" color="negative" :disable="p.row.id === auth.user?.id"
+                <q-btn flat dense round size="sm" icon="delete" color="negative" :disable="p.row.id === auth.user?.id"
                   @click="delUser(p.row)"><q-tooltip>Delete</q-tooltip></q-btn>
               </q-td>
             </template>
@@ -295,11 +295,13 @@ onMounted(() => { loadOverview(); loadUsers(); loadCompanies() })
 </script>
 
 <style scoped>
+/* Ten columns: a little closer together, so they fit without scrolling sideways. */
+.wp-admin-users :deep(th), .wp-admin-users :deep(td) { padding-left: 6px; padding-right: 6px; }
+.wp-admin-users :deep(th:first-child), .wp-admin-users :deep(td:first-child) { padding-left: 16px; }
 .wp-admin-search { width: 260px; max-width: 100%; }
 .wp-admin-co-logo { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 32px; border-radius: 6px; background: #fff; flex: none; }
 .wp-admin-co-logo img { max-width: 34px; max-height: 26px; object-fit: contain; }
-.wp-admin-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-.wp-admin-stat { transition: box-shadow 0.15s; }
-.wp-admin-stat.cursor-pointer:hover { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12); }
-.wp-admin-stat-value { font-size: 32px; font-weight: 700; line-height: 1.1; margin: 10px 0 4px; }
+.wp-admin-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.wp-admin-stat-label { font-size: 13.5px; font-weight: 600; color: var(--wp-muted); }
+.wp-admin-stat-value { font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; margin: 10px 0 4px; font-variant-numeric: tabular-nums; }
 </style>

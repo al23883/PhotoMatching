@@ -92,7 +92,7 @@ public static class GameScorer
         var featureIds = matchedFindings.Select(f => f.Feature.Id).ToList();
         var features = FeatureAreas.CountUnique(matchedFindings.Select(f => f.Feature), patternVaries);
         var nonMud = FeatureAreas.CountUnique(matchedFindings.Where(f => !FeatureAreas.IsMud(f.Area)).Select(f => f.Feature), patternVaries);
-        // Match marks (10★): on the grade, only a mark the examiner confirmed lining up counts.
+        // Match marks: on the grade, only a mark the examiner confirmed lining up counts.
         var marksLineUp = washed != true && matchedFindings.Any(f => FeatureAreas.IsMud(f.Area) && (!humanDecisions || f.ByExaminer));
 
         GameMatchLevel level;

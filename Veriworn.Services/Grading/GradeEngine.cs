@@ -131,10 +131,13 @@ public static class GradeEngine
         // Once any game is photo-matched, photos that don't fit change nothing.
         if (matched is null && declared is { AiContradictionsAwaiting: > 0 })
             review.Add($"{declared.AiContradictionsAwaiting} photo(s) from {declared.Game} that the AI reads as contradicting the shirt are waiting for your decision (Match or Not a match).");
-        if (matched is null && declared is { AiSuggestedMatches: > 0, ContradictingComparisonIds.Count: > 0 })
-            review.Add($"{declared.AiSuggestedMatches} photo(s) from {declared.Game} look like a match and are waiting for you to confirm them.");
-        // One matching photo is a match, whichever game it is from: only a shirt with none can fail on its photos.
-        var declaredContradicted = matched is null && declared?.Level == GameMatchLevel.Contradicted;
+        // One matching photo is enough, whichever game it is from and even while it waits to be confirmed: only a shirt
+        // with none can fail on its photos.
+        var waiting = matched is null ? games.Where(g => g.AiSuggestedMatches > 0).ToList() : [];
+        if (declared is { ContradictingComparisonIds.Count: > 0 })
+            foreach (var g in waiting)
+                review.Add($"{g.AiSuggestedMatches} photo(s) from {g.Game} look like a match and are waiting for you to confirm them.");
+        var declaredContradicted = matched is null && waiting.Count == 0 && declared?.Level == GameMatchLevel.Contradicted;
         if (matched is not null && declared?.Level == GameMatchLevel.Contradicted)
             review.Add($"The photos from the declared game ({declared.Game}) don't fit the shirt, but it is photo-matched to {matched.Game}. Check which game the customer means.");
         var doesNotFit = preCheckNo.Select(FitsWhat).Concat(a.Inconsistencies.Count > 0 ? ["season"] : [])

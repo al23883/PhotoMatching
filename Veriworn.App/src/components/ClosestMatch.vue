@@ -7,7 +7,7 @@
     <q-card-section>
       <div class="wp-sec-head" style="margin-bottom: 4px">
         <span class="wp-sec-icon wp-sec-icon--sm"><q-icon name="leaderboard" /></span>
-        <div class="wp-eyebrow">Closest Match</div>
+        <div class="wp-sec-title">Closest Match</div>
       </div>
       <div class="text-caption text-grey-6 q-mb-md">
         The games ranked by how many of your shirt's features match in their photos, closest first. Only clear readings count

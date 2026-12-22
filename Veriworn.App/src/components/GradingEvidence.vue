@@ -9,10 +9,10 @@
       <div v-for="r in rows" :key="r.label" class="wp-ge-row" :class="`is-${r.state}`">
         <q-icon :name="ICON[r.state]" size="18px" />
         <div class="wp-ge-text">
-          <div class="wp-ge-value">{{ r.value }}<span v-if="r.need" class="wp-ge-need"> / {{ r.need }} needed</span></div>
+          <div class="wp-ge-value">{{ r.value }}<span v-if="r.need" class="wp-ge-need"> / {{ r.need }} for 10★</span></div>
           <div class="wp-ge-label">{{ r.label }}</div>
         </div>
-        <q-tooltip max-width="280px">{{ r.value }}<template v-if="r.need"> ({{ r.need }} needed)</template>. {{ r.tip }}</q-tooltip>
+        <q-tooltip max-width="280px">{{ r.value }}<template v-if="r.need"> ({{ r.need }} for 10★)</template>. {{ r.tip }}</q-tooltip>
       </div>
     </div>
   </div>
@@ -39,21 +39,21 @@ const rows = computed(() => {
   const other = g.otherShirtComparisonIds?.length ?? 0
   const at = (n, need) => (n >= need ? 'met' : 'short')
   return [
-    // A count against the minimum the rule needs: shown "7 / 2 needed", never "7 of 2".
+    // A count against what 10★ needs: shown "1 / 3 for 10★". One confirmed photo is already a match.
     { label: 'Photos meeting the photo rule', value: String(photos), need: 3, state: at(photos, 3),
-      tip: 'Separate photos with 2+ unique features matching and nothing contradicting (a burst of near-identical shots counts once). 3 are needed for 10 or 10★; 1 or 2 for 9.' },
-    { label: 'Unique features matching', value: String(features), need: 4, state: at(features, 4),
-      tip: 'Across the matching photos. 4 different unique features are needed for 10 or 10★. Where badges and prints sit counts as one at most.' },
-    { label: 'Of those, not mud/stains', value: String(nonMud), need: 2, state: at(nonMud, 2),
-      tip: 'Of those features, at least 2 must be pattern, damage or print details, not mud or stains.' },
+      tip: 'Separate photos with 2+ unique features matching and nothing contradicting (a burst of near-identical shots counts once). On an unwashed shirt, 1 or 2 confirmed photos give a 10 and 3 or more give 10★.' },
+    { label: 'Unique features matching', value: String(features), state: 'info',
+      tip: 'Different unique features matching across the matching photos. More make a stronger case, but the grade goes by the photos you confirm. Where badges and prints sit counts as one at most.' },
+    { label: 'Of those, not mud/stains', value: String(nonMud), state: 'info',
+      tip: 'How many are pattern, damage or print details. These prove more than mud or stains.' },
     { label: 'Photos contradicting', value: String(contra), state: contra ? 'bad' : 'met',
       tip: 'Clear photos from this game where a permanent unique feature does not match, when no photo from it matches.' },
     ...(other ? [{ label: 'Photos of a different shirt', value: String(other), state: 'info',
       tip: 'A player can wear more than one shirt in a game. These photos clearly do not fit yours while another one does, so they are not counted.' }] : []),
-    { label: 'Mud/stains lining up', value: g.marksLineUp ? 'Yes' : 'No', state: g.marksLineUp ? 'met' : 'short',
-      tip: 'A mud or stain mark lining up in a matching photo. Needed for 10★, and only counts on an unwashed shirt.' },
+    { label: 'Mud/stains lining up', value: g.marksLineUp ? 'Yes' : 'No', state: g.marksLineUp ? 'met' : 'info',
+      tip: 'A mud or stain mark lining up in a matching photo. Extra evidence on an unwashed shirt; no grade needs it.' },
     { label: 'Washed', value: 'Not answered yet', state: 'info',
-      tip: 'Decided by the person inspecting the shirt, not the AI. Washed: highest grade 10.' },
+      tip: 'Decided by the person inspecting the shirt, not the AI. Washed: highest possible grade is 9.' },
     { label: 'Sleeve length', value: props.sleeve || 'Not known', state: 'info',
       tip: 'Players in a different sleeve length are left out automatically.' },
     { label: 'Photos checked', value: String(props.photos), state: 'info', tip: 'Photos from this game compared against your shirt.' },

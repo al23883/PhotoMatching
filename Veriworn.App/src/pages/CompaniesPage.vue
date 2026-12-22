@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <PageHeader eyebrow="Dashboard" icon="business" title="Your Companies" subtitle="Choose a company to see its shirts, photo libraries and results.">
+    <PageHeader icon="business" title="Your Companies" subtitle="Choose a company to see its shirts, photo libraries and results.">
       <q-btn-toggle v-if="companies.length" v-model="view" class="wp-view-toggle" unelevated no-caps toggle-color="primary"
         color="white" text-color="grey-7" :options="[
           { value: 'table', slot: 'table', 'aria-label': 'Table view' },

@@ -100,7 +100,7 @@ public static class FeatureAreas
     /// Whether a detail counts as confirmed by the examiner. Details are confirmed by default: every clear reading
     /// (matches or doesn't) of a specific detail stands as confirmed until the examiner unticks it on the results page
     /// (which removes it). An answer the examiner set is always confirmed. Kit-design details prove nothing, and mud or
-    /// stain marks are confirmed one by one (they decide 10★), so neither is confirmed by default.
+    /// stain marks are confirmed one by one, so neither is confirmed by default.
     /// </summary>
     public static bool IsConfirmed(FeatureFinding f, FeatureArea area) =>
         !f.Rejected && (f.ExaminerAnswer is FeatureAnswer.Match or FeatureAnswer.NoMatch

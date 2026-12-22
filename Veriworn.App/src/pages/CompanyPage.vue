@@ -1,7 +1,7 @@
 <template>
   <div class="page" v-if="company">
     <Breadcrumbs :items="[{ label: 'Settings' }]" />
-    <PageHeader eyebrow="Company" icon="business" :title="company.name" :tab-title="`${company.name} · Company`"
+    <PageHeader icon="business" :title="company.name" :tab-title="`${company.name} · Company`"
       :subtitle="canManage ? 'Your company’s details, brand and how its reports and certificates look. Everyone in the company shares its shirts, photo libraries and reports.'
         : 'Only a Company Admin can change these settings.'">
       <q-badge outline color="primary" :label="`You: ${myRoleLabel(company.myRole)}`" class="q-mr-sm" />
@@ -15,7 +15,7 @@
       <q-tab name="certificate" icon="workspace_premium" label="Certificate Template" />
       <q-tab name="members" icon="group" :label="`Members${members.length ? ` (${members.length})` : ''}`" />
       <q-tab name="ai" icon="auto_awesome" label="AI">
-        <q-badge v-if="!company.hasClaudeApiKey" color="warning" text-color="white" floating rounded label="!" />
+        <q-badge v-if="!company.hasClaudeApiKey" color="warning" text-color="white" rounded label="!" class="q-ml-sm" />
       </q-tab>
     </q-tabs>
 
