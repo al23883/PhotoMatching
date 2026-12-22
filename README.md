@@ -167,8 +167,8 @@ player, size, team, competition, stage, season, game and date. It lives under **
 ### How the spider behaves
 
 - Reads robots.txt first and never requests a URL it disallows; a Crawl-delay there raises the wait.
-- One request at a time, with a random wait of 6 to 12 seconds between requests (configurable, never under 3 in the
-  console app). The full site takes many hours; that's intended.
+- One request at a time, with a random wait of 45 seconds to 2 minutes between requests (configurable, never under 3 in the
+  console app). The full site takes a long time (about 1,000 pages a day); that's intended.
 - One fixed, honest User-Agent (`VeriwornSizeBot/1.0 ...`). No rotating user agents, no browser disguise, no proxies,
   no cookies.
 - On 429 or 503 it waits the Retry-After time, or 2, 4, then 8 minutes, and after three in a row stops with status

@@ -22,8 +22,9 @@ namespace Veriworn.Mws;
 /// </summary>
 public sealed partial class SizeSpider(VeriwornDbContext db, SpiderOptions options)
 {
-    /// <summary>A run that hasn't reported in for this long is taken to have died with its process.</summary>
-    public static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(3);
+    /// <summary>A run that hasn't reported in for this long is taken to have died with its process. It reports in after each page or list of pages,
+    /// which can take several minutes when a page is tried again.</summary>
+    public static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(10);
 
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
@@ -79,6 +80,7 @@ public sealed partial class SizeSpider(VeriwornDbContext db, SpiderOptions optio
             if (robots.Ok) http.Robots = RobotsTxt.Parse(robots.Body, options.UserAgent);
             else if ((int)robots.Status >= 500) throw new InvalidOperationException($"robots.txt answered {(int)robots.Status}; not crawling without it.");
             log.Add(robots.Ok ? $"Read robots.txt{(http.Robots.CrawlDelaySeconds is { } cd ? $" (Crawl-delay {cd}s)" : "")}." : "No robots.txt; nothing is disallowed.");
+            await SaveRunAsync(run, log, ct);
 
             // 2. Queue: from scratch, every page again; then add what the sitemaps list.
             if (run.FromScratch)
@@ -87,7 +89,7 @@ public sealed partial class SizeSpider(VeriwornDbContext db, SpiderOptions optio
                     .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, ScrapePageStatus.Pending).SetProperty(p => p.Note, (string?)null), ct);
                 log.Add($"Queued all {reset} known pages again.");
             }
-            await DiscoverAsync(http, baseUri, source, log, ct);
+            await DiscoverAsync(http, baseUri, source, run, log, ct);
 
             // 3. Pages
             var writer = new SizeRecordWriter(db, source, log);
@@ -205,13 +207,14 @@ public sealed partial class SizeSpider(VeriwornDbContext db, SpiderOptions optio
     }
 
     /// <summary>Adds the product pages listed in the English product sitemaps to the queue, and queues changed or failed pages again.</summary>
-    private async Task DiscoverAsync(SpiderHttp http, Uri baseUri, DataSource source, RunLog log, CancellationToken ct)
+    private async Task DiscoverAsync(SpiderHttp http, Uri baseUri, DataSource source, ScrapeRun run, RunLog log, CancellationToken ct)
     {
         var indexes = http.Robots.Sitemaps.Count > 0 ? http.Robots.Sitemaps.ToList() : [new Uri(baseUri, "/sitemap_index.xml").ToString()];
         var sitemaps = new List<string>();
         foreach (var index in indexes.Where(http.IsAllowed))
         {
             var res = await http.GetAsync(index, ct);
+            await SaveRunAsync(run, log, ct);
             if (!res.Ok) { log.Add($"Sitemap index {index} answered {(int)res.Status}."); continue; }
             sitemaps.AddRange(SitemapReader.Read(res.Body).Select(e => e.Url).Where(u => ProductSitemap().IsMatch(new Uri(u).AbsolutePath)));
         }
@@ -222,6 +225,7 @@ public sealed partial class SizeSpider(VeriwornDbContext db, SpiderOptions optio
         foreach (var sitemap in sitemaps.Distinct().Where(http.IsAllowed))
         {
             var res = await http.GetAsync(sitemap, ct);
+            await SaveRunAsync(run, log, ct);
             if (!res.Ok) { log.Add($"Sitemap {sitemap} answered {(int)res.Status}; skipped this time."); continue; }
             foreach (var entry in SitemapReader.Read(res.Body))
             {
