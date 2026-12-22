@@ -11,6 +11,9 @@ export const routes = [
   { path: '/login', component: LoginPage, meta: { public: true, title: 'Sign In' } },
   { path: '/verify/:reference?', component: () => import('../pages/VerifyPage.vue'), props: true, meta: { public: true, title: 'Verify A Report' } },
   { path: '/grading-guide', component: () => import('../pages/GradingGuidePage.vue'), meta: { public: true, title: 'How Grading Works' } },
+  // The step-by-step guide with screenshots; ?step= opens it at a screen (constants/userGuide.js).
+  // Open to everyone, signed in or not: it holds only help text and pictures of a made-up company.
+  { path: '/help', component: () => import('../pages/HelpPage.vue'), meta: { public: true, guestHeader: true, title: 'Help Guide' } },
   // Only on a new installation with no accounts: creates the first one, the admin. Other accounts are created in Admin > Users.
   { path: '/setup', component: () => import('../pages/SetupPage.vue'), meta: { public: true, title: 'Set Up' } },
   { path: '/signup', redirect: '/login' },

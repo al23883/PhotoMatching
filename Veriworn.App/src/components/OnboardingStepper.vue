@@ -131,7 +131,7 @@ defineEmits(['update:modelValue'])
 
 /* Small laptops and tablets: the names in full, without the notes and the lines between steps (the note is in the tooltip, and
    the number's colour still says what needs doing). */
-@media (max-width: 1200px) {
+@media (max-width: 1380px) {
   .wp-stepper { gap: 4px; padding: 14px 16px; }
   .wp-stepper-step { gap: 7px; padding-right: 4px; }
   .wp-stepper-dot { width: 34px; height: 34px; }

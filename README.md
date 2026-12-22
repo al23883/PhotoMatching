@@ -1,4 +1,4 @@
-# Veriworn
+# veriworn
 
 **Seen. Matched. Proven.** Photo-matches a physical football shirt against match photography to work out which match(es) it was worn in, and
 writes a report explaining, feature by feature, why each photo does or doesn't match.
@@ -226,7 +226,7 @@ numbers); documents keep Barlow Condensed for headlines. The tokens are the `:ro
 `Veriworn.App/src/css/app.sass` and `Veriworn.App/src/css/quasar-variables.sass`.
 
 Inside a company the pages take that company's own colours and logo (`Veriworn.App/src/utils/appTheme.js`), as do its reports and certificates
-(`Veriworn.App/src/utils/branding.js`). The dashboard, profile, sign-in and administration wear Veriworn's greens. Each company also
+(`Veriworn.App/src/utils/branding.js`). The dashboard, profile, sign-in and administration wear veriworn's greens. Each company also
 chooses its button, stepper and menu style in Settings > App Style (`Veriworn.App/src/utils/appStyle.js` and `css/company-style.css`).
 
 The product name and tagline live in `Veriworn.App/src/constants/product.js`; change them there to rename the app. The logo artwork

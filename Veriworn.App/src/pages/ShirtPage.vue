@@ -264,7 +264,7 @@
         <div class="wp-form-head">
           <div>
             <div class="wp-form-title">Goto Library</div>
-            <div class="wp-form-sub">Give us the match photos to search. We'll read the shirt and check every candidate for you.</div>
+            <div class="wp-form-sub">Give us the match photos to search. The games should all be from the same season as the shirt. We'll read the shirt and check every candidate for you.</div>
           </div>
           <q-btn flat round dense icon="close" class="wp-form-close" v-close-popup />
         </div>

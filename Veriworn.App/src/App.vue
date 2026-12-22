@@ -31,7 +31,11 @@
             <q-route-tab v-if="auth.user.isAdmin" to="/admin" icon="admin_panel_settings" label="Admin" />
           </template>
         </q-tabs>
-        <q-btn flat dense no-caps class="q-ml-md wp-account-btn" color="white" :aria-label="`Account menu for ${auth.user.displayName || auth.user.email}`">
+        <!-- Always in sight; just the icon where there isn't room for the words -->
+        <q-btn flat no-caps to="/help" icon="menu_book" :label="$q.screen.gt.sm ? 'Help Guide' : undefined" class="q-ml-md wp-guide-btn" aria-label="Help Guide">
+          <q-tooltip v-if="!$q.screen.gt.sm">Help Guide</q-tooltip>
+        </q-btn>
+        <q-btn flat dense no-caps class="q-ml-sm wp-account-btn" color="white" :aria-label="`Account menu for ${auth.user.displayName || auth.user.email}`">
           <span class="wp-account-avatar">{{ initials }}</span>
           <q-icon name="expand_more" size="20px" class="q-ml-xs" />
           <q-menu anchor="bottom right" self="top right" :offset="[0, 8]">
@@ -68,6 +72,10 @@
                 <q-item-section avatar><q-icon name="badge" /></q-item-section>
                 <q-item-section>My Profile</q-item-section>
               </q-item>
+              <q-item clickable to="/help" v-close-popup>
+                <q-item-section avatar><q-icon name="menu_book" /></q-item-section>
+                <q-item-section>Help Guide</q-item-section>
+              </q-item>
               <q-item clickable v-close-popup @click="signOut">
                 <q-item-section avatar><q-icon name="logout" /></q-item-section>
                 <q-item-section>Sign Out</q-item-section>
@@ -83,6 +91,18 @@
         <span v-else class="wp-key-bar-text">Shirt analysis and reports are paused until a company admin connects a Claude API key.</span>
         <router-link v-if="status.canManageCompany" :to="companyPath('/settings?tab=ai')" class="wp-key-bar-link">Connect API Key</router-link>
       </div>
+    </q-header>
+    <!-- Pages open to everyone that ask for it (the guide): the logo and a way to sign in -->
+    <q-header v-else-if="$route.meta.guestHeader" class="wp-header no-print">
+      <q-toolbar class="wp-header-bar wp-header-bar--guest">
+        <router-link to="/login" class="row items-center no-wrap" style="text-decoration: none; gap: 8px" :aria-label="`${PRODUCT.name}: sign in`">
+          <BrandLogo :height="34" tone="onDark" />
+          <span class="wp-beta">BETA</span>
+        </router-link>
+        <HeaderArt />
+        <q-space />
+        <q-btn flat no-caps to="/login" icon="login" label="Sign In" class="wp-guide-btn" />
+      </q-toolbar>
     </q-header>
     <q-page-container>
       <router-view v-slot="{ Component, route }">
@@ -149,7 +169,11 @@ async function signOut() {
 /* On a phone the menu has a row of its own under the logo, so every page is there to tap. */
 @media (max-width: 599px) {
   .wp-header-bar { flex-wrap: wrap; min-height: 0; padding: 8px 12px 0; }
-  .wp-company-brand { max-width: calc(100% - 90px); }
+  .wp-company-brand { max-width: calc(100% - 140px); }
+  .wp-header-bar--guest { padding-bottom: 8px; }
+  /* Room for the guide and account buttons beside the logo */
+  .wp-header-bar:not(.wp-header-bar--guest) .wp-beta { display: none; }
+  .wp-header-bar:not(.wp-header-bar--guest) .wp-guide-btn { margin-left: auto !important; }
   .wp-company-logo img { max-height: 40px; }
   .wp-header-bar .wp-tabs { order: 1; flex: 0 0 100%; margin-top: 4px; }
   .wp-header-bar .wp-tabs .q-tab { flex: 1 1 0; min-width: 0; min-height: 50px; padding: 0 2px; }
@@ -157,6 +181,9 @@ async function signOut() {
   .wp-header-bar .wp-tabs .q-tab__icon { font-size: 21px; width: 21px; height: 21px; }
 }
 .wp-company-active { color: inherit; background: rgba(var(--wp-lime-rgb), 0.08); }
+.wp-guide-btn { flex: none; min-height: 40px; padding: 4px 14px; border-radius: 999px; color: var(--wp-header-text); font-weight: 700; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.45); }
+.wp-guide-btn:hover { background: rgba(255, 255, 255, 0.24); }
+@media (max-width: 1023px) { .wp-header-bar:not(.wp-header-bar--guest) .wp-guide-btn { min-width: 40px; padding: 4px; } }
 .wp-account-btn { flex: none; padding: 4px 6px 4px 4px !important; border-radius: 999px; }
 .wp-account-avatar { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
   background: var(--wp-fill); color: #FFFFFF; font: 700 14px/1 var(--wp-display); letter-spacing: 0.02em; }

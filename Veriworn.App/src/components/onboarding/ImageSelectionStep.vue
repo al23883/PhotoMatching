@@ -4,7 +4,7 @@
       <span class="wp-sec-icon q-mr-md"><q-icon name="image_search" /></span>
       <div class="col">
         <div class="wp-ob-title">Library Images</div>
-        <div class="wp-ob-sub">Choose the match photos to search. We'll read the shirt and check every candidate for you.</div>
+        <div class="wp-ob-sub">Choose the match photos to search. The games should all be from the same season as the shirt. We'll read the shirt and check every candidate for you.</div>
       </div>
     </q-card-section>
 

@@ -839,7 +839,7 @@ const presets = [
   { name: 'Forest & Cream', primary: '#2E6B3E', secondary: '#13331F' },
   { name: 'Monochrome', primary: '#2B2B2B', secondary: '#111111' },
   { name: 'Crimson & Navy', primary: '#B01030', secondary: '#101B3A' },
-  { name: 'Veriworn Green', primary: '#0B7A46', secondary: '#0E2A24' },
+  { name: 'veriworn Green', primary: '#0B7A46', secondary: '#0E2A24' },
 ]
 
 // The logo's main colours (ignoring white, black, greys and transparency), most used first.

@@ -62,7 +62,7 @@ export async function uploadPhotoSet(name, photos, onProgress = () => {}) {
     // Check the views picked were really saved before a run is paid for: without them every photo is compared with the
     // whole shirt. (An API that hasn't been restarted since an update ignores them without an error.)
     if (photos.some((p) => p.view) && !(await api.get(`/api/libraries/${id}/images`)).some((i) => i.view)) {
-      const message = 'The views you picked weren’t saved, so nothing was started. Restart the Veriworn API, then try again.'
+      const message = 'The views you picked weren’t saved, so nothing was started. Restart the veriworn API, then try again.'
       Notify.create({ type: 'negative', message, timeout: 10000 })
       throw new Error(message)
     }
@@ -130,7 +130,7 @@ export const parseBox = (s) => {
   return v.length === 4 && v.every(Number.isFinite) ? v : null
 }
 
-// Names the browser tab: "Shirts · Veriworn".
+// Names the browser tab: "Shirts · veriworn".
 export const setTabTitle = (t) => { document.title = t ? `${t} · ${PRODUCT.name}` : `${PRODUCT.name} — ${PRODUCT.tagline}` }
 
 /** Fetches an image as a data URL, so it can be stored inside a report and the PDFs never depend on the original later. */

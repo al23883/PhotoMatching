@@ -101,6 +101,7 @@ export const stepHelp = {
         points: [
           'Upload new match photos, or pick a Saved Photo Set from Photo Libraries.',
           'High-resolution photos where the player’s back (name and number) or the front badge and sponsor are visible give the best results.',
+          'The games should all be from the same season as the shirt.',
           'Several photos from different angles of the same game help confirm a match.',
           'If you already have results, you can leave this empty and carry on with them.',
         ],

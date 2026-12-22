@@ -33,6 +33,15 @@
             <q-icon name="lightbulb" />{{ t }}
           </div>
 
+          <!-- The guide with screenshots, opened at this step in a new tab so nothing here is lost -->
+          <div v-if="!topic && GUIDE_FOR_STEP[step]" class="wp-help-links">
+            <a class="wp-help-link" :href="`/help?step=${GUIDE_FOR_STEP[step]}`" target="_blank" rel="noopener">
+              <q-icon name="menu_book" class="wp-help-link-icon" />
+              <span class="col">See This Step With Screenshots</span>
+              <q-icon name="open_in_new" class="wp-help-link-chev" />
+            </a>
+          </div>
+
           <!-- On a step with questionnaire sections, a guide to each of them -->
           <div v-if="!topic && guidedSections.length" class="wp-help-links">
             <div class="wp-help-eyebrow q-mb-sm">Section Guides</div>
@@ -58,6 +67,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { stepHelp, sectionHelp } from '../../constants/stepHelp.js'
+import { GUIDE_FOR_STEP } from '../../constants/userGuide.js'
 
 // topic: a questionnaire section's key for its guide, or null for the step's guide.
 // sectionList: the questionnaire sections on screen ({ key, title, icon }), listed under the guide.
@@ -197,6 +207,7 @@ const neighbours = computed(() => {
   font-weight: 600;
   text-align: left;
   color: var(--wp-text);
+  text-decoration: none;
   cursor: pointer;
   transition: background .15s, border-color .15s;
 }

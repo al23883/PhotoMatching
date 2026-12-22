@@ -48,6 +48,11 @@
           <template #loading><q-spinner size="18px" class="q-mr-sm" />Signing In…</template>
         </q-btn>
       </q-form>
+      <!-- Open without signing in, so new people can see how it works first -->
+      <div class="wp-auth-guide">
+        <div><b>New here, or need a hand?</b><div>See every step, with pictures. No sign-in needed.</div></div>
+        <q-btn outline no-caps color="primary" icon="menu_book" label="Help Guide" to="/help" />
+      </div>
     </q-card>
     </div>
   </div>
@@ -99,3 +104,9 @@ async function submit() {
   }
 }
 </script>
+
+<style scoped>
+.wp-auth-guide { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 22px; padding: 14px 16px;
+  border: 1px solid var(--wp-line); border-radius: 12px; background: var(--wp-tint); font-size: 14px; line-height: 1.45; }
+.wp-auth-guide > div { flex: 1 1 200px; }
+</style>
