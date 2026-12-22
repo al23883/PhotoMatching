@@ -220,14 +220,32 @@ public class ReviewedGradeTests
     }
 
     [Fact]
-    public void A_photo_the_examiner_says_does_not_fit_fails_the_declared_game_when_no_photo_is_confirmed()
+    public void One_photo_that_does_not_fit_never_fails_the_declared_game()
     {
         var f = Features();
-        // The AI reads one photo as a match, but nobody has confirmed it: that alone doesn't excuse the other.
-        Comparison[] photos = [Clear(f, FindingResult.Consistent), NoMatchOnPattern(f)];
-        var o = Declared(photos, f);
+        var o = Declared([NoMatchOnPattern(f), Photo(f)], f);
+        Assert.False(o.Failed);
+        Assert.Equal(Veriworn.Core.Enum.Grade.Issued, o.Grade);   // no photo match, but no fail either
+    }
+
+    [Fact]
+    public void Two_photos_that_do_not_fit_fail_the_declared_game_when_nothing_matches()
+    {
+        var f = Features();
+        var o = Declared([NoMatchOnPattern(f), NoMatchOnPattern(f)], f);
         Assert.True(o.Failed);
         Assert.Null(o.Grade);
+    }
+
+    [Fact]
+    public void A_match_waiting_to_be_confirmed_holds_off_the_fail()
+    {
+        var f = Features();
+        // Washed, so the mud mark does not count: a rip gives the AI its second matching feature.
+        f.Add(++_id, new ShirtFeature { Id = _id, Area = FeatureArea.RipsPullsAndHoles, Permanence = Permanence.Permanent });
+        var o = Declared([Clear(f, FindingResult.Consistent), NoMatchOnPattern(f), NoMatchOnPattern(f)], f);
+        Assert.False(o.Failed);
+        Assert.Contains(o.ReviewReasons, r => r.Contains("waiting for you to confirm"));
     }
 
     /// <summary>A photo where the examiner set the fabric pattern to No match.</summary>

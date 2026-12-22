@@ -10,8 +10,8 @@ namespace Veriworn.Services.Grading;
 /// Borderline answers ("Can't tell") never satisfy a condition, so the lower grade is given.
 ///
 ///   Fail  Genuine = No (reproduction, fake, or altered to mislead), any detail that doesn't fit the claimed season,
-///         game or player, or the declared game's photos contradicting the shirt. A failed shirt gets no grade, no
-///         report and no certificate.
+///         game or player, or the declared game's photos contradicting the shirt (2 or more that don't fit, and no
+///         photo matching in any game). A failed shirt gets no grade, no report and no certificate.
 ///   10★   Iconic: photo-matched in 3 or more match images from one game, unwashed, no alterations.
 ///   10    Proven: photo-matched in 1 or 2 match images from one game, unwashed, no alterations.
 ///   9     Matched: photo-matched, but washed since (or altered after the match).
@@ -128,9 +128,15 @@ public static class GradeEngine
             steps.Add($"{others.Count} photo{(others.Count == 1 ? " looks" : "s look")} like a different shirt worn in {matched.Game}, and {(others.Count == 1 ? "was" : "were")} left out.");
         // The examiner decides every photo. In a game with no confirmed photo, one the AI reads as contradicting the shirt
         // can't be ignored: it waits for a human.
-        foreach (var g in new[] { matched, declared }.OfType<GameScore>().Distinct().Where(g => g.AiContradictionsAwaiting > 0))
-            review.Add($"{g.AiContradictionsAwaiting} photo(s) from {g.Game} that the AI reads as contradicting the shirt are waiting for your decision (Match or Not a match).");
-        var declaredContradicted = declared?.Level == GameMatchLevel.Contradicted;
+        // Once any game is photo-matched, photos that don't fit change nothing.
+        if (matched is null && declared is { AiContradictionsAwaiting: > 0 })
+            review.Add($"{declared.AiContradictionsAwaiting} photo(s) from {declared.Game} that the AI reads as contradicting the shirt are waiting for your decision (Match or Not a match).");
+        if (matched is null && declared is { AiSuggestedMatches: > 0, ContradictingComparisonIds.Count: > 0 })
+            review.Add($"{declared.AiSuggestedMatches} photo(s) from {declared.Game} look like a match and are waiting for you to confirm them.");
+        // One matching photo is a match, whichever game it is from: only a shirt with none can fail on its photos.
+        var declaredContradicted = matched is null && declared?.Level == GameMatchLevel.Contradicted;
+        if (matched is not null && declared?.Level == GameMatchLevel.Contradicted)
+            review.Add($"The photos from the declared game ({declared.Game}) don't fit the shirt, but it is photo-matched to {matched.Game}. Check which game the customer means.");
         var doesNotFit = preCheckNo.Select(FitsWhat).Concat(a.Inconsistencies.Count > 0 ? ["season"] : [])
             .Concat(declaredContradicted ? ["game"] : []).Distinct().ToList();
         var inconsistencies = preCheckNo.Count + a.Inconsistencies.Count;

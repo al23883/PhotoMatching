@@ -112,6 +112,17 @@ public class GradeEngineTests
     }
 
     [Fact]
+    public void A_photo_match_in_another_game_beats_a_declared_game_that_does_not_fit()
+    {
+        var declared = Game(GameMatchLevel.Contradicted, name: "Spurs v Arsenal");
+        var o = GradeEngine.Evaluate(Answers() with { DeclaredGame = declared.Game }, [declared, Game(GameMatchLevel.SinglePhoto, photos: 1)]);
+        Assert.False(o.Failed);
+        Assert.Equal(Grade.Proven, o.Grade);
+        Assert.Empty(o.DoesNotFit);
+        Assert.Contains(o.ReviewReasons, r => r.Contains("Check which game the customer means"));
+    }
+
+    [Fact]
     public void A_contradicted_game_the_customer_did_not_claim_does_not_lower_the_grade() =>
         Assert.Equal(Grade.Iconic, G(Answers() with { DeclaredGame = "Something else" },
             Game(GameMatchLevel.Full), Game(GameMatchLevel.Contradicted, name: "Spurs v Arsenal")));

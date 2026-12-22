@@ -260,7 +260,7 @@ export const sectionHelp = {
 
   claim: {
     icon: 'assignment',
-    tip: { title: 'What The Customer Claims', text: 'Record the game and competition the customer says the shirt is from. If the photos of a declared game contradict the shirt and none matches, the shirt fails.' },
+    tip: { title: 'What The Customer Claims', text: 'Record the game and competition the customer says the shirt is from. If 2 or more photos of a declared game contradict the shirt and no photo matches, the shirt fails.' },
     title: 'Game Details',
     intro: 'What the customer says about the shirt, and which search results are graded.',
     sections: [

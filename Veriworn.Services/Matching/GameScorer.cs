@@ -20,7 +20,9 @@ namespace Veriworn.Services.Matching;
 /// Another shirt: a player can wear more than one shirt in a game, so once the game has a matching photo, the clear
 /// photos that don't fit are taken to show another shirt. They are left out, never held against this one, and reported
 /// (<see cref="GameScore.OtherShirtComparisonIds"/>). On the grade that takes a photo the examiner confirmed.
-/// Contradicted: no photo matches, and a clear photo from the game rules the shirt out. One is enough.
+/// Contradicted: no photo matches, and a clear photo from the game rules the shirt out. On the results page one is
+/// enough. On the grade it takes <see cref="ContradictingPhotos"/>, and no photo the AI reads as a match may still be
+/// waiting for the examiner: a player wears several shirts a game, so one photo never rules the whole game out.
 /// Whether the game is named is reported separately: a game with no name goes to human review. The match date plays no
 /// part in the matching.
 /// </summary>
@@ -29,6 +31,9 @@ public static class GameScorer
     public const int FullMatchPhotos = 3;
     public const int FullMatchFeatures = 4;
     public const int FullMatchNonMudFeatures = 2;
+
+    /// <summary>On the grade, how many photos must not fit (with none matching) before the game contradicts the shirt.</summary>
+    public const int ContradictingPhotos = 2;
 
     /// <param name="eventName">The game as the photos' details give it ("Home v Away").</param>
     /// <param name="humanDecisions">
@@ -91,7 +96,8 @@ public static class GameScorer
         var marksLineUp = washed != true && matchedFindings.Any(f => FeatureAreas.IsMud(f.Area) && (!humanDecisions || f.ByExaminer));
 
         GameMatchLevel level;
-        if (contradicting.Count > 0) level = GameMatchLevel.Contradicted;
+        var contradicted = humanDecisions ? contradicting.Count >= ContradictingPhotos && aiSuggested == 0 : contradicting.Count > 0;
+        if (contradicted) level = GameMatchLevel.Contradicted;
         // The examiner's decisions win over the AI: 3 photos the examiner confirmed are a full photo match on their own.
         else if (confirmedLooks >= FullMatchPhotos) level = GameMatchLevel.Full;
         else if (looks >= FullMatchPhotos && features >= FullMatchFeatures && nonMud >= FullMatchNonMudFeatures) level = GameMatchLevel.Full;
@@ -127,6 +133,8 @@ public static class GameScorer
             _ => "No photo from this game counts as a match.",
         });
         if (otherShirt.Count > 0) lines.Add($"{otherShirt.Count} photo(s) from this game look like a different shirt, so they were left out.");
+        if (contradicting.Count > 0 && !contradicted)
+            lines.Add($"{contradicting.Count} photo(s) from this game do not fit your shirt. The player may have worn more than one, so this doesn't rule the game out.");
         if (!confirmed) lines.Add("The photos' details don't name the game.");
         if (aiSuggested > 0) lines.Add($"The AI reads {aiSuggested} more photo(s) from this game as a match; they count once the examiner confirms them.");
         if (aiContradictions > 0) lines.Add($"The AI reads {aiContradictions} photo(s) from this game as contradicting your shirt; waiting for the examiner's decision.");

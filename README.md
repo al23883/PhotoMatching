@@ -70,7 +70,8 @@ in `dotnet-tools.json`.
    angle, movement and image quality recorded per feature. The reference photos are prompt-cached across a run.
 4. **Score** - `EvidenceScorer` turns findings into a verdict and a 0-100 score using fixed rules (documented in the
    class). The model never sets the score; a clear contradiction on a distinctive permanent feature excludes a photo
-   (in a game with a matching photo it is taken to be another shirt the player wore, and never counts against this one),
+   (in a game with a matching photo it is taken to be another shirt the player wore, and never counts against this one;
+   a shirt only fails on its photos when 2 or more from the declared game don't fit and no photo matches),
    and different mud is never held against a shirt.
 5. **Highlighting** - the fingerprint boxes each feature on the reference photo where it's clearest, and every comparison boxes where it checked each feature on the match photo (coordinates in thousandths of the image, so they fit any display size; answers given in pixels are discarded rather than guessed). The report draws numbered green/red boxes on each photo and has a side-by-side view that spotlights a feature on both photos.
 6. **Report** - findings are grouped by event and written up with confidence, reasoning, cited image ids, caveats and
