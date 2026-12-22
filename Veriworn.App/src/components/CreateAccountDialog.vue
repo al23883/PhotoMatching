@@ -48,7 +48,7 @@
             :options="[{ label: 'Join A Company', value: true }, { label: 'Start A New Company', value: false }]" />
           <template v-if="form.joining">
             <q-select v-model="form.companyId" class="wp-field" outlined emit-value map-options label="Company" hide-bottom-space
-              :options="companies.map((c) => ({ label: c.name, value: c.id }))" :rules="[(v) => !!v || 'Choose their company']" />
+              :options="alphabetical(companies.map((c) => ({ label: c.name, value: c.id })))" :rules="[(v) => !!v || 'Choose their company']" />
             <q-select v-model="form.companyRole" class="wp-field" outlined emit-value map-options label="Role In The Company" :options="roles" />
           </template>
           <q-input v-else v-model="form.newCompanyName" class="wp-field" outlined label="New Company Name" hint="They’ll be its Company Admin"
@@ -70,6 +70,7 @@ import { ref, watch } from 'vue'
 import { copyToClipboard, useQuasar } from 'quasar'
 import { PRODUCT } from '../constants/product.js'
 import { companyRoles } from '../constants/companyRoles.js'
+import { alphabetical } from '../utils/lib.js'
 import { api } from '../services/api.js'
 import { isEmail, passwordRules } from '../stores/auth.js'
 

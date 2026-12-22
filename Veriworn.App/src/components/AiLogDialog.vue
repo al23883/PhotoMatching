@@ -110,6 +110,7 @@ import { companyPath } from '../stores/companyAddress.js'
 import { ref, computed, watch } from 'vue'
 import { copyToClipboard, Notify } from 'quasar'
 import { api } from '../services/api.js'
+import { alphabetical } from '../utils/lib.js'
 import AiLogBlocks from './AiLogBlocks.vue'
 
 // filter: { shirtId?, runId?, sourceImageId?, sightingId?, comparisonId? } (null = closed); title: what it's for.
@@ -117,7 +118,7 @@ const props = defineProps({ filter: { type: Object, default: null }, title: { ty
 defineEmits(['close'])
 
 const STAGES = ['fingerprint', 'scan', 'prescreen', 'compare', 'locate', 'finecheck', 'rewrite', 'report']
-const stageOptions = STAGES.map((s) => ({ label: s, value: s }))
+const stageOptions = alphabetical(STAGES.map((s) => ({ label: s, value: s })))
 
 const list = ref(null)
 const loading = ref(false)

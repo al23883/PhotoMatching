@@ -7,11 +7,12 @@
 import { PRODUCT } from '../constants/product.js'
 import { api } from '../services/api.js'
 import { companyLogoUrl } from '../stores/companyAddress.js'
-import { imageDataUrl } from './lib.js'
+import { alphabetical, imageDataUrl } from './lib.js'
 
-// ---- Fonts that can be picked for documents (all bundled with the app, or safe system fonts) ----
+// ---- The default first, then the fonts that can be picked for documents (all bundled with the app, or safe system fonts) ----
 export const documentFonts = [
   { value: '', label: `${PRODUCT.name} Default` },
+  ...alphabetical([
   { value: "'Barlow Condensed', 'Arial Narrow', sans-serif", label: 'Barlow Condensed (Bold, Narrow)' },
   { value: "Barlow, 'Segoe UI', sans-serif", label: 'Barlow (Clean, Sporty)' },
   { value: "Graduate, Georgia, serif", label: 'Graduate (Collegiate Headings)' },
@@ -21,6 +22,7 @@ export const documentFonts = [
   { value: "'Palatino Linotype', Palatino, 'Book Antiqua', serif", label: 'Palatino (Elegant Serif)' },
   { value: "'Trebuchet MS', 'Segoe UI', sans-serif", label: 'Trebuchet (Friendly)' },
   { value: "'JetBrains Mono', monospace", label: 'JetBrains Mono (Technical)' },
+  ]),
 ]
 
 // Words that are replaced in any template text.

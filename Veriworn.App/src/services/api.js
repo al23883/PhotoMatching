@@ -9,7 +9,8 @@ import { apiUrl } from '../stores/companyAddress.js'
 let onUnauthorized = null
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn }
 
-async function request(method, url, body, isForm = false) {
+// quiet: for things the person didn't ask for themselves, so a failure isn't shown to them (nor ends their session).
+async function request(method, url, body, isForm = false, quiet = false) {
   const opts = { method, headers: {} }
   if (body !== undefined) {
     if (isForm) opts.body = body
@@ -19,6 +20,7 @@ async function request(method, url, body, isForm = false) {
     }
   }
   const res = await fetch(apiUrl(url), opts)
+  if (quiet && !res.ok) throw new Error(`${res.status} ${res.statusText}`)
   if (res.status === 401 && onUnauthorized && !url.startsWith('/api/auth/')) {
     onUnauthorized()
     throw new Error('Not signed in')
@@ -44,6 +46,7 @@ async function request(method, url, body, isForm = false) {
 export const api = {
   get: (u) => request('GET', u),
   post: (u, b) => request('POST', u, b),
+  quietPost: (u, b) => request('POST', u, b, false, true),
   put: (u, b) => request('PUT', u, b),
   del: (u) => request('DELETE', u),
   upload: (u, form) => request('POST', u, form, true),

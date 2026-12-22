@@ -167,6 +167,10 @@ body
   border-radius: 10px
 .q-field--outlined .q-field__control:before
   border-color: var(--wp-line-strong)
+// Quasar gives this border the box's set height (40px or 56px), but our boxes grow past that, which left its bottom line
+// inside the box. Now it always reaches the box's own edges.
+.q-field--outlined .q-field__control:after
+  height: auto
 .q-field--outlined.q-field--focused .q-field__control:after
   border-color: var(--wp-lime)
   border-width: 2px

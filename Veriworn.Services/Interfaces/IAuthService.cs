@@ -13,6 +13,9 @@ public interface IAuthService
 
     Task<ServiceResult<ApiMeResponse>> LoginAsync(ApiLoginRequest request);
 
+    /// <summary>The id of the account with this email, or null. For the audit log of failed sign-ins: never tell the person which it was.</summary>
+    Task<string?> FindUserIdAsync(string? email);
+
     Task LogoutAsync();
 
     /// <summary>Changes the signed-in user's own password. Wrong guesses at the current one count towards the sign-in lockout.</summary>

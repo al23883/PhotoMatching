@@ -50,6 +50,7 @@ import { ref, computed, nextTick } from 'vue'
 import { useQuasar } from 'quasar'
 import ShirtReportPage from '../../pages/ShirtReportPage.vue'
 import GradedCertificate from '../GradedCertificate.vue'
+import { certificateDownloaded } from '../../services/activity.js'
 import { brandFromCompany, loadCompany } from '../../utils/branding.js'
 
 // shirt: the shirt being set up (its photos give the certificate's picture).
@@ -124,6 +125,7 @@ async function download() {
     await imagesReady(document.querySelector('.wp-docs .wp-pdf-stage'))
     const pdf = await certificatePagesPdf(paperCert.value.pages(), branding.value?.certificate?.paperColor)
     pdf.save(`${fileName(report.value.shirtTitle)} - Certificate Of Authenticity ${cert.value.reference} v${cert.value.version}.pdf`)
+    certificateDownloaded(props.shirtId)
     $q.notify({ type: 'positive', icon: 'download_done', message: 'Downloaded the certificate as a PDF.' })
   } catch (e) {
     $q.notify({ type: 'negative', message: `Couldn't make the certificate: ${e.message}` })

@@ -492,7 +492,7 @@ async function load() {
     playerName: s.playerName, squadNumber: s.squadNumber, nameOnBack: s.nameOnBack, notes: s.notes || '',
     sleeveLength: s.sleeveLength || null }
 }
-const sleeveOptions = [{ value: 'Short', label: 'Short-Sleeved' }, { value: 'Long', label: 'Long-Sleeved' }]
+const sleeveOptions = [{ value: 'Long', label: 'Long-Sleeved' }, { value: 'Short', label: 'Short-Sleeved' }]
 
 // Only what the AI should look for is required here: every check is based on it.
 const v = useValidation(() => form.value || {}, { notes: [required('What the AI should look for', 'Tell the AI what to look for: every check is based on it')] })

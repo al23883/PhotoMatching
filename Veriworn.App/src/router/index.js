@@ -5,6 +5,7 @@ import { auth } from '../stores/auth.js'
 import { companySlug } from '../stores/companyAddress.js'
 import { setTabTitle } from '../utils/lib.js'
 import { authGuard } from './authGuard.js'
+import { recordPageView } from './pageViews.js'
 import { routes } from './routes.js'
 
 export const router = createRouter({
@@ -19,4 +20,5 @@ router.beforeResolve((to, from) => choosePageTransition(to, from))
 router.afterEach((to) => { companySlug.value = to.params.company || '' })
 // Name the tab straight away; pages with their own header refine it once their data loads.
 router.afterEach((to) => setTabTitle(to.meta.title))
+router.afterEach(recordPageView)
 setUnauthorizedHandler(() => { auth.user = null; if (router.currentRoute.value.path !== '/login') router.push('/login') })

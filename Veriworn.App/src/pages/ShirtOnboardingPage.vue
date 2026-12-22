@@ -110,6 +110,7 @@ import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, provide } f
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
+import { stepOpened } from '../services/activity.js'
 import { dialogButtons } from '../utils/lib.js'
 import { gradingProgress } from '../utils/gradingProgress.js'
 import { onDataChanged } from '../stores/dataChanged.js'
@@ -510,6 +511,19 @@ watch([steps, () => props.step], () => {
     if (open && shirt.value) router.replace(companyPath(`/shirts/${shirt.value.id}/setup/${open.key}`))
   }
 })
+// Moving through the setup goes in the audit log: each step once it is really open, not one that is about to fall back.
+const openStep = computed(() => {
+  if (!shirt.value || String(shirt.value.id) !== props.id || !runsLoaded.value || current.value.locked) return null
+  // Until the results have loaded, Documents and Report can't tell that they are locked.
+  if (latestRun.value?.status === 'Completed' && !candidateLoaded.value) return null
+  return `${shirt.value.id}/${step.value}`
+})
+let lastStep = null
+watch(openStep, (key) => {
+  if (!key || key === lastStep) return
+  lastStep = key
+  stepOpened(shirt.value.id, step.value)
+}, { immediate: true })
 watch(() => props.id, () => { loadShirt(); loadRuns(); loadGrading() })
 function measureHeader() {
   const h = document.querySelector('.q-header')?.offsetHeight ?? 0

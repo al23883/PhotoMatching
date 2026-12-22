@@ -13,6 +13,7 @@ using Veriworn.Getty;
 using Veriworn.Mws;
 using Veriworn.Services;
 using Veriworn.Services.Imaging;
+using Veriworn.Services.Auditing;
 using Veriworn.Services.Interfaces;
 using Veriworn.Services.Investigations;
 using Veriworn.Services.Models.Data;
@@ -103,6 +104,14 @@ public static class ServiceCollectionExtensions
         services.AddScoped<LegacyFileImporter>();
         services.AddSingleton<ImageLoader>();
         services.AddScoped<IFileService, FileService>();
+
+        // The audit log: [Audit] on the controllers' actions writes to it.
+        services.AddSingleton<IAuditLog, DbAuditLog>();
+        services.AddScoped<IAuditSubjects, AuditSubjects>();
+        services.AddScoped<AuditNotes>();
+        services.AddScoped<IShirtActivityService, ShirtActivityService>();
+        services.AddScoped<IPageViewService, PageViewService>();
+        services.AddScoped<IAdminAuditService, AdminAuditService>();
 
         // Outside providers: Claude (vision), the photo sources, and the mws.com shirt-size spider.
         services.AddSingleton<IAiCallLog, DbAiCallLog>();   // every AI request and response, in the AiLogs table

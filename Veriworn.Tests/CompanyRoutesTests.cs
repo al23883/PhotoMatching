@@ -9,9 +9,9 @@ namespace Veriworn.Tests;
 /// <summary>Guards the rule that everything a company owns is reached through its address.</summary>
 public class CompanyRoutesTests
 {
-    // Controllers that hold nothing of a company's, or (Verify) are public on purpose. Anything new must either be reached
+    // Controllers that hold nothing of a company's, (PageViews) check access to the page's own, or (Verify) are public on purpose. Anything new must either be reached
     // through a company or be added here deliberately.
-    private static readonly string[] OutsideCompanies = ["AuthController", "CompaniesController", "LookupsController", "ProfileController", "VerifyController"];
+    private static readonly string[] OutsideCompanies = ["AuthController", "CompaniesController", "LookupsController", "PageViewsController", "ProfileController", "VerifyController"];
 
     private static IEnumerable<Type> Controllers => typeof(BaseController).Assembly.GetTypes()
         .Where(t => !t.IsAbstract && t.IsSubclassOf(typeof(ControllerBase)) && t.Namespace?.EndsWith(".Administrator") != true);

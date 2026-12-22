@@ -1,3 +1,5 @@
+import { alphabetical } from '../utils/lib.js'
+
 // The fixed answer options of the grading questionnaire, shared by the questionnaire and the grading panel.
 
 // Yes / No / Can't tell: a green tick, a red cross and a grey question mark; the chosen answer fills in its colour.
@@ -56,6 +58,6 @@ export const DOCUMENTS = [
 
 // Sizes as printed on shirt labels, and Unknown when there's no label or it can't be read. Stored as the label text,
 // so older free-text sizes still load.
-export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Unknown']
+export const SIZES = alphabetical(['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Unknown'])
 /** The size options, plus a saved size that isn't one of them (typed in before this was a list), so it still shows. */
-export const sizeOptions = (current) => (current && !SIZES.includes(current) ? [current, ...SIZES] : SIZES)
+export const sizeOptions = (current) => (current && !SIZES.includes(current) ? alphabetical([current, ...SIZES]) : SIZES)

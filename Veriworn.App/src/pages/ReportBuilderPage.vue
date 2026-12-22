@@ -253,6 +253,7 @@ import { companyPath, apiUrl } from '../stores/companyAddress.js'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
+import { certificateDownloaded, reportDownloaded } from '../services/activity.js'
 import { viewLabel, verdictColor, verdictLabel, confidenceColor, eventResult, splitWords, dialogButtons, numberFeatures, runFeatureIds } from '../utils/lib.js'
 import { on, uid, item, reportHelpers, reportRef, certificateImageId, validateBuilder, builderFromReport, loadBuilder, saveBuilder, groupByGame,
   loadProfile, applyNewReportDefaults, applyCompanyBranding, applySavedSignature, loadRunCompany, templateContext,
@@ -470,12 +471,14 @@ async function generate() {
     const report = await pagesPdf(paperReport.value.pages(), null)
     report.save(`${name} - Authentication Report${showIssued.value ? ` ${sr.value.reference} v${sr.value.issue}` : ' (draft)'}.pdf`)
     made.push('report')
+    reportDownloaded(run.value.shirt.id)
 
     if (b.value.certificate.issue) {
       generatingWhat.value = 'Making the certificate…'
       const cert = await certificatePdf(paperCert.value.card, b.value.branding.certificate.paperColor)
       cert.save(`${name} - Certificate Of Authenticity ${b.value.certificate.number}.pdf`)
       made.push('certificate of authenticity')
+      certificateDownloaded(run.value.shirt.id)
     }
     $q.notify({ type: 'positive', icon: 'download_done', message: `Downloaded the ${made.join(' and the ')} as PDF${made.length > 1 ? 's' : ''}.` })
   } catch (e) {

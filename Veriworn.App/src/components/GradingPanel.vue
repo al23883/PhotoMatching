@@ -288,7 +288,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { onDataChanged } from '../stores/dataChanged.js'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
-import { fmtDate } from '../utils/lib.js'
+import { alphabetical, fmtDate } from '../utils/lib.js'
 import TextList from './TextList.vue'
 import { gradingProgress } from '../utils/gradingProgress.js'
 import ChoiceTiles from './ChoiceTiles.vue'
@@ -328,7 +328,7 @@ const runOptions = computed(() => [
   { label: 'Latest completed results', value: null },
   ...data.value.runs.map((r) => ({ label: `Results #${r.id} · ${r.libraryName} · ${fmtDate(r.createdUtc)}`, value: r.id })),
 ])
-const gameOptions = computed(() => data.value.games.map((g) => ({ label: g.game, value: g.game, date: g.eventDate || null })))
+const gameOptions = computed(() => alphabetical(data.value.games.map((g) => ({ label: g.game, value: g.game, date: g.eventDate || null }))))
 
 // The hero's colour: green passed, red not passed, gold for a quick opinion or 10★, grey until graded.
 const heroClass = computed(() => {

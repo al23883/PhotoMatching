@@ -47,6 +47,7 @@ import { companyPath } from '../stores/companyAddress.js'
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
+import { certificateDownloaded } from '../services/activity.js'
 import { numberFeatures, runFeatureIds } from '../utils/lib.js'
 import { loadBuilder, validateBuilder, certificateImageId, reportRef, loadRunCompany } from '../utils/reportDoc.js'
 import CertificateOfAuthenticity from '../components/CertificateOfAuthenticity.vue'
@@ -73,6 +74,7 @@ async function download() {
     await imagesReady(document.querySelector('.wp-pdf-stage'))
     const pdf = await certificatePdf(paperCert.value.card, b.value.branding?.certificate?.paperColor)
     pdf.save(`${fileName(b.value.title)} - Certificate Of Authenticity ${b.value.certificate.number}.pdf`)
+    certificateDownloaded(run.value.shirt.id)
     $q.notify({ type: 'positive', icon: 'download_done', message: 'Downloaded the certificate as a PDF.' })
   } catch (e) {
     $q.notify({ type: 'negative', message: `Couldn't make the certificate: ${e.message}` })

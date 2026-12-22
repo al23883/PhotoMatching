@@ -193,6 +193,23 @@ dotnet run --project Veriworn.SizeScraper -- --export sizes.csv
 Ctrl+C stops after the request in flight. The connection string comes from `--connection`, the
 `ConnectionStrings__Default` environment variable, or the app's `appsettings.json`.
 
+## Audit log
+
+Administration > Audit Log lists what people have done: signing in, moving through a shirt's setup, analysing, grading, issuing
+reports and certificates, and every other change. Each entry has the company, user, date and time, and what came of it; its
+details window adds the developer information (request, status, timing, any error). The IP address is the one that reached the
+server: behind a proxy or load balancer that is the proxy's, unless forwarded headers are set up.
+
+- `[Audit(...)]` on a controller action records it (`Veriworn.API/Filters/AuditAttribute.cs`). A new action that changes something
+  needs one: `AuditCoverageTests` fails without it. `KeepRequest` also keeps the request body, so never set it on a request with a
+  password, key or signature in it.
+- Steps opened and documents downloaded happen only in the browser, so the web app reports them (`services/activity.js`). The
+  first download of a version's certificate is logged as the COA being issued.
+- Page views: each page a signed-in person opens is recorded (`router/pageViews.js`), without anything after the "?". Moving
+  between tabs or a shirt's setup steps isn't another page (steps have entries of their own). "Hide Page Views" leaves them out.
+- The same thing done again within 10 minutes, with nothing else in between, counts on the same entry (pages save as you type).
+- Entries are never changed otherwise or deleted, and outlive the shirts, companies and accounts they name.
+
 ## Accuracy
 
 The verdict logic is tested, but how well the vision model reads fine detail has not been measured on real shirts yet.

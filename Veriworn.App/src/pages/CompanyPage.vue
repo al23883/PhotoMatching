@@ -518,7 +518,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, defineComponent, h } 
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar, QBtn, QIcon, QBanner, QChip } from 'quasar'
 import { api } from '../services/api.js'
-import { dialogButtons } from '../utils/lib.js'
+import { alphabetical, dialogButtons } from '../utils/lib.js'
 import { auth, refreshMe, currentCompany, myRoleLabel } from '../stores/auth.js'
 import { item, reportRef } from '../utils/reportDoc.js'
 import { reportTemplate, certificateTemplate, reportDefaults, certificateDefaults, changedOnly, documentFonts, placeholders, fill, contactOf, bareUrl, richText, brandContext,
@@ -560,12 +560,12 @@ const colourFields = [
   { key: 'secondaryColor', label: 'Secondary Colour', fallback: '#0E2A24' },
 ]
 const certColourFields = [{ key: 'paperColor', label: 'Paper' }, { key: 'inkColor', label: 'Text' }]
-const coverStyles = [
+const coverStyles = alphabetical([
   { value: 'secondary', label: 'Secondary Brand Colour' }, { value: 'primary', label: 'Primary Brand Colour' },
   { value: 'dark', label: 'Dark' }, { value: 'light', label: 'White' },
-]
-const borders = [{ value: 'double', label: 'Double Line' }, { value: 'single', label: 'Single Line' }, { value: 'none', label: 'No Border' }]
-const photoShapes = [{ value: 'circle', label: 'Circle' }, { value: 'rounded', label: 'Rounded Square' }, { value: 'square', label: 'Square' }]
+])
+const borders = alphabetical([{ value: 'double', label: 'Double Line' }, { value: 'single', label: 'Single Line' }, { value: 'none', label: 'No Border' }])
+const photoShapes = alphabetical([{ value: 'circle', label: 'Circle' }, { value: 'rounded', label: 'Rounded Square' }, { value: 'square', label: 'Square' }])
 const headingFields = [
   { key: 'shortAnswer', label: 'The Short Answer' }, { key: 'shirt', label: 'Your Shirt' }, { key: 'events', label: 'Where It Was Worn' },
   { key: 'photos', label: 'Photo Evidence' }, { key: 'caveats', label: 'Worth Knowing' },

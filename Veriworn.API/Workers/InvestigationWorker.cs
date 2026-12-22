@@ -1,7 +1,9 @@
+using System.Text.Json;
 using System.Threading.Channels;
 using Microsoft.EntityFrameworkCore;
 using Veriworn.Core.Enum;
 using Veriworn.Data;
+using Veriworn.Services.Auditing;
 using Veriworn.Services.Investigations;
 using Veriworn.Services.Interfaces;
 
@@ -20,12 +22,29 @@ public class InvestigationWorker(Channel<int> queue, IServiceScopeFactory scopes
             try
             {
                 await scope.ServiceProvider.GetRequiredService<IInvestigationRunner>().RunAsync(runId, stoppingToken);
+                await AuditAsync(scope.ServiceProvider, runId);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 log.LogError(ex, "Run {RunId} crashed", runId);
             }
         }
+    }
+
+    /// <summary>Puts how the run ended in the audit log, under whoever started it.</summary>
+    private static async Task AuditAsync(IServiceProvider services, int runId)
+    {
+        var run = await services.GetRequiredService<VeriwornDbContext>().Runs.AsNoTracking().Where(r => r.Id == runId)
+            .Select(r => new { r.Status, r.OwnerId, r.CompanyId, r.ShirtId, r.Shirt!.Title, r.ComparedCount, r.TotalImages, r.Error, r.Model, r.CostUsd, r.StartedUtc, r.FinishedUtc })
+            .FirstOrDefaultAsync();
+        if (run is null || run.Status is not (RunStatus.Completed or RunStatus.Failed)) return;
+        var completed = run.Status == RunStatus.Completed;
+        await services.GetRequiredService<IAuditLog>().WriteAsync(new AuditEntry(AuditArea.Analysis, "Analysis finished")
+        {
+            UserId = run.OwnerId, CompanyId = run.CompanyId, ShirtId = run.ShirtId, Subject = run.Title, Succeeded = completed,
+            Outcome = completed ? $"Results #{runId}: {run.ComparedCount} of {run.TotalImages} photos compared" : $"Results #{runId}",
+            DeveloperInformation = JsonSerializer.Serialize(new { source = "Background worker", runId, run.Model, run.CostUsd, run.StartedUtc, run.FinishedUtc, run.Error }, JsonSerializerOptions.Web),
+        });
     }
 
     /// <summary>How long after it started an interrupted run is still picked up again. Older ones are failed instead,

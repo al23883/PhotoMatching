@@ -11,6 +11,9 @@ export const adminNav = [
   { label: 'Reports', items: [
     { to: '/admin/issued-reports', label: 'Issued Reports', icon: 'verified', count: 'issuedReports' },
   ] },
+  { label: 'Activity', items: [
+    { to: '/admin/audit-log', label: 'Audit Log', icon: 'manage_history' },
+  ] },
   { label: 'Reference Data', items: [
     { to: '/admin/data/kit-types', label: 'Kit Types', icon: 'checkroom', count: 'KitType' },
     { to: '/admin/data/manufacturers', label: 'Manufacturers', icon: 'factory', count: 'Manufacturer' },

@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Veriworn.API.Filters;
+using Veriworn.Core.Enum;
 using Veriworn.Services.Interfaces;
 using Veriworn.Services.Models.Grading;
 
@@ -11,6 +13,7 @@ public sealed class GradingController(IGradingService grading) : CompanyBaseCont
     [HttpGet]
     public async Task<ActionResult<ApiGradingResponse>> Get(int shirtId) => FromResult(await grading.GetAsync(shirtId));
 
+    [Audit(AuditArea.Grading, "Grading answers saved", Subject = AuditSubject.Shirt, Id = "shirtId", KeepRequest = true)]
     [HttpPut]
     public async Task<ActionResult<ApiGradingResponse>> Save(int shirtId, ApiGradingRequest request) => FromResult(await grading.SaveAsync(shirtId, request));
 }

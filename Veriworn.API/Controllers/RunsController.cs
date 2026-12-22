@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Veriworn.API.Filters;
 using Veriworn.API.Helpers;
+using Veriworn.Core.Enum;
 using Veriworn.Services.Interfaces;
 using Veriworn.Services.Models.Common;
 using Veriworn.Services.Models.Runs;
@@ -13,6 +15,7 @@ public sealed class RunsController(IRunService runs) : CompanyBaseController
     [HttpGet]
     public Task<List<ApiRunSummaryResponse>> List([FromQuery] int? shirtId) => runs.ListAsync(shirtId);
 
+    [Audit(AuditArea.Analysis, "Analysis started", Subject = AuditSubject.Run, KeepRequest = true)]
     [HttpPost]
     public async Task<ActionResult<ApiIdResponse>> Create(ApiCreateRunRequest request) => FromResult(await runs.CreateAsync(request));
 
@@ -21,9 +24,11 @@ public sealed class RunsController(IRunService runs) : CompanyBaseController
     public async Task<ActionResult<ApiRunDetailResponse>> Get(int id) => FromResult(await runs.GetAsync(id));
 
     /// <summary>A zip of the evidence: the report, the checked photos, findings and fingerprint (CSV) and the shirt photos.</summary>
+    [Audit(AuditArea.Reports, "Evidence pack downloaded", Subject = AuditSubject.Run)]
     [HttpGet("{id:int}/evidence-pack")]
     public async Task<ActionResult> GetEvidencePack(int id) => FromFile(await runs.GetEvidencePackAsync(id));
 
+    [Audit(AuditArea.Analysis, "Analysis deleted", Subject = AuditSubject.Run)]
     [HttpDelete("{id:int}")]
     public async Task<ActionResult> Delete(int id) => FromResult(await runs.DeleteAsync(id));
 
@@ -36,6 +41,7 @@ public sealed class RunsController(IRunService runs) : CompanyBaseController
     }
 
     /// <summary>Stores the request body (any JSON the web app sends) as the run's report builder.</summary>
+    [Audit(AuditArea.Reports, "Report builder saved", Subject = AuditSubject.Run)]
     [HttpPut("{id:int}/builder")]
     public async Task<ActionResult> SaveBuilder(int id)
     {
@@ -44,6 +50,7 @@ public sealed class RunsController(IRunService runs) : CompanyBaseController
         return FromResult(await runs.SaveBuilderAsync(id, body));
     }
 
+    [Audit(AuditArea.Reports, "Report text rewritten by AI", Subject = AuditSubject.Run)]
     [HttpPost("{id:int}/rewrite-report")]
     public async Task<ActionResult<ApiRewriteReportResponse>> RewriteReport(int id, CancellationToken ct) =>
         FromResult(await runs.RewriteReportAsync(id, ct));

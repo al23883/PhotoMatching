@@ -135,7 +135,8 @@ import { companyPath, apiUrl } from '../stores/companyAddress.js'
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
-import { fmtDate } from '../utils/lib.js'
+import { reportDownloaded } from '../services/activity.js'
+import { alphabetical, fmtDate } from '../utils/lib.js'
 import Breadcrumbs from '../components/Breadcrumbs.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
@@ -163,9 +164,9 @@ const docProps = computed(() => ({ report: shown.value, version: show.value === 
   branding: reportBranding(r.value) }))
 const previewOpen = ref(false)
 const staging = ref(false) // inside the setup flow, the report is rendered out of sight while its PDF is made
-const sigOptions = computed(() => signatures.value.map((s) => ({
+const sigOptions = computed(() => alphabetical(signatures.value.map((s) => ({
   value: s.id, label: `${s.label}${s.signerName ? ` · ${s.signerName}` : ''}${s.signerRole ? `, ${s.signerRole}` : ''}`,
-})))
+}))))
 const canIssue = computed(() => form.value.signatureId != null)
 
 async function load() {
@@ -242,6 +243,7 @@ async function download() {
     // The report prints its own footer (company, website, reference and page numbers) on every page.
     const pdf = await pagesPdf(pages, null)
     pdf.save(`${fileName(r.value.shirtTitle)} - Authentication Report${show.value === 'issued' && ref ? ` ${ref} v${r.value.issue}` : ' (draft)'}.pdf`)
+    reportDownloaded(props.id)
   } catch (e) {
     $q.notify({ type: 'negative', message: `Couldn't make the PDF: ${e.message}` })
   } finally { busy.value = false; staging.value = false }

@@ -3,6 +3,11 @@ import { shallowRef } from 'vue'
 import { Notify } from 'quasar'
 import { api } from '../services/api.js'
 
+// The order every dropdown lists its options in: A to Z by the text shown, whatever its capitals or accents, sizes and
+// seasons included. Only report versions and analysis results keep the order they were made in.
+export const alphabetical = (list, text = (x) => x.label ?? x) =>
+  [...list].sort((a, b) => String(text(a)).localeCompare(String(text(b)), 'en', { sensitivity: 'base', numeric: true }))
+
 // Turns a paragraph into bullet points for PointList (used for reports written before they had bullet points).
 // Short sentences become a point on their own; long ones show their opening words, with the full sentence behind a click.
 export function toPoints(text) {
@@ -73,10 +78,10 @@ export const categories = ['NamePlacement', 'NumberPlacement', 'LetteringDefect'
   'PatternAlignment', 'SeamOrStitching', 'Crease', 'MudOrStain', 'DamageOrRepair', 'FabricWear', 'CollarOrCuff', 'Other']
   .sort((a, b) => a.localeCompare(b))
 export const permanences = ['Permanent', 'SemiPermanent', 'MatchSpecific'].sort((a, b) => a.localeCompare(b))
-export const views = ['Front', 'Back', 'Left', 'Right', 'Collar', 'ClubBadge', 'ManufacturerLogo', 'Sponsor', 'LeftSleeve', 'RightSleeve']
 export const angles = ['Front', 'Back', 'Left', 'Right', 'Sleeve', 'Collar'].sort((a, b) => a.localeCompare(b))
 const VIEW_LABELS = { Left: 'Left Side', Right: 'Right Side', ClubBadge: 'Club Badge', ManufacturerLogo: 'Manufacturer Logo', LeftSleeve: 'Left Sleeve', RightSleeve: 'Right Sleeve', Detail: 'Close-Up' }
 export const viewLabel = (v) => VIEW_LABELS[v] ?? v
+export const views = alphabetical(['Front', 'Back', 'Left', 'Right', 'Collar', 'ClubBadge', 'ManufacturerLogo', 'Sponsor', 'LeftSleeve', 'RightSleeve'], viewLabel)
 
 // Kit types offered in the shirt form (the field still accepts free text for anything unusual).
 export const kitTypes = ['Home', 'Away', 'Third', 'Goalkeeper'].sort((a, b) => a.localeCompare(b))
@@ -89,14 +94,14 @@ export const manufacturers = [
   'Patrick', 'Legea', "O'Neills", 'Hind', 'Robey',
 ].sort((a, b) => a.localeCompare(b))
 
-// The last 30 seasons, newest first, as "2026/27". A season is taken to start in July.
+// The last 30 seasons, in A to Z order (so oldest first), as "2026/27". A season is taken to start in July.
 export const seasons = (() => {
   const now = new Date()
   const startYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1
-  return Array.from({ length: 30 }, (_, i) => {
+  return alphabetical(Array.from({ length: 30 }, (_, i) => {
     const y = startYear - i
     return `${y}/${String((y + 1) % 100).padStart(2, '0')}`
-  })
+  }))
 })()
 
 export const verdictColor = (v) => ({ Match: 'primary', ProbableMatch: 'positive', Inconclusive: 'grey-7', NotMatch: 'negative' }[v] || 'grey')
@@ -115,6 +120,8 @@ export function eventResult(run, e) {
 }
 export const splitWords = (s) => (s || '').replace(/([a-z])([A-Z])/g, '$1 $2')
 export const fmtDate = (d) => d ? new Date(d).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : ''
+// With seconds, for logs where the order things happened in matters.
+export const fmtDateSeconds = (d) => d ? new Date(d).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'medium' }) : ''
 
 // Feature boxes are stored as 'x,y,w,h' in thousandths of the image size.
 export const parseBox = (s) => {
@@ -152,11 +159,11 @@ const COST = {
 }
 // The main AI model a run can use (studying the shirt, the detailed checks and the report). The prices above are for
 // Opus; `price` scales them for the others (Claude's per-token rates relative to Opus).
-export const AI_MODELS = [
+export const AI_MODELS = alphabetical([
   { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', caption: 'Most accurate, highest cost', price: 1 },
   { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', caption: 'Good balance, about half the cost', price: 0.5 },
   { value: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', caption: 'Fastest and cheapest, least reliable on fine detail', price: 0.025 },
-]
+])
 export const DEFAULT_AI_MODEL = 'claude-sonnet-5-5'
 
 /** { low, high } in US dollars for analysing `photos` photos, or null when there's nothing to estimate. */
@@ -183,7 +190,7 @@ export const runFeatureIds = (run) => (run?.comparisons || []).flatMap((c) => (c
 export const featureNo = (id) => `#${featureNumbers.value.get(id) ?? id}`
 
 // ---- Grading spec: fixed comparison areas (section 3) ----
-export const FEATURE_AREAS = [
+export const FEATURE_AREAS = alphabetical([
   { value: 'CrestPlacement', label: 'Crest placement' },
   { value: 'FrontSponsorPlacement', label: 'Front sponsor placement' },
   { value: 'BackSponsorPlacement', label: 'Back sponsor placement' },
@@ -195,7 +202,7 @@ export const FEATURE_AREAS = [
   { value: 'MudAndStains', label: 'Mud and stains' },
   { value: 'KitDesign', label: 'Kit design (standard)' },
   { value: 'NotCompared', label: 'Not compared' },
-]
+])
 export const areaLabel = (a) => FEATURE_AREAS.find((x) => x.value === a)?.label || splitWords(a)
 /** Standard (kit design) and uncompared details never count towards a photo match. */
 export const isStandardArea = (a) => a === 'KitDesign' || a === 'NotCompared'

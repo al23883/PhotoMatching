@@ -147,7 +147,7 @@ watch(() => form.value.nameOnBack, (v) => { if (v !== (namesetSuggestions(form.v
 const otherNamesets = computed(() => namesetSuggestions(form.value.playerName).filter((s) => s !== form.value.nameOnBack))
 function pickNameset(s) { form.value.nameOnBack = s; nameAuto.value = false }
 
-const sleeveOptions = [{ value: 'Short', label: 'Short-Sleeved' }, { value: 'Long', label: 'Long-Sleeved' }]
+const sleeveOptions = [{ value: 'Long', label: 'Long-Sleeved' }, { value: 'Short', label: 'Short-Sleeved' }]
 const TEAM_TYPES = [{ label: 'Club', value: false, icon: 'shield' }, { label: 'National Team', value: true, icon: 'flag' }]
 
 const clubOptions = ref([])

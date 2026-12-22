@@ -26,6 +26,7 @@ public class VeriwornDbContext(DbContextOptions<VeriwornDbContext> options) : Id
     public DbSet<ShirtReport> ShirtReports => Set<ShirtReport>();
     public DbSet<ShirtReportIssue> ShirtReportIssues => Set<ShirtReportIssue>();
     public DbSet<ReportAuditLog> ReportAuditLogs => Set<ReportAuditLog>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<ImageLibrary> Libraries => Set<ImageLibrary>();
     public DbSet<SourceImage> SourceImages => Set<SourceImage>();
     public DbSet<InvestigationRun> Runs => Set<InvestigationRun>();
@@ -61,6 +62,7 @@ public class VeriwornDbContext(DbContextOptions<VeriwornDbContext> options) : Id
         b.Properties<StoredFileKind>().HaveConversion<string>().HaveMaxLength(30);
         b.Properties<ScrapeRunStatus>().HaveConversion<string>().HaveMaxLength(20);
         b.Properties<ScrapePageStatus>().HaveConversion<string>().HaveMaxLength(20);
+        b.Properties<AuditArea>().HaveConversion<string>().HaveMaxLength(20);
     }
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -264,6 +266,23 @@ public class VeriwornDbContext(DbContextOptions<VeriwornDbContext> options) : Id
             e.Property(x => x.UserId).HasMaxLength(450);
             e.Property(x => x.UserEmail).HasMaxLength(256);
             e.Property(x => x.SignerName).HasMaxLength(200);
+        });
+
+        // No relationships here either, for the same reason.
+        b.Entity<AuditEvent>(e =>
+        {
+            e.Property(x => x.CompanyName).HasMaxLength(200);
+            e.Property(x => x.UserId).HasMaxLength(450);
+            e.Property(x => x.UserName).HasMaxLength(256);
+            e.Property(x => x.UserEmail).HasMaxLength(256);
+            e.Property(x => x.Action).HasMaxLength(100);
+            e.Property(x => x.Subject).HasMaxLength(300);
+            e.Property(x => x.Outcome).HasMaxLength(300);
+            e.Property(x => x.IpAddress).HasMaxLength(45);
+            e.HasIndex(x => x.CreatedUtc);
+            e.HasIndex(x => new { x.CompanyId, x.CreatedUtc });
+            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => new { x.ShirtId, x.Action });
         });
 
         b.Entity<ShirtGrading>(e =>

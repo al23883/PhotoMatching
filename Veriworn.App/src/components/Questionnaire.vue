@@ -240,6 +240,7 @@ import InspectionList from './InspectionList.vue'
 import { YNC, PRE_CHECKS, QUICK, WASHED, WEAR, DOCUMENTS, INSPECTION_CHECKS, SIGNATURE_INSPECTION_CHECKS, sizeOptions } from '../constants/gradingOptions.js'
 import { gradingProgress, missingAnswers, PRE_CHECKS_REQUIRED } from '../utils/gradingProgress.js'
 import { lookups } from '../stores/lookups.js'
+import { alphabetical } from '../utils/lib.js'
 import { sectionHelp } from '../constants/stepHelp.js'
 import { scrollToFirstError } from '../composables/validation.js'
 
@@ -296,7 +297,7 @@ defineExpose({ validate, validateShirt })
 const allCompetitions = computed(() => {
   const list = lookups.competitions
   const cur = a.value.competition
-  return cur && !list.includes(cur) ? [cur, ...list] : list
+  return cur && !list.includes(cur) ? alphabetical([cur, ...list]) : list
 })
 const competitionFilter = ref('')
 const competitionOptions = computed(() => {

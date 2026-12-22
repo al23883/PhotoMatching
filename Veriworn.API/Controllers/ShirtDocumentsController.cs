@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Veriworn.API.Filters;
 using Veriworn.API.Helpers;
+using Veriworn.Core.Enum;
 using Veriworn.Services.Interfaces;
 using Veriworn.Services.Models.Files;
 
@@ -16,6 +18,7 @@ public sealed class ShirtDocumentsController(IFileService files) : CompanyBaseCo
     public async Task<ActionResult<List<ApiStoredFileResponse>>> List(int shirtId) => FromResult(await files.ListShirtDocumentsAsync(shirtId));
 
     /// <summary>Multipart form: the documents and an optional "description".</summary>
+    [Audit(AuditArea.Shirts, "Supporting documents added", Subject = AuditSubject.Shirt, Id = "shirtId")]
     [HttpPost]
     public async Task<ActionResult<List<ApiStoredFileResponse>>> Upload(int shirtId)
     {
@@ -23,10 +26,12 @@ public sealed class ShirtDocumentsController(IFileService files) : CompanyBaseCo
         return FromResult(await files.UploadShirtDocumentsAsync(shirtId, form.ToUploadShirtDocumentsRequest()));
     }
 
+    [Audit(AuditArea.Shirts, "Supporting document changed", Subject = AuditSubject.Shirt, Id = "shirtId", KeepRequest = true)]
     [HttpPut("{fileId:int}")]
     public async Task<ActionResult> Update(int shirtId, int fileId, ApiUpdateDocumentRequest request) =>
         FromResult(await files.UpdateShirtDocumentAsync(shirtId, fileId, request));
 
+    [Audit(AuditArea.Shirts, "Supporting document deleted", Subject = AuditSubject.Shirt, Id = "shirtId")]
     [HttpDelete("{fileId:int}")]
     public async Task<ActionResult> Delete(int shirtId, int fileId) => FromResult(await files.DeleteShirtDocumentAsync(shirtId, fileId));
 }

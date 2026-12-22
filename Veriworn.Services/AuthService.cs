@@ -51,6 +51,9 @@ public sealed class AuthService(
         return await MeAsync(user);
     }
 
+    public async Task<string?> FindUserIdAsync(string? email) =>
+        string.IsNullOrWhiteSpace(email) ? null : (await users.FindByEmailAsync(email.Trim()))?.Id;
+
     public Task LogoutAsync() => signIn.SignOutAsync();
 
     public async Task<ServiceResult> ChangePasswordAsync(ApiChangePasswordRequest request)

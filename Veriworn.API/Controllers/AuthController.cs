@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Veriworn.API.Filters;
+using Veriworn.Core.Enum;
 using Veriworn.Services.Interfaces;
 using Veriworn.Services.Models.Auth;
 
@@ -11,12 +13,15 @@ public sealed class AuthController(IAuthService auth) : BaseController
     [HttpGet("setup")]
     public Task<ApiSetupResponse> Setup() => auth.GetSetupAsync();
 
+    [Audit(AuditArea.SignIn, "First account created")]
     [HttpPost("register")]
     public async Task<ActionResult<ApiMeResponse>> Register(ApiRegisterRequest request) => FromResult(await auth.RegisterAsync(request));
 
+    [Audit(AuditArea.SignIn, "Signed in")]
     [HttpPost("login")]
     public async Task<ActionResult<ApiMeResponse>> Login(ApiLoginRequest request) => FromResult(await auth.LoginAsync(request));
 
+    [Audit(AuditArea.SignIn, "Signed out")]
     [HttpPost("logout")]
     public async Task<ActionResult> Logout()
     {
@@ -24,6 +29,7 @@ public sealed class AuthController(IAuthService auth) : BaseController
         return NoContent();
     }
 
+    [Audit(AuditArea.SignIn, "Password changed")]
     [Authorize]
     [HttpPost("password")]
     public async Task<ActionResult> ChangePassword(ApiChangePasswordRequest request) => FromResult(await auth.ChangePasswordAsync(request));

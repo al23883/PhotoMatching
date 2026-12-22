@@ -45,7 +45,7 @@
             <q-separator />
             <q-list style="min-width: 280px">
               <q-item-label header>Your Companies</q-item-label>
-              <q-item v-for="c in auth.user.companies || []" :key="c.id" clickable v-close-popup :active="c.id === company?.id"
+              <q-item v-for="c in alphabetical(auth.user.companies || [], (x) => x.name)" :key="c.id" clickable v-close-popup :active="c.id === company?.id"
                 active-class="wp-company-active" :to="companyPath('/shirts', c.slug)">
                 <q-item-section avatar>
                   <q-icon :name="c.id === company?.id ? 'radio_button_checked' : 'radio_button_unchecked'" :color="c.id === company?.id ? 'primary' : 'grey-6'" />
@@ -100,6 +100,7 @@ import { pageTransition, pageKey, pageLeaving, pageLeft } from './composables/pa
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from './services/api.js'
+import { alphabetical } from './utils/lib.js'
 import { applyAppColours } from './utils/appTheme.js'
 import { auth, logout, currentCompany, myRoleLabel } from './stores/auth.js'
 import { companyPath, companyLogoUrl } from './stores/companyAddress.js'
