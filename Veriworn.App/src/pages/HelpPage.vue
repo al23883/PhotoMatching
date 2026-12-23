@@ -5,7 +5,7 @@
     <Breadcrumbs v-if="auth.user" :items="[{ label: 'Help Guide' }]" />
     <!-- Pinned under the site's top bar, so Back and Next stay in the same place however far down the page you are -->
     <div ref="bar" class="wp-ug-bar">
-    <PageHeader :title="`How To Use ${PRODUCT.name}`" icon="menu_book" subtitle="Every step from signing in to the certificate, with arrows showing where to click.">
+    <PageHeader :title="`How To Use ${PRODUCT.name}`" icon="menu_book" subtitle="Every step from signing in to sending the customer their certificate, with arrows showing where to click.">
       <q-btn outline color="primary" :icon="showAll ? 'touch_app' : 'view_agenda'" :label="showAll ? 'One At A Time' : 'All Steps'" :aria-label="showAll ? 'One At A Time' : 'All Steps'" class="no-print wp-ug-tool" @click="showAll = !showAll" />
       <q-btn outline color="primary" icon="print" label="Print" aria-label="Print" class="no-print wp-ug-tool" @click="print" />
       <template v-if="!showAll">

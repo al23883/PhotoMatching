@@ -444,7 +444,7 @@ export function gradedTones(primary, highlight) {
   const rgbOf = (h) => [1, 3, 5].map((i) => parseInt(full(h).slice(i, i + 2), 16))
   const hexOf = (rgb) => `#${rgb.map((c) => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, '0')).join('')}`
   const mix = (a, b, p) => hexOf(rgbOf(a).map((c, i) => c * (1 - p) + rgbOf(b)[i] * p))
-  const accent = full(isColour(primary) ? primary : '#E08A2A')
+  const accent = full(isColour(primary) ? primary : '#0B7A46')   // veriworn green, the same for the report and its certificate
   const gold = isColour(highlight) ? full(highlight) : mix(accent, '#FFF1C2', 0.45)
   return { accent, gold, pale: mix(gold, '#FFF6BF', 0.6), ink: ensureContrast(mix(accent, '#000000', 0.31), '#FFFFFF', 4.5) }
 }

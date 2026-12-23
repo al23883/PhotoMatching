@@ -160,7 +160,7 @@
             <div class="wp-csec-title"><q-icon name="palette" />Brand Colours</div>
             <div class="text-caption text-grey-6 q-mb-md">
               These colour the company’s pages, reports and certificates. <b>Primary</b> is your main colour: buttons and links, headings, borders and badges on reports, and
-              the certificate seal. <b>Secondary</b> is the bar at the top of each page and the report cover. Colours are adjusted automatically where they’d be hard
+              the certificate. <b>Secondary</b> is the bar at the top of each page and of the report. Colours are adjusted automatically where they’d be hard
               to read, so pick the colours you actually use. Leave both blank for {{ PRODUCT.name }}’s colours.
             </div>
 
@@ -224,20 +224,13 @@
         </q-card>
       </div>
 
-      <!-- ===== Previews: the report cover and the certificate in these colours ===== -->
+      <!-- ===== Previews: the certificate and the report's first page in these colours ===== -->
       <div class="col-12 col-lg-6">
-        <div class="wp-csec-title"><q-icon name="visibility" />How It Looks</div>
-
-        <div class="text-caption text-weight-bold q-mb-xs">Report Cover And First Page</div>
-        <div ref="coverBox" class="wp-preview-fit">
-          <div :style="{ zoom: coverZoom }">
-            <FinalReport :run="sampleRun" :b="{ ...sampleDoc, includeCover: true }" paper class="wp-preview-cover" />
-          </div>
-        </div>
-
-        <div class="text-caption text-weight-bold q-mt-md q-mb-xs">Certificate</div>
-        <CertificateOfAuthenticity :branding="sampleDoc.branding" :cert="sampleDoc.certificate" :title="sampleDoc.title" :subtitle="sampleDoc.subtitle"
-          :signature="sampleDoc.signature" :image-id="null" :report-ref="reportRef(sampleRun, sampleDoc)" class="wp-cert-preview" />
+        <div class="wp-csec-title"><q-icon name="visibility" />How It Looks <span class="text-caption text-grey-6 q-ml-sm">(an example shirt)</span></div>
+        <div class="text-caption text-weight-bold q-mb-xs">Certificate</div>
+        <div class="wp-preview-doc"><CertificatePreview :branding="sampleBranding" :data="sample.certificate" /></div>
+        <div class="text-caption text-weight-bold q-mt-md q-mb-xs">Report, First Page</div>
+        <div class="wp-preview-doc"><ReportPreview first-page v-bind="sampleReport" /></div>
       </div>
     </div>
 
@@ -254,11 +247,6 @@
             <div class="wp-csec-title"><q-icon name="checklist" />What’s On The Report</div>
             <div class="column">
               <q-toggle v-model="rt.showLogo" :disable="!canManage" color="primary" label="Show The Company Logo" />
-              <q-toggle v-model="rt.showCompanyName" :disable="!canManage" color="primary" label="Show The Company Name Next To The Logo" />
-              <q-toggle v-model="rt.showProductBrand" :disable="!canManage" color="primary" :label="`Show The ${PRODUCT.name} Brand`" />
-              <q-toggle v-model="rt.showContact" :disable="!canManage" color="primary" label="Show Contact Details At The End" />
-              <q-toggle v-model="rt.includeCover" :disable="!canManage" color="primary" label="New Reports Start With A Cover Page" />
-              <q-toggle v-model="rt.includeMethod" :disable="!canManage" color="primary" :label="`New Reports End With “${rt.headings.method}”`" />
             </div>
           </q-card-section>
         </q-card>
@@ -266,7 +254,7 @@
         <q-card>
           <q-card-section class="column" style="gap: 10px">
             <div class="wp-csec-title"><q-icon name="format_paint" />Look</div>
-            <q-select v-model="rt.coverStyle" :options="coverStyles" emit-value map-options outlined dense class="wp-field" label="Cover Background" :readonly="!canManage" />
+            <q-select v-model="rt.coverStyle" :options="coverStyles" emit-value map-options outlined dense class="wp-field" label="Top Band Background" :readonly="!canManage" />
             <div class="row q-col-gutter-sm">
               <q-select v-model="rt.headingFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field col-12" label="Heading Font" :readonly="!canManage" />
               <q-select v-model="rt.bodyFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field col-12" label="Text Font" :readonly="!canManage" />
@@ -276,24 +264,16 @@
 
         <q-card>
           <q-card-section class="column" style="gap: 10px">
-            <div class="wp-csec-title"><q-icon name="edit_note" />Wording</div>
-            <PlaceholderHelp />
+            <div class="wp-csec-title"><q-icon name="tag" />Reference</div>
             <div class="row q-col-gutter-sm">
-              <q-input v-model="rt.kicker" class="wp-field col-12" outlined dense label="Document Type Line" :readonly="!canManage" />
-              <q-input v-model="rt.preparedByLabel" class="wp-field col-12" outlined dense label="“Prepared By” Label" :readonly="!canManage" />
               <q-input v-model="rt.refPrefix" class="wp-field col-12" outlined dense label="Reference Prefix" :readonly="!canManage" :hint="`e.g. ${rt.refPrefix}000123`" />
             </div>
-            <q-input v-model="rt.introText" class="wp-field" outlined dense autogrow type="textarea" label="Introduction Under The Title (Optional)" :readonly="!canManage" />
-            <q-input v-model="rt.signatureStatement" class="wp-field" outlined dense autogrow type="textarea" label="Signature Statement (New Reports)" :readonly="!canManage" />
-            <q-input v-model="rt.methodText" class="wp-field" outlined dense autogrow type="textarea" :label="`“${rt.headings.method}” Text`" :readonly="!canManage" />
-            <q-input v-model="rt.disclaimer" class="wp-field" outlined dense autogrow type="textarea" label="Small Print At The End (Optional)" :readonly="!canManage" />
-            <q-input v-model="rt.footerText" class="wp-field" outlined dense label="Footer On Every PDF Page" :readonly="!canManage" />
           </q-card-section>
         </q-card>
 
         <q-card>
           <q-card-section class="column" style="gap: 10px">
-            <div class="wp-csec-title"><q-icon name="workspace_premium" />Authentication Report (Graded)</div>
+            <div class="wp-csec-title"><q-icon name="edit_note" />Wording</div>
             <div class="text-caption text-grey-7">The graded report, its certificate and the verify page carry your name, logo, colours and contact
               details from these settings, so every partner issues under its own brand. The reference prefix above (e.g. IC-) is used for the report,
               the certificate and the hologram label.</div>
@@ -340,22 +320,33 @@
           </q-card-section>
         </q-card>
 
+        <!-- Reports made with the older Report Builder have their own wording: kept, but apart from what the preview shows -->
         <q-card>
-          <q-card-section>
-            <div class="wp-csec-title"><q-icon name="title" />Section Headings</div>
-            <div class="row q-col-gutter-sm">
-              <q-input v-for="h in headingFields" :key="h.key" v-model="rt.headings[h.key]" class="wp-field col-12" outlined dense
-                :label="h.label" :readonly="!canManage" />
-            </div>
-          </q-card-section>
+          <q-expansion-item icon="edit_note" label="Older Report Builder" caption="Only for reports made with the Report Builder on a result. Nothing here changes the preview.">
+            <q-card-section class="column" style="gap: 10px">
+            <q-toggle v-model="rt.showCompanyName" :disable="!canManage" color="primary" label="Show The Company Name Next To The Logo" />
+            <q-toggle v-model="rt.showProductBrand" :disable="!canManage" color="primary" :label="`Show The ${PRODUCT.name} Brand`" />
+            <q-toggle v-model="rt.showContact" :disable="!canManage" color="primary" label="Show Contact Details At The End" />
+            <q-toggle v-model="rt.includeCover" :disable="!canManage" color="primary" label="New Reports Start With A Cover Page" />
+            <q-toggle v-model="rt.includeMethod" :disable="!canManage" color="primary" :label="`New Reports End With “${rt.headings.method}”`" />
+            <PlaceholderHelp />
+            <q-input v-model="rt.kicker" class="wp-field" outlined dense label="Document Type Line" :readonly="!canManage" />
+            <q-input v-model="rt.preparedByLabel" class="wp-field" outlined dense label="“Prepared By” Label" :readonly="!canManage" />
+            <q-input v-model="rt.introText" class="wp-field" outlined dense autogrow type="textarea" label="Introduction Under The Title (Optional)" :readonly="!canManage" />
+            <q-input v-model="rt.signatureStatement" class="wp-field" outlined dense autogrow type="textarea" label="Signature Statement (New Reports)" :readonly="!canManage" />
+            <q-input v-model="rt.methodText" class="wp-field" outlined dense autogrow type="textarea" :label="`“${rt.headings.method}” Text`" :readonly="!canManage" />
+            <q-input v-model="rt.disclaimer" class="wp-field" outlined dense autogrow type="textarea" label="Small Print At The End (Optional)" :readonly="!canManage" />
+            <q-input v-model="rt.footerText" class="wp-field" outlined dense label="Footer On Every PDF Page" :readonly="!canManage" />
+            <div class="text-weight-bold">Section Headings</div>
+            <q-input v-for="h in headingFields" :key="h.key" v-model="rt.headings[h.key]" class="wp-field" outlined dense :label="h.label" :readonly="!canManage" />
+            </q-card-section>
+          </q-expansion-item>
         </q-card>
       </div>
       <div class="col-12 col-lg-6">
-        <div class="wp-csec-title"><q-icon name="visibility" />Preview <span class="text-caption text-grey-6 q-ml-sm">(with example content)</span></div>
+        <div class="wp-csec-title"><q-icon name="visibility" />Preview <span class="text-caption text-grey-6 q-ml-sm">(an example shirt, the same one on the report and certificate)</span></div>
         <div class="wp-preview-sticky">
-          <div class="wp-preview-scale">
-            <FinalReport :run="sampleRun" :b="sampleDoc" paper />
-          </div>
+          <ReportPreview v-bind="sampleReport" />
         </div>
       </div>
     </div>
@@ -370,10 +361,6 @@
             <div class="wp-csec-title"><q-icon name="checklist" />What’s On The Certificate</div>
             <div class="column">
               <q-toggle v-model="ct.showLogo" :disable="!canManage" color="primary" label="Show The Company Logo" />
-              <q-toggle v-model="ct.showProductBrand" :disable="!canManage" color="primary" :label="`Show The ${PRODUCT.name} Brand`" />
-              <q-toggle v-model="ct.showPhoto" :disable="!canManage" color="primary" label="Show The Shirt Photo" />
-              <q-toggle v-model="ct.showSeal" :disable="!canManage" color="primary" label="Show The Seal" />
-              <q-toggle v-model="ct.showContact" :disable="!canManage" color="primary" label="Show Contact Details In The Small Print" />
             </div>
           </q-card-section>
         </q-card>
@@ -391,39 +378,18 @@
                 </q-icon>
               </template>
             </q-input>
-            <q-select v-model="ct.border" :options="borders" emit-value map-options outlined dense class="wp-field" label="Border" :readonly="!canManage" />
-            <q-select v-model="ct.photoShape" :options="photoShapes" emit-value map-options outlined dense class="wp-field" label="Photo Shape" :readonly="!canManage" />
             <q-select v-model="ct.headingFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field" label="Heading Font" :readonly="!canManage" />
             <q-select v-model="ct.bodyFont" :options="documentFonts" emit-value map-options outlined dense class="wp-field" label="Text Font" :readonly="!canManage" />
-            <div class="text-caption text-grey-6">The seal and border use the company’s primary colour (Logo &amp; Colours tab).</div>
+            <div class="text-caption text-grey-6">The border, headings and grade use the company’s primary colour (Logo &amp; Colours tab).</div>
           </q-card-section>
         </q-card>
 
         <q-card>
           <q-card-section class="column" style="gap: 10px">
             <div class="wp-csec-title"><q-icon name="edit_note" />Wording</div>
+            <div class="text-caption text-grey-7">The grade, shirt, game, signatories and reference always come from the issued report.</div>
             <PlaceholderHelp />
             <q-input v-model="ct.title" class="wp-field" outlined dense label="Title" :readonly="!canManage" />
-            <q-input v-model="ct.kicker" class="wp-field" outlined dense label="Line Under The Title" :readonly="!canManage" />
-            <q-input v-model="ct.statement" class="wp-field" outlined dense autogrow type="textarea" label="Statement (New Certificates)" :readonly="!canManage"
-              hint="Each certificate can still be reworded in the report builder" />
-            <q-input v-model="ct.commentsLabel" class="wp-field" outlined dense label="Comments Label" :readonly="!canManage" />
-            <q-input v-model="ct.sealText" class="wp-field" outlined dense autogrow type="textarea" label="Seal Text" :readonly="!canManage" />
-            <q-input v-model="ct.signatureLabel" class="wp-field" outlined dense label="Signature Line (Unsigned)" :readonly="!canManage" />
-            <q-input v-model="ct.numberPrefix" class="wp-field" outlined dense label="Number Prefix" :readonly="!canManage" :hint="`e.g. ${ct.numberPrefix}000123`" />
-            <q-input v-model="ct.numberLabel" class="wp-field" outlined dense label="Number Label" :readonly="!canManage" />
-            <q-input v-model="ct.issuedLabel" class="wp-field" outlined dense label="Date Label" :readonly="!canManage" />
-            <q-input v-model="ct.reportLabel" class="wp-field" outlined dense label="Report Label" :readonly="!canManage" />
-            <q-input v-model="ct.smallPrint" class="wp-field" outlined dense autogrow type="textarea" label="Small Print" :readonly="!canManage" />
-          </q-card-section>
-        </q-card>
-
-        <q-card>
-          <q-card-section class="column" style="gap: 10px">
-            <div class="wp-csec-title"><q-icon name="workspace_premium" />Certificate Of A Graded Report</div>
-            <div class="text-caption text-grey-7">Uses the title above, the paper and text colours, your logo and primary colour. The grade, shirt, game,
-              signatories and reference come from the issued report.</div>
-            <PlaceholderHelp />
             <q-input v-model="ct.inspectedText" class="wp-field" outlined dense label="“Inspected” Line" :readonly="!canManage" :hint="fillSample(ct.inspectedText)" />
             <q-input v-model="ct.motto" class="wp-field" outlined dense label="Motto (Back)" :readonly="!canManage" />
             <q-input v-model="ct.partnerLine" class="wp-field" outlined dense label="Line Beside The Motto (Optional)" :readonly="!canManage"
@@ -438,11 +404,37 @@
               :hint="fillSample(ct.questionsLine) || 'Left out'" />
           </q-card-section>
         </q-card>
+
+        <!-- Reports made with the older Report Builder have their own wording: kept, but apart from what the preview shows -->
+        <q-card>
+          <q-expansion-item icon="edit_note" label="Older Report Builder" caption="Only for certificates made with the Report Builder on a result. Nothing here changes the preview.">
+            <q-card-section class="column" style="gap: 10px">
+            <q-toggle v-model="ct.showProductBrand" :disable="!canManage" color="primary" :label="`Show The ${PRODUCT.name} Brand`" />
+            <q-toggle v-model="ct.showPhoto" :disable="!canManage" color="primary" label="Show The Shirt Photo" />
+            <q-toggle v-model="ct.showSeal" :disable="!canManage" color="primary" label="Show The Seal" />
+            <q-toggle v-model="ct.showContact" :disable="!canManage" color="primary" label="Show Contact Details In The Small Print" />
+            <PlaceholderHelp />
+            <q-select v-model="ct.border" :options="borders" emit-value map-options outlined dense class="wp-field" label="Border" :readonly="!canManage" />
+            <q-select v-model="ct.photoShape" :options="photoShapes" emit-value map-options outlined dense class="wp-field" label="Photo Shape" :readonly="!canManage" />
+            <q-input v-model="ct.kicker" class="wp-field" outlined dense label="Line Under The Title" :readonly="!canManage" />
+            <q-input v-model="ct.statement" class="wp-field" outlined dense autogrow type="textarea" label="Statement (New Certificates)" :readonly="!canManage"
+              hint="Each certificate can still be reworded in the report builder" />
+            <q-input v-model="ct.commentsLabel" class="wp-field" outlined dense label="Comments Label" :readonly="!canManage" />
+            <q-input v-model="ct.sealText" class="wp-field" outlined dense autogrow type="textarea" label="Seal Text" :readonly="!canManage" />
+            <q-input v-model="ct.signatureLabel" class="wp-field" outlined dense label="Signature Line (Unsigned)" :readonly="!canManage" />
+            <q-input v-model="ct.numberPrefix" class="wp-field" outlined dense label="Number Prefix" :readonly="!canManage" :hint="`e.g. ${ct.numberPrefix}000123`" />
+            <q-input v-model="ct.numberLabel" class="wp-field" outlined dense label="Number Label" :readonly="!canManage" />
+            <q-input v-model="ct.issuedLabel" class="wp-field" outlined dense label="Date Label" :readonly="!canManage" />
+            <q-input v-model="ct.reportLabel" class="wp-field" outlined dense label="Report Label" :readonly="!canManage" />
+            <q-input v-model="ct.smallPrint" class="wp-field" outlined dense autogrow type="textarea" label="Small Print" :readonly="!canManage" />
+            </q-card-section>
+          </q-expansion-item>
+        </q-card>
       </div>
       <div class="col-12 col-lg-6">
-        <div class="wp-csec-title"><q-icon name="visibility" />Preview <span class="text-caption text-grey-6 q-ml-sm">(with example content)</span></div>
+        <div class="wp-csec-title"><q-icon name="visibility" />Preview <span class="text-caption text-grey-6 q-ml-sm">(an example shirt, the same one on the report and certificate)</span></div>
         <div class="wp-preview-sticky">
-          <CertificatePreview :branding="sampleDoc.branding" :data="sampleGradedCert" />
+          <CertificatePreview :branding="sampleBranding" :data="sample.certificate" />
         </div>
       </div>
     </div>
@@ -514,17 +506,16 @@
 import { companyPath, companyLogoUrl } from '../stores/companyAddress.js'
 import { PRODUCT } from '../constants/product.js'
 import { companyRoles, roleLabel } from '../constants/companyRoles.js'
-import { ref, computed, watch, onMounted, onBeforeUnmount, defineComponent, h } from 'vue'
+import { ref, computed, watch, onMounted, defineComponent, h } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar, QBtn, QIcon, QBanner, QChip } from 'quasar'
 import { api } from '../services/api.js'
 import { alphabetical, dialogButtons } from '../utils/lib.js'
 import { auth, refreshMe, currentCompany, myRoleLabel } from '../stores/auth.js'
-import { item, reportRef } from '../utils/reportDoc.js'
-import { reportTemplate, certificateTemplate, reportDefaults, certificateDefaults, changedOnly, documentFonts, placeholders, fill, contactOf, bareUrl, richText, brandContext,
+import { sampleDocuments, samplePhoto } from '../utils/sampleShirt.js'
+import { reportTemplate, certificateTemplate, reportDefaults, certificateDefaults, changedOnly, documentFonts, placeholders, contactOf, bareUrl, richText, brandContext,
   docPrimary, isColour, contrast } from '../utils/branding.js'
-import FinalReport from '../components/FinalReport.vue'
-import CertificateOfAuthenticity from '../components/CertificateOfAuthenticity.vue'
+import ReportPreview from '../components/ReportPreview.vue'
 import CertificatePreview from '../components/CertificatePreview.vue'
 import PhotoCropper from '../components/PhotoCropper.vue'
 import AppStyleSettings from '../components/AppStyleSettings.vue'
@@ -769,7 +760,6 @@ function deleteCompany() {
 }
 
 // ---- Previews: the documents with example content and the settings being edited ----
-const today = new Date().toISOString().slice(0, 10)
 // The partner wording as it will read, for the hints under its fields.
 const fillSample = (text) => richText(text, {
   ...brandContext({ name: form.value.name || 'Your company', website: form.value.website, phone: form.value.phone, email: form.value.email, report: rt.value }),
@@ -782,36 +772,18 @@ const contactHint = computed(() => {
   const c = contactOf({ phone: form.value.phone, email: form.value.email, website: form.value.website, report: rt.value })
   return c ? `{contact} reads: ${c}` : 'Add a phone or email on Details & Contact'
 })
-// The graded certificate with example content.
-const sampleGradedCert = computed(() => ({
-  grade: '10★', gradeName: 'Iconic', gradeSummary: 'Photo-matched in 3 images · Unwashed', signatureBadge: 'Authentic',
-  player: 'Sam Smith', shirtLine: ['Example FC', '2025/26', 'Home', 'Short sleeve', 'SMITH 9'],
-  matchedGame: 'Example FC v Sample Town', matchDate: '17 May 2026', signature: 'Authentic', issuedOn: today,
-  reference: `${rt.value.refPrefix}000123`, version: 1, verifyUrl: '',
-  signers: [{ name: 'Alex Example', role: 'Head of Authentication' }, ...(rt.value.coSignerName ? [{ name: rt.value.coSignerName, role: rt.value.coSignerRole }] : [])],
+// The example shirt's report and certificate, in the settings being edited.
+const sample = computed(() => sampleDocuments(rt.value, form.value.name))
+const sampleBranding = computed(() => ({
+  companyId: company.value?.id, name: form.value.name, legalName: form.value.legalName, tagline: form.value.tagline,
+  registrationNumber: form.value.registrationNumber, email: form.value.email, phone: form.value.phone, website: form.value.website,
+  address: form.value.address, primary: form.value.primaryColor, secondary: form.value.secondaryColor,
+  logo: company.value?.hasLogo ? logoUrl.value : '', report: rt.value, certificate: ct.value,
 }))
-const sampleRun = { id: 123, companyId: null, finishedUtc: new Date().toISOString(), comparisons: [], games: [], referenceImages: [] }
-const sampleDoc = computed(() => {
-  const branding = {
-    companyId: company.value?.id, name: form.value.name, legalName: form.value.legalName, tagline: form.value.tagline,
-    registrationNumber: form.value.registrationNumber, email: form.value.email, phone: form.value.phone, website: form.value.website,
-    address: form.value.address, primary: form.value.primaryColor, secondary: form.value.secondaryColor,
-    logo: company.value?.hasLogo ? logoUrl.value : '', report: rt.value, certificate: ct.value,
-  }
-  const doc = {
-    title: 'Example Shirt: 2003/04 Home, #9', subtitle: 'Example FC · 2003/04 · Home · #9 · SMITH',
-    headline: 'Very likely worn in Example FC v Sample Town, 14 March 2004.',
-    includeCover: rt.value.includeCover, includeMethod: rt.value.includeMethod, branding,
-    summary: [item('Seven distinctive details match', 'The lettering, a pulled thread under the badge and a crease on the left sleeve all appear in the match photos.')],
-    events: [item('Example FC v Sample Town, 14 Mar 2004', 'Three photos from this game show the same details.', { confidence: 'Strong' })],
-    photos: [], caveats: [item('', 'Two photos were too blurred to check the sleeve.')], nextSteps: [item('', 'Look for photos of the back of the shirt from the same game.')],
-    provenance: [],
-    certificate: { issue: true, number: `${ct.value.numberPrefix}000123`, issuedOn: today, game: 'Example FC v Sample Town, 14 March 2004', statement: ct.value.statement },
-    signature: { include: true, name: auth.user?.displayName || 'Your Name', role: 'Examiner', date: today, image: '' },
-  }
-  doc.signature.statement = fill(rt.value.signatureStatement, { company: branding.name, shirt: doc.title, reportRef: reportRef(sampleRun, doc) })
-  return doc
-})
+const sampleReport = computed(() => ({
+  report: sample.value.report, version: sample.value.version, signerName: sample.value.signerName, signerRole: sample.value.signerRole,
+  companyName: form.value.name, logoUrl: sampleBranding.value.logo, branding: sampleBranding.value, photoSrc: samplePhoto,
+}))
 
 onMounted(load)
 
@@ -828,10 +800,10 @@ const colourChanged = computed(() => !!company.value && ((form.value.primaryColo
 function colourNote(key) {
   const v = form.value[key]
   if (key === 'secondaryColor') {
-    if (isColour(v)) return 'Used for the report cover.'
-    return `Not set: the cover uses your primary colour if it’s dark enough, otherwise ${isColour(form.value.primaryColor) ? 'black' : `${PRODUCT.name}’s deep green`}.`
+    if (isColour(v)) return 'Used for the band at the top of each report page.'
+    return `Not set: the band uses your primary colour if it’s dark enough, otherwise ${isColour(form.value.primaryColor) ? 'black' : `${PRODUCT.name}’s deep green`}.`
   }
-  if (!isColour(v)) return `Not set: documents use your secondary colour, or ${PRODUCT.name} green if there isn’t one.`
+  if (!isColour(v)) return `Not set: documents use ${PRODUCT.name} green.`
   // Text on paper needs more contrast than a logo does.
   const adjusted = docPrimary({ primary: v })
   return adjusted.toUpperCase() !== v.toUpperCase() ? `Darkened to ${adjusted} for text, so it reads on paper.` : 'Shown exactly as picked.'
@@ -907,17 +879,6 @@ function useLogoPair() {
 }
 watch(() => [company.value?.id, company.value?.logoVersion, company.value?.hasLogo], readLogoColours)
 
-// The A4 cover preview, shrunk to fit its column.
-const coverBox = ref(null)
-const coverZoom = ref(0.6)
-let ro = null
-watch(coverBox, (el) => {
-  ro?.disconnect()
-  if (!el) return
-  ro = new ResizeObserver(() => { coverZoom.value = Math.max(0.3, Math.min(1, el.clientWidth / 794)) })
-  ro.observe(el)
-})
-onBeforeUnmount(() => ro?.disconnect())
 </script>
 
 <style scoped>
@@ -943,11 +904,7 @@ onBeforeUnmount(() => ro?.disconnect())
 .wp-savebar--dirty { background: rgba(217, 119, 6, 0.1); border-left-color: var(--q-warning); }
 /* The A4 report preview, shrunk to fit beside the settings. */
 .wp-preview-sticky { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow: auto; border-radius: 12px; background: #E9ECE6; padding: 14px; }
-.wp-preview-scale { zoom: 0.62; }
-/* The report cover plus the top of the first page, sized to the column (zoom set from its width). */
-.wp-preview-fit { border-radius: 12px; overflow: hidden; max-height: 560px; background: #E9ECE6; }
-.wp-preview-cover :deep(.wp-final-cover) { margin: 0 !important; height: 760px !important; }
-.wp-preview-cover :deep(.wp-final-sheet) { padding-top: 28px !important; }
+.wp-preview-doc { padding: 14px; border-radius: 12px; background: #E9ECE6; }
 /* Colour picking */
 .wp-colour-note { font-size: 11.5px; color: var(--wp-muted); margin-top: -14px; line-height: 1.35; }
 .wp-chip-swatch { width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--wp-line-strong); cursor: pointer; padding: 0; }
@@ -956,6 +913,4 @@ onBeforeUnmount(() => ro?.disconnect())
   border: 1px solid var(--wp-line-strong); background: var(--wp-surface-2); color: var(--wp-text); cursor: pointer; }
 .wp-preset:hover { border-color: var(--q-primary); }
 .wp-preset-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--wp-line-strong); }
-.wp-cert-preview :deep(.wp-cert) { width: min(100%, 1000px); }
-/* Block layout: a flex column would squash the certificate preview (its height comes from its width). */
 </style>

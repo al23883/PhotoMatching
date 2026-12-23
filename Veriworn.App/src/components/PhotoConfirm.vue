@@ -116,12 +116,12 @@
       <q-btn v-if="games.length > LIMIT" flat dense no-caps size="sm" color="primary" :icon="all ? 'expand_less' : 'expand_more'"
              :label="all ? 'Show fewer games' : `Show all ${games.length} games`" @click="all = !all" />
 
-      <!-- No game matches: go on without a photo match, graded on wear and provenance (8, 7, 6 and below). -->
+      <!-- No game matches: go on without a photo match, graded on wear and provenance (8 at best). -->
       <div v-if="noMatch?.show" class="wp-nomatch" :class="{ 'is-on': noMatch.on }">
         <q-icon :name="noMatch.on ? 'task_alt' : 'help_outline'" size="22px" />
         <div class="wp-nomatch-text">
           <template v-if="noMatch.on"><b>Continuing without a photo match.</b> The shirt is graded on its wear and provenance (8 and below). Confirm a game above if one does match.</template>
-          <template v-else><b>None of these games match?</b> Confirm the game the shirt was worn in, or continue without a photo match: it can still be graded 8, 7, 6 or below on its wear and provenance.</template>
+          <template v-else><b>None of these games match?</b> Confirm the game the shirt was worn in, or continue without a photo match: it can still be graded 8 or Authentic on its wear and provenance.</template>
         </div>
         <q-btn v-if="noMatch.on" flat no-caps color="primary" icon="undo" label="Undo" :loading="noMatch.saving" @click="noMatch.set(false)" />
         <q-btn v-else unelevated no-caps color="primary" icon="block" label="No Game Matches" :loading="noMatch.saving" @click="noMatch.set(true)" />

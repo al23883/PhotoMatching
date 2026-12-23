@@ -321,12 +321,8 @@ const sigParts = computed(() => { const i = SIGNED_SHIRTS.indexOf('Authentic'); 
 
 // ---- Brand colours ----
 // The band is the company's dark colour; accent, gold, pale and ink come from its primary colour (gradedTones).
-function appPrimary() {
-  const v = getComputedStyle(document.documentElement).getPropertyValue('--q-primary').trim()
-  return isColour(v) ? v : '#E08A2A'
-}
 const brandStyle = computed(() => {
-  const t = gradedTones(isColour(props.branding?.primary) ? props.branding.primary : appPrimary(), tpl.value.highlightColor)
+  const t = gradedTones(props.branding?.primary, tpl.value.highlightColor)
   const band = coverBackground(br.value)
   const style = { '--ar-accent': t.accent, '--ar-gold': t.gold, '--ar-pale': t.pale, '--ar-ink': t.ink, '--ar-band': band, '--ar-band-ink': readableOn(band) }
   if (tpl.value.headingFont) style['--ar-head'] = tpl.value.headingFont

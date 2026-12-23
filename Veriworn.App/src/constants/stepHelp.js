@@ -5,8 +5,16 @@ export const stepHelp = {
     icon: 'checkroom',
     tip: { title: 'Accurate Details Mean A Sharper Search', text: 'Every match photo is checked against the club, season, kit and player you give here, so the more exact they are, the better the matches.' },
     title: 'Shirt Details',
-    intro: 'Tell us what the shirt is. These details steer the whole analysis: the AI reads your photos with them in mind and checks every candidate match photo against them.',
+    intro: 'Tell us who the shirt is for and what it is. The shirt’s details steer the whole analysis: the AI reads your photos with them in mind and checks every candidate match photo against them.',
     sections: [
+      {
+        heading: 'Before You Start', icon: 'contact_mail',
+        points: [
+          'Customer Details comes first, and every field in it is required. Only your company sees it.',
+          'Choose the service: Full Authentication, Quick Opinion or Signature Only.',
+          'Choose Grade Manually for an older shirt with no match photos. The photo search is skipped, and you set the grade yourself in the Grading step.',
+        ],
+      },
       {
         heading: 'Team And Kit', icon: 'shield',
         points: [
@@ -103,7 +111,7 @@ export const stepHelp = {
           'High-resolution photos where the player’s back (name and number) or the front badge and sponsor are visible give the best results.',
           'The games should all be from the same season as the shirt.',
           'Several photos from different angles of the same game help confirm a match.',
-          'If you already have results, you can leave this empty and carry on with them.',
+          'If you already have results, Continue goes back to them. Search These Photos Again starts a new search of the same photos straight away.',
         ],
       },
       {
@@ -193,8 +201,15 @@ export const stepHelp = {
           'The report is filled from the grade and its evidence.',
           'A named person signs it off. Issuing freezes it under its reference, so later changes don’t alter it.',
           'The certificate always goes with the report on screen. Issuing or re-issuing does both, under the same reference and version.',
-          'The QR code on either one opens a page that shows both.',
+          'The finished certificate opens as soon as you issue, with its PDFs and a link to send the customer.',
+        ],
+      },
+      {
+        heading: 'After Issuing', icon: 'share',
+        points: [
           'The green box at the top has every link to the issued certificate and report, ready to copy, and their PDFs.',
+          'The QR code on either one opens a page that shows both. The customer can download them there, without signing in.',
+          'Changed something? Re-issue Both keeps the reference and moves the version up, from v.1 to v.2.',
           'Open Previous Versions in the green box to download a certificate or report as it was issued before.',
         ],
       },
