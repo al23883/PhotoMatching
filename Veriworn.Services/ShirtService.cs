@@ -26,8 +26,18 @@ public sealed class ShirtService(
         var cid = currentCompany.Id;
         var shirts = await db.Shirts.Where(s => s.CompanyId == cid).OrderByDescending(s => s.Id).Select(ShirtMapper.ToSummary).ToListAsync();
         var progress = await ProgressAsync(cid);
-        return [.. shirts.Select(s => progress.TryGetValue(s.Id, out var p) ? s with { Progress = p, NextStep = ShirtProgressRules.NextStep(p) } : s)];
+        var issued = (await LatestIssues(db.ShirtReports.Where(r => r.Shirt!.CompanyId == cid)).ToListAsync()).ToDictionary(i => i.ShirtId);
+        return [.. shirts.Select(s =>
+        {
+            var report = issued.GetValueOrDefault(s.Id);
+            s = s with { IssuedHeadline = report?.Headline, IssuedReference = report?.Reference };
+            return progress.TryGetValue(s.Id, out var p) ? s with { Progress = p, NextStep = ShirtProgressRules.NextStep(p) } : s;
+        })];
     }
+
+    /// <summary>What each of these reports says as last issued.</summary>
+    private static IQueryable<IssuedSummary> LatestIssues(IQueryable<ShirtReport> reports) =>
+        reports.Where(r => r.Issue > 0).Select(r => new IssuedSummary(r.ShirtId, r.Reference, r.Issues.Where(i => i.Issue == r.Issue).Select(i => i.Headline).FirstOrDefault()));
 
     /// <summary>How far each of the company's shirts has got. A few small queries for the whole list, never one per shirt.</summary>
     private async Task<Dictionary<int, ShirtProgress>> ProgressAsync(int? cid)
@@ -69,7 +79,8 @@ public sealed class ShirtService(
         var s = await db.Shirts.Include(x => x.Images).Include(x => x.Features).AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == currentCompany.Id);
         if (s is null) return ServiceError.NotFound();
-        return s.ToDetail();
+        var issued = await LatestIssues(db.ShirtReports.Where(r => r.ShirtId == id)).FirstOrDefaultAsync();
+        return s.ToDetail() with { IssuedHeadline = issued?.Headline, IssuedReference = issued?.Reference };
     }
 
     public async Task<ServiceResult<ApiShirtPhotoCheckResponse>> CheckPhotosAsync(int id)

@@ -47,9 +47,12 @@
       <template #body-cell-status="props">
         <q-td :props="props"><q-badge :color="statusOf(props.row).color">{{ statusOf(props.row).label }}</q-badge></q-td>
       </template>
+      <template #body-cell-grade="props">
+        <q-td :props="props"><GradeBadge v-if="props.row.issuedHeadline" :headline="props.row.issuedHeadline" /></q-td>
+      </template>
       <template #body-cell-thumb="props">
         <q-td :props="props">
-          <q-avatar size="42px" rounded class="wp-row-thumb">
+          <q-avatar size="50px" rounded class="wp-row-thumb">
             <img v-if="props.row.coverImageId" :src="apiUrl(`/api/shirt-images/${props.row.coverImageId}/file`)" />
             <q-icon v-else name="image" color="grey-5" />
           </q-avatar>
@@ -60,9 +63,12 @@
     <!-- Grid view -->
     <div v-else class="row q-col-gutter-md">
       <div v-for="s in shown" :key="s.id" class="col-12 col-sm-6 col-md-4 col-lg-3 col-xl-2">
-        <q-card class="cursor-pointer wp-stretch-in">
-          <img v-if="s.coverImageId" :src="apiUrl(`/api/shirt-images/${s.coverImageId}/file`)" class="thumb" />
-          <div v-else class="thumb flex flex-center text-grey-6"><q-icon name="image" size="48px" /></div>
+        <q-card class="cursor-pointer wp-stretch-in wp-shirt-card">
+          <div class="wp-shirt-card-photo">
+            <img v-if="s.coverImageId" :src="apiUrl(`/api/shirt-images/${s.coverImageId}/file`)" alt="" loading="lazy" />
+            <q-icon v-else name="checkroom" size="64px" />
+            <GradeBadge v-if="s.issuedHeadline" :headline="s.issuedHeadline" large class="wp-shirt-card-grade" />
+          </div>
           <q-card-section>
             <div class="text-subtitle1 text-weight-medium ellipsis"><router-link :to="shirtPath(s)" class="wp-stretch">{{ s.title }}</router-link></div>
             <div class="text-caption text-grey-5 row items-center no-wrap">
@@ -71,7 +77,7 @@
             </div>
             <div class="q-mt-sm">
               <q-badge :color="statusOf(s).color">{{ statusOf(s).label }}</q-badge>
-              <span class="text-caption text-grey-5 q-ml-sm">{{ s.imageCount }} photos · {{ s.featureCount }} features</span>
+              <span class="text-caption text-grey-5 q-ml-sm">{{ s.issuedReference || `${s.imageCount} ${s.imageCount === 1 ? 'photo' : 'photos'}` }}</span>
             </div>
           </q-card-section>
         </q-card>
@@ -87,6 +93,8 @@ import { computed, ref, watch, onMounted } from 'vue'
 import { api } from '../services/api.js'
 import { useListFilters, matchesSearch } from '../composables/listFilters.js'
 import { progressOf, progressOptions, progressOrder, shirtPath } from '../constants/shirtProgress.js'
+import { splitHeadline } from '../constants/gradingGuide.js'
+import GradeBadge from '../components/GradeBadge.vue'
 import ClubSwatch from '../components/ClubSwatch.vue'
 import ListFilters from '../components/ListFilters.vue'
 
@@ -99,18 +107,24 @@ const shown = computed(() => shirts.value.filter((s) => (!filters.status || s.pr
 const view = ref(localStorage.getItem('wp-shirts-view') || 'table')
 watch(view, (v) => localStorage.setItem('wp-shirts-view', v))
 const columns = [
-  { name: 'thumb', label: '', field: 'coverImageId', align: 'left', style: 'width: 58px' },
+  { name: 'thumb', label: '', field: 'coverImageId', align: 'left', style: 'width: 66px' },
   { name: 'title', label: 'Shirt', field: 'title', align: 'left', sortable: true, classes: 'text-weight-medium' },
   { name: 'club', label: 'Club / Country', field: 'club', align: 'left', sortable: true },
   { name: 'season', label: 'Season', field: 'season', align: 'left', sortable: true },
   { name: 'kit', label: 'Kit', field: 'kitType', align: 'left', sortable: true },
   { name: 'player', label: 'Player', field: 'playerName', align: 'left', sortable: true },
   { name: 'number', label: 'No.', field: 'squadNumber', align: 'left', sortable: true },
+  { name: 'grade', label: 'Grade', field: (s) => gradeOrder(s.issuedHeadline), align: 'left', sortable: true },
   { name: 'status', label: 'Status', field: 'progress', align: 'left', sortable: true, sort: (a, b) => progressOrder(a) - progressOrder(b) },
 ]
 
 // A phone has room for the photo, the name and the status; the rest is a tap away.
-const PHONE_COLUMNS = ['thumb', 'title', 'status']
+const PHONE_COLUMNS = ['thumb', 'title', 'grade', 'status']
+// Highest grade first or last, with shirts not issued yet below them all.
+function gradeOrder(headline) {
+  const { grade } = splitHeadline(headline)
+  return grade.includes('★') ? 11 : grade === 'A' ? 1 : Number(grade) || 0
+}
 
 const fpColor = (s) => ({ Ready: 'positive', Building: 'info', Failed: 'negative' }[s] || 'grey-7')
 const fpLabel = (s) => ({ Ready: 'Ready', Building: 'Analysing…', Failed: 'Needs attention' }[s] || 'Not analysed yet')
@@ -123,3 +137,13 @@ const loaded = ref(false)
 async function load() { shirts.value = await api.get('/api/shirts'); loaded.value = true }
 onMounted(load)
 </script>
+
+<style scoped>
+.wp-shirt-card { height: 100%; }
+.wp-shirt-card-photo { position: relative; display: grid; place-items: center; height: 270px; overflow: hidden; border-radius: 15px 15px 0 0; background: linear-gradient(160deg, var(--wp-surface-2), color-mix(in srgb, var(--wp-lime) 14%, #fff));
+  color: color-mix(in srgb, var(--wp-lime) 45%, #fff); }
+.wp-shirt-card-photo img { width: 100%; height: 100%; object-fit: cover; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+.wp-shirt-card:hover .wp-shirt-card-photo img { transform: scale(1.05); }
+.wp-shirt-card-grade { position: absolute; right: 12px; bottom: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+@media (prefers-reduced-motion: reduce) { .wp-shirt-card-photo img { transition: none; } .wp-shirt-card:hover .wp-shirt-card-photo img { transform: none; } }
+</style>

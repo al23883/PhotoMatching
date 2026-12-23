@@ -25,6 +25,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { splitHeadline } from '../constants/gradingGuide.js'
 import { documentColours } from '../utils/issuedVersion.js'
 import { fmtDate } from '../utils/lib.js'
 
@@ -33,15 +34,10 @@ const props = defineProps({ v: { type: Object, required: true } })
 const SHOWN = 3
 const all = ref(false)
 
-// A headline ("10★ Iconic", "9 · Manually graded", or an older "Grade 9") as the grade for the badge and the words after it.
-function split(headline) {
-  const m = /^(?:Grade )?(\d+(?:\.\d+)?★?)(?=\s|$)[\s·]*(.*)$/.exec(headline || '')
-  return m ? { grade: m[1], label: m[2] || `Grade ${m[1]}` } : { grade: '', label: headline }
-}
 const rows = computed(() => {
   const list = props.v.history
   // One more is simply shown: a button to reveal a single row isn't worth having.
-  return (all.value || list.length <= SHOWN + 1 ? list : list.slice(0, SHOWN)).map((h) => ({ ...h, ...split(h.headline) }))
+  return (all.value || list.length <= SHOWN + 1 ? list : list.slice(0, SHOWN)).map((h) => ({ ...h, ...splitHeadline(h.headline) }))
 })
 </script>
 

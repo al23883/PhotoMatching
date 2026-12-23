@@ -1,12 +1,13 @@
 <template>
   <div class="page" v-if="shirt">
     <Breadcrumbs :items="[{ label: 'Shirts', to: companyPath('/shirts') }, { label: shirt.title || `Shirt #${shirt.id}` }]" />
-    <PageHeader back="/" icon="checkroom" :title="shirt.title || `Shirt #${shirt.id}`"
+    <PageHeader back="/" icon="checkroom" :title="shirt.title || `Shirt #${shirt.id}`" :image="shirtCover(shirt)" :issued="shirt"
       :subtitle="[shirt.club, shirt.season, shirt.kitType, shirt.playerName, shirt.squadNumber && `#${shirt.squadNumber}`].filter(Boolean).join(' · ') || 'Add the shirt’s details and photos, then search for the games it was worn in.'">
       <q-btn flat color="negative" icon="delete" label="Delete" @click="remove" />
       <q-btn v-if="canManageCompany()" outline color="primary" icon="smart_toy" label="AI Log" @click="aiLog = { shirtId: shirt.id }">
         <q-tooltip max-width="260px">Every request sent to the AI for this shirt (its fingerprint and all its results) and what came back.</q-tooltip>
       </q-btn>
+      <q-btn v-if="shirt.issuedReference" outline color="primary" icon="workspace_premium" label="Certificate & Report" :to="companyPath(`/shirts/${shirt.id}/setup/documents`)" />
       <q-btn color="primary" unelevated icon="photo_library" label="Search Library" @click="runDialog = true" :disable="!shirt.images.length">
         <q-tooltip v-if="!shirt.images.length">Add photos of the shirt first</q-tooltip>
       </q-btn>
@@ -347,6 +348,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
+import { shirtCover } from '../utils/shirtCover.js'
 import { removalWarning, checkPhotosBeforeRun } from '../utils/shirtPhotos.js'
 import { categories, permanences, views, angles, viewLabel, seasons, splitWords, parseBox, uploadPhotoSet, photoSetLabel, dialogButtons, estimateRunCost, dollars, AI_MODELS, DEFAULT_AI_MODEL, featureNo, numberFeatures, FEATURE_AREAS, areaLabel } from '../utils/lib.js'
 import { lookups, clubOrCountryOptions } from '../stores/lookups.js'

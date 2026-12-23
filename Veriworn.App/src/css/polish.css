@@ -1,0 +1,75 @@
+/*
+  The finish every page shares: title panels in the header's colours, softer cards and tables, lit buttons and empty lists.
+  It only uses the colour variables at the top of app.sass, so each company's pages keep the company's own colours.
+  Screen only: anything printed keeps its plain black on white.
+*/
+@media screen {
+  :root {
+    --wp-shadow: 0 1px 2px rgba(14, 42, 36, .05), 0 8px 24px rgba(14, 42, 36, .07);
+    --wp-shadow-lift: 0 2px 4px rgba(14, 42, 36, .06), 0 18px 40px rgba(14, 42, 36, .15);
+    /* A pitch's mown stripes and a glow in the brand colour, over the header's colour */
+    --wp-stage: radial-gradient(110% 170% at 92% 0%, color-mix(in srgb, var(--wp-header-accent) 42%, transparent), transparent 62%),
+      repeating-linear-gradient(90deg, color-mix(in srgb, var(--wp-header-text) 2.5%, transparent) 0 80px, transparent 80px 160px), var(--wp-header);
+  }
+
+  /* ---- Page titles ---- */
+  .wp-page-head { position: relative; padding: 20px 24px; border-radius: 18px; background: var(--wp-stage); color: var(--wp-header-text); box-shadow: 0 2px 4px rgba(0, 0, 0, .08), 0 14px 34px rgba(14, 42, 36, .2); }
+  .wp-page-head h1.wp-title { color: inherit; font-size: clamp(23px, 2.6vw, 31px); font-weight: 800; line-height: 1.18; overflow-wrap: anywhere; }
+  .wp-page-head .wp-page-head-sub { margin-top: 6px; color: color-mix(in srgb, var(--wp-header-text) 80%, transparent); }
+  .wp-page-head .wp-title-icon { width: 42px; height: 42px; border-radius: 12px !important; background: color-mix(in srgb, var(--wp-header-text) 13%, transparent) !important; color: inherit !important; font-size: 23px; }
+  .wp-page-head-image { flex: none; width: 76px; height: 88px; border: 2px solid color-mix(in srgb, var(--wp-header-text) 55%, transparent); border-radius: 12px; background: #fff; object-fit: cover; }
+  .wp-page-head-issued { display: flex; align-items: center; gap: 12px; }
+  .wp-page-head-issued b { display: block; font-size: 15.5px; line-height: 1.25; }
+  .wp-page-head-issued span:not(.wp-gbadge) { font-size: 13px; opacity: .8; }
+  /* Outlined and plain buttons on the dark panel. :not(#x) outranks a company's own button colours, which are for white. */
+  .wp-page-head:not(#x) :is(.q-btn--outline, .q-btn--flat) { color: var(--wp-header-text) !important; }
+  .wp-page-head:not(#x) :is(.q-btn--outline, .q-btn--flat) .q-btn__content > .block { color: inherit !important; }
+  .wp-page-head:not(#x) .q-btn--outline::before { border-color: color-mix(in srgb, var(--wp-header-text) 45%, transparent); }
+  .wp-page-head:not(#x) :is(.q-btn--outline, .q-btn--flat).text-negative { color: #FFB9B0 !important; }
+  .wp-page-head .q-btn.bg-primary { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
+  .wp-page-head .q-badge--outline { color: var(--wp-header-text) !important; }
+  .wp-page-head .wp-view-toggle { border-color: transparent; }
+  .wp-page-head :focus-visible { outline-color: var(--wp-header-text); }
+
+  /* ---- Cards ---- */
+  .q-card, .q-table__card, .q-table--bordered, .wp-table, .wp-empty { border-radius: 16px; }
+  .q-card.cursor-pointer:hover { transform: translateY(-4px); }
+  .thumb { border-radius: 15px 15px 0 0; }
+  .q-dialog .q-card { border-radius: 20px; box-shadow: 0 32px 90px rgba(6, 20, 16, .4); }
+  .q-dialog__inner--maximized .q-card, .q-dialog__inner--maximized > div { border-radius: 0; }
+  .wp-sec-icon { background: linear-gradient(150deg, color-mix(in srgb, var(--wp-lime) 9%, #fff), color-mix(in srgb, var(--wp-lime) 24%, #fff)); }
+  .wp-photo-tile { border-radius: 14px; box-shadow: var(--wp-shadow); }
+
+  /* ---- Buttons: lit from above. A company's own outlined or tinted buttons keep their look. ---- */
+  :root:not([data-btn-fill='outline'], [data-btn-fill='tint']) .q-btn.bg-primary:not(.q-btn-group > .q-btn) { background-image: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, 0) 60%) !important; }
+  .q-btn.bg-primary:not(.disabled):not(.q-btn-group > .q-btn) { transition: box-shadow .2s, transform .2s; }
+  .q-btn.bg-primary:not(.disabled):not(.q-btn-group > .q-btn):hover { transform: translateY(-1px); }
+
+  /* ---- Tables ---- */
+  .wp-table .q-table td { height: 64px; }
+  .wp-table .q-table tbody tr:hover { background: color-mix(in srgb, var(--wp-lime) 5%, #fff); }
+  .wp-table--links tbody tr:hover td:first-child, .wp-table--click tbody tr:hover td:first-child { box-shadow: inset 4px 0 0 var(--wp-lime); }
+  .wp-row-thumb { border-radius: 10px; box-shadow: 0 0 0 1px var(--wp-line-strong); }
+
+  /* ---- Empty lists ---- */
+  .wp-empty { padding: 68px 24px; background: radial-gradient(70% 90% at 50% 0%, color-mix(in srgb, var(--wp-lime) 10%, transparent), transparent 70%),
+      repeating-linear-gradient(90deg, color-mix(in srgb, var(--wp-lime) 3%, transparent) 0 80px, transparent 80px 160px), var(--wp-surface); }
+  .wp-empty-icon { width: 88px; height: 88px; border-radius: 24px; background: var(--wp-stage); color: var(--wp-header-text); font-size: 42px; box-shadow: 0 14px 30px rgba(14, 42, 36, .24); }
+  .wp-empty-title { font-size: 25px; font-weight: 800; }
+  .wp-empty-text { font-size: 15.5px; }
+
+  /* ---- Messages, menus and tabs ---- */
+  .q-notification { border-radius: 14px; box-shadow: 0 14px 40px rgba(6, 20, 16, .28); font-weight: 500; }
+  .q-menu { border-radius: 14px; box-shadow: 0 16px 44px rgba(6, 20, 16, .2); }
+
+  @media (max-width: 599px) {
+    .wp-page-head { gap: 12px 10px; padding: 14px; border-radius: 16px; }
+    .wp-page-head-image { width: 54px; height: 62px; }
+    .wp-page-head .wp-page-head-text { flex-basis: 160px; }
+    .wp-page-head-actions .q-btn--rectangle { min-height: 36px; padding: 4px 11px; font-size: 13px; }
+    .wp-empty { padding: 44px 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .q-card.cursor-pointer:hover, .q-btn.bg-primary:hover { transform: none !important; }
+  }
+}

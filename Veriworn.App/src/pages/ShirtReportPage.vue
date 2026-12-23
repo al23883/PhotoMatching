@@ -148,9 +148,9 @@ import { reportBranding } from '../utils/branding.js'
 import { certificateBlocked } from '../utils/certificateDoc.js'
 
 // embedded: inside the setup flow (no breadcrumbs or page header; the actions sit in a bar). Emits loaded with the report,
-// and shown ('issued' or 'draft') with which one is on screen, for the certificate below it.
+// shown ('issued' or 'draft') with which one is on screen, for the certificate below it, and issued once it has been signed off.
 const props = defineProps({ id: { type: [String, Number], required: true }, embedded: Boolean })
-const emit = defineEmits(['loaded', 'shown'])
+const emit = defineEmits(['loaded', 'shown', 'issued'])
 const $q = useQuasar()
 const r = ref(null)
 const show = ref('draft')
@@ -232,7 +232,8 @@ async function issue() {
     show.value = 'issued'
     emit('loaded', r.value)
     issueDialog.value = false
-    $q.notify({ type: 'positive', icon: 'verified', message: `${certificateBlocked(r.value.issued) ? 'Report' : 'Report and certificate'} issued as ${r.value.reference}, v.${r.value.issue}.` })
+    if (props.embedded) emit('issued')
+    else $q.notify({ type: 'positive', icon: 'verified', message: `${certificateBlocked(r.value.issued) ? 'Report' : 'Report and certificate'} issued as ${r.value.reference}, v.${r.value.issue}.` })
   } catch (e) {
     $q.notify({ type: 'negative', message: e.message })
   } finally { issuing.value = false }

@@ -35,6 +35,7 @@ import { computed } from 'vue'
 import { copyToClipboard, useQuasar } from 'quasar'
 import PreviousVersions from './PreviousVersions.vue'
 import { fmtDate } from '../../utils/lib.js'
+import { verifyLink } from '../../utils/issuedVersion.js'
 import { certificateBlocked } from '../../utils/certificateDoc.js'
 
 // report: the shirt's report from the API, with an issued version. busy: a PDF is being made.
@@ -42,11 +43,7 @@ const props = defineProps({ report: { type: Object, required: true }, busy: Bool
 defineEmits(['downloadCertificate', 'downloadReport'])
 const $q = useQuasar()
 
-// The address in the QR code, so the links and the code always open the same page.
-const page = computed(() => {
-  const printed = props.report.issued.summary?.find((f) => f.label === 'Verify online')?.value
-  return /^https?:\/\//i.test(printed || '') ? printed : `${window.location.origin}/verify/${encodeURIComponent(props.report.reference)}`
-})
+const page = computed(() => verifyLink(props.report))
 const links = computed(() => {
   const report = { key: 'report', icon: 'description', label: 'Authentication report', url: `${page.value}#report`, download: 'downloadReport' }
   if (certificateBlocked(props.report.issued)) return [report]
@@ -63,7 +60,7 @@ async function copy(l) {
 </script>
 
 <style scoped>
-.wp-issued { margin-bottom: 16px; padding: 18px 20px; border: 1px solid #A5D6A7; border-radius: 12px; background: #E8F5E9; color: #1B5E20; font-size: 14px; line-height: 1.5; }
+.wp-issued { margin-bottom: 16px; padding: 18px 20px; border: 1px solid #A5D6A7; border-radius: 16px; background: #E8F5E9; box-shadow: var(--wp-shadow); color: #1B5E20; font-size: 14px; line-height: 1.5; }
 .wp-issued-head { display: flex; align-items: flex-start; gap: 14px; }
 .wp-issued-title { font-size: 17px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .wp-issued-changed { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: #FFF3E0; color: #8A3C00; font-weight: 600; }

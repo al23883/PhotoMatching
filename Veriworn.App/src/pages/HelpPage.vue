@@ -217,7 +217,7 @@ button.wp-ug-point:hover, .wp-ug-point.is-open { background: var(--wp-tint); }
   /* Leave the height to the picture: the header is one row of buttons (the line above it already says Guide) */
   .wp-ug-body .wp-ug-eyebrow, .wp-ug-bar :deep(.wp-page-head-text) { display: none; }
   .wp-ug-bar { padding: 8px; margin-bottom: 8px; }
-  .wp-ug-bar :deep(.wp-page-head-actions) { flex-wrap: nowrap; }
+  .wp-ug-bar :deep(.wp-page-head-actions) { flex: 1; min-width: 0; flex-wrap: nowrap; }
   .wp-ug-back, .wp-ug-next { flex: 1; }
   .wp-ug-bar :deep(.wp-ug-tool .block) { display: none !important; }
   .wp-ug-bar :deep(.q-btn__content) { flex-wrap: nowrap; }

@@ -9,7 +9,8 @@
     </q-card-section>
 
     <q-card-section class="q-pt-none">
-      <q-banner v-if="latestRun" rounded dense class="q-mb-md wp-ob-note">
+      <!-- The button sits on the same line as the message, except on narrow screens -->
+      <q-banner v-if="latestRun" rounded dense :inline-actions="$q.screen.gt.sm" class="q-mb-md wp-ob-note">
         <template #avatar><q-icon name="history" color="primary" /></template>
         <template v-if="samePhotos">
           These are the photos searched for Results #{{ latestRun.id }} ({{ latestRun.status.toLowerCase() }}).
@@ -20,7 +21,7 @@
           Starting another one searches the photos chosen below.
         </template>
         <template v-if="finishedRun && samePhotos && !willRun" #action>
-          <q-btn flat dense no-caps color="primary" icon="replay" label="Search These Photos Again" @click="runAgain">
+          <q-btn flat dense no-caps color="primary" no-wrap class="text-no-wrap" icon="replay" label="Search These Photos Again" @click="runAgain">
             <q-tooltip max-width="260px">Starts a new analysis of the same photos, e.g. after changing the shirt's photos or a photo's view. Photos that haven't changed are reused for free.</q-tooltip>
           </q-btn>
         </template>

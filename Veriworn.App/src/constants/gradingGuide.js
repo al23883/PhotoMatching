@@ -60,5 +60,15 @@ export function gradeRow(grade) {
   return GRADE_MEANINGS.find((m) => m.code === g || m.grade.toUpperCase() === g || m.short === g) || null
 }
 
+/**
+ * An issued report's headline ("10★ Iconic", "9 · Manually graded", or an older "Grade 9") as the grade for a badge and
+ * the words after it. The grade is empty when there is none, such as a quick opinion.
+ */
+export function splitHeadline(headline) {
+  if (/^authentic\b/i.test(headline || '')) return { grade: 'A', label: headline }
+  const m = /^(?:Grade )?(\d+(?:\.\d+)?★?)(?=\s|$)[\s·]*(.*)$/.exec(headline || '')
+  return m ? { grade: m[1], label: m[2] || `Grade ${m[1]}` } : { grade: '', label: headline || '' }
+}
+
 /** A grade's name on the scale: "10★" → "Iconic". Empty when it has none. */
 export const gradeTitle = (grade) => gradeRow(grade)?.name || ''

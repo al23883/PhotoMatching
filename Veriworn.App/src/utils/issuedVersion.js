@@ -1,7 +1,13 @@
 // One version of a report as it was issued (the server's ApiVerifyResponse, v), and the certificate issued with it.
 // base: the address its photos and signature are under. Used by the public verify page and to download old versions.
-import { ensureContrast, gradedTones, isColour, reportBranding } from './branding.js'
+import { ensureContrast, gradedTones, isColour, readableOn, reportBranding } from './branding.js'
 import { certificateBlocked, certificateFromReport } from './certificateDoc.js'
+
+/** The verify page of a shirt's issued report (as the API gives it): the address in its QR code, so the two always agree. */
+export function verifyLink(report) {
+  const printed = report.issued.summary?.find((f) => f.label === 'Verify online')?.value
+  return /^https?:\/\//i.test(printed || '') ? printed : `${window.location.origin}/verify/${encodeURIComponent(report.reference)}`
+}
 
 /** Who signed this version: { name, role }. */
 export const versionSigner = (v) => {
@@ -24,7 +30,7 @@ export function documentColours(v) {
   const paper = isColour(b.certificate.paperColor) ? b.certificate.paperColor : '#0E0E0E'
   const band = isColour(b.secondary) ? b.secondary : '#0E2A24'
   const { gold } = gradedTones(b.primary, b.report.highlightColor)
-  return { '--paper': paper, '--on-paper': ensureContrast(gold, paper, 3), '--band': band, '--on-band': ensureContrast(gold, band, 3) }
+  return { '--paper': paper, '--on-paper': ensureContrast(gold, paper, 3), '--band': band, '--on-band': ensureContrast(gold, band, 3), '--band-text': readableOn(band) }
 }
 
 /** The certificate's facts, or null when this version has no certificate. */

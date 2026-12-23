@@ -21,4 +21,7 @@ public sealed record ApiShirtSummaryResponse(
     /// <summary>How far the shirt has got, and the setup step to carry on from.</summary>
     public ShirtProgress Progress { get; init; }
     public SetupStep NextStep { get; init; }
+    /// <summary>The latest issued report: its headline ("10★ Iconic") and reference. Null until one is issued.</summary>
+    public string? IssuedHeadline { get; init; }
+    public string? IssuedReference { get; init; }
 }

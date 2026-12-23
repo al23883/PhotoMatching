@@ -17,7 +17,7 @@
             <div class="wp-docs-sub">Filled from the grade and its evidence. A named person signs it off; issuing freezes it under its reference.</div>
           </div>
         </div>
-        <ShirtReportPage ref="reportPage" :id="shirtId" embedded @loaded="onReport" @shown="(s) => (showing = s)" />
+        <ShirtReportPage ref="reportPage" :id="shirtId" embedded @loaded="onReport" @shown="(s) => (showing = s)" @issued="justIssued = true" />
       </q-card-section>
     </q-card>
 
@@ -42,6 +42,9 @@
       </q-card-section>
     </q-card>
 
+    <IssuedDialog v-if="report?.issued" v-model="justIssued" :report="report" :certificate="issuedCert" :branding="branding" :busy="busy"
+      @download-certificate="download" @download-report="reportPage.downloadIssued()" />
+
     <!-- The A4 landscape certificate used to make the PDF, under an overlay while it is captured -->
     <div v-if="busy" class="wp-pdf-overlay"><q-spinner-dots size="48px" color="primary" />Making the certificate…</div>
     <div v-if="busy" class="wp-pdf-stage" aria-hidden="true">
@@ -58,6 +61,7 @@ import { loadPdf, pdfFailed } from '../../utils/loadPdf.js'
 import ShirtReportPage from '../../pages/ShirtReportPage.vue'
 import GradedCertificate from '../GradedCertificate.vue'
 import CertificatePreview from '../CertificatePreview.vue'
+import IssuedDialog from './IssuedDialog.vue'
 import IssuedDocuments from './IssuedDocuments.vue'
 import { certificateDownloaded } from '../../services/activity.js'
 import { brandFromCompany, loadCompany } from '../../utils/branding.js'
@@ -101,6 +105,7 @@ const cert = computed(() => certOf(shown.value, isDraft.value ? 0 : report.value
 // The one that can be downloaded, whichever is on screen.
 const issuedCert = computed(() => (report.value?.issued ? certOf(report.value.issued, report.value.issue) : null))
 const reportPage = ref(null)
+const justIssued = ref(false)
 
 const busy = ref(false)
 const paperCert = ref(null)

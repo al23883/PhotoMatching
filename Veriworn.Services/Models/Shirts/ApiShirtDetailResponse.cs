@@ -28,4 +28,9 @@ public sealed record ApiShirtDetailResponse(
     bool IsCountry = false,
     bool PhotosChanged = false,
     bool NotesChanged = false,
-    ApiShirtCustomer? Customer = null);
+    ApiShirtCustomer? Customer = null)
+{
+    /// <summary>The latest issued report: its headline ("10★ Iconic") and reference. Null until one is issued.</summary>
+    public string? IssuedHeadline { get; init; }
+    public string? IssuedReference { get; init; }
+}

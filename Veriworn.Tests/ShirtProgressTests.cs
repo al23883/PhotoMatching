@@ -113,4 +113,24 @@ public class ShirtProgressTests
         Assert.Equal((ShirtProgress.SearchFailed, SetupStep.Result), (list[11].Progress, list[11].NextStep));
         Assert.Equal((ShirtProgress.ReadyToIssue, SetupStep.Documents), (list[12].Progress, list[12].NextStep));
     }
+
+    [Fact]
+    public async Task A_shirt_shows_the_grade_it_was_last_issued_with()
+    {
+        using var db = new VeriwornDbContext(new DbContextOptionsBuilder<VeriwornDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        db.Companies.Add(new Company { Id = 1, Name = "Iconic", Slug = "iconic", Members = [new() { UserId = "ann", Role = CompanyRole.User }] });
+        db.Shirts.AddRange(new Shirt { Id = 10, CompanyId = 1, Title = "Issued twice" }, new Shirt { Id = 11, CompanyId = 1, Title = "Never issued" });
+        db.ShirtReports.Add(new ShirtReport { Id = 1, ShirtId = 10, CompanyId = 1, Reference = "TM-000001", Issue = 2, Issues =
+            [new() { Issue = 1, Headline = "9 Matched" }, new() { Issue = 2, Headline = "10 Proven" }] });
+        await db.SaveChangesAsync();
+        var user = new FakeCurrentUser("ann");
+        var company = new CurrentCompany(db, user);
+        await company.OpenAsync("iconic");
+        var shirts = new ShirtService(db, null!, null!, user, company);
+
+        var list = (await shirts.ListAsync()).ToDictionary(s => s.Id);
+        Assert.Equal(("10 Proven", "TM-000001"), (list[10].IssuedHeadline, list[10].IssuedReference));
+        Assert.Null(list[11].IssuedHeadline);
+        Assert.Equal("10 Proven", (await shirts.GetAsync(10)).Value!.IssuedHeadline);
+    }
 }

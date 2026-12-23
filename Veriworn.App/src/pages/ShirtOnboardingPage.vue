@@ -1,7 +1,7 @@
 <template>
   <div class="page wp-ob-page">
     <Breadcrumbs :items="[{ label: 'Shirts', to: companyPath('/shirts') }, ...(shirt ? [{ label: shirt.title || `Shirt #${shirt.id}`, to: companyPath(`/shirts/${shirt.id}`) }] : []), { label: shirt ? 'Setup' : 'New Shirt' }]" />
-    <PageHeader back="/" icon="add_circle" :title="shirt?.title || 'New Shirt'"
+    <PageHeader back="/" icon="add_circle" :title="shirt?.title || 'New Shirt'" :image="shirtCover(shirt)" :issued="shirt"
       :tab-title="`${current.label} · ${shirt?.title || 'New Shirt'}`"
       :subtitle="current.blurb">
       <template v-if="shirt">
@@ -44,7 +44,7 @@
       <GradingPanel v-else-if="step === 'grading'" key="grading" ref="stepRef" part="grading" :shirt-id="Number(shirt.id)" @status="(v) => (live.grading = v)" @questions="go('details')" />
       <ImageSelectionStep v-else-if="step === 'images'" ref="stepRef" :shirt="shirt" :latest-run="latestRun" @status="(v) => (live.images = v)" @start="next" />
       <RunPage v-if="step === 'result' && latestRun" :key="`run-${latestRun.id}`" :id="String(latestRun.id)" embedded @restarted="loadRuns" />
-      <ShirtDocumentsStep v-else-if="step === 'documents'" :shirt-id="Number(shirt.id)" @changed="(r) => (report = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers })" />
+      <ShirtDocumentsStep v-else-if="step === 'documents'" :shirt-id="Number(shirt.id)" @changed="reportChanged" />
       <template v-else-if="step === 'report' && latestRun">
         <ReportBuilderPage :key="`builder-${latestRun.id}`" :id="String(latestRun.id)" embedded />
       </template>
@@ -113,6 +113,7 @@ import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, provide } f
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
+import { shirtCover } from '../utils/shirtCover.js'
 import { stepOpened } from '../services/activity.js'
 import { dialogButtons } from '../utils/lib.js'
 import { gradingProgress } from '../utils/gradingProgress.js'
@@ -147,6 +148,11 @@ const router = useRouter()
 const $q = useQuasar()
 
 const shirt = ref(null)
+// The Documents step has loaded or issued the report: the title and the steps show it too.
+function reportChanged(r) {
+  report.value = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers }
+  if (r.issued && shirt.value) Object.assign(shirt.value, { issuedHeadline: r.issued.headline, issuedReference: r.reference })
+}
 const runs = ref([])
 const stepRef = ref(null)
 const detailsRef = ref(null) // the details form on step 1

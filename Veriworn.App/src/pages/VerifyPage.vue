@@ -5,29 +5,11 @@
     sign-off. This is the page the QR code on both documents opens. No sign-in needed. Re-grades show the current issue and the history.
   -->
   <div class="wp-verify">
-    <div class="wp-verify-head">
-      <div class="text-h5 text-weight-bold">Verify a report</div>
-      <div class="text-body2 text-grey-7">Enter the reference printed on the report, the certificate or the hologram label.</div>
-      <form class="row q-gutter-sm q-mt-sm items-start" @submit.prevent="go">
-        <q-input v-model="entered" outlined dense label="Report reference" class="col" maxlength="40" autofocus />
-        <q-btn type="submit" color="primary" unelevated icon="search" label="Verify" :disable="!entered.trim()" />
-      </form>
-      <router-link to="/grading-guide" class="text-caption">How grading works</router-link>
-    </div>
+    <div v-if="loading" class="wp-verify-loading"><q-spinner-dots color="primary" size="48px" />Checking {{ reference }}…</div>
+    <VerifySearch v-else-if="!v" :key="reference" full :reference="reference" :problem="problem" @again="load(reference)" />
 
-    <q-spinner-dots v-if="loading" color="primary" size="40px" class="q-mt-lg" />
-    <q-banner v-else-if="notFound" rounded class="bg-red-1 text-red-10 q-mt-lg">
-      <template #avatar><q-icon name="gpp_bad" /></template>
-      No issued report has the reference {{ reference }}. Check it against the report, or contact the company that issued it.
-    </q-banner>
-
-    <template v-else-if="v">
-      <q-banner rounded class="bg-green-1 text-green-10 q-mt-lg">
-        <template #avatar><q-icon name="verified" /></template>
-        <div class="text-weight-bold">{{ v.reference }} is a genuine report{{ cert ? ' and certificate' : '' }} issued by {{ v.companyName }}.</div>
-        <div>{{ v.report.headline }} · issued {{ fmtDay(v.issuedUtc) }} · v.{{ v.issue }}<span v-if="v.issue > 1">, which replaces the earlier ones</span>.</div>
-      </q-banner>
-
+    <template v-else>
+      <VerifyHero :v="v" :base="base" :certificate="!!cert" />
       <VerifyDownloads :v="v" :certificate="!!cert" :busy="making" @download="download" @view="(kind) => goTo(kind === 'certificate' ? certEl : reportEl)" />
       <VersionPdf ref="pdf" />
 
@@ -47,16 +29,19 @@
       </section>
 
       <VerifyHistory v-if="v.history.length > 1" :key="v.reference" :v="v" />
+      <VerifySearch :key="`again-${v.reference}`" />
     </template>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import AuthenticationReport from '../components/AuthenticationReport.vue'
 import CertificatePreview from '../components/CertificatePreview.vue'
 import VerifyDownloads from '../components/VerifyDownloads.vue'
+import VerifyHero from '../components/VerifyHero.vue'
+import VerifySearch from '../components/VerifySearch.vue'
 import VerifyHistory from '../components/VerifyHistory.vue'
 import VersionPdf from '../components/VersionPdf.vue'
 import { reportBranding } from '../utils/branding.js'
@@ -64,12 +49,10 @@ import { versionBranding, versionCertificate, versionPhotoSrc, versionSigner } f
 import { setTabTitle } from '../utils/lib.js'
 
 const props = defineProps({ reference: { type: String, default: '' } })
-const router = useRouter()
 const route = useRoute()
-const entered = ref(props.reference || '')
 const v = ref(null)
 const loading = ref(false)
-const notFound = ref(false)
+const problem = ref(null) // why there is no report to show: { icon, text }
 
 const base = computed(() => `/api/verify/${encodeURIComponent(v.value?.reference || '')}`)
 const photoSrc = computed(() => versionPhotoSrc(base.value))
@@ -105,33 +88,33 @@ const docZoom = ref(1)
 const sizes = new ResizeObserver(([e]) => { if (e.contentRect.width) docZoom.value = Math.min(1, e.contentRect.width / 794) })
 watch(docBox, (el) => { sizes.disconnect(); if (el) sizes.observe(el) })
 onBeforeUnmount(() => sizes.disconnect())
-const fmtDay = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
-function go() {
-  const r = entered.value.trim().toUpperCase()
-  if (r) router.push(`/verify/${encodeURIComponent(r)}`)
-}
+// Never told as "not found": the report may well be genuine.
+const UNCHECKED = { icon: 'wifi_off', text: 'We couldn’t check this just now. Check your internet connection, then press Verify again.' }
 
 // A plain fetch, not the app's api helper: this page is public, and a failed lookup must not send anyone to sign in.
 async function load(ref) {
   v.value = null
-  notFound.value = false
+  problem.value = null
   if (!ref) return
   loading.value = true
   try {
     const res = await fetch(`/api/verify/${encodeURIComponent(ref)}`)
-    if (res.ok) { v.value = await res.json(); setTabTitle(`Verify ${v.value.reference}`) } else notFound.value = true
-  } catch { notFound.value = true } finally { loading.value = false }
+    if (res.ok) { v.value = await res.json(); setTabTitle(`Verify ${v.value.reference}`) } else if (res.status === 404) {
+      problem.value = { icon: 'gpp_bad', text: `No issued report has the reference ${ref}. Check it against the report, or contact the company that issued it.` }
+    } else problem.value = UNCHECKED
+  } catch { problem.value = UNCHECKED } finally { loading.value = false }
   // A link to one of the two documents (#certificate or #report) opens at it (a tab opened in the background can't scroll smoothly).
   await nextTick()
   if (v.value) goTo({ '#certificate': certEl.value, '#report': reportEl.value }[route.hash], 'instant')
 }
 
-watch(() => props.reference, (r) => { entered.value = r || ''; load(r) }, { immediate: true })
+watch(() => props.reference, (r) => load(r), { immediate: true })
 </script>
 
 <style scoped>
 .wp-verify { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+.wp-verify-loading { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 96px 0; color: var(--wp-muted); }
 .wp-verify-doc { overflow: hidden; }
 .wp-verify-title { margin: 32px 0 12px; font-size: 20px; font-weight: 700; line-height: 1.3; }
 /* The certificate is wider than the rest on a large screen, so its front and back fit side by side */
