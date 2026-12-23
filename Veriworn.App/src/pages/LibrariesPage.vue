@@ -7,12 +7,7 @@
     </PageHeader>
 
     <!-- Loading: card-shaped placeholders -->
-    <div v-if="!loaded" class="wp-libs">
-      <q-card v-for="n in 4" :key="n" class="wp-lib">
-        <q-skeleton type="rect" height="170px" square />
-        <div class="q-pa-md"><q-skeleton type="text" width="60%" height="28px" /><q-skeleton type="text" width="40%" /></div>
-      </q-card>
-    </div>
+    <PageSkeleton v-if="!loaded" variant="cards" bare />
     <EmptyState v-else-if="!libraries.length" icon="photo_library" title="Add Your First Library"
       :text="`Drop in a folder of match photos, with one sub-folder per game${canLink ? ', or link a folder on this computer' : ''}. Your shirts are then searched against it.`">
       <q-btn color="primary" unelevated icon="add" label="Add Photos" @click="openAdd" />
@@ -234,7 +229,7 @@ async function browse(lib) {
 }
 
 function remove(lib) {
-  $q.dialog({ title: `Remove "${lib.name}"?`, message: 'Reports using this library are deleted, and so are its photos stored in veriworn. A linked folder on this computer is left as it is.', ...dialogButtons('Remove', 'delete', 'negative') })
+  $q.dialog({ title: `Remove "${lib.name}"?`, message: 'Results that used this library are deleted, and so are its photos stored in veriworn. A linked folder on this computer is left as it is.', ...dialogButtons('Remove', 'delete', 'negative') })
     .onOk(async () => { await api.del(`/api/libraries/${lib.id}`); await load() })
 }
 

@@ -147,6 +147,29 @@
             </div>
           </div>
 
+          <!-- The examiner's reason for a grade given by hand, when it is too long for page 1 -->
+          <p v-else-if="it.type === 'reason'" class="wp-ar-reason">{{ it.text }}</p>
+
+          <!-- Photos and links the examiner added to a shirt graded by hand -->
+          <div v-else-if="it.type === 'added'" class="wp-ar-cmp">
+            <div class="wp-ar-pair">
+              <div v-for="p in it.photos" :key="p.src" class="wp-ar-fig">
+                <div class="wp-ar-pic" :style="{ height: `${it.boxH}px` }">
+                  <div v-if="gone.has(addedSrc(p))" class="wp-ar-phlabel">Photo no longer available</div>
+                  <div v-else class="wp-ar-picwrap"><img :src="addedSrc(p)" :style="{ maxHeight: `${it.boxH - 2}px` }" :alt="p.caption || ''" @error="gone.add(addedSrc(p))" /></div>
+                </div>
+                <div v-if="p.caption" class="wp-ar-cap">{{ p.caption }}</div>
+              </div>
+            </div>
+          </div>
+          <div v-else-if="it.type === 'addedLink'" class="wp-ar-link">
+            <span class="wp-ar-fno">{{ it.no }}</span>
+            <div>
+              <div v-if="it.e.caption" class="wp-ar-ft">{{ it.e.caption }}</div>
+              <a v-if="isLink(it.e.url)" :href="it.e.url" target="_blank" rel="noopener noreferrer" class="wp-ar-linkurl">{{ it.e.url }}</a>
+            </div>
+          </div>
+
           <div v-else-if="it.type === 'link'" class="wp-ar-link">
             <span class="wp-ar-fno">{{ it.no }}</span>
             <div>
@@ -199,14 +222,14 @@
       <div v-if="tpl.showWatermark" class="wp-ar-watermark">Sample</div>
       <div class="wp-ar-body">
         <h2 class="wp-ar-h"><span class="wp-ar-dash" />{{ scaleTitle }}</h2>
-        <p class="wp-ar-intro">{{ SCALE_INTRO }}<template v-if="thisRow"> Your shirt's grade is highlighted.</template></p>
+        <p class="wp-ar-intro">{{ SCALE_INTRO }}<template v-if="thisRow"> Your shirt's grade is highlighted.</template><template v-if="report.manual"> It was set by hand from our inspection and the evidence supplied: your shirt hasn't been photo-matched.</template></p>
         <table class="wp-ar-scale">
           <tbody>
             <tr v-for="g in GRADE_MEANINGS" :key="g.code" :class="{ 'is-this': thisRow === g.code }">
               <td class="wp-ar-sg">{{ g.short }}</td>
               <td class="wp-ar-sn">{{ g.name }}</td>
               <td class="wp-ar-sd">{{ g.text }}</td>
-              <td class="wp-ar-st">{{ thisRow === g.code ? 'This shirt' : '' }}</td>
+              <td class="wp-ar-st">{{ thisRow === g.code ? (report.manual ? 'Set by hand' : 'This shirt') : '' }}</td>
             </tr>
           </tbody>
         </table>
@@ -276,7 +299,7 @@ const summary = computed(() => props.report.summary || [])
 const field = (...labels) => { for (const l of labels) { const v = summary.value.find((f) => f.label === l)?.value; if (v) return v } return '' }
 const blank = (v) => !v || v === '–'
 const refText = computed(() => { const r = field('Report reference'); return !r || r.startsWith('Assigned') ? 'Draft' : r })
-const refLine = computed(() => (props.version ? `${refText.value} · Version ${props.version}` : refText.value))
+const refLine = computed(() => (props.version ? `${refText.value} · v.${props.version}` : refText.value))
 const issuedOn = computed(() => { const d = field('Date issued'); return /not yet|draft/i.test(d) ? '' : d })
 
 // ---- The partner ----
@@ -399,6 +422,8 @@ function pairSrc(it, side) {
   if (props.photoSrc) return v.hero ? props.photoSrc(0, 'hero') : props.photoSrc(it.src, side, v.own || null, v.part)
   return crop(side === 'shirt' ? 'shirt' : 'source', v.id, v.part ? onPhoto(v.part, v.crop) : v.crop)
 }
+// A photo the examiner added (src: its place in the report's list).
+const addedSrc = (p) => (props.photoSrc ? props.photoSrc(p.src, 'manual') : apiUrl(`/api/files/${p.fileId}`))
 // The ring round the feature, drawn once the picture's shape is known (so it is a true circle).
 const shapes = ref({})
 const onPic = (it, side, ev) => { const i = ev.target; if (i.naturalHeight) shapes.value[`${it.key}:${side}`] = i.naturalWidth / i.naturalHeight }
@@ -444,6 +469,8 @@ const noMatchLines = computed(() => {
   if (r.signatureGrade) return ['This was a signature-only check. We checked the signature, not whether the shirt was worn or issued for a game.',
     'The grade is based on our physical inspection below.']
   if (r.passed === false) return [r.evidenceIntro]
+  if (r.manual) return ["This shirt was graded by hand. It was not compared with match photos, so we haven't claimed a photo match.",
+    `The grade is based on ${[r.manualEvidence?.length ? 'our physical inspection' : 'our physical inspection below', r.manualEvidence?.length && 'the supporting evidence below', documented.value && 'the documents supplied'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`]
   if (gradeRow(r.grade)?.code === 'AUTHENTIC') return ['We found no photos or documents that tie this shirt to the player or to a game, so it is graded Authentic.',
     'The grade is based on our physical inspection below.']
   return ["We couldn't find published photos that show this shirt being worn in a game, so we haven't claimed it was worn.",
@@ -453,13 +480,22 @@ const noMatchLines = computed(() => {
 // Fixed A4 pages: the evidence is a list of blocks, each with an estimated height, packed into pages.
 const BODY = 1123 - 90 - 50 - 27 // page, less the band, the footer and the body's top padding
 const lines = (t, perLine) => Math.max(1, Math.ceil(String(t || '').length / perLine))
+const splitText = (t, max = 1200) => {
+  const out = []
+  while (t.length > max) {
+    const cut = [t.lastIndexOf('. ', max) + 1, t.lastIndexOf(' ', max)].find((i) => i > max / 3) || max
+    out.push(t.slice(0, cut).trim())
+    t = t.slice(cut).trim()
+  }
+  return [...out, t].filter(Boolean)
+}
 const evidencePages = computed(() => {
   const r = props.report
   const blocks = []
   const head = (text, key) => blocks.push({ type: 'head', text, key, h: 33 })
   if (r.signatureGrade || (!quick.value && !(r.evidence || []).length)) {
     const ls = noMatchLines.value.filter(Boolean)
-    blocks.push({ type: 'panel', key: 'panel', title: r.signatureGrade ? 'Signature check' : 'No photo match for this shirt', lines: ls,
+    blocks.push({ type: 'panel', key: 'panel', title: r.signatureGrade ? 'Signature check' : r.manual ? 'Graded by hand' : 'No photo match for this shirt', lines: ls,
       h: 78 + ls.reduce((s, t) => s + lines(t, 110) * 22, 0) + 20 })
   } else if (!quick.value) {
     const ev = r.evidence || []
@@ -489,6 +525,19 @@ const evidencePages = computed(() => {
       }
     }
   }
+  // The reason in full. A very long paragraph is split between sentences, so it can carry on over the page.
+  if (r.manualReason?.length) head(r.passed === false ? 'Why it failed' : 'What the grade is based on', 'hreason')
+  ;(r.manualReason || []).flatMap((t) => splitText(t)).forEach((text, n) => blocks.push({ type: 'reason', key: `r${n}`, text, h: lines(text, 105) * 17.5 + 10 }))
+  // What the examiner added to a shirt graded by hand: the photos two to a row, then the links.
+  const added = (r.manualEvidence || []).map((e, src) => ({ ...e, src }))
+  const addedPhotos = added.filter((e) => e.fileId), addedLinks = added.filter((e) => e.url)
+  if (addedPhotos.length) head('Supporting photos', 'hadded')
+  for (let i = 0; i < addedPhotos.length; i += 2) {
+    const photos = addedPhotos.slice(i, i + 2)
+    blocks.push({ type: 'added', key: `a${i}`, photos, boxH: 205, h: 205 + 22 + Math.max(...photos.map((p) => (p.caption ? lines(p.caption, 60) * 13 + 8 : 0))) })
+  }
+  if (addedLinks.length) head('Supporting links', 'haddedl')
+  addedLinks.forEach((e, n) => blocks.push({ type: 'addedLink', key: `al${n}`, e, no: n + 1, h: 20 + (e.caption ? lines(e.caption, 100) * 16 : 0) + lines(e.url, 100) * 15 }))
   const insp = r.inspection || []
   if (insp.length) {
     head('Physical inspection', 'hinsp')
@@ -510,7 +559,7 @@ const evidencePages = computed(() => {
     const need = b.type === 'head' && next ? b.h + next.h : b.h
     if (!page || (need > left && page.length)) {
       newPage()
-      if (b.type !== 'head' && lastHead && ['features', 'inspection', 'pair', 'link'].includes(b.type)) {
+      if (b.type !== 'head' && lastHead && ['features', 'inspection', 'pair', 'link', 'reason', 'added', 'addedLink'].includes(b.type)) {
         page.push({ ...lastHead, key: `${lastHead.key}-more${pages.length}`, more: true })
         left -= lastHead.h
       }
@@ -594,7 +643,7 @@ const pageCount = computed(() => 2 + evidencePages.value.length)
   letter-spacing: .04em; color: #8F8A7D; }
 .wp-ar-player { font-family: var(--ar-head); font-size: 24px; line-height: 1.15; color: #161616; margin-top: 1px; }
 .wp-ar-shirtline { font-family: var(--ar-cond); font-weight: 700; font-size: 14px; color: var(--ar-ink); margin-top: 3px; }
-.wp-ar-key { margin: 13px 0 0; padding: 9px 14px; background: var(--ar-cream); border-left: 3px solid var(--ar-accent); font-size: 11px; line-height: 1.55; }
+.wp-ar-key { overflow-wrap: anywhere; margin: 13px 0 0; padding: 9px 14px; background: var(--ar-cream); border-left: 3px solid var(--ar-accent); font-size: 11px; line-height: 1.55; }
 .wp-ar-key b { font-weight: 700; }
 .wp-ar-signers { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 13px; }
 .wp-ar-signer { border-top: 1.5px solid #161616; padding-top: 29px; min-width: 0; }
@@ -650,6 +699,7 @@ const pageCount = computed(() => 2 + evidencePages.value.length)
 .wp-ar-ir.bad .wp-ar-irmark { color: #B3261E; }
 .wp-ar-panel { background: var(--ar-cream); border: 1px solid var(--ar-line); border-radius: 9px; padding: 22px 24px 18px; }
 .wp-ar-paneltitle { font-family: var(--ar-head); font-size: 15.5px; line-height: 1.2; margin-bottom: 10px; }
+.wp-ar-reason { margin: 0 0 10px; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
 .wp-ar-panel p { margin: 0 0 8px; font-size: 11px; }
 .wp-ar-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 14px; }
 .wp-ar-notes ul { margin: 2px 0 0; padding-left: 16px; }

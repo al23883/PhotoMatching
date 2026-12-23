@@ -32,6 +32,12 @@ public static class Grades
     /// <summary>The grade with its name, as in the Result table: "10★ Iconic", "Authentic · Shirt".</summary>
     public static string Full(Grade g) => g == Grade.Authentic ? "Authentic · Shirt" : $"{Label(g)} {Name(g)}";
 
+    /// <summary>The name under a grade set by hand, in place of the scale's: those names say what was photo-matched.</summary>
+    public const string ManualName = "Manually graded";
+
+    /// <summary>A grade set by hand, as in the Result table: "10 · Manually graded", "Authentic · Manually graded".</summary>
+    public static string ManualFull(Grade g) => $"{(g == Grade.Authentic ? "Authentic" : Label(g))} · {ManualName}";
+
     /// <summary>What the grade needs, in one line, as on the grading scale.</summary>
     public static string Meaning(Grade g) => g switch
     {

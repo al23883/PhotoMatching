@@ -1,8 +1,8 @@
 <template>
   <!-- Administration > Issued Reports > one version of a report with its contents as issued, including replaced ones. The branding is today's. -->
   <div class="page">
-    <PageHeader back="/admin/issued-reports" icon="history" :title="`${reference} · Version ${version}`"
-      :tab-title="`Administration · ${reference} Version ${version}`" subtitle="The report’s contents as they were issued, shown in the company’s current branding.">
+    <PageHeader back="/admin/issued-reports" icon="history" :title="`${reference} · v.${version}`"
+      :tab-title="`Administration · ${reference} v.${version}`" subtitle="The report’s contents as they were issued, shown in the company’s current branding.">
       <q-select v-if="versions.length > 1" :model-value="Number(version)" :options="versions" class="wp-field wp-version-pick" outlined dense emit-value map-options
         label="Version" @update:model-value="(n) => $router.replace(`/admin/issued-reports/${reference}/${n}`)" />
     </PageHeader>
@@ -12,7 +12,7 @@
     <template v-else>
       <q-banner rounded class="q-mb-md" :class="isLatest ? 'bg-green-1 text-green-10' : 'bg-amber-1 text-brown-10'">
         <template #avatar><q-icon :name="isLatest ? 'verified' : 'history'" /></template>
-        <div class="text-weight-bold">{{ isLatest ? 'This is the latest version.' : `This version has been replaced. The latest is version ${latest}.` }}</div>
+        <div class="text-weight-bold">{{ isLatest ? 'This is the latest version.' : `This version has been replaced. The latest is v.${latest}.` }}</div>
         <div>{{ v.report.headline }} · issued {{ fmtDate(signed?.issuedUtc || v.issuedUtc) }} · signed by {{ signed?.signerName }}{{ signed?.signerRole ? `, ${signed.signerRole}` : '' }}</div>
         <div v-if="!v.hasSignature" class="q-mt-xs">The signature picture for this version wasn’t kept, so the signer’s name is typed in its place.</div>
       </q-banner>
@@ -40,7 +40,7 @@ const base = `/api/admin/issued-reports/${encodeURIComponent(props.reference)}/v
 const latest = computed(() => Math.max(...v.value.history.map((h) => h.issue)))
 const isLatest = computed(() => v.value.issue === latest.value)
 const signed = computed(() => v.value.history.find((h) => h.issue === v.value.issue))
-const versions = computed(() => (v.value?.history || []).map((h) => ({ value: h.issue, label: `Version ${h.issue}` })))
+const versions = computed(() => (v.value?.history || []).map((h) => ({ value: h.issue, label: `v.${h.issue}` })))
 
 // The evidence photos as this version showed them (as on the public verify page).
 function photoSrc(n, side, mark, part) {

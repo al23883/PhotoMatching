@@ -179,7 +179,7 @@ const tabIcons = { overview: 'insights', users: 'group', companies: 'business' }
 const refreshAdminCounts = inject('refreshAdminCounts', () => {})
 const tabLabels = { overview: 'Overview', users: 'Users', companies: 'Companies' }
 const tabSubs = {
-  overview: 'How the site is being used: people, shirts, libraries, reports and Claude usage at a glance.',
+  overview: 'How the site is being used: people, shirts, libraries, results and Claude usage at a glance.',
   users: 'Everyone who can sign in. Create accounts, edit or remove people and choose who is an admin.',
   companies: 'Every company: who owns it and what it holds. Open one to change its branding and members.',
 }
@@ -204,10 +204,10 @@ const stats = computed(() => {
   const lk = o.lookupsByKind || {}
   return [
     { icon: 'group', label: 'Users', value: nf.format(o.users), sub: `${o.admins} admin${o.admins === 1 ? '' : 's'}`, to: '/admin/users' },
-    { icon: 'business', label: 'Companies', value: nf.format(o.companies || 0), sub: 'Shirts, libraries and reports belong to a company', to: '/admin/companies' },
+    { icon: 'business', label: 'Companies', value: nf.format(o.companies || 0), sub: 'Shirts, libraries and results belong to a company', to: '/admin/companies' },
     { icon: 'checkroom', label: 'Shirts', value: nf.format(o.shirts), sub: `${nf.format(o.shirtPhotos)} reference photos` },
     { icon: 'photo_library', label: 'Photo Libraries', value: nf.format(o.libraries), sub: `${nf.format(o.sourcePhotos)} photos indexed` },
-    { icon: 'description', label: 'Reports', value: nf.format(o.runs), sub: `${rs.Completed || 0} completed · ${inProgress} in progress · ${rs.Failed || 0} failed` },
+    { icon: 'description', label: 'Results', value: nf.format(o.runs), sub: `${rs.Completed || 0} completed · ${inProgress} in progress · ${rs.Failed || 0} failed` },
     { icon: 'token', label: 'Claude Tokens', value: compact(o.inputTokens + o.outputTokens), sub: `${compact(o.inputTokens)} in · ${compact(o.outputTokens)} out` },
     { icon: 'list', label: 'Reference Data', value: nf.format((lk.KitType || 0) + (lk.Manufacturer || 0) + (lk.ClubCountry || 0) + (lk.Competition || 0)),
       sub: `${lk.ClubCountry || 0} clubs & countries · ${lk.Competition || 0} competitions · ${lk.Manufacturer || 0} makers · ${lk.KitType || 0} kit types`, to: '/admin/data' },
@@ -221,7 +221,7 @@ const userCols = [
   { name: 'status', label: 'Status', field: 'isLocked', align: 'left', sortable: true },
   { name: 'shirts', label: 'Shirts', field: 'shirts', align: 'right', sortable: true },
   { name: 'libraries', label: 'Libraries', field: 'libraries', align: 'right', sortable: true },
-  { name: 'runs', label: 'Reports', field: 'runs', align: 'right', sortable: true },
+  { name: 'runs', label: 'Results', field: 'runs', align: 'right', sortable: true },
   { name: 'tokens', label: 'Tokens', field: 'tokens', align: 'right', sortable: true },
   { name: 'lastActiveUtc', label: 'Last Active', field: 'lastActiveUtc', align: 'left', sortable: true },
   { name: 'actions', label: '', field: 'id', align: 'right' },
@@ -241,7 +241,7 @@ const companyCols = [
   { name: 'members', label: 'Members', field: 'members', align: 'right', sortable: true },
   { name: 'shirts', label: 'Shirts', field: 'shirts', align: 'right', sortable: true },
   { name: 'libraries', label: 'Libraries', field: 'libraries', align: 'right', sortable: true },
-  { name: 'runs', label: 'Reports', field: 'runs', align: 'right', sortable: true },
+  { name: 'runs', label: 'Results', field: 'runs', align: 'right', sortable: true },
   { name: 'createdUtc', label: 'Created', field: 'createdUtc', align: 'left', sortable: true, format: (v) => fmtDate(v) },
   { name: 'actions', label: '', field: 'id', align: 'right' },
 ]
@@ -287,7 +287,7 @@ function resetPw(u) {
     .onOk(async (pw) => { await api.post(`/api/admin/users/${u.id}/password`, { newPassword: pw }); $q.notify({ type: 'positive', message: 'Password updated' }) })
 }
 function delUser(u) {
-  $q.dialog({ title: 'Delete User?', message: `Delete ${u.email}? The shirts and reports they added stay with their company.`, ...dialogButtons('Delete', 'delete', 'negative') })
+  $q.dialog({ title: 'Delete User?', message: `Delete ${u.email}? The shirts and results they added stay with their company.`, ...dialogButtons('Delete', 'delete', 'negative') })
     .onOk(async () => { await api.del(`/api/admin/users/${u.id}`); await Promise.all([loadUsers(), loadOverview()]) })
 }
 

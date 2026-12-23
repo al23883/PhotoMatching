@@ -19,6 +19,8 @@ public interface IFileService
 
     Task<ServiceResult<List<ApiStoredFileResponse>>> ListShirtDocumentsAsync(int shirtId);
     Task<ServiceResult<List<ApiStoredFileResponse>>> UploadShirtDocumentsAsync(int shirtId, ApiUploadShirtDocumentsRequest request);
+    /// <summary>Photos for the report of a shirt graded by hand. Returns the new ones; they are in the report once they are in the grading answers.</summary>
+    Task<ServiceResult<List<ApiStoredFileResponse>>> UploadReportPhotosAsync(int shirtId, ApiUploadShirtDocumentsRequest request);
     Task<ServiceResult> UpdateShirtDocumentAsync(int shirtId, int fileId, ApiUpdateDocumentRequest request);
     Task<ServiceResult> DeleteShirtDocumentAsync(int shirtId, int fileId);
 }

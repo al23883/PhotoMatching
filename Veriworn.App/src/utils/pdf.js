@@ -13,8 +13,20 @@ export async function imagesReady(el) {
   const imgs = [...el.querySelectorAll('img')]
   await Promise.all(imgs.map((img) => (img.complete && img.naturalWidth ? Promise.resolve()
     : new Promise((res) => { img.addEventListener('load', res, { once: true }); img.addEventListener('error', res, { once: true }) }))))
-  await Promise.all(imgs.map((img) => img.decode?.().catch(() => {})))
+  // Browsers leave decoding unfinished while the page is hidden (someone switching tabs), so it is only waited for briefly:
+  // the images have loaded by now either way.
+  await Promise.race([Promise.all(imgs.map((img) => img.decode?.().catch(() => {}))), new Promise((res) => setTimeout(res, 2000))])
   if (document.fonts?.ready) await document.fonts.ready
+}
+
+/**
+ * As imagesReady, for an issued report or certificate that has only just been put on the page: first waits (3 seconds at
+ * most) for its QR code, and for the signature to be redrawn in the certificate's ink.
+ */
+export async function documentReady(el) {
+  const drawing = '.wp-ar-qr-blank, .wp-gc-qrsmall span, .wp-gc-qrbig span, .wp-gc-sigimg:not([src^="data:"])'
+  for (let i = 0; i < 60 && el.querySelector(drawing); i++) await new Promise((r) => setTimeout(r, 50))
+  await imagesReady(el)
 }
 
 // The documents are laid out in a stage at the top-left of the page, hidden under a 'Generating…' overlay (capturing

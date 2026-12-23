@@ -43,7 +43,7 @@ export const stepHelp = {
       {
         heading: 'The Questionnaire', icon: 'quiz',
         points: [
-          'Once the shirt is created, the inspection questions follow the details, one section at a time: condition, authenticity, provenance and signature.',
+          'Once the shirt is created, the inspection questions follow the customer’s and shirt’s details, one section at a time: condition, authenticity, provenance and signature.',
           'Answers save as you go. Questions marked * are required before you can continue.',
           'Each section unlocks once the one before it is filled in. Use Continue to move on, and the section list to go back.',
         ],
@@ -167,6 +167,16 @@ export const stepHelp = {
           'More confirmed match photos strengthen the photo match.',
         ],
       },
+      {
+        heading: 'Grading By Hand', icon: 'edit_note',
+        points: [
+          'For older shirts with no match photos: choose Grade Manually at the top of step 1. Library Images and Results are skipped.',
+          'Choose Fail if the shirt doesn’t pass, and say why. It then gets no grade, report or certificate.',
+          'Set the grade here and say what it is based on. The questionnaire still has to be answered.',
+          'Add photos and links that back the grade up, such as a period photo or an auction listing. They are printed on the report’s evidence page.',
+          'The report and certificate are still produced. They say the shirt was manually graded and not photo-matched.',
+        ],
+      },
     ],
     tips: [],
   },
@@ -182,7 +192,10 @@ export const stepHelp = {
         points: [
           'The report is filled from the grade and its evidence.',
           'A named person signs it off. Issuing freezes it under its reference, so later changes don’t alter it.',
-          'The certificate is made from the issued report: the same reference, grade, game and signatories.',
+          'The certificate always goes with the report on screen. Issuing or re-issuing does both, under the same reference and version.',
+          'The QR code on either one opens a page that shows both.',
+          'The green box at the top has every link to the issued certificate and report, ready to copy, and their PDFs.',
+          'Open Previous Versions in the green box to download a certificate or report as it was issued before.',
         ],
       },
     ],
@@ -240,6 +253,27 @@ export const sectionHelp = {
       },
     ],
     tips: ['Spend the most time on What Should The AI Look For?: the clearer it is, the better the matches.'],
+  },
+
+  customer: {
+    icon: 'contact_mail',
+    tip: { title: 'Keep The Customer With The Shirt', text: 'Record who the shirt is being checked for, so you know who to contact about it.' },
+    title: 'Customer Details',
+    intro: 'Who the shirt is being checked for, and how to reach them. It comes first, and all of it is required.',
+    sections: [
+      {
+        heading: 'Filling It In', icon: 'person',
+        points: [
+          'Add the customer’s first name, surname, email address, phone number and address.',
+          'Every field has to be filled in, with a valid email address and phone number, before the next section unlocks.',
+        ],
+      },
+      {
+        heading: 'Who Sees It', icon: 'lock',
+        points: ['Only people in your company. It isn’t sent to the AI or shown on the report.'],
+      },
+    ],
+    tips: [],
   },
 
   opinion: {

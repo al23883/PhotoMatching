@@ -61,6 +61,14 @@ public class Shirt
     /// </summary>
     public bool ReportPhotosAsLinks { get; set; }
 
+    // Who the shirt is being checked for. Asked for first in the setup; blank on shirts from before it was. Never sent to the AI or shown on the report.
+    public string? CustomerFirstName { get; set; }
+    public string? CustomerSurname { get; set; }
+    public string? CustomerEmail { get; set; }
+    public string? CustomerPhone { get; set; }
+    /// <summary>The whole postal address, one line per row.</summary>
+    public string? CustomerAddress { get; set; }
+
     public List<ShirtImage> Images { get; set; } = [];
     public List<ShirtFeature> Features { get; set; } = [];
 }

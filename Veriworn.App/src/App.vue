@@ -65,6 +65,7 @@
           </q-menu>
         </q-btn>
       </q-toolbar>
+      <ConnectionBar />
       <!-- A slim one-line warning: no Claude API key for the open company -->
       <div v-if="company && status && !status.apiKeyConfigured" class="wp-key-bar">
         <q-icon name="key" size="18px" class="wp-key-bar-icon" />
@@ -88,7 +89,7 @@
     <q-page-container>
       <router-view v-slot="{ Component, route }">
         <transition :name="pageTransition" mode="out-in" @before-leave="pageLeaving" @after-leave="pageLeft" @leave-cancelled="pageLeft">
-          <component :is="Component" :key="pageKey(route.path)" />
+          <component :is="Component" :key="`${pageKey(route.path)}#${connection.attempt}`" />
         </transition>
       </router-view>
     </q-page-container>
@@ -104,8 +105,11 @@ import { api } from './services/api.js'
 import { applyAppColours } from './utils/appTheme.js'
 import { auth, logout, currentCompany } from './stores/auth.js'
 import { companyPath, companyLogoUrl } from './stores/companyAddress.js'
+import { connection } from './stores/connection.js'
+import { okToLeave } from './composables/unsavedChanges.js'
 import BrandLogo from './components/BrandLogo.vue'
 import CompanySwitcher from './components/CompanySwitcher.vue'
+import ConnectionBar from './components/ConnectionBar.vue'
 import HeaderArt from './components/HeaderArt.vue'
 
 const router = useRouter()
@@ -128,6 +132,7 @@ watch([() => auth.user, () => company.value?.slug], loadStatus, { immediate: tru
 watch(company, applyAppColours, { immediate: true })
 
 async function signOut() {
+  if (!await okToLeave()) return
   await logout()
   router.push('/login')
 }

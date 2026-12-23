@@ -27,4 +27,5 @@ public sealed record ApiShirtDetailResponse(
     string? SleeveLength = null,
     bool IsCountry = false,
     bool PhotosChanged = false,
-    bool NotesChanged = false);
+    bool NotesChanged = false,
+    ApiShirtCustomer? Customer = null);

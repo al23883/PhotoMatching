@@ -23,7 +23,9 @@ public sealed record GradeOutcome(
     /// <summary>The shirt (or, for a signature-only check, its signature) failed authentication: no grade is given.</summary>
     bool Failed = false,
     /// <summary>Signature-only check: true when the signature passed (graded AUTHENTIC), false when it failed.</summary>
-    bool? SignaturePassed = null)
+    bool? SignaturePassed = null,
+    /// <summary>The examiner sets the grade by hand, with no photo match (see <see cref="GradingAnswers.Manual"/>).</summary>
+    bool Manual = false)
 {
     /// <summary>True for a graded shirt or a passing signature-only check, false for a fail, null while undecided.</summary>
     public bool? Passed => Failed ? false : Grade is not null ? true : SignaturePassed;

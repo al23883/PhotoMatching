@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Veriworn.Core.Enum;
 
 namespace Veriworn.Services.Grading;
@@ -17,6 +18,22 @@ public sealed record GradingAnswers
     /// graded on its wear and provenance (8 and below). Confirming a game later still counts.
     /// </summary>
     public bool NoPhotoMatch { get; init; }
+
+    /// <summary>
+    /// Graded by hand: for shirts with no match photos to search, such as older ones. No photo match is looked for, and
+    /// the examiner sets the grade (<see cref="ManualGrade"/>) and says what it is based on (<see cref="ManualReason"/>).
+    /// The report and certificate say so. Only for full authentication.
+    /// </summary>
+    public bool Manual { get; init; }
+    public Grade? ManualGrade { get; init; }
+    /// <summary>The examiner failed the shirt instead of grading it: no grade, report or certificate, like any other fail.</summary>
+    public bool ManualFailed { get; init; }
+    /// <summary>What the grade (or the fail) is based on, in the examiner's words. Printed on the report as its key evidence.</summary>
+    public string? ManualReason { get; init; }
+    /// <summary>Photos and links that back the grade up, printed in the report.</summary>
+    public List<ManualEvidence> ManualEvidence { get; init; } = [];
+    [JsonIgnore] public bool IsManual => Manual && Service == ReportService.Full;
+    [JsonIgnore] public bool IsManualFail => IsManual && ManualFailed;
 
     /// <summary>Decided by the inspector, never by the AI.</summary>
     public bool? Washed { get; init; }

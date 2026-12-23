@@ -33,7 +33,7 @@ export const GUIDE_CHAPTERS = [
           { title: 'Your account', text: 'Click your initials to open your profile or sign out. Your profile is where you change your password and save your signature. If you belong to more than one company, an arrows button beside your initials opens the list to switch between them.', at: [91.79, 1, 5.56, 6] },
           { title: 'Help Guide', text: 'Opens this guide from any page, and is on the sign-in page too. On a phone or small screen it is just the book icon.', at: [81.94, 1.22, 9.99, 5.56] },
           { title: 'New Shirt', text: 'Starts a new shirt and takes you through six steps: details, photos, match photos, results, grading and documents. You can leave part-way and carry on later.', at: [87.5, 16.44, 9.84, 5.56] },
-          { title: 'A shirt in the list', text: 'Click anywhere on the line to open that shirt. The two small buttons beside New Shirt switch between this list and a grid of pictures.', at: [2.72, 30.5, 94.56, 7.56] },
+          { title: 'A shirt in the list', text: 'Click anywhere on the line to open that shirt at the step it has got to, which its status shows. Use the search box and status list above to find one. The two small buttons beside New Shirt switch between this list and a grid of pictures.', at: [2.72, 30.5, 94.56, 7.56] },
         ],
         tip: 'The Status column shows which shirts the AI has already studied.',
       },
@@ -274,7 +274,7 @@ export const GUIDE_CHAPTERS = [
         points: [
           { title: 'Photos or links', text: 'Show Photos prints the matched photos beside your shirt with the matching marks circled. Show Links lists the web addresses you enter for the photos instead of printing them.', at: [4.39, 44.5, 91.22, 8.89] },
           { title: 'Preview Report', text: 'Opens the report as the customer will see it. Check the player, season, game, grade and photos. If something is wrong, go back to that step and correct it before you issue.', at: [82.02, 60.39, 12.27, 6] },
-          { title: 'Sign Off & Issue', text: 'Choose your saved signature and press Issue. The report gets its own reference and is frozen as version 1, so later changes to the shirt don’t alter it.', at: [83.05, 38.28, 12.56, 6] },
+          { title: 'Sign Off & Issue', text: 'Choose your saved signature and press Issue. The report gets its own reference and is frozen as v.1, so later changes to the shirt don’t alter it.', at: [83.05, 38.28, 12.56, 6] },
         ],
         tip: 'Press photos may need a licence before you print them. Show Links avoids that.',
       },
@@ -285,13 +285,13 @@ export const GUIDE_CHAPTERS = [
           { title: 'Download PDF', text: 'Saves the finished report to your computer as a PDF, ready to print or send to the customer. Only an issued report can be downloaded, so a draft can’t be sent by mistake.', at: [74.63, 27.39, 11.92, 6] },
           { title: 'Preview Report', text: 'Opens the same report on screen without saving it. The link above it, beside Verify Online, is the page where a buyer can check that the report is genuine.', at: [82.02, 44.39, 12.27, 6] },
         ],
-        tip: 'If you change something later, use Re-issue. The reference stays the same and the version number goes up.',
+        tip: 'If you change something later, use Re-issue Both. It updates the report and the certificate together: the reference stays the same and the version number goes up.',
       },
       {
         key: 'certificate', title: 'Download the certificate', image: shot('certificate'),
         intro: 'It is made from the issued report, so the two always agree.',
         points: [
-          { title: 'The certificate', text: 'The front shows the player, the grade, the matched game and your signature. The QR code opens the page where anyone can check the certificate. The back has the details and small print.', at: [4.39, 29.64, 47.49, 54.04] },
+          { title: 'The certificate', text: 'The front shows the player, the grade, the matched game and your signature. The QR code opens a page where anyone can check it, showing the certificate and the full report. The back has the details and small print.', at: [4.39, 29.64, 47.49, 54.04] },
           { title: 'Download Certificate', text: 'Saves both sides as one PDF, sized for A4 landscape. It has the same reference as the report, so keep or send the two together.', at: [80.62, 22.4, 14.99, 6] },
         ],
         tip: 'Its look is set under Settings > Certificate Template.',

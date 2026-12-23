@@ -23,6 +23,15 @@ public static class GradingReportBuilder
         "Every report is checked and signed by a named authenticator before it is issued. Only shirts that pass are graded and given a report.",
     ];
 
+    /// <summary>"How it works" for a shirt graded by hand: the same on each of them.</summary>
+    public static readonly IReadOnlyList<string> ManualHowItWorks =
+    [
+        "Your shirt was inspected in person and photographed, and the details that make it unique were recorded.",
+        "It was not compared with match photos, so this report does not claim a photo match.",
+        "The grade was set by a named authenticator from the inspection and the evidence supplied. What it is based on is written in the report.",
+        "Every report is checked and signed by a named authenticator before it is issued. Only shirts that pass are graded and given a report.",
+    ];
+
     public static GradingReport Build(GradingReportInput i)
     {
         var o = i.Outcome;
@@ -50,7 +59,7 @@ public static class GradingReportBuilder
         {
             // The Result table
             new("Grade", GradeText(o, a)),
-            new("Photo match", sigOnly ? "Not checked" : GradeWording.PhotoMatchLabel(o.PhotoMatch, o.MatchedGame?.PhotosCombined, matchedGames)),
+            new("Photo match", sigOnly ? "Not checked" : o.Manual ? "No, graded by hand" : GradeWording.PhotoMatchLabel(o.PhotoMatch, o.MatchedGame?.PhotosCombined, matchedGames)),
             new("Washed", sigOnly ? "Not checked" : a.Washed is { } w ? (w ? "Washed" : "Unwashed") : NotConfirmed),
             new("Autograph", Autograph(a, signature)),
             new("Provenance", ProvenanceText(a)),
@@ -90,6 +99,7 @@ public static class GradingReportBuilder
         if (a.ProvenanceLinksGame && !string.IsNullOrWhiteSpace(a.ProvenanceGame))
             notes.Add($"The documents link your shirt to {a.ProvenanceGame}.");
         if (Sentence(a.ProvenanceNotes) is { } pn) notes.Add(pn);
+        if (o.Manual && Blank(a.DeclaredGame) is { } claimed) notes.Add($"The game declared for your shirt is {claimed}. This has not been photo-matched.");
 
         var differences = a.Alterations.Select(x => $"Altered after the match: {Clean(x)}.").ToList();
         differences.AddRange(a.Inconsistencies.Select(x => $"Does not fit the claim: {Clean(x)}."));
@@ -98,7 +108,7 @@ public static class GradingReportBuilder
 
         var (gradeLabel, gradeName) = sigOnly
             ? (o.SignaturePassed == true ? ("AUTHENTIC", "Signature") : (null, null))
-            : o.Grade is { } gg ? (Grades.Label(gg), Grades.Name(gg)) : ((string?)null, (string?)null);
+            : o.Grade is { } gg ? (Grades.Label(gg), o.Manual ? Grades.ManualName : Grades.Name(gg)) : ((string?)null, (string?)null);
         return new GradingReport(
             gradeLabel,
             gradeName,
@@ -108,11 +118,11 @@ public static class GradingReportBuilder
             GradeWording.SignatureLine(signature, Clean(a.SignatureAuthenticator)),
             KeyEvidence(i, evidence).Take(MaxKeyEvidence).ToList(),
             kind,
-            EvidenceIntro(kind, o.Passed, shown.Count, s.ReportPhotosAsLinks),
+            EvidenceIntro(kind, o.Passed, shown.Count, s.ReportPhotosAsLinks, o.Manual),
             shown,
             notes,
             differences,
-            HowItWorks,
+            o.Manual ? ManualHowItWorks : HowItWorks,
             i.ImagesAnalysed,
             // Photos listed as links aren't reproduced, so there is nothing to license.
             s.ReportPhotosAsLinks ? 0 : shown.Count,
@@ -123,7 +133,10 @@ public static class GradingReportBuilder
             GradeWording.GradeSummary(o, a),
             sigOnly,
             [.. a.Inspection],
-            i.ShirtImageId);
+            i.ShirtImageId,
+            o.Manual,
+            o.Manual ? [.. a.ManualEvidence] : null,
+            o.Manual && ManualReasonText.IsLong(a.ManualReason) ? ManualReasonText.Paragraphs(a.ManualReason) : null);
     }
 
     /// <summary>
@@ -138,7 +151,7 @@ public static class GradingReportBuilder
         a.Service == ReportService.SignatureOnly
             ? o.SignaturePassed switch { true => "Authentic · Signature", false => "Failed: no grade", _ => NotConfirmed }
             : o.Failed ? "Failed: no grade"
-            : o.Grade is { } g ? Grades.Full(g) : NotConfirmed;
+            : o.Grade is { } g ? (o.Manual ? Grades.ManualFull(g) : Grades.Full(g)) : NotConfirmed;
 
     /// <summary>The Autograph row: "Not signed", "Signed, Authentic", "Signed, not checked".</summary>
     private static string Autograph(GradingAnswers a, SignatureResult signature) => signature switch
@@ -375,10 +388,11 @@ public static class GradingReportBuilder
     };
 
     /// <summary>The line above the photo evidence.</summary>
-    private static string EvidenceIntro(EvidenceKind kind, bool? passed, int photos, bool links)
+    private static string EvidenceIntro(EvidenceKind kind, bool? passed, int photos, bool links, bool manual)
     {
         if (photos == 0)
             return passed == false ? "No match photos are shown. The details that don't fit are listed in the notes."
+                : manual ? "Your shirt was graded by hand. It was not compared with match photos."
                 : "No match photo has been found for your shirt yet.";
         var lead = kind switch
         {
@@ -486,6 +500,14 @@ public static class GradingReportBuilder
             if (contradicted.Count > 0)
                 yield return $"Match photos from {evidence[0].Game} do not match your shirt: {Join(contradicted)}.";
             if (a.Genuine == YesNoCantTell.No) yield return "Your shirt does not appear to be genuine.";
+            if (a.IsManualFail && !string.IsNullOrWhiteSpace(a.ManualReason)) yield return ManualReasonText.PageOne(a.ManualReason);
+            yield break;
+        }
+
+        if (o.Manual)
+        {
+            if (!string.IsNullOrWhiteSpace(a.ManualReason)) yield return ManualReasonText.PageOne(a.ManualReason);
+            yield return "Graded by hand: the shirt hasn't been photo-matched to a game.";
             yield break;
         }
 

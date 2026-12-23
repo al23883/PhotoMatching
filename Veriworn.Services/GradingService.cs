@@ -17,6 +17,9 @@ public sealed class GradingService(VeriwornDbContext db, ICurrentUser currentUse
 {
     private const int MaxListItems = 20;
     private const int MaxText = 500;
+    // About a page of the report: a long one starts on page 1 and is printed in full on the evidence page.
+    private const int MaxManualReason = 5000;
+    internal const int MaxManualEvidence = 30;
 
     public static readonly JsonSerializerOptions AnswersJson = new(JsonSerializerDefaults.Web)
     {
@@ -52,6 +55,12 @@ public sealed class GradingService(VeriwornDbContext db, ICurrentUser currentUse
             return ServiceError.BadRequest("That run isn't a completed run of this shirt.");
 
         var answers = Clean(request.Answers);
+        if (answers.ManualEvidence.FirstOrDefault(e => !WebLink.TryClean(e.Url, out _)) is { } badLink)
+            return ServiceError.BadRequest(WebLink.NotAnAddress(badLink.Url));
+        // Only photos added to this shirt's report.
+        var photoIds = answers.ManualEvidence.Select(e => e.FileId).OfType<int>().Distinct().ToList();
+        if (photoIds.Count > 0 && await db.StoredFiles.CountAsync(f => photoIds.Contains(f.Id) && f.ShirtId == shirtId && f.Kind == StoredFileKind.ReportEvidence) != photoIds.Count)
+            return ServiceError.BadRequest("One of the photos isn't a photo of this shirt's report.");
         shirt.PatternVaries = request.PatternVaries;
 
         var grading = await db.ShirtGradings.FirstOrDefaultAsync(g => g.ShirtId == shirtId);
@@ -65,7 +74,7 @@ public sealed class GradingService(VeriwornDbContext db, ICurrentUser currentUse
         var response = await BuildAsync(shirt, grading, answers, grading.Grade is { } gg ? Grades.FromStored((int)gg) : null);
         // Keep the last grade given while the shirt can't be graded for now (e.g. results waiting for review).
         if (response.Result.Grade is { } label) grading.Grade = GradeFromLabel(label);
-        else if (response.Result.Missing.Count > 0 || response.Result.Passed == false) grading.Grade = null;
+        else if (response.Result.Missing.Count > 0 || response.Result.Passed == false || answers.IsManual) grading.Grade = null;
         grading.NeedsReview = response.Result.NeedsReview;
         await db.SaveChangesAsync();
         return response;
@@ -90,7 +99,8 @@ public sealed class GradingService(VeriwornDbContext db, ICurrentUser currentUse
             .OrderByDescending(r => r.Id)
             .Select(r => new ApiGradingRunResponse(r.Id, r.CreatedUtc, r.Library!.Name))
             .ToListAsync();
-        var runId = saved?.RunId is { } chosen && runs.Any(r => r.Id == chosen) ? chosen : runs.FirstOrDefault()?.Id;
+        // Graded by hand: no results are used, even if a search was run before.
+        var runId = answers.IsManual ? null : saved?.RunId is { } chosen && runs.Any(r => r.Id == chosen) ? chosen : runs.FirstOrDefault()?.Id;
 
         var features = await db.ShirtFeatures.AsNoTracking().Where(f => f.ShirtId == shirt.Id).ToDictionaryAsync(f => f.Id);
         var games = new List<GameScore>();
@@ -123,20 +133,21 @@ public sealed class GradingService(VeriwornDbContext db, ICurrentUser currentUse
         var outcome = ctx.Outcome;
         // Grading uses a completed run's results: while a newer run is still going, the grade waits for it.
         var gradedRunId = ctx.Run?.Id ?? 0;
-        var resultsPending = await db.Runs.AnyAsync(r => r.ShirtId == shirt.Id && r.Id > gradedRunId
+        var resultsPending = !answers.IsManual && await db.Runs.AnyAsync(r => r.ShirtId == shirt.Id && r.Id > gradedRunId
             && r.Status != RunStatus.Completed && r.Status != RunStatus.Failed);
-        var latest = outcome.Grade ?? (outcome.Missing.Count > 0 ? null : lastGrade);
+        var latest = outcome.Grade ?? (outcome.Missing.Count > 0 || outcome.Manual ? null : lastGrade);
+        string NameOf(Grade x) => outcome.Manual ? Grades.ManualName : Grades.Name(x);
         var result = new ApiGradeResultResponse(
             outcome.Grade is { } g ? Grades.Label(g) : null,
-            outcome.Grade is { } n ? Grades.Name(n) : null,
+            outcome.Grade is { } n ? NameOf(n) : null,
             outcome.Passed,
-            GradeWording.PhotoMatchLabel(outcome.PhotoMatch, outcome.MatchedGame?.PhotosCombined, outcome.MatchedGame is null ? 0 : 1 + (outcome.AlsoMatched?.Count ?? 0)),
+            outcome.Manual ? "No, graded by hand" : GradeWording.PhotoMatchLabel(outcome.PhotoMatch, outcome.MatchedGame?.PhotosCombined, outcome.MatchedGame is null ? 0 : 1 + (outcome.AlsoMatched?.Count ?? 0)),
             outcome.MatchedGame?.Game,
             answers.Service == ReportService.QuickOpinion ? GradingReportBuilder.QuickOpinionSentence(answers, shirt)
                 : GradeWording.Summary(outcome, answers, PlayerOf(shirt), shirt.Season),
             outcome.NeedsReview,
             [.. outcome.Missing], [.. outcome.ReviewReasons], [.. outcome.Caps], [.. outcome.Steps],
-            resultsPending, latest is { } l ? Grades.Label(l) : null, latest is { } ln ? Grades.Name(ln) : null,
+            resultsPending, latest is { } l ? Grades.Label(l) : null, latest is { } ln ? NameOf(ln) : null,
             [.. new[] { outcome.MatchedGame }.Concat(outcome.AlsoMatched ?? []).OfType<GameScore>()
                 .Select((x, k) => new ApiMatchedGameResponse(x.EventName ?? x.Game, x.PhotosCombined, k == 0))]);
 
@@ -170,6 +181,12 @@ public sealed class GradingService(VeriwornDbContext db, ICurrentUser currentUse
             // "Game not known" clears the declared game and its date.
             DeclaredGame = a.GameKnown == false ? null : Text.Clean(a.DeclaredGame, 300),
             DeclaredGameDate = a.GameKnown != false && DateOnly.TryParseExact(a.DeclaredGameDate, "yyyy-MM-dd", out var gameDate) ? gameDate.ToString("yyyy-MM-dd") : null,
+            ManualGrade = !a.ManualFailed && a.ManualGrade is { } mg && Enum.IsDefined(mg) ? mg : null,
+            ManualReason = Text.Clean(a.ManualReason, MaxManualReason),
+            // Each row is a photo or a link, never both; empty rows are dropped. Links are checked when saving.
+            ManualEvidence = (a.ManualEvidence ?? []).Where(e => e is not null)
+                .Select(e => new ManualEvidence(e.FileId, e.FileId is null && WebLink.TryClean(e.Url, out var url) ? url : e.FileId is null ? e.Url : null, Text.Clean(e.Caption, 200)))
+                .Where(e => e.FileId is not null || e.Url is not null).Take(MaxManualEvidence).ToList(),
             Size = Text.Clean(a.Size, 20),
             Competition = Text.Clean(a.Competition, 100),
             Service = Enum.IsDefined(a.Service) ? a.Service : ReportService.Full,

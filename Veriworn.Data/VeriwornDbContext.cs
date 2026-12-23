@@ -310,6 +310,11 @@ public class VeriwornDbContext(DbContextOptions<VeriwornDbContext> options) : Id
             e.Property(x => x.LandmarksJson).HasMaxLength(300);
             e.Property(x => x.SleeveLength).HasMaxLength(20);
             e.Property(x => x.MatchOn).HasMaxLength(200);
+            e.Property(x => x.CustomerFirstName).HasMaxLength(100);
+            e.Property(x => x.CustomerSurname).HasMaxLength(100);
+            e.Property(x => x.CustomerEmail).HasMaxLength(256);
+            e.Property(x => x.CustomerPhone).HasMaxLength(30);
+            e.Property(x => x.CustomerAddress).HasMaxLength(500);
         });
 
         // Every stored file: photos, documents, logos and signatures. The bytes live in StoredFileContents (one row

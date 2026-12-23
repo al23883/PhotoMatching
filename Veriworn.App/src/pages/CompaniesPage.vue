@@ -17,9 +17,8 @@
     </EmptyState>
 
     <!-- Table view -->
-    <q-table v-else-if="view === 'table'" class="wp-table wp-table--click" flat bordered :rows="companies" :columns="columns" row-key="id"
-      :pagination="{ rowsPerPage: 25, sortBy: 'name' }" :rows-per-page-options="[10, 25, 50, 0]" :hide-pagination="companies.length <= 10"
-      @row-click="(e, c) => router.push(companyPath('/shirts', c.slug))">
+    <q-table v-else-if="view === 'table'" class="wp-table wp-table--links" flat bordered :rows="companies" :columns="columns" row-key="id"
+      :pagination="{ rowsPerPage: 25, sortBy: 'name' }" :rows-per-page-options="[10, 25, 50, 0]" :hide-pagination="companies.length <= 10">
       <template #body-cell-logo="props">
         <q-td :props="props">
           <span class="wp-company-chip" :style="companyBand(props.row)">
@@ -30,14 +29,14 @@
       </template>
       <template #body-cell-name="props">
         <q-td :props="props">
-          <router-link :to="companyPath('/shirts', props.row.slug)" class="wp-company-link" @click.stop>{{ props.row.name }}</router-link>
+          <router-link :to="companyPath('/shirts', props.row.slug)" class="wp-company-link wp-stretch">{{ props.row.name }}</router-link>
           <div class="wp-company-address">/{{ props.row.slug }}</div>
         </q-td>
       </template>
       <template #body-cell-settings="props">
         <q-td :props="props">
           <q-btn v-if="canManageCompany(props.row)" flat dense no-caps size="sm" color="grey-8" icon="tune" label="Settings"
-            :to="companyPath('/settings', props.row.slug)" @click.stop />
+            class="wp-above" :to="companyPath('/settings', props.row.slug)" />
         </q-td>
       </template>
     </q-table>

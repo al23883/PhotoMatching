@@ -1,6 +1,14 @@
 <template>
-  <!-- A grey outline of the page while its data loads: "detail" (side panel + main card) or "table" (rows only). -->
-  <div :class="{ page: !bare }" aria-busy="true" aria-label="Loading">
+  <!-- Its data couldn't be loaded: why, and a way to try again -->
+  <div v-if="stuck" :class="{ page: !bare }" role="alert">
+    <EmptyState :icon="connection.lost ? 'cloud_off' : 'error_outline'" :title="retry ? 'This Couldn’t Load' : 'This Page Couldn’t Load'" :text="why">
+      <q-btn color="primary" unelevated icon="refresh" label="Try Again" :loading="connection.checking" @click="tryAgain" />
+    </EmptyState>
+  </div>
+  <!-- One panel of a page: just a line, as the rest of the page is there already -->
+  <div v-else-if="retry" class="text-grey-6" aria-busy="true"><q-spinner-dots color="primary" /> Loading…</div>
+  <!-- A grey outline of the page while its data loads: "detail" (side panel + main card), "table" (rows only) or "cards". -->
+  <div v-else :class="{ page: !bare }" aria-busy="true" aria-label="Loading">
     <template v-if="!bare">
       <q-skeleton type="text" width="180px" class="q-mb-md" />
       <div class="row items-center q-mb-lg no-wrap">
@@ -34,6 +42,13 @@
       </div>
     </div>
 
+    <div v-else-if="variant === 'cards'" class="wp-skeleton-cards">
+      <q-card v-for="n in 4" :key="n">
+        <q-skeleton type="rect" height="170px" square />
+        <div class="q-pa-md"><q-skeleton type="text" width="60%" height="28px" /><q-skeleton type="text" width="40%" /></div>
+      </q-card>
+    </div>
+
     <q-card v-else class="wp-skeleton-table">
       <div v-for="n in rows" :key="n" class="row items-center no-wrap q-px-md q-py-sm wp-skeleton-row">
         <q-skeleton type="rect" size="40px" class="q-mr-md" style="border-radius: 8px" />
@@ -46,10 +61,47 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { connection, checkConnection, openAgain, UNREACHABLE } from '../stores/connection.js'
+
+const props = defineProps({
   variant: { type: String, default: 'detail' },
   rows: { type: Number, default: 6 },
   // Just the body (the page already shows its own header).
   bare: Boolean,
+  // For one panel of a page: loads it again, leaving the rest of the page (and anything typed there) as it is.
+  retry: Function,
 })
+
+// Something failed since this appeared, nothing is still on its way, and the page is still waiting: it isn't coming.
+let failuresBefore = connection.failures
+const stuck = ref(false)
+let timer = null
+watch(() => [connection.failures, connection.loading], () => {
+  clearTimeout(timer)
+  if (stuck.value || connection.loading || connection.failures === failuresBefore) return
+  timer = setTimeout(() => { stuck.value = true; if (!props.retry) connection.stuck++ }, 200)
+})
+onBeforeUnmount(() => { clearTimeout(timer); if (stuck.value && !props.retry) connection.stuck-- })
+
+const why = computed(() => {
+  if (connection.lost) return `${UNREACHABLE} We’ll keep trying, and open ${props.retry ? 'this' : 'the page'} as soon as it’s back.`
+  if (connection.failure?.status === 404) return 'It may have been deleted, or you may not have access to it.'
+  return 'Something went wrong while loading it. Please try again.'
+})
+// Coming back online opens a stuck page (or panel) again by itself.
+function tryAgain() {
+  if (connection.lost) return checkConnection()
+  if (props.retry) loadPanel(); else openAgain()
+}
+function loadPanel() {
+  failuresBefore = connection.failures
+  stuck.value = false
+  Promise.resolve(props.retry()).catch(() => {}) // it shows as stuck again
+}
+watch(() => connection.lost, (lost) => { if (!lost && stuck.value && props.retry) loadPanel() })
 </script>
+
+<style scoped>
+.wp-skeleton-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+</style>

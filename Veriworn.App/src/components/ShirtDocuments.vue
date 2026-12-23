@@ -18,7 +18,7 @@
     </q-card-section>
 
     <q-card-section class="q-pt-none">
-      <div v-if="!loaded" class="row items-center q-gutter-sm text-grey-6"><q-spinner size="18px" /><span>Loading…</span></div>
+      <PageSkeleton v-if="!loaded" bare :retry="load" />
       <EmptyState v-else-if="!docs.length" icon="description" title="No documents yet"
         text="Add a PDF, a photo or a Word document. Everyone in your company can see the documents for this shirt." />
       <q-list v-else separator class="wp-doc-list">
@@ -66,7 +66,8 @@ const uploading = ref(false)
 const fileInput = ref(null)
 
 async function load() {
-  try { docs.value = await api.get(`/api/shirts/${props.shirtId}/documents`) } finally { loaded.value = true }
+  docs.value = await api.get(`/api/shirts/${props.shirtId}/documents`)
+  loaded.value = true
 }
 
 async function upload(e) {

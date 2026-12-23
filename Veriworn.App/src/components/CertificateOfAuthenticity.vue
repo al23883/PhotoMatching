@@ -43,7 +43,7 @@
           <div class="wp-cert-facts">
             <div><span class="wp-cert-label">{{ t.numberLabel }}</span><span class="wp-cert-mono">{{ cert.number }}</span></div>
             <div><span class="wp-cert-label">{{ t.issuedLabel }}</span><span>{{ issued }}</span></div>
-            <div><span class="wp-cert-label">{{ t.reportLabel }}</span><span class="wp-cert-mono">{{ reportRef }}{{ version ? ` · Version ${version}` : '' }}</span></div>
+            <div><span class="wp-cert-label">{{ t.reportLabel }}</span><span class="wp-cert-mono">{{ reportRef }}{{ version ? ` · v.${version}` : '' }}</span></div>
           </div>
           <div v-if="t.showSeal" class="wp-cert-seal">
             <img v-if="!t.showProductBrand && br.logo" :src="br.logo" alt="" class="wp-cert-seal-logo" />

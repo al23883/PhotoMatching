@@ -46,6 +46,7 @@
 import { companyPath } from '../stores/companyAddress.js'
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
+import { loadPdf, pdfFailed } from '../utils/loadPdf.js'
 import { api } from '../services/api.js'
 import { certificateDownloaded } from '../services/activity.js'
 import { numberFeatures, runFeatureIds } from '../utils/lib.js'
@@ -69,7 +70,7 @@ async function download() {
   busy.value = true
   try {
     // The PDF libraries are big, so they are only loaded when needed.
-    const { imagesReady, certificatePdf, fileName } = await import('../utils/pdf.js')
+    const { imagesReady, certificatePdf, fileName } = await loadPdf()
     await nextTick()
     await imagesReady(document.querySelector('.wp-pdf-stage'))
     const pdf = await certificatePdf(paperCert.value.card, b.value.branding?.certificate?.paperColor)
@@ -77,7 +78,7 @@ async function download() {
     certificateDownloaded(run.value.shirt.id)
     $q.notify({ type: 'positive', icon: 'download_done', message: 'Downloaded the certificate as a PDF.' })
   } catch (e) {
-    $q.notify({ type: 'negative', message: `Couldn't make the certificate: ${e.message}` })
+    pdfFailed(e, "Couldn't make the certificate")
   } finally { busy.value = false }
 }
 

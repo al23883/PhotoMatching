@@ -16,4 +16,9 @@ public sealed record ApiShirtSummaryResponse(
     int ImageCount,
     int FeatureCount,
     int? CoverImageId,
-    bool IsCountry);
+    bool IsCountry)
+{
+    /// <summary>How far the shirt has got, and the setup step to carry on from.</summary>
+    public ShirtProgress Progress { get; init; }
+    public SetupStep NextStep { get; init; }
+}

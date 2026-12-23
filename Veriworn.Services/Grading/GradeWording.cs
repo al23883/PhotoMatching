@@ -19,9 +19,14 @@ public static class GradeWording
                 false => "The signature did not pass. A failed signature gets no grade, report or certificate.",
                 _ => "Not graded yet.",
             };
+        // Failed by the examiner, not by a detail that doesn't fit.
+        if (outcome.Failed && answers.IsManualFail && outcome.DoesNotFit.Count == 0 && answers.Genuine != YesNoCantTell.No)
+            return "Your shirt did not pass authentication, from our physical inspection and the evidence supplied, so no grade is given.";
         if (outcome.Failed)
             return $"Your shirt did not pass authentication. Details were found that don't fit the claimed {(outcome.DoesNotFit.Count > 0 ? string.Join(" / ", outcome.DoesNotFit) : "shirt")}, so no grade is given.";
         if (outcome.Grade is not { } g) return "Not graded yet.";
+        if (outcome.Manual)
+            return $"Your shirt has been graded {(g == Grade.Authentic ? "Authentic" : Grades.Label(g))} by hand, from our physical inspection and the evidence supplied. It hasn't been photo-matched to a game.";
         var game = outcome.MatchedGame?.EventName ?? outcome.MatchedGame?.Game ?? "the matched game";
         var date = outcome.MatchedGame?.EventDate is { } d ? $" on {d:d MMMM yyyy}" : "";
         var photos = outcome.MatchedGame?.PhotosCombined ?? 0;
@@ -50,6 +55,7 @@ public static class GradeWording
         if (outcome.Grade is not { } g) return "";
         var photos = outcome.MatchedGame?.PhotosCombined ?? 0;
         var signed = SignatureCheck.Of(answers) is var sr && SignatureCheck.Passes(sr) ? " · Signed" : "";
+        if (outcome.Manual) return $"Graded by hand{signed} · Not photo-matched";
         return g switch
         {
             Grade.Iconic or Grade.Proven => $"Photo-matched in {photos} image{(photos == 1 ? "" : "s")} · Unwashed{signed}",

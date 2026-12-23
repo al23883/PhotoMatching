@@ -54,7 +54,7 @@
 
       <q-select class="wp-field wp-required q-mt-md" outlined v-model="model" :options="AI_MODELS"
         :error="v.error('model')" :error-message="v.message('model')" emit-value map-options label="AI Model"
-        hint="Used to study the shirt, check each candidate in detail and write the report.">
+        hint="Used to study the shirt, check each candidate in detail and write the summary.">
         <template #option="scope">
           <q-item v-bind="scope.itemProps">
             <q-item-section>
@@ -74,7 +74,7 @@
           <q-input v-model.number="costCap" type="number" min="0" step="1" outlined clearable class="wp-field q-mt-md"
             :error="v.error('costCap')" :error-message="v.message('costCap')" @blur="v.touch('costCap')"
             label="Stop At This Cost (US $, Optional)" prefix="$"
-            hint="When the run has spent this much, it stops scanning and comparing and writes the report from what it has." />
+            hint="When the run has spent this much, it stops scanning and comparing and writes the summary from what it has." />
         </div>
       </q-expansion-item>
 

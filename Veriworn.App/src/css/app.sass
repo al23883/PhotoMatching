@@ -1455,6 +1455,30 @@ body
 .wp-table--click tbody tr
   cursor: pointer
 
+// A link that covers the whole line or card it's in, so all of it opens like a link does: in a new tab, or by keyboard.
+// Anything else to click in there goes on top (wp-above).
+.wp-stretch
+  color: inherit
+  text-decoration: none
+  &::after
+    content: ''
+    position: absolute
+    inset: 0
+    z-index: 1
+    border-radius: inherit
+  &:focus-visible
+    outline: none
+    &::after
+      outline: 2px solid var(--q-primary)
+      outline-offset: -2px
+.wp-stretch-in, .wp-table--links tbody tr
+  position: relative
+.wp-table--links tbody td, .wp-stretch-in > .q-card__section
+  position: static
+.wp-above
+  position: relative
+  z-index: 2
+
 // ---- Autofilled fields: no browser-yellow box inside inputs -----------------------------
 .q-field input:-webkit-autofill, .q-field input:-webkit-autofill:hover, .q-field input:-webkit-autofill:focus
   -webkit-text-fill-color: var(--wp-text) !important

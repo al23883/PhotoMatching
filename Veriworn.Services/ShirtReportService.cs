@@ -115,11 +115,7 @@ public sealed class ShirtReportService(
         var urls = new Dictionary<int, string?>();
         foreach (var l in links)
         {
-            var url = Text.Clean(l.Url, 1000);
-            // http:// and https:// both accepted; a link typed without either is taken as https://.
-            if (url is not null && !url.Contains("://")) url = $"https://{url.TrimStart('/')}";
-            if (url is not null && !(Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)))
-                return ServiceError.BadRequest($"\"{url}\" isn't a web address: links start with http:// or https://.");
+            if (!WebLink.TryClean(l.Url, out var url)) return ServiceError.BadRequest(WebLink.NotAnAddress(url));
             urls[l.SourceImageId] = url;
         }
         // Only photos from the shirt company's own libraries.
@@ -139,6 +135,22 @@ public sealed class ShirtReportService(
         var r = await db.ShirtReports.AsNoTracking().FirstOrDefaultAsync(x => x.ShirtId == shirtId);
         return await fileService.SendAsync(r?.SignatureFileId, noCache: true);
     }
+
+    // ---- one version, for the shirt's own company ---------------------------------------------
+
+    public async Task<ServiceResult<ApiVerifyResponse>> GetVersionAsync(int shirtId, int version) =>
+        await IssuedReferenceAsync(shirtId) is { } reference ? await VerifyAsync(reference, version) : ServiceError.NotFound();
+
+    public async Task<ServiceResult<ApiFileResponse>> GetVersionPhotoAsync(int shirtId, int version, int n, string side, int? mark = null, string? part = null) =>
+        await IssuedReferenceAsync(shirtId) is { } reference ? await VerifyPhotoAsync(reference, n, side, mark, part, version) : ServiceError.NotFound();
+
+    public async Task<ServiceResult<ApiFileResponse>> GetVersionSignatureAsync(int shirtId, int version) =>
+        await IssuedReferenceAsync(shirtId) is { } reference ? await VerifySignatureAsync(reference, version) : ServiceError.NotFound();
+
+    /// <summary>The reference of a shirt's issued report; null when it has none or the shirt isn't the open company's.</summary>
+    private async Task<string?> IssuedReferenceAsync(int shirtId) =>
+        await grading.MyShirtAsync(shirtId) is null ? null
+            : await db.ShirtReports.AsNoTracking().Where(r => r.ShirtId == shirtId && r.Issue > 0).Select(r => r.Reference).FirstOrDefaultAsync();
 
     // ---- public verification ------------------------------------------------------------------
 
@@ -171,6 +183,16 @@ public sealed class ShirtReportService(
             try { hero = images.Crop(hf, [0, 0, 1000, 1000], enhance: false, minLongEdge: 900); }
             catch (StoredFileMissingException) { return ServiceError.NotFound(); }
             return new ApiFileResponse(hero.MediaType, Content: Convert.FromBase64String(hero.Base64));
+        }
+        // A photo the examiner added to a shirt graded by hand: only those in the issued report.
+        if (side == "manual")
+        {
+            if (n < 0 || report.ManualEvidence?.ElementAtOrDefault(n)?.FileId is not { } addedId) return ServiceError.NotFound();
+            if (!await db.StoredFiles.AnyAsync(f => f.Id == addedId && f.ShirtId == r.ShirtId && f.Kind == StoredFileKind.ReportEvidence)) return ServiceError.NotFound();
+            PreparedImage added;
+            try { added = images.Crop(addedId, [0, 0, 1000, 1000], enhance: false, minLongEdge: 900); }
+            catch (StoredFileMissingException) { return ServiceError.NotFound(); }
+            return new ApiFileResponse(added.MediaType, Content: Convert.FromBase64String(added.Base64));
         }
         if (n < 0 || n >= report.Evidence.Count) return ServiceError.NotFound();
         var e = report.Evidence[n];
@@ -273,6 +295,8 @@ public sealed class ShirtReportService(
         var differs = issuedReport is not null && (issuedReport.Kind != draft.Kind || issuedReport.Headline != draft.Headline
             || issuedReport.Sentence != draft.Sentence || !issuedReport.KeyEvidence.SequenceEqual(draft.KeyEvidence)
             || issuedReport.PhotosAsLinks != draft.PhotosAsLinks
+            || !(issuedReport.ManualReason ?? []).SequenceEqual(draft.ManualReason ?? [])
+            || !(issuedReport.ManualEvidence ?? []).SequenceEqual(draft.ManualEvidence ?? [])
             // Any change to the photos or their details (a detail confirmed, a link entered) since it was issued.
             || JsonSerializer.Serialize(Comparable(issuedReport.Evidence), Json) != JsonSerializer.Serialize(Comparable(draft.Evidence), Json));
 
@@ -324,6 +348,7 @@ public sealed class ShirtReportService(
             ? "The signature failed: a failed signature gets no grade, so no report or certificate is issued."
             : "The shirt failed authentication: only shirts that pass are graded and given a report or certificate.");
         else if (a.Service == ReportService.SignatureOnly && o.SignaturePassed is null) list.Add("Record the signature authenticator's result first.");
+        else if (o.Grade is null && a.IsManual) list.Add("Choose the grade (or Fail) on the Grading page and say what it is based on first.");
         else if (o.Grade is null && a.Service != ReportService.SignatureOnly) list.Add("The rules can't give a grade yet: resolve the human-review points first.");
         if (SignatureCheck.Missing(a) is { Count: > 0 } sig)
             list.Add($"The signature add-on was bought: record the {string.Join(" and the ", sig).ToLowerInvariant()} first.");

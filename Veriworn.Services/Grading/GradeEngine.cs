@@ -19,6 +19,9 @@ namespace Veriworn.Services.Grading;
 ///         to a game). Not proven worn.
 ///   A     Authentic: a genuine shirt, with no player or match link proven.
 ///
+/// Graded by hand (<see cref="GradingAnswers.Manual"/>): no photos are looked at and the examiner gives any grade on the
+/// scale, with a reason. The questions must still be answered, and a shirt that isn't genuine or doesn't fit still fails.
+///
 /// The signature is graded separately: as an add-on its result is shown beside the shirt grade and never changes it; a
 /// signature-only check grades the signature alone (AUTHENTIC when it passes) and leaves the shirt ungraded.
 ///
@@ -71,6 +74,10 @@ public static class GradeEngine
                     _ => "Signature-only check: waiting for the signature authenticator's result.",
                 }], [], Failed: sigPassed == false, SignaturePassed: sigPassed);
         }
+
+        // Graded by hand: any photo results there are don't count.
+        var manual = a.IsManual;
+        if (manual) games = [];
 
         // Every question below must be answered before a grade is given, in the order the questionnaire asks them.
         var missing = new List<string>();
@@ -155,6 +162,9 @@ public static class GradeEngine
             caps.Add("Not linked to the player or a named game: highest possible grade is Authentic.");
         if (inconsistencies > 0 || declaredContradicted || a.Genuine == YesNoCantTell.No) caps.Add("Details don't fit the claim, or the shirt isn't genuine: it fails, with no grade.");
 
+        // The examiner's own grade isn't limited by the rules above.
+        if (manual) caps.Clear();
+
         Grade? grade = null;
         var failed = false;
         void Give(Grade g, string why) { grade = g; steps.Add(why); }
@@ -168,6 +178,12 @@ public static class GradeEngine
             Fail($"Failed: the match photos from the declared game ({declared!.Game}) contradict the shirt. No grade is given.");
         else if (inconsistencies > 0)
             Fail($"Failed: {inconsistencies} detail{(inconsistencies == 1 ? " doesn't" : "s don't")} fit the claimed season, game or player. No grade is given.");
+        else if (a.IsManualFail && !string.IsNullOrWhiteSpace(a.ManualReason))
+            Fail("Failed by the examiner, for the reason given. No grade is given.");
+        else if (manual && !a.ManualFailed && a.ManualGrade is { } given && !string.IsNullOrWhiteSpace(a.ManualReason))
+            Give(given, $"{Grades.ManualFull(given)}, with no photo match, for the reason the examiner gave.");
+        else if (manual)
+            steps.Add("Not graded: choose the grade, or Fail, and say what it is based on.");
         else if (matched is not null && !alterations && a.Washed == false && photoMatch == PhotoMatchResult.ThreePhotos)
             Give(Grade.Iconic, $"Grade 10★ Iconic: photo-matched in {matched.PhotosCombined} match images, unwashed, no alterations.");
         else if (matched is not null && !alterations && a.Washed == false)
@@ -190,7 +206,7 @@ public static class GradeEngine
 
         if (failed) review.Add("The shirt is about to fail authentication: no grade, report or certificate is given.");
 
-        return new GradeOutcome(grade, photoMatch, matched, missing, review, caps, steps, doesNotFit, [.. qualifying.Skip(1)], failed);
+        return new GradeOutcome(grade, photoMatch, matched, missing, review, caps, steps, doesNotFit, [.. qualifying.Skip(1)], failed, Manual: manual);
     }
 
     /// <summary>Which part of the customer's claim a failed pre-check is about, for the fail sentence.</summary>

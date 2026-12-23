@@ -16,6 +16,9 @@ public interface IShirtService
 
     Task<ServiceResult> UpdateAsync(int id, ApiShirtRequest request);
 
+    /// <summary>Saves who the shirt is being checked for.</summary>
+    Task<ServiceResult> UpdateCustomerAsync(int id, ApiShirtCustomer customer);
+
     /// <summary>Deletes the shirt, its runs and its photo folder.</summary>
     Task<ServiceResult> DeleteAsync(int id);
 

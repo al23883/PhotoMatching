@@ -53,7 +53,7 @@
         <q-tooltip max-width="280px">Start a new analysis of the same shirt and photo library, scanning and comparing every photo again. Nothing is reused, so it costs a full run.</q-tooltip>
       </q-btn>
       <q-btn v-if="run.status === 'Completed'" outline color="primary" icon="folder_zip" label="Evidence Pack" :href="apiUrl(`/api/runs/${run.id}/evidence-pack`)">
-        <q-tooltip max-width="280px">Download everything behind this report as a zip: the checked photos, every finding and the shirt's fingerprint (as spreadsheets), and your shirt photos. For buyers, auction houses or an independent expert.</q-tooltip>
+        <q-tooltip max-width="280px">Download everything behind these results as a zip: the checked photos, every finding and the shirt's fingerprint (as spreadsheets), and your shirt photos. For buyers, auction houses or an independent expert.</q-tooltip>
       </q-btn>
       <q-btn v-if="REPORT_ENABLED && run.status === 'Completed'" outline color="primary" icon="edit_note" label="Report Builder" class="q-mr-sm" :to="companyPath(`/results/${run.id}/builder`)" />
       <q-btn v-if="run.status === 'Completed'" color="primary" unelevated icon="print" label="Print / Save As PDF" @click="print" />
@@ -778,7 +778,7 @@ function rewriteReport() {
       await load()
       // The report builder's AI-written text follows the rewrite (your own edits are kept).
       if (builder.value) { refreshFromReport(builder.value, run.value, oldHeadline); await saveBuilder(props.id, builder.value) }
-      $q.notify({ type: 'positive', message: `Report rewritten (cost $${Number(costUsd || 0).toFixed(2)})` })
+      $q.notify({ type: 'positive', message: `Summary rewritten (cost $${Number(costUsd || 0).toFixed(2)})` })
     } finally { rewriting.value = false }
   })
 }
@@ -804,7 +804,8 @@ function runFromScratch() {
   })
 }
 function remove() {
-  $q.dialog({ title: 'Delete This Report?', message: 'This permanently deletes the report: its summary, every photo check, your confirm and reject decisions, any report builder edits and signature. Your shirt and its photos, and the photo library, are not affected. This cannot be undone. You can run a new analysis at any time, but it will cost again.', ...dialogButtons('Delete', 'delete', 'negative') }).onOk(async () => { await api.del(`/api/runs/${props.id}`); router.push(companyPath('/results')) })
+  $q.dialog({ title: 'Delete These Results?', message: 'This permanently deletes the results: the summary, every photo check, and your confirm and reject decisions.'
+    + ' Any report builder edits and signature go too. Your shirt and its photos, and the photo library, are not affected. This cannot be undone. You can run a new analysis at any time, but it will cost again.', ...dialogButtons('Delete', 'delete', 'negative') }).onOk(async () => { await api.del(`/api/runs/${props.id}`); router.push(companyPath('/results')) })
 }
 
 onMounted(async () => { await load(); if (!finished.value) timer = setInterval(load, 3000) })

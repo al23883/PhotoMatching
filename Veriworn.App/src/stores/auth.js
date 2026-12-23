@@ -3,6 +3,7 @@ import { PRODUCT } from '../constants/product.js'
 import { reactive } from 'vue'
 import { api } from '../services/api.js'
 import { companySlug } from './companyAddress.js'
+import { reach } from './connection.js'
 
 // Current signed-in user: { id, email, displayName, isAdmin, companies: [{ id, slug, name, role, ... }] } or null.
 export const auth = reactive({ user: null, ready: false })
@@ -108,7 +109,9 @@ export const myRoleLabel = (role) => (auth.user?.isAdmin ? 'Admin' : roleLabel(r
 
 /** Re-reads the user (and their companies) from the server, e.g. after a company is renamed or its logo changes. */
 export async function refreshMe() {
-  const res = await fetch('/api/auth/me')
-  if (res.ok) auth.user = await res.json()
+  try {
+    const res = await reach('/api/auth/me')
+    if (res.ok) auth.user = await res.json()
+  } catch { /* no connection: the header says so, and what we knew still stands */ }
   return auth.user
 }

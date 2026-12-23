@@ -15,4 +15,6 @@ public enum StoredFileKind
     UserSignature,
     /// <summary>The signature copied onto an issued report, so it never changes afterwards.</summary>
     ReportSignature,
+    /// <summary>A photo the examiner added to the report of a shirt graded by hand. Kept once added: issued reports show it.</summary>
+    ReportEvidence,
 }

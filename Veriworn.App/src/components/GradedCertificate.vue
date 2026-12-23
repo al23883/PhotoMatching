@@ -53,7 +53,7 @@
       <div class="wp-gc-refblock" :class="{ 'has-version': data.version }">
         <div class="wp-gc-l">Reference</div>
         <div class="wp-gc-ref">{{ data.reference || 'Draft' }}</div>
-        <div v-if="data.version" class="wp-gc-ver">Version {{ data.version }}</div>
+        <div v-if="data.version" class="wp-gc-ver">v.{{ data.version }}</div>
         <div class="wp-gc-scan">Scan to verify</div>
       </div>
       <div class="wp-gc-qrsmall">
@@ -71,7 +71,7 @@
         <span v-else>QR code added when issued</span>
       </div>
       <div class="wp-gc-vtext">
-        <div class="wp-gc-vref">{{ data.reference || 'Draft' }}{{ data.version ? ` · Version ${data.version}` : '' }}</div>
+        <div class="wp-gc-vref">{{ data.reference || 'Draft' }}{{ data.version ? ` · v.${data.version}` : '' }}</div>
         <div v-if="tpl.verifyLead" class="wp-gc-vline"><RichText :text="tpl.verifyLead" :ctx="ctx" /></div>
         <a v-if="verifyBase" :href="verifyHref" class="wp-gc-vurl" target="_blank" rel="noopener noreferrer">{{ verifyBase }}</a>
         <p class="wp-gc-vline wp-gc-vpara"><RichText :text="tpl.verifyText" :ctx="ctx" /></p>

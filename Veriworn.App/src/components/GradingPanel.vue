@@ -7,6 +7,7 @@
         <div>
           <div class="wp-ob-title">{{ part === 'questions' ? 'Questionnaire' : 'Grading' }}</div>
           <div class="wp-ob-sub">{{ part === 'questions' ? 'The physical inspection: what was bought, the claim, condition, authenticity, provenance and signature. Answers save as you go.'
+            : isManual ? 'Graded by hand: set the grade yourself and say what it is based on.'
             : 'The photo match from the results, and the grade it gives with the questionnaire answers.' }}</div>
         </div>
       </div>
@@ -26,20 +27,27 @@
       </div>
     </q-card-section>
 
-    <q-card-section v-if="!data" class="text-grey-6">
-      <q-spinner-dots color="primary" /> Loading…
+    <q-card-section v-if="!data">
+      <PageSkeleton bare :retry="load" />
     </q-card-section>
 
     <template v-else>
       <!-- What was bought -->
       <q-card-section v-if="part !== 'grading'" class="q-pt-none">
         <ChoiceTiles v-model="form.answers.service" compact :cols="3" :options="SERVICES" />
+        <!-- No match photos to search (older shirts): the examiner sets the grade instead -->
+        <div v-if="!isQuick && !isSigOnly" class="gp-by">
+          <span class="gp-by-label">Graded by</span>
+          <ChoiceTiles v-model="form.answers.manual" compact :cols="2" :options="GRADED_BY" />
+          <div v-if="isManual" class="gp-by-note">For shirts with no match photos, such as older ones. The photo search is skipped and you set the grade yourself{{ part === 'questions' ? ' on the Grading step' : ' below' }}.</div>
+        </div>
       </q-card-section>
 
       <!-- The Questionnaire step: one flow, top to bottom, with its own section list and progress -->
       <q-card-section v-if="part === 'questions'" class="q-pt-none">
-        <Questionnaire ref="questionnaire" :form="form" :run-options="runOptions" :game-options="gameOptions" :details-status="detailsStatus" :document-count="documentCount" @check-details="emit('check-details')">
+        <Questionnaire ref="questionnaire" :form="form" :run-options="runOptions" :game-options="gameOptions" :details-status="detailsStatus" :customer-status="customerStatus" :document-count="documentCount" @check-details="emit('check-details')" @check-customer="emit('check-customer')">
           <template v-if="$slots.details" #details><slot name="details" /></template>
+          <template v-if="$slots.customer" #customer><slot name="customer" /></template>
           <template v-if="$slots.documents" #documents><slot name="documents" /></template>
         </Questionnaire>
       </q-card-section>
@@ -58,7 +66,7 @@
             </div>
             <div class="col" style="min-width: 0">
               <div class="gp-hero-title">
-                {{ isQuick ? quickLabel : isSigOnly ? (result.passed ? 'Signature: Authentic' : result.passed === false ? 'Signature failed: no grade' : 'Signature not graded yet') : result.grade ? result.gradeName : result.lastGrade ? `${result.lastGradeName} (last grade)` : 'Not graded yet' }}
+                {{ isQuick ? quickLabel : isSigOnly ? (result.passed ? 'Signature: Authentic' : result.passed === false ? 'Signature failed: no grade' : 'Signature not graded yet') : result.grade ? result.gradeName : result.passed === false ? 'Failed: no grade' : result.lastGrade ? `${result.lastGradeName} (last grade)` : 'Not graded yet' }}
               </div>
               <div class="gp-hero-sentence" :class="{ 'is-stale': serviceChanged }">{{ serviceChanged ? 'Updating the wording for this service…' : result.summary }}</div>
               <div class="gp-chips">
@@ -161,6 +169,15 @@
 
       <!-- Full authentication -->
       <q-card-section v-if="!isQuick && !isSigOnly && part !== 'questions'" class="row q-col-gutter-md">
+        <!-- Graded by hand: the grade and what it is based on -->
+        <div v-if="isManual" class="col-12">
+          <div class="gp-sect">
+            <div class="gp-sect-head"><q-icon name="edit_note" /><div><div class="gp-sect-title">Set the grade</div>
+              <div class="gp-sect-sub">This shirt isn't photo-matched, so the grade is yours. The questionnaire still has to be answered.</div></div></div>
+            <ManualGrade ref="manualGrade" :answers="form.answers" :shirt-id="shirtId" />
+          </div>
+        </div>
+
         <!-- Confirm the photo match: only photos confirmed here count towards the grade -->
         <div v-if="part !== 'questions' && data.gradedRunId" class="col-12">
           <div class="gp-sect">
@@ -293,11 +310,12 @@ import TextList from './TextList.vue'
 import { gradingProgress } from '../utils/gradingProgress.js'
 import ChoiceTiles from './ChoiceTiles.vue'
 import GradeLadder from './GradeLadder.vue'
-import { YNC, PRE_CHECKS, SERVICES, QUICK, WASHED, WEAR, DOCUMENTS, INSPECTION_CHECKS, SIGNATURE_INSPECTION_CHECKS, sizeOptions } from '../constants/gradingOptions.js'
+import { YNC, PRE_CHECKS, SERVICES, GRADED_BY, QUICK, WASHED, WEAR, DOCUMENTS, INSPECTION_CHECKS, SIGNATURE_INSPECTION_CHECKS, sizeOptions } from '../constants/gradingOptions.js'
 import InspectionList from './InspectionList.vue'
 import Questionnaire from './Questionnaire.vue'
 import GameMeter from './GameMeter.vue'
 import PhotoConfirm from './PhotoConfirm.vue'
+import ManualGrade from './ManualGrade.vue'
 import { REPORT_ENABLED } from '../constants/features.js'
 import SignatureAnswers, { signatureLabelOf } from './SignatureAnswers.vue'
 
@@ -305,7 +323,7 @@ import SignatureAnswers, { signatureLabelOf } from './SignatureAnswers.vue'
 // detailsStatus and the details slot: the setup's Shirt Details, shown as the questionnaire's first section.
 // shirtId: null while a new shirt is being filled in: nothing is loaded or saved until it's created (see saveTo).
 const props = defineProps({ shirtId: { type: Number, default: null }, part: { type: String, default: 'all' }, detailsStatus: { type: Object, default: null },
-  documentCount: { type: Number, default: 0 } })
+  customerStatus: { type: Object, default: null }, documentCount: { type: Number, default: 0 } })
 const $q = useQuasar()
 
 
@@ -317,13 +335,14 @@ const savedJson = ref('')
 const result = computed(() => data.value.result)
 const isQuick = computed(() => form.value?.answers.service === 'QuickOpinion')
 const isSigOnly = computed(() => form.value?.answers.service === 'SignatureOnly')
+const isManual = computed(() => !!form.value?.answers.manual && !isQuick.value && !isSigOnly.value)
 const quickLabel = computed(() => ({ ConsistentWithPlayerSpec: 'Consistent with player spec', ConcernsFound: 'Concerns found' }[form.value?.answers.quickOpinion] || 'No opinion given yet'))
 const quickIcon = computed(() => ({ ConsistentWithPlayerSpec: 'thumb_up', ConcernsFound: 'report_problem' }[form.value?.answers.quickOpinion] || 'bolt'))
 const signatureLabel = computed(() => form.value ? signatureLabelOf(form.value.answers) : '')
 const serviceChanged = computed(() => form.value && (data.value.answers.service || 'Full') !== form.value.answers.service)
 const dirty = computed(() => form.value && JSON.stringify(form.value) !== savedJson.value)
 // Tells the page (the setup stepper) how grading stands: unsaved changes, the grade, and what's still unanswered.
-const emit = defineEmits(['status', 'questions', 'check-details'])
+const emit = defineEmits(['status', 'questions', 'check-details', 'check-customer'])
 const runOptions = computed(() => [
   { label: 'Latest completed results', value: null },
   ...data.value.runs.map((r) => ({ label: `Results #${r.id} · ${r.libraryName} · ${fmtDate(r.createdUtc)}`, value: r.id })),
@@ -358,6 +377,8 @@ watch([dirty, saving, () => data.value?.result, () => form.value && answered.val
     // For the setup footer's grade panel.
     caps: r?.caps ?? [], steps: r?.steps ?? [], needsReview: !!r?.needsReview, reviewReasons: r?.reviewReasons ?? [],
     washed: form.value?.answers.washed ?? null, documented: !!form.value?.answers.provenanceDocuments.length,
+    // Not known until the answers have loaded.
+    manual: form.value ? isManual.value : undefined,
     quick: isQuick.value, sigOnly: isSigOnly.value, signature: signatureLabel.value })
 }, { immediate: true, deep: true })
 
@@ -370,6 +391,11 @@ function fill(d) {
     answers: {
       preChecks: { ...(a.preChecks || {}) },
       noPhotoMatch: !!a.noPhotoMatch,
+      manual: !!a.manual,
+      manualGrade: a.manualGrade ?? null,
+      manualFailed: !!a.manualFailed,
+      manualReason: a.manualReason ?? '',
+      manualEvidence: (a.manualEvidence || []).map((e) => ({ fileId: e.fileId ?? null, url: e.url ?? null, caption: e.caption ?? '' })),
       washed: a.washed ?? null,
       provenanceDocuments: [...(a.provenanceDocuments || [])],
       noProvenanceDocuments: !!a.noProvenanceDocuments,
@@ -446,14 +472,17 @@ onMounted(load)
 // answers being typed or saved here. The panel's own saves already bring back the new grade.
 const stopSync = onDataChanged(({ url, remote }) => {
   if (!props.shirtId || dirty.value || saving.value || inFlight) return
-  if (!remote && url === `/api/shirts/${props.shirtId}/grading`) return
+  // Photos added for the report are about to go into the answers here: reloading would take them out again.
+  if (!remote && [`/api/shirts/${props.shirtId}/grading`, `/api/shirts/${props.shirtId}/documents/report-photos`].includes(url)) return
   load()
 })
 onBeforeUnmount(() => stopSync())
 watch(() => props.shirtId, load)
-// validate: on the Questionnaire step, highlights the unanswered required questions and returns whether all are answered.
+// validate: highlights the unanswered required questions (the Questionnaire step), or a missing grade and reason when
+// grading by hand (the Grading step), and returns whether all are answered.
+const manualGrade = ref(null)
 const questionnaire = ref(null)
-const validate = () => questionnaire.value?.validate() ?? true
+const validate = () => (questionnaire.value ?? manualGrade.value)?.validate() ?? true
 const validateShirt = () => questionnaire.value?.validateShirt() ?? true
 defineExpose({ reload: load, save, saveTo, dirty, validate, validateShirt })
 </script>
@@ -507,6 +536,11 @@ defineExpose({ reload: load, save, saveTo, dirty, validate, validateShirt })
 .gp-step .q-icon { font-size: 17px; color: var(--tone); margin-top: 1px; }
 .gp-step.is-cap { color: var(--wp-muted, #5E6B64); }
 .gp-step.is-cap .q-icon { color: #8A948E; font-size: 15px; }
+
+/* ---- photo match or by hand ---- */
+.gp-by { margin-top: 12px; }
+.gp-by-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--wp-muted, #5E6B64); }
+.gp-by-note { margin-top: 8px; font-size: 13px; color: var(--wp-muted, #5E6B64); }
 
 /* ---- the question sections ---- */
 .gp-sect { height: 100%; border: 1px solid var(--wp-line, rgba(0,0,0,.08)); border-radius: 14px; padding: 14px 16px 16px; background: var(--wp-surface, #fff); }

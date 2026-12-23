@@ -42,7 +42,7 @@
               <q-table flat bordered dense hide-bottom class="wp-table" :class="{ 'wp-table--click': p.row.shirtTitle }" :rows="p.row.versions" :columns="versionColumns" row-key="version" :pagination="{ rowsPerPage: 0 }"
                 @row-click="(e, v) => p.row.shirtTitle && $router.push(versionPath(p.row, v))">
                 <template #body-cell-version="v">
-                  <q-td :props="v">Version {{ v.value }}<q-badge v-if="v.value === p.row.latestVersion" color="positive" class="q-ml-sm">Latest</q-badge></q-td>
+                  <q-td :props="v">v.{{ v.value }}<q-badge v-if="v.value === p.row.latestVersion" color="positive" class="q-ml-sm">Latest</q-badge></q-td>
                 </template>
                 <template #body-cell-open="v">
                   <q-td :props="v"><q-btn v-if="p.row.shirtTitle" flat dense no-caps size="sm" color="grey-8" icon="visibility" label="Open"

@@ -3,6 +3,7 @@ using Veriworn.Core.Enum;
 using Veriworn.Core.Models;
 using Veriworn.Data;
 using Veriworn.Services.Helpers;
+using Veriworn.Services.Imaging;
 using Veriworn.Services.Interfaces;
 using Veriworn.Services.Models.Files;
 using Veriworn.Services.Storage;
@@ -65,6 +66,28 @@ public sealed class FileService(VeriwornDbContext db, IFileStore files, ICurrent
         }
         await db.SaveChangesAsync();
         return await ListAsync(shirtId);
+    }
+
+    public async Task<ServiceResult<List<ApiStoredFileResponse>>> UploadReportPhotosAsync(int shirtId, ApiUploadShirtDocumentsRequest request)
+    {
+        if (await ShirtCompanyAsync(shirtId) is not int companyId) return ServiceError.NotFound();
+        if (request.Files.Count == 0) return ServiceError.BadRequest("Choose at least one photo to add.");
+        if (request.Files.Count > GradingService.MaxManualEvidence) return ServiceError.BadRequest($"Add up to {GradingService.MaxManualEvidence} photos.");
+        var photos = new List<(string Name, byte[] Bytes)>();
+        foreach (var f in request.Files)
+        {
+            if (f.Length > MaxDocument) return ServiceError.BadRequest($"{f.FileName} is too large. Please keep photos under 25 MB.");
+            await using var s = f.OpenReadStream();
+            var bytes = await FileStore.ReadAllAsync(s);
+            if (!ImageLoader.IsSupported(f.FileName) || ImageLoader.SizeOf(bytes) is null)
+                return ServiceError.BadRequest($"{f.FileName}: use a photo (JPEG, PNG, WebP or GIF).");
+            photos.Add((f.FileName, bytes));
+        }
+        var added = photos.Select(p => files.Add(p.Bytes, p.Name, ImageLoader.MediaTypeOf(p.Bytes), StoredFileKind.ReportEvidence,
+            companyId, shirtId: shirtId, ownerId: currentUser.Id)).ToList();
+        await db.SaveChangesAsync();
+        return added.Select(d => new ApiStoredFileResponse(d.Id, d.FileName, d.ContentType, d.Length, null, d.CreatedUtc, null,
+            $"/api/c/{currentCompany.Slug}/files/{d.Id}")).ToList();
     }
 
     public async Task<ServiceResult> UpdateShirtDocumentAsync(int shirtId, int fileId, ApiUpdateDocumentRequest request)

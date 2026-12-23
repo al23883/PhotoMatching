@@ -11,8 +11,8 @@
         subtitle="Fixed layout and wording, filled only from the grade and its evidence. A named person signs it off before it is issued.">
         <q-btn-toggle v-if="r.issued" v-model="show" class="q-mr-sm" unelevated toggle-color="primary"
           :options="[{ label: 'Issued', value: 'issued' }, { label: 'Current draft', value: 'draft' }]" />
-        <q-btn flat color="grey-8" icon="picture_as_pdf" label="Download PDF" class="q-mr-sm" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
-        <q-btn color="primary" unelevated icon="approval" :label="r.issued ? 'Re-issue' : 'Sign Off & Issue'"
+        <q-btn color="primary" unelevated icon="picture_as_pdf" label="Download PDF" class="q-mr-sm" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
+        <q-btn color="primary" unelevated icon="approval" :label="issueLabel"
           :disable="r.blockers.length > 0" @click="openIssue" />
       </PageHeader>
     </template>
@@ -21,8 +21,8 @@
       <q-btn-toggle v-if="r.issued" v-model="show" unelevated toggle-color="primary"
         :options="[{ label: 'Issued', value: 'issued' }, { label: 'Current draft', value: 'draft' }]" />
       <q-space />
-      <q-btn outline color="primary" icon="picture_as_pdf" label="Download PDF" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
-      <q-btn color="primary" unelevated icon="approval" :label="r.issued ? 'Re-issue' : 'Sign Off & Issue'"
+      <q-btn color="primary" unelevated icon="picture_as_pdf" label="Download PDF" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
+      <q-btn color="primary" unelevated icon="approval" :label="issueLabel"
         :disable="r.blockers.length > 0" @click="openIssue" />
     </div>
 
@@ -32,7 +32,7 @@
       <template v-if="!embedded" #action><q-btn flat color="primary" label="Open Grading" :to="companyPath(`/shirts/${id}`)" /></template>
     </q-banner>
     <!-- How the draft shows its matched photos: the photos themselves, or a link to each (entered here) instead -->
-    <div v-if="r.draft.kind !== 'QuickOpinion' && shown === r.draft" class="wp-rep-opts q-mb-md">
+    <div v-if="r.draft.kind !== 'QuickOpinion' && !r.draft.manual && shown === r.draft" class="wp-rep-opts q-mb-md">
       <div class="wp-rep-opts-head">
         <q-icon name="photo_library" size="22px" color="primary" />
         <div class="col" style="min-width: 0">
@@ -61,22 +61,23 @@
       </div>
     </div>
 
-    <q-banner v-if="r.issued" rounded class="q-mb-md bg-green-1 text-green-10">
+    <!-- In the setup flow this is its own section above the report (IssuedDocuments) -->
+    <q-banner v-if="r.issued && !embedded" rounded class="q-mb-md bg-green-1 text-green-10">
       <template #avatar><q-icon name="verified" /></template>
-      Issued as {{ r.reference }}, version {{ r.issue }}, on {{ fmtDate(r.issuedUtc) }} by {{ r.signerName }}, {{ r.signerRole }}.
+      Issued as {{ r.reference }}, v.{{ r.issue }}, on {{ fmtDate(r.issuedUtc) }} by {{ r.signerName }}, {{ r.signerRole }}.
       Photos analysed: {{ r.issued.imagesAnalysed }} · photos shown (to license): {{ r.issued.imagesLicensed }}.
-      <span v-if="r.draftDiffersFromIssued" class="text-weight-bold"> The current draft has changed since it was issued (photos or confirmed details): it is shown below. Re-issue to update the issued report.</span>
+      <span v-if="r.draftDiffersFromIssued" class="text-weight-bold"> The current draft has changed since it was issued (photos or confirmed details): it is shown below. Re-issue to update the issued report{{ withCertificate ? ' and its certificate' : '' }}.</span>
       <div v-if="r.reviewNote" class="q-mt-xs">Review decision: {{ r.reviewNote }}</div>
       <div class="q-mt-xs">Verify online: <router-link :to="`/verify/${r.reference}`" target="_blank">/verify/{{ r.reference }}</router-link></div>
     </q-banner>
-    <div v-else class="text-caption text-grey-7 q-mb-md">
+    <div v-else-if="!r.issued" class="text-caption text-grey-7 q-mb-md">
       Draft. Photos analysed: {{ r.draft.imagesAnalysed }} · photos shown (to license): {{ r.draft.imagesLicensed }}.
     </div>
 
-    <q-expansion-item v-if="r.history.length > 1" dense icon="history" :label="`Version history (${r.history.length} versions of ${r.reference})`" class="q-mb-md bg-white rounded-borders">
+    <q-expansion-item v-if="r.history.length > 1 && !embedded" dense icon="history" :label="`Version history (${r.history.length} versions of ${r.reference})`" class="q-mb-md bg-white rounded-borders">
       <q-list dense separator>
         <q-item v-for="h in r.history" :key="h.issue">
-          <q-item-section><q-item-label>Version {{ h.issue }}: {{ h.headline }}</q-item-label>
+          <q-item-section><q-item-label>v.{{ h.issue }}: {{ h.headline }}</q-item-label>
             <q-item-label caption>{{ fmtDate(h.issuedUtc) }} · {{ h.signerName }}{{ h.signerRole ? `, ${h.signerRole}` : '' }}</q-item-label></q-item-section>
         </q-item>
       </q-list>
@@ -99,7 +100,7 @@
           <q-bar class="wp-rep-preview-bar">
             <q-icon name="verified" /><div class="q-ml-sm">Authentication report{{ r.issued && show === 'issued' ? ` · ${r.reference}` : ' · draft' }}</div>
             <q-space />
-            <q-btn flat dense no-caps icon="picture_as_pdf" label="Download PDF" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
+            <q-btn color="primary" unelevated dense no-caps class="q-px-sm q-mr-sm" icon="picture_as_pdf" label="Download PDF" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
             <q-btn flat dense round icon="close" v-close-popup />
           </q-bar>
           <q-card-section class="wp-rep-preview-body"><AuthenticationReport ref="doc" v-bind="docProps" /></q-card-section>
@@ -110,10 +111,11 @@
 
     <q-dialog v-model="issueDialog">
       <q-card style="width: 520px; max-width: 92vw">
-        <q-card-section class="text-h6">{{ r.issued ? 'Re-issue' : 'Sign off and issue' }}</q-card-section>
+        <q-card-section class="text-h6">{{ r.issued ? 'Re-issue' : 'Sign off and issue' }}{{ withCertificate ? ' the report and certificate' : '' }}</q-card-section>
         <q-card-section class="q-gutter-md">
           <div class="text-body2">
             {{ r.draft.headline }}{{ r.draft.gradeName ? ` · ${r.draft.gradeName}` : '' }}. Once issued, the report is frozen{{ r.reference ? ` and keeps reference ${r.reference}` : ' and given its reference' }}.
+            <template v-if="withCertificate">The certificate is issued with it, under the same reference and version.</template>
           </div>
           <q-select v-model="form.signatureId" :options="sigOptions" emit-value map-options outlined label="Signature"
             :hint="sigOptions.length ? 'Your saved signature, with your full name and role' : 'Add a signature in My Profile first'" />
@@ -132,8 +134,9 @@
 
 <script setup>
 import { companyPath, apiUrl } from '../stores/companyAddress.js'
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
+import { loadPdf, pdfFailed } from '../utils/loadPdf.js'
 import { api } from '../services/api.js'
 import { reportDownloaded } from '../services/activity.js'
 import { alphabetical, fmtDate } from '../utils/lib.js'
@@ -142,13 +145,16 @@ import PageHeader from '../components/PageHeader.vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
 import AuthenticationReport from '../components/AuthenticationReport.vue'
 import { reportBranding } from '../utils/branding.js'
+import { certificateBlocked } from '../utils/certificateDoc.js'
 
-// embedded: inside the setup flow (no breadcrumbs or page header; the actions sit in a bar). Emits loaded with the report.
+// embedded: inside the setup flow (no breadcrumbs or page header; the actions sit in a bar). Emits loaded with the report,
+// and shown ('issued' or 'draft') with which one is on screen, for the certificate below it.
 const props = defineProps({ id: { type: [String, Number], required: true }, embedded: Boolean })
-const emit = defineEmits(["loaded"])
+const emit = defineEmits(['loaded', 'shown'])
 const $q = useQuasar()
 const r = ref(null)
 const show = ref('draft')
+watch(show, (s) => emit('shown', s), { immediate: true })
 const doc = ref(null)
 const busy = ref(false)
 const issueDialog = ref(false)
@@ -162,6 +168,9 @@ const docProps = computed(() => ({ report: shown.value, version: show.value === 
   signatureUrl: show.value === 'issued' && r.value.hasSignature ? apiUrl(`/api/shirts/${props.id}/report/signature?v=${r.value.issue}`) : '',
   signerName: show.value === 'issued' ? r.value.signerName : '', signerRole: show.value === 'issued' ? r.value.signerRole : '',
   branding: reportBranding(r.value) }))
+// Issuing the report issues its certificate too, when it has one.
+const withCertificate = computed(() => !certificateBlocked(r.value?.draft))
+const issueLabel = computed(() => (r.value.issued ? 'Re-issue' : 'Sign Off & Issue') + (withCertificate.value ? ' Both' : ''))
 const previewOpen = ref(false)
 const staging = ref(false) // inside the setup flow, the report is rendered out of sight while its PDF is made
 const sigOptions = computed(() => alphabetical(signatures.value.map((s) => ({
@@ -223,7 +232,7 @@ async function issue() {
     show.value = 'issued'
     emit('loaded', r.value)
     issueDialog.value = false
-    $q.notify({ type: 'positive', icon: 'verified', message: `Issued as ${r.value.reference}, version ${r.value.issue}.` })
+    $q.notify({ type: 'positive', icon: 'verified', message: `${certificateBlocked(r.value.issued) ? 'Report' : 'Report and certificate'} issued as ${r.value.reference}, v.${r.value.issue}.` })
   } catch (e) {
     $q.notify({ type: 'negative', message: e.message })
   } finally { issuing.value = false }
@@ -235,7 +244,7 @@ async function download() {
   if (!canDownload.value) return
   busy.value = true
   try {
-    const { imagesReady, pagesPdf, fileName } = await import('../utils/pdf.js')
+    const { imagesReady, pagesPdf, fileName } = await loadPdf()
     if (props.embedded && !previewOpen.value) { staging.value = true; await nextTick() }
     const pages = doc.value.pages()
     for (const p of pages) await imagesReady(p)
@@ -245,9 +254,19 @@ async function download() {
     pdf.save(`${fileName(r.value.shirtTitle)} - Authentication Report${show.value === 'issued' && ref ? ` ${ref} v${r.value.issue}` : ' (draft)'}.pdf`)
     reportDownloaded(props.id)
   } catch (e) {
-    $q.notify({ type: 'negative', message: `Couldn't make the PDF: ${e.message}` })
+    pdfFailed(e, "Couldn't make the PDF")
   } finally { busy.value = false; staging.value = false }
 }
+
+// Downloads the issued report even while the draft is on screen, then goes back to what was showing.
+async function downloadIssued() {
+  if (!r.value?.issued || busy.value) return
+  const was = show.value
+  show.value = 'issued'
+  await nextTick()
+  try { await download() } finally { show.value = was }
+}
+defineExpose({ downloadIssued })
 
 onMounted(load)
 </script>

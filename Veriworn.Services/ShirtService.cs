@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
 using Veriworn.Core.Enum;
 using Veriworn.Core.Models;
@@ -23,7 +24,32 @@ public sealed class ShirtService(
     public async Task<List<ApiShirtSummaryResponse>> ListAsync()
     {
         var cid = currentCompany.Id;
-        return await db.Shirts.Where(s => s.CompanyId == cid).OrderByDescending(s => s.Id).Select(ShirtMapper.ToSummary).ToListAsync();
+        var shirts = await db.Shirts.Where(s => s.CompanyId == cid).OrderByDescending(s => s.Id).Select(ShirtMapper.ToSummary).ToListAsync();
+        var progress = await ProgressAsync(cid);
+        return [.. shirts.Select(s => progress.TryGetValue(s.Id, out var p) ? s with { Progress = p, NextStep = ShirtProgressRules.NextStep(p) } : s)];
+    }
+
+    /// <summary>How far each of the company's shirts has got. A few small queries for the whole list, never one per shirt.</summary>
+    private async Task<Dictionary<int, ShirtProgress>> ProgressAsync(int? cid)
+    {
+        var shirts = await db.Shirts.AsNoTracking().Where(s => s.CompanyId == cid).ToListAsync();
+        var withPhotos = (await db.ShirtImages.Where(i => i.Shirt!.CompanyId == cid).Select(i => i.ShirtId).Distinct().ToListAsync()).ToHashSet();
+        var latestRuns = (await db.Runs.Where(r => r.Shirt!.CompanyId == cid).Select(r => new { r.Id, r.ShirtId, r.Status }).ToListAsync())
+            .GroupBy(r => r.ShirtId).ToDictionary(g => g.Key, g => g.MaxBy(r => r.Id)!);
+        var confirmedRuns = (await db.Comparisons.Where(c => c.Review == ReviewStatus.Confirmed && c.Sighting!.Run!.Shirt!.CompanyId == cid)
+            .Select(c => c.Sighting!.RunId).Distinct().ToListAsync()).ToHashSet();
+        var gradings = await db.ShirtGradings.AsNoTracking().Where(g => g.Shirt!.CompanyId == cid).ToDictionaryAsync(g => g.ShirtId);
+        var issued = (await db.ShirtReports.Where(r => r.Shirt!.CompanyId == cid).Select(r => r.ShirtId).ToListAsync()).ToHashSet();
+
+        return shirts.ToDictionary(s => s.Id, s =>
+        {
+            var run = latestRuns.GetValueOrDefault(s.Id);
+            var grading = gradings.GetValueOrDefault(s.Id);
+            var answers = GradingService.Parse(grading?.AnswersJson);
+            return ShirtProgressRules.Of(new ShirtProgressFacts(
+                ShirtProgressRules.DetailsComplete(s), withPhotos.Contains(s.Id), run?.Status,
+                answers.NoPhotoMatch || (run is not null && confirmedRuns.Contains(run.Id)), answers, grading?.Grade is not null, issued.Contains(s.Id)));
+        });
     }
 
     public async Task<ServiceResult<ApiIdResponse>> CreateAsync(ApiShirtRequest request)
@@ -77,6 +103,19 @@ public sealed class ShirtService(
         if (s is null) return ServiceError.NotFound();
         if (LookFor.IsMissing(request.Notes)) return ServiceError.BadRequest(LookFor.Required);
         s.Apply(request);
+        await db.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> UpdateCustomerAsync(int id, ApiShirtCustomer customer)
+    {
+        var s = await FindAsync(id);
+        if (s is null) return ServiceError.NotFound();
+        if (new[] { customer.FirstName, customer.Surname, customer.Email, customer.Phone, customer.Address }.Any(string.IsNullOrWhiteSpace))
+            return ServiceError.BadRequest("Fill in all of the customer's details.");
+        if (!MailAddress.TryCreate(customer.Email!.Trim(), out _))
+            return ServiceError.BadRequest("Enter a valid email address.");
+        s.Apply(customer);
         await db.SaveChangesAsync();
         return ServiceResult.Success();
     }

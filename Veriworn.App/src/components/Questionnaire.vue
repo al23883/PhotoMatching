@@ -28,6 +28,13 @@
 
     <!-- Sections -->
     <div class="wp-qn-body" :class="{ 'is-back': goingBack }">
+      <!-- Who the shirt is being checked for (setup only) -->
+      <section v-if="hasCustomer" :id="anchor('customer')" class="wp-qn-sect" v-show="openKey === 'customer'" :class="sc('customer')">
+        <header class="wp-qn-head"><span class="wp-qn-num">{{ num('customer') }}</span><div><h3>Customer Details</h3>
+          <p>Who the shirt is being checked for, and how to reach them.</p></div><q-btn v-if="help" flat round dense size="sm" icon="help_outline" color="grey-7" class="wp-qn-help" :aria-label="`Guide to ${sec('customer')?.title}`" @click.stop="help.open('customer')"><q-tooltip>Guide to this section</q-tooltip></q-btn></header>
+        <slot name="customer" />
+      </section>
+
       <!-- The shirt's details (setup only) -->
       <section v-if="hasDetails" :id="anchor('shirt')" class="wp-qn-sect" v-show="openKey === 'shirt'" :class="sc('shirt')">
         <header class="wp-qn-head"><span class="wp-qn-num">{{ num('shirt') }}</span><div><h3>Shirt Details</h3>
@@ -251,13 +258,17 @@ const props = defineProps({
   gameOptions: { type: Array, default: () => [] },
   // The Shirt Details section's line in the list ({ done, status }), when the details slot is given.
   detailsStatus: { type: Object, default: null },
+  // The Customer Details section ({ done }), when the customer slot is given.
+  customerStatus: { type: Object, default: null },
   // How many supporting documents the shirt has, when the documents slot is given.
   documentCount: { type: Number, default: 0 },
 })
 // check-details: Continue was pressed on Shirt Details with something missing, so its own fields should show their errors.
-const emit = defineEmits(['check-details'])
+// check-customer: the same for Customer Details.
+const emit = defineEmits(['check-details', 'check-customer'])
 const slots = useSlots()
 const hasDetails = computed(() => !!slots.details)
+const hasCustomer = computed(() => !!slots.customer)
 const hasDocuments = computed(() => !!slots.documents)
 // The setup page's help drawer (absent elsewhere): each section's header opens that section's guide.
 const help = inject('stepHelp', null)
@@ -285,9 +296,10 @@ function validate() {
   if (first) openKey.value = first.key
   return missing.value.size === 0
 }
-// validateShirt: just the Shirt Details section, which is all a new shirt needs to be created.
+// validateShirt: just the Customer and Shirt Details sections, which are all a new shirt needs to be created.
 function validateShirt() {
   checkedSections.value.add('shirt')
+  openKey.value = sec('customer')?.done === false ? 'customer' : 'shirt'
   return !missing.value.has('size')
 }
 defineExpose({ validate, validateShirt })
@@ -319,13 +331,15 @@ const sections = computed(() => {
     status: x.signed == null ? 'To answer' : !x.signed ? 'Not signed' : !x.signatureAddOn ? 'Signed, not checked'
       : !x.signatureResult ? 'Result to record' : !x.signatureAuthenticator?.trim() ? 'Authenticator to add' : signatureLabelOf(x) }
   const skipped = (key) => passed.value.has(key) || x.signed != null
+  const customer = hasCustomer.value ? [{ key: 'customer', title: 'Customer Details', icon: 'contact_mail', done: !!props.customerStatus?.done, status: props.customerStatus?.done ? 'Complete' : 'To fill in' }] : []
   const insp = { key: 'inspection', title: 'Physical Inspection', icon: 'search', done: !!x.inspection?.length || skipped('inspection'),
     status: x.inspection?.length ? `${x.inspection.length} check${x.inspection.length === 1 ? '' : 's'}` : 'Optional' }
   const documents = hasDocuments.value ? [{ key: 'documents', title: 'Documents', icon: 'folder_open',
     done: props.documentCount > 0 || !!x.noProvenanceDocuments || skipped('documents'),
     status: props.documentCount ? `${props.documentCount} document${props.documentCount === 1 ? '' : 's'}` : 'Optional' }] : []
-  if (sigOnly.value) return [...shirt, ...documents, insp, sig]
+  if (sigOnly.value) return [...customer, ...shirt, ...documents, insp, sig]
   if (quick.value) return [
+    ...customer,
     ...shirt,
     { key: 'opinion', title: 'Quick opinion', icon: 'rate_review', done: !!x.quickOpinion && (hasDetails.value || !m.has('size')), status: x.quickOpinion ? 'Answered' : 'To answer' },
     ...documents,
@@ -335,6 +349,7 @@ const sections = computed(() => {
   const cond = count([x.washed, x.wear])
   const auth = count([x.genuine, x.playerSpec])
   return [
+    ...customer,
     ...shirt,
     { key: 'claim', title: 'Game Details', icon: 'assignment',
       done: !m.has('gameKnown') && !m.has('declaredGame') && !m.has('competition') && (hasDetails.value || !m.has('size')),
@@ -350,7 +365,7 @@ const sections = computed(() => {
   ]
 })
 // The first section with a required answer missing.
-const REQUIRED = ['shirt', 'opinion', 'claim', 'prechecks', 'condition', 'authenticity', 'provenance', 'signature']
+const REQUIRED = ['customer', 'shirt', 'opinion', 'claim', 'prechecks', 'condition', 'authenticity', 'provenance', 'signature']
 // Each section ticks as soon as it is answered, whatever order the sections are filled in.
 const ticked = computed(() => sections.value.map((s) => !!s.done))
 const nextKey = computed(() => sections.value.find((s) => REQUIRED.includes(s.key) && !s.done)?.key ?? null)
@@ -369,6 +384,7 @@ function goOn() {
   if (!locked(nextSection.value.key)) { jump(nextSection.value.key); return }
   checkedSections.value.add(openKey.value)
   if (openKey.value === 'shirt') emit('check-details')
+  if (openKey.value === 'customer') emit('check-customer')
   scrollToFirstError()
 }
 

@@ -27,7 +27,8 @@ public static class ShirtMapper
         s.SleeveLength,
         s.IsCountry,
         s.PhotosChanged,
-        s.NotesChanged);
+        s.NotesChanged,
+        new ApiShirtCustomer(s.CustomerFirstName, s.CustomerSurname, s.CustomerEmail, s.CustomerPhone, s.CustomerAddress));
 
     /// <summary>Copies the request onto the shirt, tidying the text.</summary>
     public static Shirt Apply(this Shirt s, ApiShirtRequest r)
@@ -36,6 +37,17 @@ public static class ShirtMapper
         s.Club = Text.Clean(r.Club); s.IsCountry = r.IsCountry; s.Season = Text.Clean(r.Season); s.KitType = Text.Clean(r.KitType); s.Manufacturer = Text.Clean(r.Manufacturer);
         s.PlayerName = Text.Clean(r.PlayerName); s.SquadNumber = Text.Clean(r.SquadNumber); s.NameOnBack = Text.Clean(r.NameOnBack); s.Notes = Text.Clean(r.Notes);
         s.SleeveLength = Sleeves.ShirtSleeve(r.SleeveLength);
+        return s;
+    }
+
+    /// <summary>Copies the customer's details onto the shirt, tidying the text and keeping it to the column sizes.</summary>
+    public static Shirt Apply(this Shirt s, ApiShirtCustomer c)
+    {
+        s.CustomerFirstName = Text.Clean(c.FirstName, 100);
+        s.CustomerSurname = Text.Clean(c.Surname, 100);
+        s.CustomerEmail = Text.Clean(c.Email, 256);
+        s.CustomerPhone = Text.Clean(c.Phone, 30);
+        s.CustomerAddress = Text.Clean(c.Address, 500);
         return s;
     }
 }

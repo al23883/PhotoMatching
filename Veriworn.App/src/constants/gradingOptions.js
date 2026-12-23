@@ -22,6 +22,20 @@ export const SERVICES = [
   { value: 'QuickOpinion', label: 'Quick opinion', icon: 'bolt', tone: 'gold', hint: 'Written opinion only' },
   { value: 'SignatureOnly', label: 'Signature only', icon: 'draw', hint: 'Signature graded, shirt not graded' },
 ]
+// How a full authentication gets its grade: from a photo match, or set by the examiner (no match photos to search).
+export const GRADED_BY = [
+  { value: false, label: 'Photo match', icon: 'image_search' },
+  { value: true, label: 'Grade manually', icon: 'edit_note' },
+]
+// What an examiner can give by hand: the server's Grade names, or Fail (saved as manualFailed).
+export const MANUAL_GRADES = [
+  { value: 'Iconic', label: '10★', icon: 'star' },
+  { value: 'Proven', label: '10', icon: 'workspace_premium' },
+  { value: 'Matched', label: '9', icon: 'workspace_premium' },
+  { value: 'Issued', label: '8', icon: 'workspace_premium' },
+  { value: 'Authentic', label: 'Authentic', icon: 'verified' },
+  { value: 'Fail', label: 'Fail', icon: 'cancel', tone: 'fail' },
+]
 // The usual physical inspection checks, offered as quick-add rows. Each row is { check, result, found, ok }.
 export const INSPECTION_CHECKS = [
   'Wash and size labels', 'Construction and fabric', 'Name and number', 'Badges and patches',

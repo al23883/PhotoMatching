@@ -24,16 +24,19 @@
     <PageSkeleton v-if="id && !shirt" bare />
     <!-- Each step slides in: from the right going on, from the left going back -->
     <div v-else :key="step" class="wp-step-in" :class="{ 'is-back': goingBack }">
-      <!-- Step 1: the questionnaire, with the shirt's details as its first section. A new shirt starts there too,
-           with the other sections locked until it is created (the answers belong to a saved shirt). -->
+      <!-- Step 1: the questionnaire, with the customer's and the shirt's details as its first sections. A new shirt
+           starts there too, with the other sections locked until it is created (the answers belong to a saved shirt). -->
       <template v-if="step === 'details'">
         <GradingPanel v-if="GRADING_ENABLED" key="questions" ref="stepRef" part="questions" :shirt-id="shirt ? Number(shirt.id) : null"
-                      :details-status="detailsLine" :document-count="documentCount" @check-details="shirt ? detailsRef?.validate() : next()" @status="(v) => (live.grading = v)">
+                      :details-status="detailsLine" :customer-status="customerLine" :document-count="documentCount" @check-details="shirt ? detailsRef?.validate() : next()" @check-customer="customerRef?.validate()" @status="(v) => (live.grading = v)">
           <template #details><ShirtDetailsStep ref="detailsRef" bare :shirt="shirt" @status="(v) => (live.details = v)" /></template>
+          <!-- Who the shirt is being checked for: a section of its own -->
+          <template #customer><CustomerDetails ref="customerRef" bare :shirt="shirt" @status="(v) => (live.customer = v)" /></template>
           <!-- Supporting documents (provenance letters, statements...): a section of its own -->
           <template #documents><ShirtDocuments v-if="shirt" bare :shirt-id="Number(shirt.id)" @count="(n) => (documentCount = n)" /></template>
         </GradingPanel>
-        <ShirtDetailsStep v-else ref="detailsRef" :shirt="shirt" @status="(v) => (live.details = v)" />
+        <CustomerDetails v-if="!GRADING_ENABLED" ref="customerRef" class="q-mb-md" :shirt="shirt" @status="(v) => (live.customer = v)" />
+        <ShirtDetailsStep v-if="!GRADING_ENABLED" ref="detailsRef" :shirt="shirt" @status="(v) => (live.details = v)" />
         <!-- Without the questionnaire, the documents sit under the details once the shirt is saved -->
         <ShirtDocuments v-if="!GRADING_ENABLED && shirt?.id" class="q-mt-md" :shirt-id="Number(shirt.id)" />
       </template>
@@ -41,7 +44,7 @@
       <GradingPanel v-else-if="step === 'grading'" key="grading" ref="stepRef" part="grading" :shirt-id="Number(shirt.id)" @status="(v) => (live.grading = v)" @questions="go('details')" />
       <ImageSelectionStep v-else-if="step === 'images'" ref="stepRef" :shirt="shirt" :latest-run="latestRun" @status="(v) => (live.images = v)" @start="next" />
       <RunPage v-if="step === 'result' && latestRun" :key="`run-${latestRun.id}`" :id="String(latestRun.id)" embedded @restarted="loadRuns" />
-      <ShirtDocumentsStep v-else-if="step === 'documents'" :shirt-id="Number(shirt.id)" :shirt="shirt" @changed="(r) => (report = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers })" />
+      <ShirtDocumentsStep v-else-if="step === 'documents'" :shirt-id="Number(shirt.id)" @changed="(r) => (report = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers })" />
       <template v-else-if="step === 'report' && latestRun">
         <ReportBuilderPage :key="`builder-${latestRun.id}`" :id="String(latestRun.id)" embedded />
       </template>
@@ -57,13 +60,13 @@
         <div class="wp-gf-medal"><q-spinner v-if="gradeNow.dirty" size="18px" /><q-icon v-else-if="gradeNow.sigOnly" name="draw" /><template v-else>{{ gradeNow.quick ? '–' : shownGrade ?? '–' }}</template></div>
         <div class="wp-gf-main">
           <div class="wp-gf-name">
-            {{ gradeNow.quick ? 'Quick opinion' : gradeNow.sigOnly ? 'Signature only' : gradeNow.gradeName || (gradeNow.lastGradeName ? `${gradeNow.lastGradeName} (last grade)` : 'Not graded yet') }}
+            {{ gradeNow.quick ? 'Quick opinion' : gradeNow.sigOnly ? 'Signature only' : gradeNow.gradeName || (gradeNow.passed === false ? 'Failed' : gradeNow.lastGradeName ? `${gradeNow.lastGradeName} (last grade)` : 'Not graded yet') }}
             <span v-if="gradeNow.summary" class="wp-gf-sentence">{{ gradeNow.summary }}</span>
           </div>
           <div class="wp-gf-chips">
             <!-- The candidate match from the results (fades to the new game when it changes); opens the results. -->
             <Transition name="wp-swap" mode="out-in">
-              <button v-if="candidate" :key="candidate.game || 'none'" type="button" class="wp-gf-chip wp-gf-cand" :class="candidate.game ? 'is-gold' : ''"
+              <button v-if="candidate && !manual" :key="candidate.game || 'none'" type="button" class="wp-gf-chip wp-gf-cand" :class="candidate.game ? 'is-gold' : ''"
                       @click="go('result')">
                 <q-icon :name="candidate.game ? 'emoji_events' : 'help_outline'" />
                 <template v-if="candidate.game">Candidate: <b>{{ candidate.game }}</b><span class="wp-gf-cand-n">{{ candidate.matched }} of {{ candidate.checked }} features match</span></template>
@@ -81,7 +84,7 @@
             <span v-if="gradeNow.needsReview" class="wp-gf-chip is-warn"><q-icon name="flag" />Human review
               <q-tooltip max-width="320px">{{ gradeNow.reviewReasons.join(' ') }}</q-tooltip></span>
             <span v-if="gradeNow.missing" class="wp-gf-chip is-warn"><q-icon name="error_outline" />{{ plural(gradeNow.missing, 'question') }} to answer</span>
-            <span v-if="latestRun && !runFinished" class="wp-gf-chip"><q-icon name="hourglass_top" />Updates when the analysis finishes</span>
+            <span v-if="latestRun && !runFinished && !manual" class="wp-gf-chip"><q-icon name="hourglass_top" />Updates when the analysis finishes</span>
           </div>
         </div>
         <GradeLadder v-if="!gradeNow.quick && !gradeNow.sigOnly" compact class="wp-gf-ladder" :grade="gradeNow.grade" :passed="gradeNow.passed" :caps="gradeNow.caps" :steps="gradeNow.steps" explain />
@@ -119,6 +122,7 @@ import { rankGames } from '../utils/closestMatch.js'
 import { tallyOf } from '../utils/findingAnswer.js'
 import OnboardingStepper from '../components/OnboardingStepper.vue'
 import ShirtDetailsStep from '../components/onboarding/ShirtDetailsStep.vue'
+import CustomerDetails from '../components/onboarding/CustomerDetails.vue'
 import ShirtPhotosStep from '../components/onboarding/ShirtPhotosStep.vue'
 import ImageSelectionStep from '../components/onboarding/ImageSelectionStep.vue'
 import GradingPanel from '../components/GradingPanel.vue'
@@ -133,6 +137,8 @@ import AiLogDialog from '../components/AiLogDialog.vue'
 import StepHelpDrawer from '../components/onboarding/StepHelpDrawer.vue'
 import { canManageCompany } from '../stores/auth.js'
 import { scrollToFirstError } from '../composables/validation.js'
+import { useUnsavedChanges } from '../composables/unsavedChanges.js'
+import { missingCustomer } from '../constants/customerDetails.js'
 import { missingDetails } from '../constants/shirtDetails.js'
 
 // id: absent on /shirts/new; step: which tab of the setup is open.
@@ -144,6 +150,7 @@ const shirt = ref(null)
 const runs = ref([])
 const stepRef = ref(null)
 const detailsRef = ref(null) // the details form on step 1
+const customerRef = ref(null) // the customer's details on step 1
 const documentCount = ref(0) // the shirt's supporting documents, for the Documents section's tick
 const busy = ref(false)
 
@@ -165,20 +172,28 @@ const latestRun = computed(() => runs.value.reduce((a, r) => (!a || r.id > a.id 
 const runFinished = computed(() => ['Completed', 'Failed'].includes(latestRun.value?.status))
 const hasPhotos = computed(() => (shirt.value?.images?.length ?? 0) > 0)
 
+// Live status from the step that's open (what's typed or chosen but not saved yet). The other steps use saved data.
+const live = reactive({ details: null, customer: null, photos: null, grading: null, images: null })
+// The saved grade and what's still unanswered, for the Grading step's line when it isn't open.
+const grading = ref(null)
+const gradingLoaded = ref(false)
+
 // Steps switched off in features.js are left out: without grading the setup ends at Result, without the report at Grading.
 // The questionnaire isn't a step of its own: it's the second tab of step 1, beside the shirt's details.
 const HIDDEN_STEPS = [...(GRADING_ENABLED ? [] : ['grading', 'documents']), ...(REPORT_ENABLED ? [] : ['report']), ...(DOCUMENTS_ENABLED ? [] : ['documents'])]
-const ORDER = ['details', 'photos', 'images', 'result', 'grading', 'documents', 'report'].filter((k) => !HIDDEN_STEPS.includes(k))
-const step = computed(() => (ORDER.includes(props.step) ? props.step : 'details'))
-const index = computed(() => ORDER.indexOf(step.value))
+// Graded by hand (chosen on step 1): there are no match photos to search, so the setup goes from the photos to grading.
+const manual = computed(() => GRADING_ENABLED && !!(live.grading?.manual ?? grading.value?.manual))
+const SEARCH_STEPS = ['images', 'result']
+const ORDER = computed(() => ['details', 'photos', 'images', 'result', 'grading', 'documents', 'report']
+  .filter((k) => !HIDDEN_STEPS.includes(k) && !(manual.value && SEARCH_STEPS.includes(k))))
+const step = computed(() => (ORDER.value.includes(props.step) ? props.step : 'details'))
+const index = computed(() => ORDER.value.indexOf(step.value))
 
-// Live status from the step that's open (what's typed or chosen but not saved yet). The other steps use saved data.
-const live = reactive({ details: null, photos: null, grading: null, images: null })
 const goingBack = ref(false)
 watch(() => step.value, (s, old) => {
-  goingBack.value = ORDER.indexOf(s) < ORDER.indexOf(old)
+  goingBack.value = ORDER.value.indexOf(s) < ORDER.value.indexOf(old)
   // Leaving a step: forget its unsaved state, and refresh what was saved.
-  if (old === 'details') live.details = null
+  if (old === 'details') { live.details = null; live.customer = null }
   if (old === 'photos') live.photos = null
   if (old === 'images') live.images = null
   if (old === 'grading' || old === 'details') { if (live.grading?.loaded) grading.value = { ...live.grading, dirty: false }; live.grading = null; setTimeout(loadGrading, 1500) }
@@ -203,6 +218,9 @@ const showGrade = computed(() => GRADING_ENABLED && !!shirt.value && (index.valu
 
 // The required shirt details (see shirtDetails.js).
 const savedMissing = computed(() => missingDetails(shirt.value))
+// Everything step 1 needs before the questions: the customer's details, then the shirt's.
+const customerMissing = computed(() => live.customer?.missing ?? missingCustomer(shirt.value?.customer))
+const allMissing = computed(() => [...customerMissing.value, ...(live.details?.missing ?? savedMissing.value)])
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
 // The Shirt Details line in the questionnaire's section list.
@@ -215,6 +233,8 @@ const detailsLine = computed(() => {
     : d?.invalid ? { done: false, status: 'Something to correct' }
     : d?.dirty ? { done: true, status: 'Saving…' } : { done: true, status: 'Complete' }
 })
+// The Customer Details line.
+const customerLine = computed(() => ({ done: !customerMissing.value.length && !live.customer?.invalid }))
 // Beside the questionnaire (which saves as you go), the details save themselves too, a moment after each change.
 let detailsTimer = null
 watch(() => live.details, (d) => {
@@ -225,14 +245,33 @@ watch(() => live.details, (d) => {
   }, 1200)
 })
 onBeforeUnmount(() => clearTimeout(detailsTimer))
+// Leaving the page or the step first saves details still waiting to be. What's left to ask about: a shirt not created yet,
+// details that can't be saved as they are, and photos waiting to be uploaded. Not while Next is doing its work: that is
+// what saves them.
+const deleted = ref(false)
+useUnsavedChanges(() => {
+  if (busy.value || deleted.value) return ''
+  const d = live.details
+  if ((d?.dirty || live.customer?.dirty) && !shirt.value) return 'the details of this new shirt'
+  if (d?.dirty) return `your last changes to the shirt details${d.missing.length || d.invalid ? ', which still need something filled in or corrected' : ''}`
+  if (live.customer?.dirty) return `your last changes to the customer details${live.customer.invalid ? ', which still need something filled in or corrected' : ''}`
+  return live.photos?.pending ? `the ${plural(live.photos.pending, 'photo')} you haven’t uploaded yet` : ''
+}, async () => {
+  if (live.customer?.dirty) await customerRef.value?.submit()
+  const d = live.details
+  if (!shirt.value || !d?.dirty || d.missing.length || d.invalid) return
+  clearTimeout(detailsTimer)
+  await detailsRef.value?.submit()
+})
 
 // Each step: done (tick), attention (something needed), busy (working), with a one-line status under its name.
 const steps = computed(() => {
-  const ran = !!latestRun.value
-  const run = latestRun.value
+  // A search done before the shirt was set to be graded by hand has no part in it.
+  const run = manual.value ? null : latestRun.value
+  const ran = !!run
   const g = gradeNow.value
   const d = live.details
-  const missing = d ? d.missing : savedMissing.value
+  const missing = allMissing.value
   const missingDetail = missing.length ? `Still to fill in: ${missing.join(', ')}` : ''
   const photos = shirt.value?.images?.length ?? 0
   const pending = live.photos?.pending ?? 0
@@ -262,6 +301,8 @@ const steps = computed(() => {
     : g.dirty ? { done: !!g.grade, busy: true, hint: 'Saving…' }
     : g.missing ? { done: false, attention: true, hint: `${g.missing} to answer` }
     : g.grade ? { done: true, hint: 'Graded' }
+    : manual.value && g.passed === false ? { done: true, hint: 'Failed: no grade' }
+    : manual.value && g.passed == null ? { done: false, attention: true, hint: 'Set the grade' }
     : g.sigOnly && g.passed != null ? { done: true, hint: g.passed ? 'Signature passed' : 'Signature failed' }
     : { done: false, attention: true, hint: 'Needs review' }
 
@@ -274,8 +315,8 @@ const steps = computed(() => {
     : run.status === 'Failed' ? { done: false, attention: true, hint: 'Analysis failed' }
     : { done: false, busy: true, hint: run.status === 'Queued' ? 'Queued…' : 'Analysing…' }
 
-  const reportStep = report.value?.issued ? { done: true, hint: `Issued, version ${report.value.version}` }
-    : run?.status === 'Completed' ? { done: false, attention: !!report.value?.blockers?.length, hint: report.value?.blockers?.length ? 'Needs grading' : 'Draft' }
+  const reportStep = report.value?.issued ? { done: true, hint: `Issued, v.${report.value.version}` }
+    : manual.value || run?.status === 'Completed' ? { done: false, attention: !!report.value?.blockers?.length, hint: report.value?.blockers?.length ? 'Needs grading' : 'Draft' }
     : { done: false, hint: '' }
 
   // Step 1 covers both tabs: it needs attention until the details are complete, then shows the questionnaire's progress.
@@ -294,15 +335,15 @@ const steps = computed(() => {
       blurb: 'Pick the match photos to search for the games this shirt was worn in.' },
     { key: 'result', label: 'Results', locked: !ran, lockedHint: 'Start an analysis first', ...resultStep,
       blurb: 'Where the shirt was worn, and the evidence behind it.' },
-    { key: 'grading', label: 'Grading', locked: !ran, lockedHint: 'Start an analysis first', ...gradeStep,
-      blurb: 'Check the photo match from the results and the grade it gives with your answers.' },
-    { key: 'documents', label: 'Documents', locked: run?.status !== 'Completed' || noConfirmedGame.value,
-      lockedHint: run?.status !== 'Completed' ? 'Available once the analysis is complete' : 'Confirm a game, or choose No Game Matches, on the Grading page', ...reportStep,
+    { key: 'grading', label: 'Grading', ...(manual.value ? { locked: !hasPhotos.value, lockedHint: 'Add photos of the shirt first' } : { locked: !ran, lockedHint: 'Start an analysis first' }), ...gradeStep,
+      blurb: manual.value ? 'Set the grade yourself and say what it is based on.' : 'Check the photo match from the results and the grade it gives with your answers.' },
+    { key: 'documents', label: 'Documents', locked: manual.value ? !hasPhotos.value : run?.status !== 'Completed' || noConfirmedGame.value,
+      lockedHint: manual.value ? 'Add photos of the shirt first' : run?.status !== 'Completed' ? 'Available once the analysis is complete' : 'Confirm a game, or choose No Game Matches, on the Grading page', ...reportStep,
       blurb: 'Sign off and issue the authentication report, then download it and the certificate of authenticity.' },
     { key: 'report', label: 'Report', locked: run?.status !== 'Completed' || noConfirmedGame.value,
-      lockedHint: run?.status !== 'Completed' ? 'Available once the analysis is complete' : 'Confirm a game, or choose No Game Matches, on the Grading page', ...reportStep,
+      lockedHint: manual.value ? 'Not used for a shirt graded by hand' : run?.status !== 'Completed' ? 'Available once the analysis is complete' : 'Confirm a game, or choose No Game Matches, on the Grading page', ...reportStep,
       blurb: 'Check the grade and the final report, sign it and generate the documents.' },
-  ].filter((s) => ORDER.includes(s.key))
+  ].filter((s) => ORDER.value.includes(s.key))
 })
 // Steps before the current one are always open, so you can step back to any of them.
 const stepsForBar = computed(() => steps.value.map((s, i) => (i < index.value ? { ...s, locked: false } : s)))
@@ -322,15 +363,16 @@ const nextLabel = computed(() => ({
 // highlights what is missing (dark red, with a message under each field) rather than leaving a greyed-out button.
 const stepComplete = computed(() => {
   // The shirt can't move on until the required details (shirtDetails.js) are filled in.
-  if (step.value === 'details') return (live.details?.missing ?? savedMissing.value).length === 0
+  if (step.value === 'details') return allMissing.value.length === 0
   if (step.value === 'photos') return hasPhotos.value || !!stepRef.value?.hasPending
   if (step.value === 'images') return !!stepRef.value?.ready || !!latestRun.value
+  if (step.value === 'grading' && manual.value) return true
   if (step.value === 'result' || step.value === 'grading') return latestRun.value?.status === 'Completed'
   return true
 })
 const canNext = computed(() => ['details', 'photos', 'images'].includes(step.value) || stepComplete.value)
 const nextHint = computed(() => {
-  if (step.value === 'details' && !stepComplete.value) return `Fill in the ${(live.details?.missing ?? savedMissing.value).join(', ')} to continue`
+  if (step.value === 'details' && !stepComplete.value) return `Fill in the ${allMissing.value.join(', ')} to continue`
   if (step.value === 'details' && shirt.value && GRADING_ENABLED && gradeNow.value?.missing) return `Answer the ${plural(gradeNow.value.missing, 'required question')} to continue`
   if (step.value === 'photos' && !stepComplete.value) return 'Add at least one photo to continue'
   if (step.value === 'images' && !stepComplete.value) return 'Choose photos or a saved set'
@@ -342,8 +384,8 @@ const nextHint = computed(() => {
 // Header actions: delete the shirt (with its photos and reports), and the AI log of everything sent for it.
 const aiLog = ref(null) // the AI log dialog's filter, or null when closed
 function removeShirt() {
-  $q.dialog({ title: 'Delete This Shirt?', message: 'Its photos and reports are deleted too.', ...dialogButtons('Delete', 'delete', 'negative') })
-    .onOk(async () => { await api.del(`/api/shirts/${shirt.value.id}`); router.push(companyPath('/shirts')) })
+  $q.dialog({ title: 'Delete This Shirt?', message: 'Its photos, results and report are deleted too.', ...dialogButtons('Delete', 'delete', 'negative') })
+    .onOk(async () => { await api.del(`/api/shirts/${shirt.value.id}`); deleted.value = true; router.push(companyPath('/shirts')) })
 }
 function go(key, shirtId = shirt.value?.id) {
   if (!shirtId) return
@@ -380,14 +422,17 @@ async function next() {
         // The details, and (once the shirt exists) the questionnaire below them: both are checked so every gap shows.
         const detailsOk = detailsRef.value.validate()
         const questionsOk = (shirt.value ? stepRef.value?.validate?.() : stepRef.value?.validateShirt?.()) ?? true
-        if (!detailsOk || !questionsOk) return scrollToFirstError()
+        const customerOk = customerRef.value?.validate() ?? true
+        if (!detailsOk || !customerOk || !questionsOk) return scrollToFirstError()
         const id = await detailsRef.value.submit()
         if (!shirt.value) {
           // The shirt exists now, so a failure here mustn't stop the move to it (trying again would create a second one).
+          try { await customerRef.value?.submit(id) } catch (e) { $q.notify({ type: 'negative', message: `The shirt was created, but the customer details couldn't be saved: ${e.message}` }) }
           try { await stepRef.value?.saveTo?.(id) } catch (e) { $q.notify({ type: 'negative', message: `The shirt was created, but its first answers couldn't be saved: ${e.message}` }) }
           await router.replace(companyPath(`/shirts/${id}/setup/${GRADING_ENABLED ? 'details' : 'photos'}`))
           return
         }
+        await customerRef.value?.submit()
         if (stepRef.value?.dirty) await stepRef.value.save()
         await loadShirt()
         return go('photos')
@@ -397,7 +442,7 @@ async function next() {
         await stepRef.value.submit()
         await loadShirt()
         if (!hasPhotos.value) return
-        return go('images')
+        return go(manual.value ? 'grading' : 'images')
       case 'images':
         // A new search only when there's something new to search; otherwise carry on with the existing results.
         if (!stepRef.value.validate()) return scrollToFirstError()
@@ -411,6 +456,7 @@ async function next() {
         $q.notify({ type: 'positive', icon: 'check', message: 'Shirt set up' })
         return router.push(companyPath('/shirts'))
       case 'grading':
+        if (manual.value && !stepRef.value.validate()) return scrollToFirstError()
         if (stepRef.value?.dirty) await stepRef.value.save()
         if (DOCUMENTS_ENABLED) return go('documents')
         if (REPORT_ENABLED) return go('report')
@@ -427,8 +473,6 @@ async function next() {
   } finally { busy.value = false }
 }
 
-// The saved grade and what's still unanswered, for the Grading step's line when it isn't open.
-const grading = ref(null)
 async function loadGrading() {
   if (!props.id) { grading.value = null; return }
   try {
@@ -439,8 +483,11 @@ async function loadGrading() {
       lastGrade: r?.lastGrade ?? null, lastGradeName: r?.lastGradeName ?? null, resultsPending: !!r?.resultsPending,
       caps: r?.caps ?? [], steps: r?.steps ?? [], needsReview: !!r?.needsReview, reviewReasons: r?.reviewReasons ?? [],
       washed: d.answers?.washed ?? null, documented: !!d.answers?.provenanceDocuments?.length,
-      quick: d.answers?.service === 'QuickOpinion', sigOnly: d.answers?.service === 'SignatureOnly', noPhotoMatch: !!d.answers?.noPhotoMatch, signature: signatureLabelOf(d.answers || {}), matchedGames: r?.matchedGames ?? (r?.matchedGame ? [{ game: r.matchedGame, photos: null, setsGrade: true }] : []) }
+      quick: d.answers?.service === 'QuickOpinion', sigOnly: d.answers?.service === 'SignatureOnly', noPhotoMatch: !!d.answers?.noPhotoMatch,
+      manual: !!d.answers?.manual && !['QuickOpinion', 'SignatureOnly'].includes(d.answers.service), signature: signatureLabelOf(d.answers || {}), matchedGames: r?.matchedGames ?? (r?.matchedGame ? [{ game: r.matchedGame, photos: null, setsGrade: true }] : []) }
   } catch { grading.value = null }
+  gradingLoaded.value = true
+  if (manual.value && !report.value) loadReport()
 }
 // The candidate match for the footer: the closest game in the latest finished results, leaving out games excluded
 // from the report (as the results page does). A change is told once (on the results page it tells it itself).
@@ -471,7 +518,7 @@ async function loadCandidate() {
 // Whether the report has been issued, for the Report step's line.
 const report = ref(null)
 async function loadReport() {
-  if (!props.id || latestRun.value?.status !== 'Completed') { report.value = null; return }
+  if (!props.id || (!manual.value && latestRun.value?.status !== 'Completed')) { report.value = null; return }
   try {
     const r = await api.get(`/api/shirts/${props.id}/report`)
     report.value = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers }
@@ -503,10 +550,12 @@ async function loadRuns() {
 onBeforeUnmount(() => clearTimeout(runTimer))
 
 // A step that isn't unlocked yet (an old link, a refresh) falls back to the furthest one that is.
-watch([steps, () => props.step], () => {
+watch([steps, () => props.step, gradingLoaded], () => {
   // The questionnaire used to be a step of its own: old links open it as step 1's tab.
   if (props.step === 'questions' && props.id) { router.replace(companyPath(`/shirts/${props.id}/setup/details`)); return }
-  if (props.id && (!shirt.value || !runsLoaded.value)) return
+  if (props.id && (!shirt.value || !runsLoaded.value || !gradingLoaded.value)) return
+  // The search steps aren't part of a shirt graded by hand: old links and addresses open its Grading step.
+  if (manual.value && SEARCH_STEPS.includes(props.step)) { router.replace(companyPath(`/shirts/${props.id}/setup/grading`)); return }
   if (current.value.locked) {
     const open = [...steps.value].reverse().find((s) => !s.locked)
     if (open && shirt.value) router.replace(companyPath(`/shirts/${shirt.value.id}/setup/${open.key}`))
@@ -514,9 +563,9 @@ watch([steps, () => props.step], () => {
 })
 // Moving through the setup goes in the audit log: each step once it is really open, not one that is about to fall back.
 const openStep = computed(() => {
-  if (!shirt.value || String(shirt.value.id) !== props.id || !runsLoaded.value || current.value.locked) return null
+  if (!shirt.value || String(shirt.value.id) !== props.id || !runsLoaded.value || !gradingLoaded.value || current.value.locked) return null
   // Until the results have loaded, Documents and Report can't tell that they are locked.
-  if (latestRun.value?.status === 'Completed' && !candidateLoaded.value) return null
+  if (!manual.value && latestRun.value?.status === 'Completed' && !candidateLoaded.value) return null
   return `${shirt.value.id}/${step.value}`
 })
 let lastStep = null

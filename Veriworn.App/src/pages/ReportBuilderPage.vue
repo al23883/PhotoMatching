@@ -252,6 +252,7 @@
 import { companyPath, apiUrl } from '../stores/companyAddress.js'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
+import { loadPdf, pdfFailed } from '../utils/loadPdf.js'
 import { api } from '../services/api.js'
 import { certificateDownloaded, reportDownloaded } from '../services/activity.js'
 import { viewLabel, verdictColor, verdictLabel, confidenceColor, eventResult, splitWords, dialogButtons, numberFeatures, runFeatureIds } from '../utils/lib.js'
@@ -458,7 +459,7 @@ async function generate() {
   generating.value = true
   try {
     // The PDF libraries are big, so they are only loaded when needed.
-    const { imagesReady, pagesPdf, certificatePdf, fileName } = await import('../utils/pdf.js')
+    const { imagesReady, pagesPdf, certificatePdf, fileName } = await loadPdf()
     generatingWhat.value = 'Preparing…'
     await nextTick()
     const stage = document.querySelector('.wp-pdf-stage')
@@ -482,7 +483,7 @@ async function generate() {
     }
     $q.notify({ type: 'positive', icon: 'download_done', message: `Downloaded the ${made.join(' and the ')} as PDF${made.length > 1 ? 's' : ''}.` })
   } catch (e) {
-    $q.notify({ type: 'negative', message: `Couldn't generate the documents: ${e.message}` })
+    pdfFailed(e, "Couldn't generate the documents")
   } finally {
     generating.value = false
   }

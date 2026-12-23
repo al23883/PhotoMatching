@@ -2,22 +2,25 @@
   <div class="page">
     <Breadcrumbs :items="[{ label: 'Results' }]" />
     <PageHeader icon="fact_check" title="Results"
-      subtitle="Every photo-library search you've run. Open one to see the evidence, then build the final report from it in the Report Builder." />
+      subtitle="Every photo-library search you've run. Open one to see the games it found and the evidence." />
 
     <PageSkeleton v-if="!loaded" variant="table" bare />
     <EmptyState v-else-if="!runs.length" icon="fact_check" title="No Results Yet"
-      text="Open a shirt and choose Goto Library to search a photo library for the games it was worn in. Each search shows up here with its results.">
+      text="Open a shirt and choose Search Library to search a photo library for the games it was worn in. Each search shows up here with its results.">
       <q-btn color="primary" unelevated icon="checkroom" label="Go To Shirts" :to="companyPath('/shirts')" />
     </EmptyState>
 
     <!-- Compact list: the shirt first, then status and matches. Everything else is in the details popup. -->
-    <q-table :wrap-cells="$q.screen.lt.sm" :visible-columns="$q.screen.lt.sm ? PHONE_COLUMNS : columns.map((c) => c.name)" v-else :rows="runs" :columns="columns" row-key="id" flat bordered class="wp-table wp-table--click"
-             :pagination="{ rowsPerPage: 10 }" :rows-per-page-options="[10, 25, 50, 0]"
-             no-data-label="No reports yet. Open a shirt and choose ‘Goto Library’."
-             @row-click="(_, r) => $router.push(companyPath(`/results/${r.id}`))">
+    <template v-else>
+    <ListFilters v-model="filters" placeholder="Search shirt or results number" :statuses="STATUSES" :shown="shown.length" :total="runs.length" />
+    <EmptyState v-if="!shown.length" icon="search_off" title="No Results Match" text="Try fewer words, or a different status.">
+      <q-btn outline color="primary" icon="close" label="Clear Filters" @click="clear" />
+    </EmptyState>
+    <q-table v-else :wrap-cells="$q.screen.lt.sm" :visible-columns="$q.screen.lt.sm ? PHONE_COLUMNS : columns.map((c) => c.name)" :rows="shown" :columns="columns" row-key="id" flat bordered class="wp-table wp-table--links"
+             :pagination="{ rowsPerPage: 10 }" :rows-per-page-options="[10, 25, 50, 0]">
       <template #body-cell-thumb="p">
         <q-td :props="p" style="width: 56px">
-          <router-link :to="companyPath(`/shirts/${p.row.shirtId}/setup/details`)" @click.stop>
+          <router-link :to="companyPath(`/shirts/${p.row.shirtId}/setup/details`)" class="wp-above" :aria-label="`Open the shirt: ${p.row.shirtTitle}`">
             <q-avatar size="40px" rounded class="wp-row-thumb">
               <img v-if="p.row.shirtCoverImageId" :src="apiUrl(`/api/shirt-images/${p.row.shirtCoverImageId}/file`)" />
               <q-icon v-else name="checkroom" color="grey-5" />
@@ -28,8 +31,8 @@
       </template>
       <template #body-cell-shirt="p">
         <q-td :props="p">
-          <router-link :to="companyPath(`/shirts/${p.row.shirtId}/setup/details`)" class="wp-runs-shirt" @click.stop>{{ p.row.shirtTitle }}</router-link>
-          <div class="text-caption text-grey-7">Results #{{ p.row.id }} · {{ fmtDay(p.row.createdUtc) }}</div>
+          <router-link :to="companyPath(`/shirts/${p.row.shirtId}/setup/details`)" class="wp-runs-shirt wp-above">{{ p.row.shirtTitle }}</router-link>
+          <div class="text-caption text-grey-7"><router-link :to="companyPath(`/results/${p.row.id}`)" class="wp-stretch">Results #{{ p.row.id }}</router-link> · {{ fmtDay(p.row.createdUtc) }}</div>
         </q-td>
       </template>
       <template #body-cell-status="p">
@@ -46,11 +49,12 @@
       </template>
       <template #body-cell-actions="p">
         <q-td :props="p" class="text-right no-wrap">
-          <DetailsButton class="q-mr-xs" @click.stop="details = p.row" />
-          <q-btn flat round dense size="sm" icon="chevron_right" color="primary" :to="companyPath(`/results/${p.row.id}`)" @click.stop><q-tooltip>Open the report</q-tooltip></q-btn>
+          <DetailsButton class="q-mr-xs wp-above" @click="details = p.row" />
+          <q-btn flat round dense size="sm" icon="chevron_right" color="primary" class="wp-above" aria-label="Open the results" :to="companyPath(`/results/${p.row.id}`)"><q-tooltip>Open the results</q-tooltip></q-btn>
         </q-td>
       </template>
     </q-table>
+    </template>
 
     <!-- Details popup -->
     <q-dialog :model-value="!!details" @update:model-value="(v) => { if (!v) details = null }">
@@ -71,7 +75,7 @@
         <q-card-section class="wp-form-body">
           <div class="row items-center q-mb-md">
             <q-badge :color="statusColor(details.status)" class="q-mr-sm">{{ details.status }}</q-badge>
-            <!-- The status message only adds something while a report is running or if it failed (not "Finished."). -->
+            <!-- The status message only adds something while a search is running or if it failed (not "Finished."). -->
             <span v-if="details.status !== 'Completed'" class="text-caption text-grey-7">{{ details.statusMessage }}</span>
           </div>
           <div class="wp-runs-facts">
@@ -95,13 +99,19 @@
 
 <script setup>
 import { companyPath, apiUrl } from '../stores/companyAddress.js'
-import { ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import DetailsButton from '../components/DetailsButton.vue'
+import ListFilters from '../components/ListFilters.vue'
+import { useListFilters, matchesSearch } from '../composables/listFilters.js'
 import { api } from '../services/api.js'
 import { fmtDate } from '../utils/lib.js'
 
 const runs = ref([])
 const loaded = ref(false)
+const STATUSES = [{ value: 'Completed', label: 'Completed' }, { value: 'Failed', label: 'Failed' }, { value: 'InProgress', label: 'In progress' }]
+const { filters, clear } = useListFilters('results')
+const shown = computed(() => runs.value.filter((r) => (!filters.status || filters.status === (finished(r) ? r.status : 'InProgress'))
+  && matchesSearch(filters.search, [r.shirtTitle, r.shirtDetails, `#${r.id}`])))
 const details = ref(null)
 // A phone has room for the photo, the shirt and the status; the rest is a tap away.
 const PHONE_COLUMNS = ['thumb', 'shirt', 'status']
@@ -120,7 +130,7 @@ let timer
 async function load() {
   runs.value = await api.get('/api/runs')
   loaded.value = true
-  // Keep an open popup up to date while a report is still running.
+  // Keep an open popup up to date while a search is still running.
   if (details.value) details.value = runs.value.find((r) => r.id === details.value.id) || details.value
 }
 onMounted(() => { load(); timer = setInterval(load, 5000) })

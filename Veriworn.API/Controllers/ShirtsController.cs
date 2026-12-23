@@ -26,6 +26,11 @@ public sealed class ShirtsController(IShirtService shirts) : CompanyBaseControll
     [HttpPut("{id:int}")]
     public async Task<ActionResult> Update(int id, ApiShirtRequest request) => FromResult(await shirts.UpdateAsync(id, request));
 
+    /// <summary>The request isn't kept in the audit log: it's the customer's personal details.</summary>
+    [Audit(AuditArea.Shirts, "Customer details changed", Subject = AuditSubject.Shirt)]
+    [HttpPut("{id:int}/customer")]
+    public async Task<ActionResult> UpdateCustomer(int id, ApiShirtCustomer customer) => FromResult(await shirts.UpdateCustomerAsync(id, customer));
+
     [Audit(AuditArea.Shirts, "Shirt deleted", Subject = AuditSubject.Shirt)]
     [HttpDelete("{id:int}")]
     public async Task<ActionResult> Delete(int id) => FromResult(await shirts.DeleteAsync(id));

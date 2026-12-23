@@ -6,7 +6,7 @@
 
     <PageSkeleton v-if="!data" variant="table" bare />
     <EmptyState v-else-if="!data.reviewed" icon="fact_check" title="Nothing Reviewed Yet"
-      text="Open a report and mark photos as Confirmed or Rejected. Each decision is a known answer the app's verdicts can be measured against." />
+      text="Open a shirt’s results and mark photos as Confirmed or Rejected. Each decision is a known answer the app's verdicts can be measured against." />
 
     <template v-else>
       <!-- The headline numbers -->

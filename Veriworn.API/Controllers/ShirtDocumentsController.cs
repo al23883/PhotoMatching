@@ -26,6 +26,15 @@ public sealed class ShirtDocumentsController(IFileService files) : CompanyBaseCo
         return FromResult(await files.UploadShirtDocumentsAsync(shirtId, form.ToUploadShirtDocumentsRequest()));
     }
 
+    /// <summary>Multipart form: photos for the report of a shirt graded by hand.</summary>
+    [Audit(AuditArea.Shirts, "Report photos added", Subject = AuditSubject.Shirt, Id = "shirtId")]
+    [HttpPost("report-photos")]
+    public async Task<ActionResult<List<ApiStoredFileResponse>>> UploadReportPhotos(int shirtId)
+    {
+        var form = await Request.ReadFormAsync();
+        return FromResult(await files.UploadReportPhotosAsync(shirtId, form.ToUploadShirtDocumentsRequest()));
+    }
+
     [Audit(AuditArea.Shirts, "Supporting document changed", Subject = AuditSubject.Shirt, Id = "shirtId", KeepRequest = true)]
     [HttpPut("{fileId:int}")]
     public async Task<ActionResult> Update(int shirtId, int fileId, ApiUpdateDocumentRequest request) =>

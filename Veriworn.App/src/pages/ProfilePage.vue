@@ -142,6 +142,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useUnsavedChanges } from '../composables/unsavedChanges.js'
 import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
 import { dialogButtons } from '../utils/lib.js'
@@ -161,6 +162,7 @@ const sig = ref({})
 const sigError = ref({})
 
 const detailsChanged = computed(() => (form.value.displayName || '') !== (profile.value.displayName || ''))
+useUnsavedChanges(() => (profile.value && detailsChanged.value ? 'the change to your name' : ''))
 
 function setProfile(p) {
   profile.value = p

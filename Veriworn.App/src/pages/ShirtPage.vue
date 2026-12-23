@@ -7,7 +7,7 @@
       <q-btn v-if="canManageCompany()" outline color="primary" icon="smart_toy" label="AI Log" @click="aiLog = { shirtId: shirt.id }">
         <q-tooltip max-width="260px">Every request sent to the AI for this shirt (its fingerprint and all its results) and what came back.</q-tooltip>
       </q-btn>
-      <q-btn color="primary" unelevated icon="photo_library" label="Goto Library" @click="runDialog = true" :disable="!shirt.images.length">
+      <q-btn color="primary" unelevated icon="photo_library" label="Search Library" @click="runDialog = true" :disable="!shirt.images.length">
         <q-tooltip v-if="!shirt.images.length">Add photos of the shirt first</q-tooltip>
       </q-btn>
     </PageHeader>
@@ -205,11 +205,10 @@
             <q-space />
             <q-btn flat color="primary" icon="photo_library" label="New Search" @click="runDialog = true" :disable="!shirt.images.length" />
           </q-card-section>
-          <q-table flat class="wp-table cursor-pointer" :rows="reports" :columns="reportColumns" row-key="id" :pagination="{ rowsPerPage: 10 }"
-                   :rows-per-page-options="[10, 25, 0]" no-data-label="No results yet. Use Goto Library to search for the games this shirt was worn in."
-                   @row-click="(_, r) => router.push(companyPath(`/results/${r.id}`))">
+          <q-table flat class="wp-table wp-table--links" :rows="reports" :columns="reportColumns" row-key="id" :pagination="{ rowsPerPage: 10 }"
+                   :rows-per-page-options="[10, 25, 0]" no-data-label="No results yet. Use Search Library to search for the games this shirt was worn in.">
             <template #body-cell-id="p">
-              <q-td :props="p"><router-link :to="companyPath(`/results/${p.row.id}`)" class="text-weight-medium" @click.stop>Results #{{ p.row.id }}</router-link></q-td>
+              <q-td :props="p"><router-link :to="companyPath(`/results/${p.row.id}`)" class="text-weight-medium wp-stretch">Results #{{ p.row.id }}</router-link></q-td>
             </template>
             <template #body-cell-status="p">
               <q-td :props="p">
@@ -225,7 +224,7 @@
             </template>
             <template #body-cell-actions="p">
               <q-td :props="p" class="text-right">
-                <q-btn flat round dense size="sm" icon="chevron_right" color="primary" :to="companyPath(`/results/${p.row.id}`)" @click.stop><q-tooltip>Open the report</q-tooltip></q-btn>
+                <q-btn flat round dense size="sm" icon="chevron_right" color="primary" class="wp-above" aria-label="Open the results" :to="companyPath(`/results/${p.row.id}`)"><q-tooltip>Open the results</q-tooltip></q-btn>
               </q-td>
             </template>
           </q-table>
@@ -263,7 +262,7 @@
       <q-card class="wp-form-card" style="width: 560px; max-width: 94vw">
         <div class="wp-form-head">
           <div>
-            <div class="wp-form-title">Goto Library</div>
+            <div class="wp-form-title">Search Library</div>
             <div class="wp-form-sub">Give us the match photos to search. The games should all be from the same season as the shirt. We'll read the shirt and check every candidate for you.</div>
           </div>
           <q-btn flat round dense icon="close" class="wp-form-close" v-close-popup />
@@ -292,7 +291,7 @@
           </div>
 
           <q-select class="wp-field q-mt-md" outlined v-model="model" :options="AI_MODELS" emit-value map-options label="AI Model"
-                    hint="Used to study the shirt, check each candidate in detail and write the report.">
+                    hint="Used to study the shirt, check each candidate in detail and write the summary.">
             <template #option="scope">
               <q-item v-bind="scope.itemProps">
                 <q-item-section>
@@ -311,7 +310,7 @@
               </div>
               <q-input v-model.number="costCap" type="number" min="0" step="1" dense outlined clearable class="wp-field q-mt-md"
                        label="Stop At This Cost (US $, Optional)" prefix="$"
-                       hint="When the run has spent this much, it stops scanning and comparing and writes the report from what it has." />
+                       hint="When the run has spent this much, it stops scanning and comparing and writes the summary from what it has." />
             </div>
           </q-expansion-item>
 
@@ -661,7 +660,7 @@ async function startRun() {
 }
 
 function remove() {
-  $q.dialog({ title: 'Delete This Shirt?', message: 'Its photos and reports are deleted too.', ...dialogButtons('Delete', 'delete', 'negative') })
+  $q.dialog({ title: 'Delete This Shirt?', message: 'Its photos, results and report are deleted too.', ...dialogButtons('Delete', 'delete', 'negative') })
     .onOk(async () => { await api.del(`/api/shirts/${props.id}`); router.push(companyPath('/shirts')) })
 }
 

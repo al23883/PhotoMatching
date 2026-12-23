@@ -2,7 +2,7 @@
   <div class="page" v-if="company">
     <Breadcrumbs :items="[{ label: 'Settings' }]" />
     <PageHeader icon="business" :title="company.name" :tab-title="`${company.name} · Company`"
-      :subtitle="canManage ? 'Your company’s details, brand and how its reports and certificates look. Everyone in the company shares its shirts, photo libraries and reports.'
+      :subtitle="canManage ? 'Your company’s details, brand and how its reports and certificates look. Everyone in the company shares its shirts, photo libraries, results and reports.'
         : 'Only a Company Admin can change these settings.'">
       <q-badge outline color="primary" :label="`You: ${myRoleLabel(company.myRole)}`" class="q-mr-sm" />
     </PageHeader>
@@ -85,7 +85,7 @@
               <li><b>Paste it into the API Key box</b> on this page and press <i>Save Key</i>. Everyone in {{ company.name }} can then study shirts and run reports.</li>
             </ol>
             <div class="wp-key-tips text-caption">
-              <div><q-icon name="savings" size="16px" class="q-mr-xs" />Set a monthly spend limit on the Claude Platform’s Limits page so costs can’t run away. Each report shows what it cost.</div>
+              <div><q-icon name="savings" size="16px" class="q-mr-xs" />Set a monthly spend limit on the Claude Platform’s Limits page so costs can’t run away. Each set of results shows what it cost.</div>
               <div><q-icon name="lock" size="16px" class="q-mr-xs" />Treat the key like a password: don’t email it or put it in a document. If it may have leaked, delete it on the Claude Platform and paste a new one here.</div>
             </div>
             </q-card-section>
@@ -442,7 +442,7 @@
       <div class="col-12 col-lg-6">
         <div class="wp-csec-title"><q-icon name="visibility" />Preview <span class="text-caption text-grey-6 q-ml-sm">(with example content)</span></div>
         <div class="wp-preview-sticky">
-          <div class="wp-gc-preview"><GradedCertificate :branding="sampleDoc.branding" :data="sampleGradedCert" /></div>
+          <CertificatePreview :branding="sampleDoc.branding" :data="sampleGradedCert" />
         </div>
       </div>
     </div>
@@ -525,10 +525,11 @@ import { reportTemplate, certificateTemplate, reportDefaults, certificateDefault
   docPrimary, isColour, contrast } from '../utils/branding.js'
 import FinalReport from '../components/FinalReport.vue'
 import CertificateOfAuthenticity from '../components/CertificateOfAuthenticity.vue'
-import GradedCertificate from '../components/GradedCertificate.vue'
+import CertificatePreview from '../components/CertificatePreview.vue'
 import PhotoCropper from '../components/PhotoCropper.vue'
 import AppStyleSettings from '../components/AppStyleSettings.vue'
 import { appStyle } from '../utils/appStyle.js'
+import { useUnsavedChanges } from '../composables/unsavedChanges.js'
 import { useValidation, required, scrollToFirstError } from '../composables/validation.js'
 
 const $q = useQuasar()
@@ -623,10 +624,25 @@ async function load() {
   members.value = await api.get('/api/settings/members')
 }
 
+// ---- Leaving with something unsaved ----
+const styleChanged = computed(() => !!company.value && JSON.stringify(appStyleDraft.value) !== JSON.stringify(appStyle(company.value.appStyle)))
+const gone = ref(false) // the company was deleted or left: its settings no longer matter
+useUnsavedChanges(() => {
+  if (!canManage.value || gone.value) return ''
+  const what = [detailsChanged.value && 'details and colours', styleChanged.value && 'app style', templatesChanged.value && 'templates'].filter(Boolean)
+  if (what.length) return `your changes to the ${what.join(', ').replace(/, ([^,]*)$/, ' and $1')}`
+  return claudeKey.value.trim() ? 'the API key you haven’t saved' : ''
+})
+
 // ---- Saving ----
 async function saveDetails() {
   if (form.value.primaryColor && !/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(form.value.primaryColor)) return
   if (form.value.secondaryColor && !/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(form.value.secondaryColor)) return
+  // A new web address opens the page again under its new name, which would lose edits on the other tabs.
+  if ((form.value.slug || '') !== (company.value.slug || '') && (templatesChanged.value || styleChanged.value)) {
+    $q.notify({ type: 'warning', message: 'Save or undo your template and style changes before changing the web address.', timeout: 6000 })
+    return
+  }
   saving.value = 'details'
   try {
     const keepTemplates = { rt: rt.value, ct: ct.value }
@@ -712,7 +728,7 @@ async function saveClaudeKey() {
   } catch { /* the error is shown already */ } finally { saving.value = null }
 }
 function removeClaudeKey() {
-  $q.dialog({ title: 'Remove The API Key?', message: 'Shirts can’t be studied and reports can’t be run for this company until a new key is added.', ...dialogButtons('Remove', 'delete', 'negative') })
+  $q.dialog({ title: 'Remove The API Key?', message: 'Shirts can’t be studied and photo libraries can’t be searched for this company until a new key is added.', ...dialogButtons('Remove', 'delete', 'negative') })
     .onOk(async () => {
       const c = await api.del('/api/settings/claude-key')
       company.value = { ...company.value, ...keyFields(c) }
@@ -740,16 +756,16 @@ function removeMember(m) {
   const self = m.userId === auth.user.id
   $q.dialog({
     title: self ? `Leave ${company.value.name}?` : `Remove ${m.displayName || m.email}?`,
-    message: self ? 'You’ll no longer see its shirts, photo libraries and reports.' : 'They’ll no longer see the company’s shirts, photo libraries and reports. Nothing is deleted.',
+    message: self ? 'You’ll no longer see its shirts, photo libraries, results and reports.' : 'They’ll no longer see the company’s shirts, photo libraries, results and reports. Nothing is deleted.',
     ...dialogButtons(self ? 'Leave' : 'Remove', self ? 'logout' : 'person_remove', 'negative'),
   }).onOk(async () => {
     members.value = await api.del(`/api/settings/members/${m.userId}`)
-    if (self) { await refreshMe(); router.push('/') }
+    if (self) { gone.value = true; await refreshMe(); router.push('/') }
   })
 }
 function deleteCompany() {
   $q.dialog({ title: `Delete ${company.value.name}?`, message: 'This can’t be undone. Only an empty company can be deleted.', ...dialogButtons('Delete', 'delete_forever', 'negative') })
-    .onOk(async () => { await api.del('/api/settings'); await refreshMe(); router.push('/') })
+    .onOk(async () => { await api.del('/api/settings'); gone.value = true; await refreshMe(); router.push('/') })
 }
 
 // ---- Previews: the documents with example content and the settings being edited ----
@@ -941,8 +957,5 @@ onBeforeUnmount(() => ro?.disconnect())
 .wp-preset:hover { border-color: var(--q-primary); }
 .wp-preset-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--wp-line-strong); }
 .wp-cert-preview :deep(.wp-cert) { width: min(100%, 1000px); }
-/* The graded certificate is laid out at full A4 (1123 px wide, two sides), shown scaled down. */
-.wp-gc-preview { zoom: 0.52; }
-.wp-gc-preview > * { width: 1123px; }
 /* Block layout: a flex column would squash the certificate preview (its height comes from its width). */
 </style>

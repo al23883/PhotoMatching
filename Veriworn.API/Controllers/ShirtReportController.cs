@@ -25,4 +25,16 @@ public sealed class ShirtReportController(IShirtReportService reports) : Company
 
     [HttpGet("signature")]
     public async Task<ActionResult> Signature(int shirtId) => FromFile(await reports.GetSignatureAsync(shirtId));
+
+    /// <summary>One version of the report as it was issued, including ones since replaced.</summary>
+    [HttpGet("versions/{version:int}")]
+    public async Task<ActionResult<ApiVerifyResponse>> Version(int shirtId, int version) => FromResult(await reports.GetVersionAsync(shirtId, version));
+
+    /// <summary>As the public verify page's photos (<see cref="VerifyController.Photo"/>), for this version.</summary>
+    [HttpGet("versions/{version:int}/photos/{n:int}/{side}")]
+    public async Task<ActionResult> VersionPhoto(int shirtId, int version, int n, string side, [FromQuery] int? mark = null, [FromQuery] string? part = null) =>
+        FromFile(await reports.GetVersionPhotoAsync(shirtId, version, n, side, mark, part));
+
+    [HttpGet("versions/{version:int}/signature")]
+    public async Task<ActionResult> VersionSignature(int shirtId, int version) => FromFile(await reports.GetVersionSignatureAsync(shirtId, version));
 }
