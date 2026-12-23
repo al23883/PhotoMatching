@@ -22,9 +22,9 @@
       @row-click="(e, c) => router.push(companyPath('/shirts', c.slug))">
       <template #body-cell-logo="props">
         <q-td :props="props">
-          <span class="wp-company-chip" :style="colours(props.row)">
+          <span class="wp-company-chip" :style="companyBand(props.row)">
             <img v-if="props.row.hasLogo" :src="companyLogoUrl(props.row)" alt="" />
-            <template v-else>{{ initials(props.row.name) }}</template>
+            <template v-else>{{ companyInitials(props.row.name) }}</template>
           </span>
         </q-td>
       </template>
@@ -44,11 +44,11 @@
 
     <!-- Grid view (default) -->
     <div v-else class="wp-companies">
-      <q-card v-for="c in companies" :key="c.id" class="wp-company" :style="colours(c)">
+      <q-card v-for="c in companies" :key="c.id" class="wp-company" :style="companyBand(c)">
         <router-link :to="companyPath('/shirts', c.slug)" class="wp-company-open" :aria-label="`Open ${c.name}`">
           <div class="wp-company-band">
             <span v-if="c.hasLogo" class="wp-company-card-logo"><img :src="companyLogoUrl(c)" alt="" /></span>
-            <span v-else class="wp-company-initials">{{ initials(c.name) }}</span>
+            <span v-else class="wp-company-initials">{{ companyInitials(c.name) }}</span>
           </div>
           <div class="wp-company-body">
             <div class="wp-company-name">{{ c.name }}</div>
@@ -76,14 +76,12 @@ import { useQuasar } from 'quasar'
 import { api } from '../services/api.js'
 import { auth, refreshMe, canManageCompany, myRoleLabel } from '../stores/auth.js'
 import { companyPath, companyLogoUrl } from '../stores/companyAddress.js'
-import { appColours } from '../utils/appTheme.js'
+import { companyBand, companyInitials } from '../utils/appTheme.js'
 import { dialogButtons } from '../utils/lib.js'
 
 const router = useRouter()
 const $q = useQuasar()
 const companies = computed(() => auth.user?.companies || [])
-const colours = (c) => ({ '--co-band': appColours(c)?.['--wp-header'] || 'var(--wp-header)', '--co-line': appColours(c)?.['--wp-header-accent'] || 'var(--wp-header-accent)' })
-const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
 
 // Grid or table view, remembered across visits.
 const view = ref(localStorage.getItem('wp-companies-view') === 'table' ? 'table' : 'grid')

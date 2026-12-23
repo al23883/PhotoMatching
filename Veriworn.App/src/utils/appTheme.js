@@ -25,6 +25,14 @@ export function appColours(company) {
   }
 }
 
+/** A company's own header colours, for the tile its logo sits on wherever companies are listed. */
+export const companyBand = (c) => {
+  const colours = appColours(c)
+  return { '--co-band': colours?.['--wp-header'] || 'var(--wp-header)', '--co-line': colours?.['--wp-header-accent'] || 'var(--wp-header-accent)' }
+}
+/** Shown on the tile until the company has a logo: "Iconic Football Shirts" is "IF". */
+export const companyInitials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+
 /**
  * Puts the company's colours, and its buttons, stepper and menu, on the page; null goes back to Veriworn's. Colours are for
  * the screen only (printing keeps its black on white).

@@ -20,7 +20,7 @@ export const GUIDE_CHAPTERS = [
         key: 'companies', title: 'Open your company', image: shot('companies'),
         intro: 'Every shirt, photo and report belongs to a company.',
         points: [
-          { title: 'Open a company', text: 'Click a company’s card to open its shirts, photo libraries and results. If you belong to more than one, you can come back here at any time from the menu under your initials.', at: [2.65, 21.11, 23.15, 32.35] },
+          { title: 'Open a company', text: 'Click a company’s card to open its shirts, photo libraries and results. If you belong to more than one, you can switch at any time with the arrows button beside your initials.', at: [2.65, 21.11, 23.15, 32.35] },
           { title: 'New Company', text: 'Only site administrators see this button. Give the company a name and you become its Company Admin. You can then add its people, logo and colours.', at: [85.33, 12.5, 12.02, 5.56] },
         ],
         tip: 'Nothing is shared between companies, so keep separate businesses separate.',
@@ -30,7 +30,7 @@ export const GUIDE_CHAPTERS = [
         intro: 'The top bar is the same on every page inside a company.',
         points: [
           { title: 'The main areas', text: 'Shirts lists every shirt you are working on. Photo Libraries holds your match photos. Results lists every search that has been run. Settings has the company’s details, colours, team and AI key.', at: [47.07, 0.44, 34.45, 8.11] },
-          { title: 'Your account', text: 'Click your initials to switch company, open your profile or sign out. Your profile is where you change your password and save your signature.', at: [91.79, 1, 5.56, 6] },
+          { title: 'Your account', text: 'Click your initials to open your profile or sign out. Your profile is where you change your password and save your signature. If you belong to more than one company, an arrows button beside your initials opens the list to switch between them.', at: [91.79, 1, 5.56, 6] },
           { title: 'Help Guide', text: 'Opens this guide from any page, and is on the sign-in page too. On a phone or small screen it is just the book icon.', at: [81.94, 1.22, 9.99, 5.56] },
           { title: 'New Shirt', text: 'Starts a new shirt and takes you through six steps: details, photos, match photos, results, grading and documents. You can leave part-way and carry on later.', at: [87.5, 16.44, 9.84, 5.56] },
           { title: 'A shirt in the list', text: 'Click anywhere on the line to open that shirt. The two small buttons beside New Shirt switch between this list and a grid of pictures.', at: [2.72, 30.5, 94.56, 7.56] },

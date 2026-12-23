@@ -35,6 +35,7 @@
         <q-btn flat no-caps to="/help" icon="menu_book" :label="$q.screen.gt.sm ? 'Help Guide' : undefined" class="q-ml-md wp-guide-btn" aria-label="Help Guide">
           <q-tooltip v-if="!$q.screen.gt.sm">Help Guide</q-tooltip>
         </q-btn>
+        <CompanySwitcher />
         <q-btn flat dense no-caps class="q-ml-sm wp-account-btn" color="white" :aria-label="`Account menu for ${auth.user.displayName || auth.user.email}`">
           <span class="wp-account-avatar">{{ initials }}</span>
           <q-icon name="expand_more" size="20px" class="q-ml-xs" />
@@ -48,22 +49,6 @@
             </div>
             <q-separator />
             <q-list style="min-width: 280px">
-              <q-item-label header>Your Companies</q-item-label>
-              <q-item v-for="c in alphabetical(auth.user.companies || [], (x) => x.name)" :key="c.id" clickable v-close-popup :active="c.id === company?.id"
-                active-class="wp-company-active" :to="companyPath('/shirts', c.slug)">
-                <q-item-section avatar>
-                  <q-icon :name="c.id === company?.id ? 'radio_button_checked' : 'radio_button_unchecked'" :color="c.id === company?.id ? 'primary' : 'grey-6'" />
-                </q-item-section>
-                <q-item-section>
-                  <q-item-label class="ellipsis">{{ c.name }}</q-item-label>
-                  <q-item-label caption>{{ myRoleLabel(c.role) }}</q-item-label>
-                </q-item-section>
-              </q-item>
-              <q-item clickable to="/" exact v-close-popup>
-                <q-item-section avatar><q-icon name="dashboard" /></q-item-section>
-                <q-item-section>All Companies</q-item-section>
-              </q-item>
-              <q-separator spaced />
               <q-item v-if="auth.user.isAdmin" clickable to="/admin" v-close-popup>
                 <q-item-section avatar><q-icon name="admin_panel_settings" /></q-item-section>
                 <q-item-section>Administration</q-item-section>
@@ -71,10 +56,6 @@
               <q-item clickable to="/profile" v-close-popup>
                 <q-item-section avatar><q-icon name="badge" /></q-item-section>
                 <q-item-section>My Profile</q-item-section>
-              </q-item>
-              <q-item clickable to="/help" v-close-popup>
-                <q-item-section avatar><q-icon name="menu_book" /></q-item-section>
-                <q-item-section>Help Guide</q-item-section>
               </q-item>
               <q-item clickable v-close-popup @click="signOut">
                 <q-item-section avatar><q-icon name="logout" /></q-item-section>
@@ -120,11 +101,11 @@ import { pageTransition, pageKey, pageLeaving, pageLeft } from './composables/pa
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from './services/api.js'
-import { alphabetical } from './utils/lib.js'
 import { applyAppColours } from './utils/appTheme.js'
-import { auth, logout, currentCompany, myRoleLabel } from './stores/auth.js'
+import { auth, logout, currentCompany } from './stores/auth.js'
 import { companyPath, companyLogoUrl } from './stores/companyAddress.js'
 import BrandLogo from './components/BrandLogo.vue'
+import CompanySwitcher from './components/CompanySwitcher.vue'
 import HeaderArt from './components/HeaderArt.vue'
 
 const router = useRouter()
@@ -169,9 +150,9 @@ async function signOut() {
 /* On a phone the menu has a row of its own under the logo, so every page is there to tap. */
 @media (max-width: 599px) {
   .wp-header-bar { flex-wrap: wrap; min-height: 0; padding: 8px 12px 0; }
-  .wp-company-brand { max-width: calc(100% - 140px); }
+  .wp-company-brand { max-width: calc(100% - 180px); }
   .wp-header-bar--guest { padding-bottom: 8px; }
-  /* Room for the guide and account buttons beside the logo */
+  /* Room for the guide, company switcher and account buttons beside the logo */
   .wp-header-bar:not(.wp-header-bar--guest) .wp-beta { display: none; }
   .wp-header-bar:not(.wp-header-bar--guest) .wp-guide-btn { margin-left: auto !important; }
   .wp-company-logo img { max-height: 40px; }
@@ -180,7 +161,6 @@ async function signOut() {
   .wp-header-bar .wp-tabs .q-tab__label { font-size: 11.5px; line-height: 1.3; }
   .wp-header-bar .wp-tabs .q-tab__icon { font-size: 21px; width: 21px; height: 21px; }
 }
-.wp-company-active { color: inherit; background: rgba(var(--wp-lime-rgb), 0.08); }
 .wp-guide-btn { flex: none; min-height: 40px; padding: 4px 14px; border-radius: 999px; color: var(--wp-header-text); font-weight: 700; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.45); }
 .wp-guide-btn:hover { background: rgba(255, 255, 255, 0.24); }
 @media (max-width: 1023px) { .wp-header-bar:not(.wp-header-bar--guest) .wp-guide-btn { min-width: 40px; padding: 4px; } }
