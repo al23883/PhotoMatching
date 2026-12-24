@@ -47,7 +47,7 @@ public sealed class ComparisonService(VeriwornDbContext db, ICurrentUser current
         var features = await db.ShirtFeatures.AsNoTracking().Where(f => f.ShirtId == c.Sighting.Run.ShirtId).ToDictionaryAsync(f => f.Id);
         InvestigationRunner.Rescore(c, features);
         await db.SaveChangesAsync();
-        return new ApiFindingReviewResponse(c.Verdict, c.Score, c.ScoringExplanation, FindingWording.Of(finding), FindingWording.HiddenAiText(finding));
+        return new ApiFindingReviewResponse(c.Verdict, c.Score, PlainEnglish.Of(c.ScoringExplanation), FindingWording.Of(finding), FindingWording.HiddenAiText(finding));
     }
 
     public async Task<ServiceResult<ApiFindingTextResponse>> SetFindingTextAsync(int id, int featureId, ApiFindingTextRequest request)

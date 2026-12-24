@@ -3,7 +3,8 @@ using Veriworn.Services.Matching;
 
 namespace Veriworn.Services.Models.Grading;
 
-/// <summary>A shirt's grading answers, the games of the graded run under the photo-match rules, and the resulting grade.</summary>
+/// <summary>A shirt's grading answers, the games of the graded run under the photo-match rules, and the resulting grade.
+/// PendingRunId: a newer search still being analysed, whose games the grade is waiting for.</summary>
 public sealed record ApiGradingResponse(
     int ShirtId,
     GradingAnswers Answers,
@@ -14,4 +15,5 @@ public sealed record ApiGradingResponse(
     List<GameScore> Games,
     ApiGradeResultResponse Result,
     DateTime? UpdatedUtc,
-    string? UpdatedBy);
+    string? UpdatedBy,
+    int? PendingRunId = null);

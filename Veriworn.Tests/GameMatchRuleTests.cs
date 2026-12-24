@@ -64,7 +64,7 @@ public class GameMatchRuleTests
         Assert.Equal(MatchVerdict.Match, g.Verdict);
         Assert.Empty(g.ContradictingComparisonIds!);
         Assert.Single(g.OtherShirtComparisonIds!);
-        Assert.Contains("look like a different shirt", g.Explanation);
+        Assert.Contains("looks like a different shirt", g.Explanation);
     }
 
     [Fact]

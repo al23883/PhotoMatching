@@ -203,14 +203,10 @@
         <slot name="documents" />
       </section>
 
-      <!-- Physical inspection (full authentication and signature only): the report's inspection table and hologram label -->
+      <!-- Physical inspection (full authentication and signature only): the report's inspection table -->
       <section v-if="!quick" :id="anchor('inspection')" class="wp-qn-sect" v-show="openKey === 'inspection'" :class="sc('inspection')">
         <header class="wp-qn-head"><span class="wp-qn-num">{{ num('inspection') }}</span><div><h3>Physical Inspection</h3>
           <p>Each check becomes a row of the report's inspection table. Optional, but the report is stronger with it.</p></div><q-btn v-if="help" flat round dense size="sm" icon="help_outline" color="grey-7" class="wp-qn-help" :aria-label="`Guide to ${sec('inspection')?.title}`" @click.stop="help.open('inspection')"><q-tooltip>Guide to this section</q-tooltip></q-btn></header>
-        <div class="wp-qn-q">
-          <div class="wp-qn-label"><q-icon name="verified" class="wp-qn-icon" />Where the label is fixed<small>Shown with the report reference, e.g. “inside wash label”.</small></div>
-          <q-input outlined v-model="a.hologramLocation" maxlength="100" placeholder="inside wash label" class="wp-qn-input" />
-        </div>
         <div class="wp-qn-q is-stacked">
           <InspectionList v-model="a.inspection" :presets="sigOnly ? SIGNATURE_INSPECTION_CHECKS : INSPECTION_CHECKS" />
         </div>

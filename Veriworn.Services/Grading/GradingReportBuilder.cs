@@ -682,7 +682,9 @@ public static class GradingReportBuilder
     public static string Clean(string? text)
     {
         var t = (text ?? "").Trim();
-        t = Regex.Replace(t, @"\b(the\s+)?(target|reference)(\s+shirt)?\b", "your shirt", RegexOptions.IgnoreCase);
+        // "Target" alone can be a bullseye-like shape in the pattern, so it only becomes "your shirt" where it means the shirt.
+        t = PlainEnglish.YourShirt(t);
+        t = Regex.Replace(t, @"\b(the\s+)?(target\s+shirt|reference(\s+shirt)?)\b", "your shirt", RegexOptions.IgnoreCase);
         t = Regex.Replace(t, @"\bI\s+(think|believe|would say|am confident)( that)?\s*", "", RegexOptions.IgnoreCase);
         t = Regex.Replace(t, @"\b(my|our) confidence\b", "the evidence", RegexOptions.IgnoreCase);
         t = Regex.Replace(t, @",?\s*(about\s+|around\s+)?\d+(\.\d+)?\s*(%|percent|/\s*100)(\s+(sure|certain|confident|likely))?", "", RegexOptions.IgnoreCase);
@@ -697,7 +699,7 @@ public static class GradingReportBuilder
     public static IReadOnlyList<string> WritingProblems(string text)
     {
         var problems = new List<string>();
-        if (Regex.IsMatch(text, @"\b(target|reference)\b", RegexOptions.IgnoreCase)) problems.Add("says target or reference");
+        if (Regex.IsMatch(text, @"\b(target\s+shirt|the target['’]s|reference)\b", RegexOptions.IgnoreCase)) problems.Add("says target shirt or reference");
         if (Regex.IsMatch(text, @"\b(I|my|I'm|I've)\b")) problems.Add("uses the first person");
         if (Regex.IsMatch(text, @"%|\bpercent\b|/\s*100|out of 100", RegexOptions.IgnoreCase)) problems.Add("gives a percentage or score");
         return problems;

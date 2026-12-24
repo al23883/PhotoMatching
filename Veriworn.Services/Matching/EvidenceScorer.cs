@@ -89,8 +89,8 @@ public static class EvidenceScorer
 
         var seen = findings.Count(f => f.Answer != FeatureAnswer.CantSee);
         reasons.Add($"{seen} of {findings.Count} features could be seen clearly in this photo.");
-        reasons.Add(matchedIds.Count == 0 ? "No unique features match."
-            : $"{count} unique feature(s) count towards a match ({nonMud} not mud or stains): " +
+        reasons.Add(matchedIds.Count == 0 ? "None of your shirt's unique features could be matched here."
+            : $"{PlainEnglish.Count(count, "unique feature")} {(count == 1 ? "counts" : "count")} towards a match ({nonMud} not mud or stains): " +
               string.Join(", ", matched.Select(f => $"#{f.Feature.Id} {FeatureAreas.Label(f.Area)}").Distinct()) + ".");
         if (alignment > 0)
             reasons.Add(alignment < FeatureAreas.AlignmentGroup
@@ -119,9 +119,9 @@ public static class EvidenceScorer
         {
             verdict = MatchVerdict.NotMatch;
             foreach (var c in contradictions)
-                reasons.Add($"Ruled out: {FeatureAreas.Label(c.Area)} (#{c.Feature.Id}) does not match - {c.Observation}");
+                reasons.Add($"Ruled out: {FeatureAreas.Label(c.Area)} (#{c.Feature.Id}) doesn't match. {c.Observation}");
             if (missingMarkContradiction)
-                reasons.Add($"Ruled out: the photo shows {marksMissingOnShirt} mark(s) that your unwashed shirt does not have.");
+                reasons.Add($"Ruled out: the photo shows {PlainEnglish.Count(marksMissingOnShirt, "mark")} that your unwashed shirt doesn't have.");
         }
         else if (count >= PhotoMatchFeatures && nonMud >= 1)
         {

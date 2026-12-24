@@ -44,7 +44,7 @@ public static class RunMapper
     {
         var img = c.Sighting!.SourceImage!;
         return new ApiComparisonResponse(
-            c.Id, c.Verdict, c.Score, c.ModelConfidence, c.AngleAndConditions, c.Assessment, c.ScoringExplanation,
+            c.Id, c.Verdict, c.Score, c.ModelConfidence, PlainEnglish.Of(c.AngleAndConditions), PlainEnglish.Of(c.Assessment), PlainEnglish.Of(c.ScoringExplanation),
             c.Review, c.ReviewNote,
             JsonSerializer.Deserialize<List<AdditionalObservation>>(c.AdditionalObservationsJson, CaseInsensitive) ?? [],
             new ApiComparisonImageResponse(img.Id, img.ExternalKey, img.Caption, img.EventName, img.EventDate, img.Credit, InvestigationRunner.EventLabel(img)),
@@ -74,6 +74,6 @@ public static class RunMapper
         return new ApiCandidateResponse(
             s.Id, new ApiCandidateImageResponse(img.Id, img.ExternalKey, InvestigationRunner.EventLabel(img)),
             s.PositionInFrame, s.ViewAngle, s.SquadNumber, s.NameOnBack,
-            c is not null, c?.Verdict, c?.Score, c?.Id);
+            c is not null, c?.Verdict, c?.Score, c?.Id, s.Prescreen == "Unlikely");
     }
 }

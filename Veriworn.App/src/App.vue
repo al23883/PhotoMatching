@@ -11,7 +11,6 @@
           <div>
             <div class="row items-center no-wrap" style="gap: 8px">
               <BrandLogo :height="34" tone="onDark" />
-              <span class="wp-beta">BETA</span>
             </div>
             <div class="wp-tagline gt-sm">{{ PRODUCT.tagline }}</div>
           </div>
@@ -79,19 +78,21 @@
       <q-toolbar class="wp-header-bar wp-header-bar--guest">
         <router-link to="/login" class="row items-center no-wrap" style="text-decoration: none; gap: 8px" :aria-label="`${PRODUCT.name}: sign in`">
           <BrandLogo :height="34" tone="onDark" />
-          <span class="wp-beta">BETA</span>
         </router-link>
         <HeaderArt />
         <q-space />
         <q-btn flat no-caps to="/login" icon="login" label="Sign In" class="wp-guide-btn" />
       </q-toolbar>
     </q-header>
-    <q-page-container>
-      <router-view v-slot="{ Component, route }">
-        <transition :name="pageTransition" mode="out-in" @before-leave="pageLeaving" @after-leave="pageLeft" @leave-cancelled="pageLeft">
-          <component :is="Component" :key="`${pageKey(route.path)}#${connection.attempt}`" />
-        </transition>
-      </router-view>
+    <q-page-container class="wp-site">
+      <div class="wp-site-page">
+        <router-view v-slot="{ Component, route }">
+          <transition :name="pageTransition" mode="out-in" @before-leave="pageLeaving" @after-leave="pageLeft" @leave-cancelled="pageLeft">
+            <component :is="Component" :key="`${pageKey(route.path)}#${connection.attempt}`" />
+          </transition>
+        </router-view>
+      </div>
+      <footer v-if="showCopyright" class="wp-site-foot no-print"><CopyrightLine /></footer>
     </q-page-container>
   </q-layout>
 </template>
@@ -100,7 +101,7 @@
 import { PRODUCT } from './constants/product.js'
 import { pageTransition, pageKey, pageLeaving, pageLeft } from './composables/pageTransition.js'
 import { ref, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { api } from './services/api.js'
 import { applyAppColours } from './utils/appTheme.js'
 import { auth, logout, currentCompany } from './stores/auth.js'
@@ -109,10 +110,14 @@ import { connection } from './stores/connection.js'
 import { okToLeave } from './composables/unsavedChanges.js'
 import BrandLogo from './components/BrandLogo.vue'
 import CompanySwitcher from './components/CompanySwitcher.vue'
+import CopyrightLine from './components/CopyrightLine.vue'
 import ConnectionBar from './components/ConnectionBar.vue'
 import HeaderArt from './components/HeaderArt.vue'
 
 const router = useRouter()
+const route = useRoute()
+// The sign-in pages place it themselves, and a shirt's setup has its own bar fixed along the bottom.
+const showCopyright = computed(() => !!route.matched.length && !/^\/(login|setup)\b|\/shirts\/(new|\d+\/setup)\b/.test(route.path))
 const status = ref(null)
 const company = computed(() => currentCompany())
 const initials = computed(() => {
@@ -158,7 +163,6 @@ async function signOut() {
   .wp-company-brand { max-width: calc(100% - 180px); }
   .wp-header-bar--guest { padding-bottom: 8px; }
   /* Room for the guide, company switcher and account buttons beside the logo */
-  .wp-header-bar:not(.wp-header-bar--guest) .wp-beta { display: none; }
   .wp-header-bar:not(.wp-header-bar--guest) .wp-guide-btn { margin-left: auto !important; }
   .wp-company-logo img { max-height: 40px; }
   .wp-header-bar .wp-tabs { order: 1; flex: 0 0 100%; margin-top: 4px; }
@@ -166,6 +170,10 @@ async function signOut() {
   .wp-header-bar .wp-tabs .q-tab__label { font-size: 11.5px; line-height: 1.3; }
   .wp-header-bar .wp-tabs .q-tab__icon { font-size: 21px; width: 21px; height: 21px; }
 }
+/* The copyright line sits at the foot of the screen on a short page, and after everything on a long one. */
+.wp-site { display: flex; flex-direction: column; min-height: 100vh; }
+.wp-site-page { flex: 1 0 auto; width: 100%; min-width: 0; }
+.wp-site-foot { padding: 14px 16px 18px; text-align: center; font-size: 13px; color: var(--wp-muted); }
 .wp-guide-btn { flex: none; min-height: 40px; padding: 4px 14px; border-radius: 999px; color: var(--wp-header-text); font-weight: 700; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.45); }
 .wp-guide-btn:hover { background: rgba(255, 255, 255, 0.24); }
 @media (max-width: 1023px) { .wp-header-bar:not(.wp-header-bar--guest) .wp-guide-btn { min-width: 40px; padding: 4px; } }

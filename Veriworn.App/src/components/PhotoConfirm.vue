@@ -28,6 +28,9 @@
               {{ g.game }}
               <span v-if="gameConfirmed(g)" class="wp-pc-badge is-confirmed"><q-icon name="check_circle" size="14px" />Confirmed match</span>
               <span v-else-if="g.game === candidateGame" class="wp-pc-badge">Candidate match</span>
+              <!-- These are finished results, so every game listed has been analysed -->
+              <span class="wp-pc-analysed"><q-icon name="task_alt" size="15px" />Analysed
+                <q-tooltip max-width="260px">All this game's photos have been checked against your shirt. It's ready for you to decide.</q-tooltip></span>
             </div>
             <div class="wp-pc-meta">
               {{ g.photos.length }} photo{{ g.photos.length === 1 ? '' : 's' }}
@@ -300,6 +303,8 @@ function confirmAll(g) {
 .wp-nomatch-text { flex: 1; font-size: 13.5px; }
 .wp-pc-name { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wp-pc-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--wp-chip); color: #fff; }
+/* Finished analysing: outlined, so it isn't mistaken for the solid green Confirmed match. */
+.wp-pc-analysed { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #0B7A46; }
 .wp-pc-meta { font-size: 12.5px; color: var(--wp-muted); }
 /* One photo per row, spread across the whole card: photo | evidence | actions on the right. */
 .wp-pc-photos { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }

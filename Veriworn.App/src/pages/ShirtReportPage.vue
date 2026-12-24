@@ -13,7 +13,7 @@
           :options="[{ label: 'Issued', value: 'issued' }, { label: 'Current draft', value: 'draft' }]" />
         <q-btn color="primary" unelevated icon="picture_as_pdf" label="Download PDF" class="q-mr-sm" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
         <q-btn color="primary" unelevated icon="approval" :label="issueLabel"
-          :disable="r.blockers.length > 0" @click="openIssue" />
+          :disable="cantIssue" @click="openIssue"><q-tooltip v-if="r.hologramMissing">Fill in where the hologram goes on the shirt first.</q-tooltip></q-btn>
       </PageHeader>
     </template>
     <!-- Inside the setup flow: the same actions in a bar above the report -->
@@ -23,7 +23,7 @@
       <q-space />
       <q-btn color="primary" unelevated icon="picture_as_pdf" label="Download PDF" :loading="busy" :disable="!canDownload" @click="download"><q-tooltip v-if="!canDownload">Sign off and issue the report first. Only the issued report can be downloaded.</q-tooltip></q-btn>
       <q-btn color="primary" unelevated icon="approval" :label="issueLabel"
-        :disable="r.blockers.length > 0" @click="openIssue" />
+        :disable="cantIssue" @click="openIssue"><q-tooltip v-if="r.hologramMissing">Fill in where the hologram goes on the shirt first.</q-tooltip></q-btn>
     </div>
 
     <q-banner v-if="r.blockers.length" rounded class="q-mb-md bg-orange-1 text-orange-10">
@@ -31,6 +31,9 @@
       <div v-for="(b, n) in r.blockers" :key="n">{{ b }}</div>
       <template v-if="!embedded" #action><q-btn flat color="primary" label="Open Grading" :to="companyPath(`/shirts/${id}`)" /></template>
     </q-banner>
+    <HologramLocation v-if="r.draft.kind !== 'QuickOpinion'" ref="hologram" class="q-mb-md" :shirt-id="id" :location="r.hologramLocation || ''"
+      :documents="withCertificate ? 'the report and certificate' : 'the report'" @saved="hologramSaved" />
+
     <!-- How the draft shows its matched photos: the photos themselves, or a link to each (entered here) instead -->
     <div v-if="r.draft.kind !== 'QuickOpinion' && !r.draft.manual && shown === r.draft" class="wp-rep-opts q-mb-md">
       <div class="wp-rep-opts-head">
@@ -66,7 +69,7 @@
       <template #avatar><q-icon name="verified" /></template>
       Issued as {{ r.reference }}, v.{{ r.issue }}, on {{ fmtDate(r.issuedUtc) }} by {{ r.signerName }}, {{ r.signerRole }}.
       Photos analysed: {{ r.issued.imagesAnalysed }} · photos shown (to license): {{ r.issued.imagesLicensed }}.
-      <span v-if="r.draftDiffersFromIssued" class="text-weight-bold"> The current draft has changed since it was issued (photos or confirmed details): it is shown below. Re-issue to update the issued report{{ withCertificate ? ' and its certificate' : '' }}.</span>
+      <span v-if="r.draftDiffersFromIssued" class="text-weight-bold"> The current draft has changed since it was issued (photos, confirmed details or the hologram's place): it is shown below. Re-issue to update the issued report{{ withCertificate ? ' and its certificate' : '' }}.</span>
       <div v-if="r.reviewNote" class="q-mt-xs">Review decision: {{ r.reviewNote }}</div>
       <div class="q-mt-xs">Verify online: <router-link :to="`/verify/${r.reference}`" target="_blank">/verify/{{ r.reference }}</router-link></div>
     </q-banner>
@@ -143,6 +146,7 @@ import { alphabetical, fmtDate } from '../utils/lib.js'
 import Breadcrumbs from '../components/Breadcrumbs.vue'
 import PageHeader from '../components/PageHeader.vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
+import HologramLocation from '../components/HologramLocation.vue'
 import AuthenticationReport from '../components/AuthenticationReport.vue'
 import { reportBranding } from '../utils/branding.js'
 import { certificateBlocked } from '../utils/certificateDoc.js'
@@ -171,6 +175,14 @@ const docProps = computed(() => ({ report: shown.value, version: show.value === 
 // Issuing the report issues its certificate too, when it has one.
 const withCertificate = computed(() => !certificateBlocked(r.value?.draft))
 const issueLabel = computed(() => (r.value.issued ? 'Re-issue' : 'Sign Off & Issue') + (withCertificate.value ? ' Both' : ''))
+const cantIssue = computed(() => r.value.blockers.length > 0 || r.value.hologramMissing)
+const hologram = ref(null)
+// A change to an issued report shows the draft, ready to re-issue.
+function hologramSaved(report) {
+  r.value = report
+  if (report.draftDiffersFromIssued) show.value = 'draft'
+  emit('loaded', report)
+}
 const previewOpen = ref(false)
 const staging = ref(false) // inside the setup flow, the report is rendered out of sight while its PDF is made
 const sigOptions = computed(() => alphabetical(signatures.value.map((s) => ({
@@ -220,6 +232,9 @@ async function saveOptions() {
 }
 
 async function openIssue() {
+  // Anything just typed for the hologram is saved first; the report can't be issued without it.
+  if (hologram.value && !(await hologram.value.save())) return
+  if (cantIssue.value) return
   signatures.value = (await api.get('/api/profile')).signatures || []
   form.value = { signatureId: (signatures.value.find((s) => s.isDefault) || signatures.value[0])?.id ?? null, reviewConfirmed: false, reviewNote: '' }
   issueDialog.value = true

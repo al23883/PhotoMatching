@@ -7,7 +7,7 @@
         {{ reading ? 'Reading folders…' : 'Drop match photo folders here' }}
       </div>
       <div class="text-caption text-grey-6">
-        Drop a parent folder, or several folders at once. Each top-level folder's sub-folders become the events / games.
+        Drop one folder with a sub-folder for each game, or drop the game folders themselves.
       </div>
       <div class="row justify-center q-mt-sm" style="gap: 8px">
         <q-btn unelevated no-caps color="primary" icon="folder_open" label="Choose A Folder" @click="folderWindow = true" />
@@ -16,12 +16,11 @@
     </div>
     <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onPick" />
 
-    <!-- What will be uploaded: top-level folder › events -->
-    <div v-if="tree.length" ref="listEl" class="q-mt-md wp-added-list">
+    <!-- What will be uploaded: one row per game, whatever folders they came in -->
+    <div v-if="games.length" ref="listEl" class="q-mt-md wp-added-list">
       <div class="row items-center q-mb-xs">
         <div class="text-caption text-weight-bold text-grey-8">
-          {{ modelValue.length }} photo{{ modelValue.length === 1 ? '' : 's' }} · {{ eventCount }} event{{ eventCount === 1 ? '' : 's' }}
-          in {{ tree.length }} folder{{ tree.length === 1 ? '' : 's' }}
+          {{ plural(modelValue.length, 'photo') }} · {{ plural(games.length, 'game') }}
         </div>
         <q-space />
         <q-btn flat dense no-caps size="sm" color="grey-7" icon="clear_all" label="Clear All" @click="clearAll" />
@@ -31,42 +30,34 @@
         <b>{{ viewsSet }} of {{ modelValue.length }} set.</b>
       </div>
       <q-list bordered separator class="rounded-borders wp-photo-tree">
-        <q-expansion-item v-for="t in tree" :key="t.key" dense dense-toggle :default-opened="tree.length === 1"
-          :icon="t.name ? 'folder' : 'photo_library'" header-class="text-weight-medium">
+        <q-expansion-item v-for="g in games.slice(0, gamesShown)" :key="g.key" dense dense-toggle header-class="text-weight-medium"
+          @show="opened.add(g.key)" @hide="opened.delete(g.key)">
           <template #header>
-            <q-item-section avatar style="min-width: 32px"><q-icon :name="t.name ? 'folder' : 'photo_library'" color="primary" /></q-item-section>
+            <q-item-section avatar style="min-width: 32px"><q-icon :name="g.loose ? 'photo_library' : 'stadium'" color="primary" /></q-item-section>
             <q-item-section>
-              <q-item-label class="ellipsis">{{ t.name || 'Loose photos (no folder)' }}</q-item-label>
-              <q-item-label caption>{{ t.events.length }} event{{ t.events.length === 1 ? '' : 's' }} · {{ t.count }} photo{{ t.count === 1 ? '' : 's' }}</q-item-label>
+              <q-item-label class="ellipsis">{{ g.name }}</q-item-label>
+              <q-item-label caption>{{ plural(g.photos.length, 'photo') }}<template v-if="g.folder"> · from {{ g.folder }}</template></q-item-label>
             </q-item-section>
             <q-item-section side>
-              <q-btn flat round dense size="sm" icon="close" @click.stop="removeTop(t.key)"><q-tooltip>Remove this folder</q-tooltip></q-btn>
+              <q-btn flat round dense size="sm" icon="close" @click.stop="removeGame(g.key)"><q-tooltip>Remove this game</q-tooltip></q-btn>
             </q-item-section>
           </template>
-          <q-list dense class="q-pl-md">
-            <q-expansion-item v-for="e in t.events.slice(0, 200)" :key="e.name" dense dense-toggle
-              @show="opened.add(evKey(t, e))" @hide="opened.delete(evKey(t, e))">
-              <template #header>
-                <q-item-section avatar style="min-width: 28px"><q-icon name="event" size="18px" color="grey-6" /></q-item-section>
-                <q-item-section><q-item-label class="ellipsis">{{ e.name }}</q-item-label></q-item-section>
-                <q-item-section side class="text-caption">{{ e.count }} photo{{ e.count === 1 ? '' : 's' }}</q-item-section>
-              </template>
-              <!-- Thumbnails are only made while an event is open, so big drops stay light. -->
-              <div v-if="opened.has(evKey(t, e))" class="wp-thumb-grid q-pa-sm">
-                <div v-for="p in e.photos.slice(0, shown(t, e))" :key="p.path + p.file.size" class="wp-thumb" :title="p.file.name">
-                  <img :src="thumb(p)" :alt="p.file.name" loading="lazy" @click="preview = p" />
-                  <q-btn round dense unelevated size="xs" icon="close" color="negative" class="wp-thumb-del"
-                    @click.stop="removePhoto(p)"><q-tooltip>Remove this photo</q-tooltip></q-btn>
-                  <div class="wp-thumb-name ellipsis">{{ p.file.name }}</div>
-                  <PhotoViewSelect :model-value="p.view" @update:model-value="(v) => setView(p, v)" />
-                </div>
-                <q-btn v-if="e.photos.length > shown(t, e)" flat dense no-caps size="sm" color="primary" icon="expand_more" class="wp-thumb-more"
-                  :label="`Show ${Math.min(120, e.photos.length - shown(t, e))} More`" @click="more[evKey(t, e)] = shown(t, e) + 120" />
-              </div>
-            </q-expansion-item>
-            <q-item v-if="t.events.length > 200"><q-item-section class="text-caption text-grey-6">…and {{ t.events.length - 200 }} more</q-item-section></q-item>
-          </q-list>
+          <!-- Thumbnails are only made while a game is open, so big drops stay light. -->
+          <div v-if="opened.has(g.key)" class="wp-thumb-grid q-pa-sm">
+            <div v-for="p in g.photos.slice(0, shown(g))" :key="p.path + p.file.size" class="wp-thumb" :title="p.file.name">
+              <img :src="thumb(p)" :alt="p.file.name" loading="lazy" @click="preview = p" />
+              <q-btn round dense unelevated size="xs" icon="close" color="negative" class="wp-thumb-del"
+                @click.stop="removePhoto(p)"><q-tooltip>Remove this photo</q-tooltip></q-btn>
+              <div class="wp-thumb-name ellipsis">{{ p.file.name }}</div>
+              <PhotoViewSelect :model-value="p.view" @update:model-value="(v) => setView(p, v)" />
+            </div>
+            <q-btn v-if="g.photos.length > shown(g)" flat dense no-caps size="sm" color="primary" icon="expand_more" class="wp-thumb-more"
+              :label="`Show ${Math.min(120, g.photos.length - shown(g))} More`" @click="more[g.key] = shown(g) + 120" />
+          </div>
         </q-expansion-item>
+        <q-item v-if="games.length > gamesShown" clickable @click="gamesShown += 200">
+          <q-item-section class="text-caption text-primary">Show {{ plural(games.length - gamesShown, 'more game', 'more games') }}</q-item-section>
+        </q-item>
       </q-list>
       <div v-if="skipped" class="text-caption text-grey-6 q-mt-xs">{{ skipped }} non-photo file{{ skipped === 1 ? '' : 's' }} ignored.</div>
     </div>
@@ -86,14 +77,12 @@
         <q-card-section v-if="pendingDrop.photos.length" class="wp-form-body">
           <div class="wp-drop-stats">
             <div><b>{{ pendingDrop.photos.length.toLocaleString('en-GB') }}</b><span>{{ pendingDrop.photos.length === 1 ? 'Photo' : 'Photos' }}</span></div>
-            <div><b>{{ dropSummary.games.toLocaleString('en-GB') }}</b><span>{{ dropSummary.games === 1 ? 'Game' : 'Games' }}</span></div>
-            <div><b>{{ dropSummary.folders.length.toLocaleString('en-GB') }}</b><span>{{ dropSummary.folders.length === 1 ? 'Folder' : 'Folders' }}</span></div>
-          </div>
+            <div><b>{{ dropSummary.length.toLocaleString('en-GB') }}</b><span>{{ dropSummary.length === 1 ? 'Game' : 'Games' }}</span></div>          </div>
           <div class="wp-drop-peek">
             <img v-for="p in pendingDrop.photos.slice(0, 8)" :key="p.path + p.file.size" :src="thumb(p)" :alt="p.file.name" />
           </div>
           <div class="text-caption text-grey-7 q-mt-sm ellipsis-2-lines">
-            {{ dropSummary.folders.slice(0, 4).map((f) => f || 'Loose photos').join(', ') }}<template v-if="dropSummary.folders.length > 4"> and {{ dropSummary.folders.length - 4 }} more</template>
+            {{ dropSummary.slice(0, 4).map((g) => g.name).join(', ') }}<template v-if="dropSummary.length > 4"> and {{ dropSummary.length - 4 }} more</template>
           </div>
           <div v-if="pendingDrop.repeats || pendingDrop.notPhotos" class="wp-drop-note">
             <q-icon name="info" size="16px" />
@@ -166,6 +155,7 @@
 //   - Drop SEVERAL folders at once (e.g. a multi-selection inside a folder): each one is a top-level folder, and its
 //     sub-folders are the events.
 //   - Photos loose in a top-level folder use that folder's name as their event. Deeper folders are folded into their event.
+// The list shows the events (games) only, never folder and game as two levels: a dropped game folder is both.
 import { ref, reactive, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
 import PhotoCropper from './PhotoCropper.vue'
@@ -259,12 +249,7 @@ function add(found, review = false) {
 // ---- confirming a drop, and saying what was added (only with the confirm prop) ----
 const $q = useQuasar()
 const pendingDrop = ref(null) // { photos, notPhotos, repeats } waiting in the confirm dialog
-const summarise = (photos) => {
-  const folders = [...new Set(photos.map((p) => p.top))]
-  const games = new Set(photos.map((p) => `${p.top}\u0000${p.event}`)).size
-  return { folders, games }
-}
-const dropSummary = computed(() => (pendingDrop.value ? summarise(pendingDrop.value.photos) : null))
+const dropSummary = computed(() => (pendingDrop.value ? groupGames(pendingDrop.value.photos) : []))
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
 function commit({ photos, notPhotos, repeats }) {
   pendingDrop.value = null
@@ -278,11 +263,10 @@ function commit({ photos, notPhotos, repeats }) {
     $q.notify({ type: 'info', position: 'top', message: 'Those photos are already added' })
     return
   }
-  const { folders, games } = summarise(photos)
   const extra = [repeats && `${plural(repeats, 'repeat')} skipped`, notPhotos && `${plural(notPhotos, 'non-photo file')} ignored`].filter(Boolean)
   $q.notify({ type: 'positive', icon: 'check_circle', position: 'top', timeout: 4000,
     message: `${plural(photos.length, 'photo')} added`,
-    caption: [`${plural(games, 'game')} in ${plural(folders.length, 'folder')}`, ...extra].join(' · ') })
+    caption: [plural(groupGames(photos).length, 'game'), ...extra].join(' · ') })
 }
 // After photos are added, scroll the list of what's been added into view (smoothly), so it's clear they're there.
 const listEl = ref(null)
@@ -306,10 +290,9 @@ function clearAll() {
       skipped.value = 0
     })
 }
-function removeTop(key) {
-  const keep = props.modelValue.filter((p) => p.top !== key)
-  props.modelValue.filter((p) => p.top === key).forEach(forget)
-  emit('update:modelValue', keep)
+function removeGame(key) {
+  props.modelValue.filter((p) => gameKey(p) === key).forEach(forget)
+  emit('update:modelValue', props.modelValue.filter((p) => gameKey(p) !== key))
 }
 // Crop one photo: it's swapped for the cropped copy (same folder and event, so it still lands in the right game).
 const cropping = ref(null)
@@ -338,10 +321,9 @@ function removePhoto(photo) {
 // ---- thumbnails (object URLs, made on demand and released when no longer needed) ----
 const urls = new Map() // File -> object URL
 const preview = ref(null)
-const opened = reactive(new Set()) // events whose photos are showing
-const more = reactive({}) // event key -> how many photos to show
-const evKey = (t, e) => `${t.key}\u0000${e.name}`
-const shown = (t, e) => more[evKey(t, e)] || 120
+const opened = reactive(new Set()) // games whose photos are showing
+const more = reactive({}) // game key -> how many photos to show
+const shown = (g) => more[g.key] || 120
 function thumb(p) {
   let u = urls.get(p.file)
   if (!u) urls.set(p.file, (u = URL.createObjectURL(p.file)))
@@ -358,23 +340,23 @@ watch(() => props.modelValue, (list) => {
 })
 onBeforeUnmount(() => { urls.forEach((u) => URL.revokeObjectURL(u)); urls.clear() })
 
-const tree = computed(() => {
-  const tops = new Map()
-  for (const p of props.modelValue) {
-    if (!tops.has(p.top)) tops.set(p.top, { key: p.top, name: p.top, count: 0, events: new Map() })
-    const t = tops.get(p.top)
-    t.count++
-    const ev = p.event || '(no event)'
-    if (!t.events.has(ev)) t.events.set(ev, [])
-    t.events.get(ev).push(p)
+// The games the photos fall into, A to Z. folder: the folder the game's own folder was in, when there was one.
+function gameKey(p) { return `${p.top}\u0000${p.event}` }
+function groupGames(photos) {
+  const by = new Map()
+  for (const p of photos) {
+    const key = gameKey(p)
+    if (!by.has(key)) by.set(key, { key, name: p.event || 'Loose photos (no folder)', loose: !p.event, folder: p.top !== p.event ? p.top : '', photos: [] })
+    by.get(key).photos.push(p)
   }
-  const byName = (a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true })
-  return [...tops.values()]
-    .map((t) => ({ ...t, events: [...t.events].map(([name, photos]) => ({ name, count: photos.length, photos: photos.sort(byName) }))
-      .sort((a, b) => a.name.localeCompare(b.name)) }))
-    .sort((a, b) => (a.name || '￿').localeCompare(b.name || '￿'))
+  return [...by.values()].sort((a, b) => a.loose - b.loose || a.name.localeCompare(b.name, undefined, { numeric: true }))
+}
+const games = computed(() => {
+  const list = groupGames(props.modelValue)
+  for (const g of list) g.photos.sort((a, b) => a.file.name.localeCompare(b.file.name, undefined, { numeric: true }))
+  return list
 })
-const eventCount = computed(() => tree.value.reduce((n, t) => n + t.events.length, 0))
+const gamesShown = ref(200)
 </script>
 
 <style scoped>
@@ -401,7 +383,7 @@ const eventCount = computed(() => tree.value.reduce((n, t) => n + t.events.lengt
 .wp-folder-steps li + li { margin-top: 2px; }
 
 /* The drop confirm dialog */
-.wp-drop-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.wp-drop-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
 .wp-drop-stats > div { display: flex; flex-direction: column; align-items: center; padding: 10px 6px; border: 1px solid var(--wp-line); border-radius: 12px; background: var(--wp-surface-2); }
 .wp-drop-stats b { font-size: 22px; line-height: 1.1; }
 .wp-drop-stats span { font-size: 12px; color: var(--wp-muted); }

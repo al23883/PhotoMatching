@@ -299,7 +299,7 @@ export const GUIDE_CHAPTERS = [
     title: 'Report And Certificate', icon: 'verified', screens: [
       {
         key: 'sign-off', title: 'Sign off the report', image: shot('sign-off'),
-        intro: 'Step 6. Read it through before you issue it.',
+        intro: 'Step 6. Fill in where the hologram goes on the shirt (it is required), then read the report through before you issue it.',
         points: [
           { title: 'Photos or links', text: 'Show Photos prints the matched photos beside your shirt with the matching marks circled. Show Links lists the web addresses you enter for the photos instead of printing them.', at: [4.39, 40.39, 91.22, 8.89] },
           { title: 'Preview Report', text: 'Opens the report as the customer will see it. Check the player, season, game, grade and photos. If something is wrong, go back to that step and correct it before you issue.', at: [82.02, 56.28, 12.27, 6] },

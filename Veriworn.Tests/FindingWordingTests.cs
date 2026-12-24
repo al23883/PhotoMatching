@@ -9,22 +9,23 @@ namespace Veriworn.Tests;
 public class FindingWordingTests
 {
     private const string Ai = "Spikes hang below the Z, as on the reference.";
+    private const string AiShown = "Spikes hang below the Z, as on your shirt.";
 
     private static FeatureFinding Finding(FindingResult result, string certainty, FeatureAnswer? mine, bool rejected = false) =>
         new() { Observation = Ai, Result = result, Certainty = certainty, ExaminerAnswer = mine, Rejected = rejected };
 
     [Theory]
-    [InlineData(FindingResult.Consistent, "High", null, false, Ai)]
-    [InlineData(FindingResult.Consistent, "High", FeatureAnswer.Match, false, Ai)]
+    [InlineData(FindingResult.Consistent, "High", null, false, AiShown)]
+    [InlineData(FindingResult.Consistent, "High", FeatureAnswer.Match, false, AiShown)]
     [InlineData(FindingResult.Consistent, "High", FeatureAnswer.NoMatch, false, FindingWording.NoMatch)]
     [InlineData(FindingResult.Consistent, "High", null, true, FindingWording.NotCounted)]
     [InlineData(FindingResult.Inconsistent, "Medium", FeatureAnswer.Match, false, FindingWording.Match)]
-    [InlineData(FindingResult.Inconsistent, "Medium", FeatureAnswer.NoMatch, false, Ai)]
-    [InlineData(FindingResult.NotVisible, "Low", null, false, Ai)]
+    [InlineData(FindingResult.Inconsistent, "Medium", FeatureAnswer.NoMatch, false, AiShown)]
+    [InlineData(FindingResult.NotVisible, "Low", null, false, AiShown)]
     [InlineData(FindingResult.NotVisible, "Low", FeatureAnswer.Match, false, FindingWording.Match)]
     [InlineData(FindingResult.Consistent, "High", FeatureAnswer.Partial, false, FindingWording.Partial)]
     [InlineData(FindingResult.Consistent, "High", FeatureAnswer.CantSee, false, FindingWording.Unverifiable)]
-    [InlineData(FindingResult.NotVisible, "Low", FeatureAnswer.CantSee, false, Ai)]
+    [InlineData(FindingResult.NotVisible, "Low", FeatureAnswer.CantSee, false, AiShown)]
     public void The_text_follows_the_answer(FindingResult result, string certainty, FeatureAnswer? mine, bool rejected, string expected) =>
         Assert.Equal(expected, FindingWording.Of(Finding(result, certainty, mine, rejected)));
 

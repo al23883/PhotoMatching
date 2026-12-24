@@ -35,6 +35,7 @@ public sealed class ShirtReportService(
         var ctx = await LoadAsync(shirt);
         var blockers = Blockers(ctx);
         if (blockers.Count > 0) return ServiceError.BadRequest(blockers[0]);
+        if (HologramMissing(ctx.Answers)) return ServiceError.BadRequest("Say where the hologram goes on the shirt first.");
 
         var uid = currentUser.Id;
         var signature = await db.Signatures.AsNoTracking()
@@ -124,6 +125,18 @@ public sealed class ShirtReportService(
         if (photos.Count != ids.Count) return ServiceError.NotFound();
         foreach (var p in photos) p.Url = urls[p.Id];
         shirt.ReportPhotosAsLinks = request.PhotosAsLinks;
+        await db.SaveChangesAsync();
+        return await BuildResponseAsync(shirt, baseUrl: null);
+    }
+
+    public async Task<ServiceResult<ApiShirtReportResponse>> SetHologramAsync(int shirtId, ApiHologramRequest request)
+    {
+        var shirt = await grading.MyShirtAsync(shirtId);
+        if (shirt is null) return ServiceError.NotFound();
+        var saved = await db.ShirtGradings.FirstOrDefaultAsync(g => g.ShirtId == shirtId);
+        if (saved is null) db.ShirtGradings.Add(saved = new ShirtGrading { ShirtId = shirtId, UpdatedUtc = DateTime.UtcNow });
+        var answers = GradingService.Parse(saved.AnswersJson) with { HologramLocation = Text.Clean(request.Location, 100) };
+        saved.AnswersJson = JsonSerializer.Serialize(answers, GradingService.AnswersJson);
         await db.SaveChangesAsync();
         return await BuildResponseAsync(shirt, baseUrl: null);
     }
@@ -295,6 +308,7 @@ public sealed class ShirtReportService(
         var differs = issuedReport is not null && (issuedReport.Kind != draft.Kind || issuedReport.Headline != draft.Headline
             || issuedReport.Sentence != draft.Sentence || !issuedReport.KeyEvidence.SequenceEqual(draft.KeyEvidence)
             || issuedReport.PhotosAsLinks != draft.PhotosAsLinks
+            || HologramRow(issuedReport) != HologramRow(draft)
             || !(issuedReport.ManualReason ?? []).SequenceEqual(draft.ManualReason ?? [])
             || !(issuedReport.ManualEvidence ?? []).SequenceEqual(draft.ManualEvidence ?? [])
             // Any change to the photos or their details (a detail confirmed, a link entered) since it was issued.
@@ -312,8 +326,11 @@ public sealed class ShirtReportService(
             [.. ctx.Outcome.ReviewReasons],
             isIssued ? await HistoryAsync(issued!.Id) : [],
             company.PrimaryColor, company.SecondaryColor, company.ReportTemplateJson,
-            company.Website, company.Phone, company.Email, company.LegalName, company.CertificateTemplateJson);
+            company.Website, company.Phone, company.Email, company.LegalName, company.CertificateTemplateJson,
+            ctx.Answers.HologramLocation, HologramMissing(ctx.Answers));
     }
+
+    private static string? HologramRow(GradingReport r) => r.Summary.FirstOrDefault(x => x.Label == "Hologram label")?.Value;
 
     // The evidence as printed: the feature ids behind the circles (kept for adjusting them) are not part of it.
     private static List<EvidencePhoto> Comparable(IReadOnlyList<EvidencePhoto> evidence) =>
@@ -331,7 +348,10 @@ public sealed class ShirtReportService(
             .OrderByDescending(i => i.IsDefault).ThenByDescending(i => i.View == ShirtView.Front).ThenBy(i => i.Id)
             .Select(i => (int?)i.Id).FirstOrDefaultAsync();
 
-    /// <summary>Why the report can't be issued yet (empty when it can).</summary>
+    /// <summary>The hologram's place still has to be filled in. A quick opinion has no hologram (or certificate).</summary>
+    internal static bool HologramMissing(GradingAnswers a) => a.Service != ReportService.QuickOpinion && string.IsNullOrWhiteSpace(a.HologramLocation);
+
+    /// <summary>What the grading still needs before the report can be issued (empty when nothing). See also <see cref="HologramMissing"/>.</summary>
     internal static List<string> Blockers(GradingService.GradingContext ctx)
     {
         var o = ctx.Outcome;

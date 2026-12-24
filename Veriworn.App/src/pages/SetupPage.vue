@@ -2,11 +2,11 @@
   <div class="wp-auth">
     <AuthShowcase />
     <div class="wp-auth-side">
-    <q-card class="wp-auth-card">
+    <div class="wp-auth-card">
       <div class="wp-auth-brand">
         <BrandLogo tone="onLight" :height="36" />
       </div>
-      <div class="wp-auth-title"><q-icon name="person_add" class="wp-title-icon" />Set Up {{ PRODUCT.name }}</div>
+      <div class="wp-auth-title">Set Up {{ PRODUCT.name }}</div>
       <div class="wp-auth-sub">Create the first account. It’s the administrator, and creates everyone else’s.</div>
 
       <q-form ref="formRef" class="wp-auth-form" greedy no-error-focus @submit.prevent="submit">
@@ -49,11 +49,12 @@
           <div>{{ error }}</div>
         </div>
 
-        <q-btn class="full-width q-mt-sm wp-auth-btn" color="primary" unelevated type="submit" :loading="busy" icon="person_add" label="Create Account">
+        <q-btn class="full-width q-mt-sm wp-auth-btn" color="primary" unelevated type="submit" :loading="busy" label="Create Account">
           <template #loading><q-spinner size="18px" class="q-mr-sm" />Creating Your Account…</template>
         </q-btn>
       </q-form>
-    </q-card>
+    </div>
+    <div class="wp-auth-foot"><CopyrightLine /></div>
     </div>
   </div>
 </template>
@@ -63,6 +64,7 @@ import { PRODUCT } from '../constants/product.js'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { register, passwordRules, isEmail } from '../stores/auth.js'
+import CopyrightLine from '../components/CopyrightLine.vue'
 import BrandLogo from '../components/BrandLogo.vue'
 import AuthShowcase from '../components/AuthShowcase.vue'
 

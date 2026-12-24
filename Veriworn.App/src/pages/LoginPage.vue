@@ -2,22 +2,26 @@
   <div class="wp-auth">
     <AuthShowcase />
     <div class="wp-auth-side">
-    <q-card class="wp-auth-card">
+    <div class="wp-auth-card">
       <div class="wp-auth-brand">
         <BrandLogo tone="onLight" :height="36" />
-        <span class="wp-beta">BETA</span>
       </div>
-      <div class="wp-auth-title"><q-icon name="login" class="wp-title-icon" />{{ remembered ? 'Welcome Back' : 'Sign In' }}</div>
-      <div class="wp-auth-sub">{{ remembered ? 'Good to see you again. Enter your password to pick up where you left off.' : 'Sign in to see your shirts and reports.' }}</div>
+      <div class="wp-auth-head">
+        <div class="wp-auth-emblem" aria-hidden="true"><BrandMark :height="32" tone="onDark" /></div>
+        <div class="wp-auth-title">{{ remembered ? 'Welcome Back' : 'Sign In' }}</div>
+      </div>
+      <div class="wp-auth-sub">{{ remembered ? 'Enter your password to pick up where you left off.' : 'Sign in to see your shirts and reports.' }}</div>
 
       <q-form ref="formRef" class="wp-auth-form" greedy no-error-focus @submit.prevent="submit">
-        <q-input ref="emailRef" class="wp-field" outlined v-model="email" type="email" label="Email" autocomplete="username"
+        <label for="login-email">Email</label>
+        <q-input ref="emailRef" for="login-email" class="wp-field" outlined v-model="email" type="email" placeholder="you@example.com" autocomplete="username"
           :autofocus="!remembered" lazy-rules :rules="[(v) => !!String(v).trim() || 'Enter your email', (v) => isEmail(v) || 'That doesn’t look like an email address. Check for typos']"
           @update:model-value="error = null">
           <template #prepend><q-icon name="mail" /></template>
         </q-input>
 
-        <q-input ref="passwordRef" class="wp-field" outlined v-model="password" :type="showPassword ? 'text' : 'password'" label="Password"
+        <label for="login-password">Password</label>
+        <q-input ref="passwordRef" for="login-password" class="wp-field" outlined v-model="password" :type="showPassword ? 'text' : 'password'" placeholder="Your password"
           autocomplete="current-password" :autofocus="!!remembered" lazy-rules :rules="[(v) => !!v || 'Enter your password']"
           @update:model-value="error = null" @keydown="checkCaps" @keyup="checkCaps">
           <template #prepend><q-icon name="lock" /></template>
@@ -33,9 +37,9 @@
           <q-checkbox v-model="rememberMe" dense color="primary" label="Remember Me">
             <q-tooltip max-width="240px">Stay signed in on this computer for 14 days, and fill in your email next time. Leave it unticked on a shared computer.</q-tooltip>
           </q-checkbox>
-          <span class="text-caption text-grey-6 cursor-pointer" @click="forgotOpen = !forgotOpen">Forgotten your password?</span>
+          <button type="button" class="wp-auth-link" :aria-expanded="forgotOpen" @click="forgotOpen = !forgotOpen">Forgotten your password?</button>
         </div>
-        <div v-if="forgotOpen" class="text-caption text-grey-5 q-mb-xs">
+        <div v-if="forgotOpen" class="wp-auth-forgot">
           Ask your {{ PRODUCT.name }} administrator to set a new one for you.
         </div>
 
@@ -44,16 +48,19 @@
           <div>{{ error }}</div>
         </div>
 
-        <q-btn class="full-width q-mt-sm wp-auth-btn" color="primary" unelevated type="submit" :loading="busy" icon="login" label="Sign In">
+        <q-btn class="full-width q-mt-sm wp-auth-btn" color="primary" unelevated type="submit" :loading="busy" label="Sign In" icon-right="arrow_forward">
           <template #loading><q-spinner size="18px" class="q-mr-sm" />Signing In…</template>
         </q-btn>
       </q-form>
       <!-- Open without signing in, so new people can see how it works first -->
-      <div class="wp-auth-guide">
-        <div><b>New here, or need a hand?</b><div>See every step, with pictures. No sign-in needed.</div></div>
-        <q-btn outline no-caps color="primary" icon="menu_book" label="Help Guide" to="/help" />
-      </div>
-    </q-card>
+      <!-- Open without signing in, so new people can see how it works first -->
+      <router-link to="/help" class="wp-auth-guide">
+        <q-icon name="menu_book" size="22px" />
+        <span><b>New here, or need a hand?</b>See every step in the Help Guide</span>
+        <q-icon name="chevron_right" size="24px" />
+      </router-link>
+    </div>
+    <div class="wp-auth-foot"><q-icon name="lock" size="15px" />Private to your account<span class="wp-auth-dot" aria-hidden="true">·</span><CopyrightLine /></div>
     </div>
   </div>
 </template>
@@ -64,6 +71,8 @@ import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { login, isEmail } from '../stores/auth.js'
 import BrandLogo from '../components/BrandLogo.vue'
+import CopyrightLine from '../components/CopyrightLine.vue'
+import BrandMark from '../components/BrandMark.vue'
 import AuthShowcase from '../components/AuthShowcase.vue'
 
 const router = useRouter()
@@ -106,7 +115,22 @@ async function submit() {
 </script>
 
 <style scoped>
-.wp-auth-guide { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 22px; padding: 14px 16px;
-  border: 1px solid var(--wp-line); border-radius: 12px; background: var(--wp-tint); font-size: 14px; line-height: 1.45; }
-.wp-auth-guide > div { flex: 1 1 200px; }
+.wp-auth-link { padding: 8px 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--wp-muted); cursor: pointer; text-underline-offset: 3px; }
+.wp-auth-link:hover { color: var(--wp-text); text-decoration: underline; }
+.wp-auth-link:focus-visible, .wp-auth-guide:focus-visible { outline: 2px solid var(--wp-lime); outline-offset: 3px; border-radius: 4px; }
+.wp-auth-forgot { margin-bottom: 8px; font-size: 14px; line-height: 1.45; color: var(--wp-muted); }
+.wp-auth-head { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.wp-auth-emblem { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px;
+  background: linear-gradient(160deg, #1B5A4A, var(--wp-header)); box-shadow: 0 10px 20px -8px rgba(14, 42, 36, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+.wp-auth-form label[for] { font-size: 14.5px; font-weight: 600; color: var(--wp-text); }
+.wp-auth-guide { display: flex; align-items: center; gap: 14px; margin-top: 24px; padding: 16px 0; border-top: 1px solid var(--wp-line); color: var(--wp-muted);
+  font-size: 14px; line-height: 1.4; text-decoration: none; }
+.wp-auth-guide > .q-icon:first-child { color: var(--wp-lime); }
+.wp-auth-guide > .q-icon:last-child { transition: transform 0.2s var(--wp-ease); }
+.wp-auth-guide:hover > .q-icon:last-child { transform: translateX(4px); color: var(--wp-lime); }
+.wp-auth-guide span { flex: 1; }
+.wp-auth-guide b { display: block; font-weight: 600; color: var(--wp-text); }
+/* Tablets and phones have the full logo just above. */
+@media (max-width: 1023px) { .wp-auth-emblem { display: none; } }
+@media (max-width: 599px) { .wp-auth-dot { display: none; } }
 </style>

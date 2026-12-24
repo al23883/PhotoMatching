@@ -109,7 +109,7 @@ public class FingerprintService(
             shirt.KitType ??= Blank(fp.Kit.KitType);
             shirt.Manufacturer ??= Blank(fp.Kit.Manufacturer);
             shirt.SquadNumber ??= Blank(fp.Kit.SquadNumber);
-            shirt.NameOnBack ??= Blank(fp.Kit.NameOnBack);
+            shirt.NameOnBack ??= Blank(fp.Kit.NameOnBack)?.ToUpperInvariant();
             shirt.SleeveLength ??= Sleeves.ShirtSleeve(fp.Kit.SleeveLength);
 
             // What the photos actually show. Searching uses this, so a wrongly typed season or kit can't hide matches.

@@ -3,4 +3,6 @@
 export const PRODUCT = {
   name: 'veriworn',
   tagline: 'Seen. Matched. Proven.',
+  // Who owns the copyright, shown at the foot of the site.
+  owner: 'ALMC SOFTWARE LTD',
 }

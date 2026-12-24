@@ -57,8 +57,8 @@
           <q-input class="col-12 col-sm-4 col-md-2 wp-field wp-required" outlined hide-bottom-space v-model="form.squadNumber" label="No." maxlength="3" inputmode="numeric"
             :error="v.error('squadNumber')" :error-message="v.message('squadNumber')" @blur="v.touch('squadNumber')" />
           <div class="col-12 col-md-5">
-            <q-input class="wp-field wp-required" outlined hide-bottom-space v-model="form.nameOnBack" label="Nameset" maxlength="60"
-                     :error="v.error('nameOnBack')" :error-message="v.message('nameOnBack')" @blur="v.touch('nameOnBack')">
+            <q-input class="wp-field wp-required" outlined hide-bottom-space v-model="form.nameOnBack" label="Nameset" maxlength="60" input-class="text-uppercase"
+                     :error="v.error('nameOnBack')" :error-message="v.message('nameOnBack')" @blur="namesetLeft">
               <template v-if="nameAuto && form.nameOnBack" #append>
                 <q-badge outline color="grey-7" label="Auto" class="wp-sd-auto">
                   <q-tooltip max-width="240px">Worked out from the player’s name: change it if the shirt says something else</q-tooltip>
@@ -97,7 +97,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { namesetSuggestions } from '../../utils/nameset.js'
+import { namesetSuggestions, capitalNameset } from '../../utils/nameset.js'
 import { api } from '../../services/api.js'
 import { seasons } from '../../utils/lib.js'
 import { lookups, clubOrCountryOptions } from '../../stores/lookups.js'
@@ -112,7 +112,7 @@ const props = defineProps({ shirt: { type: Object, default: null }, bare: Boolea
 const blank = () => ({ title: '', club: '', isCountry: false, season: '', kitType: '', manufacturer: '', playerName: '',
   squadNumber: '', nameOnBack: '', notes: '', sleeveLength: null })
 const fromShirt = (s) => ({ title: s.title, club: s.club, isCountry: !!s.isCountry, season: s.season, kitType: s.kitType,
-  manufacturer: s.manufacturer, playerName: s.playerName, squadNumber: s.squadNumber, nameOnBack: s.nameOnBack,
+  manufacturer: s.manufacturer, playerName: s.playerName, squadNumber: s.squadNumber, nameOnBack: capitalNameset(s.nameOnBack),
   notes: s.notes || '', sleeveLength: s.sleeveLength || null })
 const form = ref(props.shirt ? fromShirt(props.shirt) : blank())
 let savedJson = JSON.stringify(form.value)
@@ -138,13 +138,16 @@ const v = useValidation(() => form.value, () => ({
 const nameAuto = ref(false)
 watch(() => form.value.playerName, (name, old) => {
   const before = namesetSuggestions(old)[0] || ''
-  const cur = form.value.nameOnBack || ''
+  const cur = capitalNameset(form.value.nameOnBack) || ''
   if (cur && cur !== before) return
   form.value.nameOnBack = namesetSuggestions(name)[0] || ''
   nameAuto.value = !!form.value.nameOnBack
 })
-watch(() => form.value.nameOnBack, (v) => { if (v !== (namesetSuggestions(form.value.playerName)[0] || '')) nameAuto.value = false })
-const otherNamesets = computed(() => namesetSuggestions(form.value.playerName).filter((s) => s !== form.value.nameOnBack))
+watch(() => form.value.nameOnBack, (v) => { if (capitalNameset(v) !== (namesetSuggestions(form.value.playerName)[0] || '')) nameAuto.value = false })
+const otherNamesets = computed(() => namesetSuggestions(form.value.playerName).filter((s) => s !== capitalNameset(form.value.nameOnBack)))
+// Always in capitals, as printed on the shirt. It shows that way while typing; the text itself is changed on leaving the
+// field, so the cursor doesn't jump when correcting a letter in the middle.
+function namesetLeft() { form.value.nameOnBack = capitalNameset(form.value.nameOnBack); v.touch('nameOnBack') }
 function pickNameset(s) { form.value.nameOnBack = s; nameAuto.value = false }
 
 const sleeveOptions = [{ value: 'Long', label: 'Long-Sleeved' }, { value: 'Short', label: 'Short-Sleeved' }]
@@ -179,7 +182,7 @@ const autoTitle = computed(() => {
 
 // Creates the shirt (first time) or saves changes to it, and returns its id.
 async function submit() {
-  const payload = { ...form.value, title: form.value.title?.trim() || autoTitle.value || 'Untitled Shirt' }
+  const payload = { ...form.value, nameOnBack: capitalNameset(form.value.nameOnBack), title: form.value.title?.trim() || autoTitle.value || 'Untitled Shirt' }
   if (props.shirt) {
     const sent = JSON.stringify(form.value)
     if (sent !== savedJson) await api.put(`/api/shirts/${props.shirt.id}`, payload)

@@ -1,97 +1,69 @@
 <template>
-  <!-- Left-hand panel on the sign-in and first-time setup pages: what Veriworn is and how it works. -->
+  <!-- Beside the form on the sign-in and first-time setup pages: what Veriworn does, as a picture, and the four steps. -->
   <section class="wp-showcase">
-    <div class="wp-showcase-emblem" aria-hidden="true">
-      <BrandMark :height="440" tone="onDark" class="wp-showcase-emblem-mark" />
+    <div>
+      <BrandLogo :height="44" />
+      <div class="wp-showcase-tag">{{ PRODUCT.tagline }}</div>
     </div>
-
-    <div class="wp-showcase-brand">
-      <div>
-        <BrandLogo :height="50" />
-        <div class="wp-showcase-tag">{{ PRODUCT.tagline }}</div>
-      </div>
-    </div>
-
     <div class="wp-showcase-body">
-      <div class="wp-showcase-kicker">Match-Worn Photo Matching</div>
       <h1>Was it really worn? <em>See the proof.</em></h1>
-      <p>
-        {{ PRODUCT.name }} studies your shirt from its own photos: where the name and number sit, how the fabric pattern
-        lines up with the badge and sponsor, printing flaws, creases and marks. Then it searches match photography for
-        the same shirt and shows you the evidence, photo by photo.
-      </p>
-
-      <div class="wp-showcase-steps">
-        <div v-for="(s, i) in steps" :key="s.title" class="wp-showcase-step">
-          <div class="wp-showcase-step-num">{{ String(i + 1).padStart(2, '0') }}</div>
-          <div>
-            <div class="wp-showcase-step-title"><q-icon :name="s.icon" size="18px" class="q-mr-xs" />{{ s.title }}</div>
-            <div class="wp-showcase-step-text">{{ s.text }}</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="wp-showcase-perks">
-        <span v-for="p in perks" :key="p.text"><q-icon :name="p.icon" size="16px" class="q-mr-xs" />{{ p.text }}</span>
-      </div>
+      <p>{{ PRODUCT.name }} finds your shirt in match photos and shows you the creases, stains and marks that prove it.</p>
+      <div class="wp-showcase-picture"><MatchPicture /><ReportPicture /></div>
+      <ol class="wp-showcase-steps">
+        <li v-for="s in steps" :key="s.title">
+          <q-icon :name="s.icon" size="22px" />
+          <div><b>{{ s.title }}</b><span>{{ s.text }}</span></div>
+        </li>
+      </ol>
     </div>
   </section>
 </template>
 
 <script setup>
 import { PRODUCT } from '../constants/product.js'
-import BrandMark from './BrandMark.vue'
 import BrandLogo from './BrandLogo.vue'
+import MatchPicture from './MatchPicture.vue'
+import ReportPicture from './ReportPicture.vue'
 
 const steps = [
-  { icon: 'add_a_photo', title: 'Add Your Shirt', text: 'Upload a few clear photos: front, back, sleeves and collar.' },
-  { icon: 'photo_library', title: 'Add Match Photos', text: 'Drop in folders of photos from the games you want to check.' },
-  { icon: 'travel_explore', title: 'We Search And Compare', text: 'Every sighting is checked detail by detail against your shirt.' },
-  { icon: 'description', title: 'Get Your Report', text: 'A clear, printable evidence report you can sign and share.' },
-]
-const perks = [
-  { icon: 'lock', text: 'Private to your account' },
-  { icon: 'verified', text: 'Evidence you can check yourself' },
-  { icon: 'picture_as_pdf', text: 'Print or save as PDF' },
+  { icon: 'add_a_photo', title: 'Add Your Shirt', text: 'A few clear photos of it' },
+  { icon: 'photo_library', title: 'Add Match Photos', text: 'Folders from the games to check' },
+  { icon: 'travel_explore', title: 'We Search And Compare', text: 'Detail by detail, photo by photo' },
+  { icon: 'description', title: 'Get Your Report', text: 'Evidence you can share' },
 ]
 </script>
 
 <style scoped>
-.wp-showcase { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 40px; padding: 48px 56px; color: #EEF2EE;
-  background: radial-gradient(55% 50% at 92% -4%, rgba(11, 122, 70, 0.26) 0%, rgba(11, 122, 70, 0) 62%),
-    radial-gradient(50% 45% at 0% 100%, rgba(11, 122, 70, 0.28) 0%, rgba(11, 122, 70, 0) 65%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.022) 0 90px, rgba(255, 255, 255, 0) 90px 180px),
-    linear-gradient(165deg, #15443A 0%, #0E2A24 55%, #0A1F1A 100%);
-  border-right: 1px solid rgba(11, 122, 70, 0.22); }
-.wp-showcase::before { content: ''; position: absolute; left: 50%; top: 50%; width: 280px; height: 280px; transform: translate(-50%, -50%);
-  border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 50%; pointer-events: none; }
-.wp-showcase > *:not(.wp-showcase-emblem) { position: relative; z-index: 1; }
-
-.wp-showcase-emblem { position: absolute; right: -150px; bottom: -150px; width: 440px; height: 440px; pointer-events: none; }
-.wp-showcase-emblem-mark { opacity: 0.08; display: block; }
-
-.wp-showcase-brand { display: flex; align-items: center; gap: 14px; }
-.wp-showcase-tag { font-size: 10px; font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase; color: rgba(238, 242, 238, 0.62); margin-top: 6px; }
-.wp-showcase-body { max-width: 600px; margin: auto 0; }
-.wp-showcase-kicker { display: inline-flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: rgba(238, 242, 238, 0.82); }
-.wp-showcase-kicker::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--wp-header-accent); box-shadow: 0 0 12px var(--wp-header-accent); }
-.wp-showcase h1 { font-family: var(--wp-display); font-weight: 700; font-size: clamp(44px, 5vw, 74px); line-height: 1.02; letter-spacing: -0.035em; margin: 18px 0 20px; color: #fff; }
-.wp-showcase h1 em { display: inline-block; white-space: nowrap; font-style: normal;
-  /* The green is too dark to read as text here, so it underlines white text instead. */
-  text-decoration: underline; text-decoration-color: var(--wp-header-accent); text-decoration-thickness: 0.1em; text-underline-offset: 0.14em; text-decoration-skip-ink: none; padding-bottom: 0.16em; }
-.wp-showcase p { font-size: 15.5px; line-height: 1.6; color: rgba(238, 242, 238, 0.76); margin: 0 0 28px; }
-.wp-showcase-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.wp-showcase-step { display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(4px); transition: border-color 0.25s, background 0.25s; }
-.wp-showcase-step:hover { border-color: rgba(11, 122, 70, 0.4); background: rgba(11, 122, 70, 0.05); }
-.wp-showcase-step-num { font-family: var(--wp-display); font-weight: 700; font-size: 14px; color: #FFFFFF; background: var(--wp-chip); width: 28px; height: 28px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.wp-showcase-step-title { font-family: var(--wp-display); font-size: 17px; font-weight: 600; color: #fff; display: flex; align-items: center; }
-.wp-showcase-step-text { font-size: 13px; line-height: 1.45; color: rgba(238, 242, 238, 0.68); margin-top: 3px; }
-.wp-showcase-perks { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 24px; font-size: 13px; color: rgba(238, 242, 238, 0.72); }
-.wp-showcase-perks span { display: inline-flex; align-items: center; }
+.wp-showcase { display: flex; flex-direction: column; gap: 24px; padding: 36px clamp(32px, 4.5vw, 80px); color: #fff;
+  background: radial-gradient(70% 60% at 78% 70%, rgba(27, 107, 80, 0.55) 0%, rgba(27, 107, 80, 0) 100%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.028) 0 90px, rgba(255, 255, 255, 0) 90px 180px), var(--wp-header); }
+.wp-showcase-tag { margin-top: 6px; font-size: 14px; color: rgba(255, 255, 255, 0.68); }
+.wp-showcase-body { width: 100%; max-width: 720px; margin: auto 0; container-type: inline-size; }
+/* Sized to its column, so it always fits on one line. */
+.wp-showcase h1 { margin: 0; font-family: var(--wp-display); font-weight: 700; font-size: 6.7cqw; white-space: nowrap; line-height: 1.08; letter-spacing: -0.035em; }
+/* The brand green is too dark to read as text here, so it underlines white text instead. */
+.wp-showcase h1 em { display: inline-block; white-space: nowrap; font-style: normal; text-decoration: underline; text-decoration-color: #12B76A;
+  text-decoration-thickness: 0.08em; text-underline-offset: 0.13em; text-decoration-skip-ink: none; padding-bottom: 0.12em; }
+.wp-showcase p { margin: 10px 0 22px; font-size: 16.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.8); }
+/* On one line, sized to its column like the headline; narrower screens wrap it, as it would be too small to read. */
+@media (min-width: 1200px) { .wp-showcase p { font-size: 2.24cqw; white-space: nowrap; } }
+/* The picture gives way on short screens, so nothing scrolls. */
+.wp-showcase-picture { display: grid; grid-template-columns: 496fr 236fr; gap: calc(100% * 24 / 756); max-width: max(400px, calc((100vh - 475px) * 1.9)); }
+.wp-showcase-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 22px 0 0; padding: 0; list-style: none; }
+.wp-showcase-steps li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
+.wp-showcase-steps .q-icon { color: #5FDDA2; }
+.wp-showcase-steps b { display: block; font-family: var(--wp-display); font-size: 15.5px; font-weight: 650; line-height: 1.3; }
+.wp-showcase-steps span { display: block; font-size: 13.5px; line-height: 1.35; color: rgba(255, 255, 255, 0.72); }
+@media (min-width: 1024px) and (max-height: 800px) { .wp-showcase-steps span, .wp-showcase-tag { display: none; } .wp-showcase { gap: 16px; padding-block: 24px; } .wp-showcase-steps { margin-top: 14px; }
+  .wp-showcase-picture { max-width: max(380px, calc((100vh - 385px) * 1.9)); } }
 @media (max-width: 1023px) {
-  .wp-showcase { padding: 32px 24px; gap: 24px; border-right: none; border-bottom: 1px solid rgba(11, 122, 70, 0.22); }
-  .wp-showcase-steps { grid-template-columns: 1fr; }
-  .wp-showcase-emblem { display: none; }
+  .wp-showcase { padding: 48px 20px 56px; }
+  .wp-showcase > div:first-child { display: none; }
+  .wp-showcase-body { max-width: 560px; margin: auto; }
+  .wp-showcase-picture { max-width: none; }
 }
+/* On a phone one line would be tiny, so it takes two. */
+@media (max-width: 599px) { .wp-showcase h1 { font-size: 34px; white-space: normal; }
+  .wp-showcase-picture { grid-template-columns: 1fr; gap: 20px; } .wp-showcase-picture > :last-child { width: calc(100% * 236 / 496); margin: 0 auto; }
+  .wp-showcase-steps { grid-template-columns: 1fr; } }
 </style>

@@ -16,6 +16,9 @@ public interface IShirtReportService
     /// <summary>How the report shows its matched photos (the photos, or a link to each) and the links entered for them.</summary>
     Task<ServiceResult<ApiShirtReportResponse>> SetOptionsAsync(int shirtId, ApiReportOptionsRequest request);
 
+    /// <summary>Where the hologram goes on the shirt: needed before the report and certificate can be issued.</summary>
+    Task<ServiceResult<ApiShirtReportResponse>> SetHologramAsync(int shirtId, ApiHologramRequest request);
+
     /// <summary>The signature image as it was signed on the issued report.</summary>
     Task<ServiceResult<ApiFileResponse>> GetSignatureAsync(int shirtId);
 

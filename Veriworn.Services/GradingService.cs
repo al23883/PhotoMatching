@@ -64,6 +64,8 @@ public sealed class GradingService(VeriwornDbContext db, ICurrentUser currentUse
         shirt.PatternVaries = request.PatternVaries;
 
         var grading = await db.ShirtGradings.FirstOrDefaultAsync(g => g.ShirtId == shirtId);
+        // Entered with the documents (ShirtReportService.SetHologramAsync), so saving the grading never changes it.
+        answers = answers with { HologramLocation = Parse(grading?.AnswersJson).HologramLocation };
         if (grading is null) db.ShirtGradings.Add(grading = new ShirtGrading { ShirtId = shirtId });
         grading.AnswersJson = JsonSerializer.Serialize(answers, AnswersJson);
         grading.RunId = request.RunId;
@@ -133,8 +135,8 @@ public sealed class GradingService(VeriwornDbContext db, ICurrentUser currentUse
         var outcome = ctx.Outcome;
         // Grading uses a completed run's results: while a newer run is still going, the grade waits for it.
         var gradedRunId = ctx.Run?.Id ?? 0;
-        var resultsPending = !answers.IsManual && await db.Runs.AnyAsync(r => r.ShirtId == shirt.Id && r.Id > gradedRunId
-            && r.Status != RunStatus.Completed && r.Status != RunStatus.Failed);
+        var pendingRunId = answers.IsManual ? null : await db.Runs.Where(r => r.ShirtId == shirt.Id && r.Id > gradedRunId
+            && r.Status != RunStatus.Completed && r.Status != RunStatus.Failed).MaxAsync(r => (int?)r.Id);
         var latest = outcome.Grade ?? (outcome.Missing.Count > 0 || outcome.Manual ? null : lastGrade);
         string NameOf(Grade x) => outcome.Manual ? Grades.ManualName : Grades.Name(x);
         var result = new ApiGradeResultResponse(
@@ -147,12 +149,12 @@ public sealed class GradingService(VeriwornDbContext db, ICurrentUser currentUse
                 : GradeWording.Summary(outcome, answers, PlayerOf(shirt), shirt.Season),
             outcome.NeedsReview,
             [.. outcome.Missing], [.. outcome.ReviewReasons], [.. outcome.Caps], [.. outcome.Steps],
-            resultsPending, latest is { } l ? Grades.Label(l) : null, latest is { } ln ? NameOf(ln) : null,
+            pendingRunId is not null, latest is { } l ? Grades.Label(l) : null, latest is { } ln ? NameOf(ln) : null,
             [.. new[] { outcome.MatchedGame }.Concat(outcome.AlsoMatched ?? []).OfType<GameScore>()
                 .Select((x, k) => new ApiMatchedGameResponse(x.EventName ?? x.Game, x.PhotosCombined, k == 0))]);
 
         return new ApiGradingResponse(shirt.Id, answers, saved?.RunId, ctx.Run?.Id, shirt.PatternVaries, ctx.Runs, ctx.Games, result,
-            saved?.UpdatedUtc, saved?.UpdatedBy);
+            saved?.UpdatedUtc, saved?.UpdatedBy, pendingRunId);
     }
 
     public static GradingAnswers Parse(string? json)
@@ -196,7 +198,6 @@ public sealed class GradingService(VeriwornDbContext db, ICurrentUser currentUse
             SignatureAuthenticator = a.Signed == true && (a.SignatureAddOn || a.Service == ReportService.SignatureOnly) ? Text.Clean(a.SignatureAuthenticator, 200) : null,
             QuickOpinion = a.QuickOpinion is { } q && Enum.IsDefined(q) ? q : null,
             QuickOpinionConcerns = Lines(a.QuickOpinionConcerns),
-            HologramLocation = Text.Clean(a.HologramLocation, 100),
             // Inspection rows: the check and its result are needed; blank rows are dropped.
             Inspection = (a.Inspection ?? [])
                 .Select(r => r is null ? null : new InspectionCheck(Text.Clean(r.Check, 80) ?? "", Text.Clean(r.Result, 40) ?? "", Text.Clean(r.Found, MaxText), r.Ok))

@@ -15,7 +15,7 @@ public class ManualGradeTests
 {
     private const string Reason = "Worn by the player and kept by the kit man since 1974";
 
-    private static GradingAnswers Answers(Grade? grade = Grade.Proven, string? reason = Reason) => new()
+    internal static GradingAnswers Answers(Grade? grade = Grade.Proven, string? reason = Reason) => new()
     {
         Manual = true, ManualGrade = grade, ManualReason = reason,
         Size = "M", GameKnown = true, DeclaredGame = "Leeds v Derby", Competition = "First Division", Washed = true, Wear = WearEvidence.ClearMatchWear,

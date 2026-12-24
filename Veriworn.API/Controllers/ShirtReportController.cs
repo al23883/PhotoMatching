@@ -23,6 +23,11 @@ public sealed class ShirtReportController(IShirtReportService reports) : Company
     public async Task<ActionResult<ApiShirtReportResponse>> SetOptions(int shirtId, ApiReportOptionsRequest request) =>
         FromResult(await reports.SetOptionsAsync(shirtId, request));
 
+    [Audit(AuditArea.Reports, "Hologram location changed", Subject = AuditSubject.Shirt, Id = "shirtId", KeepRequest = true)]
+    [HttpPut("hologram")]
+    public async Task<ActionResult<ApiShirtReportResponse>> SetHologram(int shirtId, ApiHologramRequest request) =>
+        FromResult(await reports.SetHologramAsync(shirtId, request));
+
     [HttpGet("signature")]
     public async Task<ActionResult> Signature(int shirtId) => FromFile(await reports.GetSignatureAsync(shirtId));
 

@@ -161,7 +161,6 @@
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="search" /><div><div class="gp-sect-title">Physical inspection</div>
               <div class="gp-sect-sub">Each check becomes a row of the report's inspection table.</div></div></div>
-            <q-input outlined v-model="form.answers.hologramLocation" maxlength="100" label="Where the label is fixed" class="q-mb-sm" />
             <InspectionList v-model="form.answers.inspection" :presets="SIGNATURE_INSPECTION_CHECKS" />
           </div>
         </div>
@@ -175,6 +174,15 @@
             <div class="gp-sect-head"><q-icon name="edit_note" /><div><div class="gp-sect-title">Set the grade</div>
               <div class="gp-sect-sub">This shirt isn't photo-matched, so the grade is yours. The questionnaire still has to be answered.</div></div></div>
             <ManualGrade ref="manualGrade" :answers="form.answers" :shirt-id="shirtId" />
+          </div>
+        </div>
+
+        <!-- A search still being analysed: each game, with a tick once all its photos have been checked -->
+        <div v-if="data.pendingRunId" class="col-12">
+          <div class="gp-sect">
+            <div class="gp-sect-head"><q-icon name="hourglass_top" /><div><div class="gp-sect-title">Analysing the games</div>
+              <div class="gp-sect-sub">A game gets a green tick once all its photos have been checked. You can confirm the match here when every game is done.</div></div></div>
+            <GameAnalysis :key="data.pendingRunId" :run-id="data.pendingRunId" @finished="analysisFinished" />
           </div>
         </div>
 
@@ -277,7 +285,6 @@
           <div class="gp-sect">
             <div class="gp-sect-head"><q-icon name="search" /><div><div class="gp-sect-title">Physical inspection</div>
               <div class="gp-sect-sub">Each check becomes a row of the report's inspection table.</div></div></div>
-            <q-input outlined v-model="form.answers.hologramLocation" maxlength="100" label="Where the label is fixed (e.g. inside wash label)" class="q-mb-sm" style="max-width: 420px" />
             <InspectionList v-model="form.answers.inspection" :presets="INSPECTION_CHECKS" />
           </div>
         </div>
@@ -310,6 +317,7 @@ import TextList from './TextList.vue'
 import { gradingProgress } from '../utils/gradingProgress.js'
 import ChoiceTiles from './ChoiceTiles.vue'
 import GradeLadder from './GradeLadder.vue'
+import GameAnalysis from './GameAnalysis.vue'
 import { YNC, PRE_CHECKS, SERVICES, GRADED_BY, QUICK, WASHED, WEAR, DOCUMENTS, INSPECTION_CHECKS, SIGNATURE_INSPECTION_CHECKS, sizeOptions } from '../constants/gradingOptions.js'
 import InspectionList from './InspectionList.vue'
 import Questionnaire from './Questionnaire.vue'
@@ -422,7 +430,6 @@ function fill(d) {
       quickOpinionConcerns: [...(a.quickOpinionConcerns || [])],
       size: a.size ?? '',
       competition: a.competition ?? '',
-      hologramLocation: a.hologramLocation ?? '',
       inspection: (a.inspection || []).map((r) => ({ check: r.check ?? '', result: r.result ?? 'Correct', found: r.found ?? '', ok: r.ok !== false })),
     },
   }
@@ -468,6 +475,11 @@ watch(form, () => { if (dirty.value) queueSave() }, { deep: true })
 onBeforeUnmount(() => { if (dirty.value) save() })
 
 onMounted(load)
+// The search being watched has finished: save anything waiting, then read its photo match and the new grade.
+async function analysisFinished() {
+  if (dirty.value) await save()
+  if (!dirty.value) await load()
+}
 // Results changed elsewhere (a photo confirmed, a feature answered, another tab): reload the grade, but never over
 // answers being typed or saved here. The panel's own saves already bring back the new grade.
 const stopSync = onDataChanged(({ url, remote }) => {

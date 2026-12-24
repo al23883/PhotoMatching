@@ -150,7 +150,7 @@ const $q = useQuasar()
 const shirt = ref(null)
 // The Documents step has loaded or issued the report: the title and the steps show it too.
 function reportChanged(r) {
-  report.value = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers }
+  report.value = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers, hologramMissing: r.hologramMissing }
   if (r.issued && shirt.value) Object.assign(shirt.value, { issuedHeadline: r.issued.headline, issuedReference: r.reference })
 }
 const runs = ref([])
@@ -322,7 +322,8 @@ const steps = computed(() => {
     : { done: false, busy: true, hint: run.status === 'Queued' ? 'Queued…' : 'Analysing…' }
 
   const reportStep = report.value?.issued ? { done: true, hint: `Issued, v.${report.value.version}` }
-    : manual.value || run?.status === 'Completed' ? { done: false, attention: !!report.value?.blockers?.length, hint: report.value?.blockers?.length ? 'Needs grading' : 'Draft' }
+    : manual.value || run?.status === 'Completed' ? { done: false, attention: !!report.value?.blockers?.length || !!report.value?.hologramMissing,
+      hint: report.value?.blockers?.length ? 'Needs grading' : report.value?.hologramMissing ? 'Needs hologram location' : 'Draft' }
     : { done: false, hint: '' }
 
   // Step 1 covers both tabs: it needs attention until the details are complete, then shows the questionnaire's progress.
@@ -527,7 +528,7 @@ async function loadReport() {
   if (!props.id || (!manual.value && latestRun.value?.status !== 'Completed')) { report.value = null; return }
   try {
     const r = await api.get(`/api/shirts/${props.id}/report`)
-    report.value = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers }
+    report.value = { issued: !!r.issued, reference: r.reference, version: r.issue, blockers: r.blockers, hologramMissing: r.hologramMissing }
   } catch { report.value = null }
 }
 

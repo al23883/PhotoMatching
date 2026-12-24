@@ -115,12 +115,12 @@ public static class GameScorer
 
         var lines = new List<string>
         {
-            $"{photos.Count} photo(s) checked from this game; {matching.Count} count as a match" +
+            $"We checked {PlainEnglish.Count(photos.Count, "photo")} from this game, and {matching.Count} {(matching.Count == 1 ? "counts" : "count")} as a match" +
                 (looks < matching.Count ? $" ({looks} separate, after counting near-identical burst shots once)." : "."),
-            $"{features} different unique feature(s) match across them ({nonMud} not mud or stains). Details of where badges and prints sit count as one at most.",
+            $"{PlainEnglish.Count(features, "different unique feature")} {(features == 1 ? "matches" : "match")} across them ({nonMud} not mud or stains). Details of where badges and prints sit count as one at most.",
         };
-        if (photos.Count - used.Count > 0) lines.Add($"{photos.Count - used.Count} photo(s) rejected by the examiner and left out.");
-        if (confirmedByExaminer > 0) lines.Add($"{confirmedByExaminer} photo(s) confirmed as a match by the examiner, overriding the rules for those photos.");
+        if (photos.Count - used.Count > 0) lines.Add($"{PlainEnglish.Count(photos.Count - used.Count, "photo")} rejected by the examiner and left out.");
+        if (confirmedByExaminer > 0) lines.Add($"{PlainEnglish.Count(confirmedByExaminer, "photo")} confirmed as a match by the examiner, overriding the rules for those photos.");
         lines.Add(level switch
         {
             GameMatchLevel.Full when confirmedLooks >= FullMatchPhotos =>
@@ -128,16 +128,16 @@ public static class GameScorer
             GameMatchLevel.Full => "Photo-matched: 3 separate matching photos, and enough different features.",
             GameMatchLevel.SinglePhoto when looks >= FullMatchPhotos =>
                 $"Partial photo match: {looks} photos match, but the 3-photo rule also needs {FullMatchFeatures} different unique features ({FullMatchNonMudFeatures} not mud).",
-            GameMatchLevel.SinglePhoto => $"Photo-matched, 1–2 photos: {looks} matching photo(s), fewer than the {FullMatchPhotos} needed for a full photo match.",
-            GameMatchLevel.Contradicted => $"Contradicted: {contradicting.Count} clear photo(s) from this game do not match your shirt.",
+            GameMatchLevel.SinglePhoto => $"Photo-matched, 1–2 photos: {PlainEnglish.Count(looks, "matching photo")}, fewer than the {FullMatchPhotos} needed for a full photo match.",
+            GameMatchLevel.Contradicted => $"Contradicted: {PlainEnglish.Count(contradicting.Count, "clear photo")} from this game {(contradicting.Count == 1 ? "doesn't" : "don't")} match your shirt.",
             _ => "No photo from this game counts as a match.",
         });
-        if (otherShirt.Count > 0) lines.Add($"{otherShirt.Count} photo(s) from this game look like a different shirt, so they were left out.");
+        if (otherShirt.Count > 0) lines.Add($"{PlainEnglish.Count(otherShirt.Count, "photo")} from this game {(otherShirt.Count == 1 ? "looks like a different shirt, so it was" : "look like a different shirt, so they were")} left out.");
         if (contradicting.Count > 0 && !contradicted)
-            lines.Add($"{contradicting.Count} photo(s) from this game do not fit your shirt. The player may have worn more than one, so this doesn't rule the game out.");
+            lines.Add($"{PlainEnglish.Count(contradicting.Count, "photo")} from this game {(contradicting.Count == 1 ? "doesn't" : "don't")} fit your shirt. The player may have worn more than one, so this doesn't rule the game out.");
         if (!confirmed) lines.Add("The photos' details don't name the game.");
-        if (aiSuggested > 0) lines.Add($"The AI reads {aiSuggested} more photo(s) from this game as a match; they count once the examiner confirms them.");
-        if (aiContradictions > 0) lines.Add($"The AI reads {aiContradictions} photo(s) from this game as contradicting your shirt; waiting for the examiner's decision.");
+        if (aiSuggested > 0) lines.Add($"The AI reads {PlainEnglish.Count(aiSuggested, "more photo")} from this game as a match, which will count once the examiner confirms.");
+        if (aiContradictions > 0) lines.Add($"The AI reads {PlainEnglish.Count(aiContradictions, "photo")} from this game as not matching your shirt; waiting for the examiner's decision.");
 
         return new GameScore(game, verdict, features, looks, photos.Count - looks, features, featureIds,
             string.Join("\n", lines), level, confirmed, marksLineUp, nonMud,

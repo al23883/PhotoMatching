@@ -1,4 +1,5 @@
 // Works out the name printed on the back of a shirt (the nameset) from a player's full name.
+// Namesets are always in capitals (SMITH), as they are printed; the examples below show only which words are used.
 //   John Smith               -> Smith
 //   Trent Alexander-Arnold   -> Alexander-Arnold   (hyphenated double-barrelled names stay whole, however the hyphen
 //                               was typed: "Alexander - Arnold" and "Alexander–Arnold" too)
@@ -19,8 +20,13 @@ const SUFFIXES = new Set(['jr', 'jr.', 'junior', 'júnior', 'jnr', 'sr', 'sr.', 
 // Any dash between two names, with or without spaces round it, is the hyphen of a double-barrelled name.
 const words = (name) => String(name || '').trim().replace(/\s*[-‐‑‒–—]\s*/g, '-').replace(/^-+|-+$/g, '').split(/\s+/).filter(Boolean)
 
-/** Nameset suggestions for a full name, best first (empty for a blank name). */
-export function namesetSuggestions(fullName) {
+/** A nameset in capitals. Blank values are left as they are. */
+export const capitalNameset = (name) => name?.toUpperCase() ?? name
+
+/** Nameset suggestions for a full name in capitals, best first (empty for a blank name). */
+export const namesetSuggestions = (fullName) => [...new Set(surnames(fullName).map(capitalNameset))]
+
+function surnames(fullName) {
   const w = words(fullName)
   if (!w.length) return []
   if (w.length === 1) return [w[0]]
@@ -43,5 +49,5 @@ export function namesetSuggestions(fullName) {
     else out.push(both)
   }
 
-  return [...new Set(out)]
+  return out
 }

@@ -28,7 +28,7 @@
             {{ gr.passed === true ? 'Passed' : gr.passed === false ? 'Not passed' : 'Result not confirmed' }}{{ gr.signature && gr.signature !== 'No signature' ? ` · Signature: ${gr.signature}` : '' }}{{ sr.issued ? ` · Issued as ${sr.reference}` : ' · Draft' }}
           </div>
           <div class="wp-grade-sentence">{{ gr.sentence }}</div>
-          <div v-for="(x, n) in sr.blockers" :key="'b' + n" class="wp-grade-flag"><q-icon name="error_outline" size="16px" />{{ x }}</div>
+          <div v-for="(x, n) in notReady" :key="'b' + n" class="wp-grade-flag"><q-icon name="error_outline" size="16px" />{{ x }}</div>
         </div>
         <div class="column" style="gap: 6px">
           <q-btn outline color="primary" no-caps icon="workspace_premium" label="Edit Grading Answers" :to="companyPath(`/shirts/${run.shirt.id}/setup/grading`)" />
@@ -351,9 +351,11 @@ const reportProps = computed(() => {
 async function loadGrade() {
   try { sr.value = await api.get(`/api/shirts/${run.value.shirt.id}/report`) } catch { sr.value = null }
 }
+const notReady = computed(() => [...(sr.value?.blockers || []),
+  ...(sr.value?.hologramMissing ? ['Fill in where the hologram goes on the shirt first: press Sign Off & Issue.'] : [])])
 // Grading problems (missing answers and so on) stop the report being generated, like the builder's own checks.
 const issues = computed(() => [
-  ...(sr.value?.blockers || []).map((m) => ({ doc: 'report', field: 'grade', section: 'sec-grade', message: m })),
+  ...notReady.value.map((m) => ({ doc: 'report', field: 'grade', section: 'sec-grade', message: m })),
   ...validateBuilder(b.value, run.value),
 ])
 const err = (field) => issues.value.find((i) => i.field === field)?.message || ''

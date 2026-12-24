@@ -35,7 +35,7 @@ public static class ShirtMapper
     {
         s.Title = string.IsNullOrWhiteSpace(r.Title) ? "Untitled shirt" : r.Title.Trim();
         s.Club = Text.Clean(r.Club); s.IsCountry = r.IsCountry; s.Season = Text.Clean(r.Season); s.KitType = Text.Clean(r.KitType); s.Manufacturer = Text.Clean(r.Manufacturer);
-        s.PlayerName = Text.Clean(r.PlayerName); s.SquadNumber = Text.Clean(r.SquadNumber); s.NameOnBack = Text.Clean(r.NameOnBack); s.Notes = Text.Clean(r.Notes);
+        s.PlayerName = Text.Clean(r.PlayerName); s.SquadNumber = Text.Clean(r.SquadNumber); s.NameOnBack = Text.Clean(r.NameOnBack)?.ToUpperInvariant(); s.Notes = Text.Clean(r.Notes);
         s.SleeveLength = Sleeves.ShirtSleeve(r.SleeveLength);
         return s;
     }

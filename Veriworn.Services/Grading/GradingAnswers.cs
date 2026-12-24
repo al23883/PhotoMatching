@@ -97,7 +97,10 @@ public sealed record GradingAnswers
     /// <summary>The competition the shirt was declared for (e.g. Premier League), for the report.</summary>
     public string? Competition { get; init; }
 
-    /// <summary>Where the hologram label carrying the report reference was fixed ("inside wash label"), for the report.</summary>
+    /// <summary>
+    /// Where the hologram label carrying the report reference goes on the shirt ("inside wash label"), for the report. Entered
+    /// with the documents, and needed before the report and certificate can be issued.
+    /// </summary>
     public string? HologramLocation { get; init; }
 
     /// <summary>The physical inspection as recorded, one row per check, printed on the evidence page.</summary>

@@ -308,6 +308,27 @@ public static class Prompts
         - Examine the photo as carefully as the task needs; only the written output should be brief.
         """;
 
+    /// <summary>
+    /// What a comparison is asked: <see cref="Compare"/>, plus how to write it up. Kept apart so that changing the style
+    /// doesn't change the key that lets earlier comparisons be reused.
+    /// </summary>
+    public static readonly string CompareInPlainEnglish = Compare + """
+
+        WRITING STYLE for observation, angleAndConditions, overallAssessment and additionalObservations. The shirt's owner
+        reads these. Decide everything by the rules above first, then write it the way a friendly expert would say it
+        out loud:
+        - Say "your shirt" for the target shirt and "this photo" or "the shirt in this photo" for the match. Never write
+          "target", "reference", "match shirt", "fingerprint" or feature numbers.
+        - Use ordinary words and contractions: "too blurry to make out", not "cannot be resolved"; "hidden by their arm",
+          not "obscured"; "looks the same as on your shirt", not "consistent with the reference". Call the
+          player "the player" or "they".
+        - Write whole, natural sentences that vary, not clipped notes or lists of measurements. Lead with what was found,
+          then where. Keep the one or two landmarks that let someone find the spot, and drop the rest.
+        - Be just as exact about what you saw and just as honest about doubt. Never make a match sound stronger than it is.
+        Example. Instead of: "The mid-body zig-zag is only partly in frame. Its kink cannot be resolved." write: "Only part
+        of the zig-zag across the middle is in the photo, so we can't see whether it has the same kink as your shirt."
+        """;
+
     public static readonly string Prescreen = Domain + """
 
         TASK: A quick pre-screen. You are given close-ups of three areas of the reference shirt - around the

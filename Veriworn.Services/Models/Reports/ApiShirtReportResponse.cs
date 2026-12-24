@@ -34,4 +34,7 @@ public sealed record ApiShirtReportResponse(
     string? CompanyPhone = null,
     string? CompanyEmail = null,
     string? CompanyLegalName = null,
-    string? CompanyCertificateTemplate = null);
+    string? CompanyCertificateTemplate = null,
+    // Where the hologram goes on the shirt, and whether it still has to be filled in before the report can be issued.
+    string? HologramLocation = null,
+    bool HologramMissing = false);

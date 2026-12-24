@@ -446,12 +446,6 @@ export const sectionHelp = {
           'For each, record what you found and whether it is as expected.',
         ],
       },
-      {
-        heading: 'Label Location', icon: 'verified',
-        points: [
-          'Where The Label Is Fixed: where the authentication label is attached, e.g. “inside wash label”. It is shown with the report reference.',
-        ],
-      },
     ],
     tips: [],
   },

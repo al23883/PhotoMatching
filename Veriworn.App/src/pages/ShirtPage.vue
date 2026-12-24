@@ -44,7 +44,7 @@
               <q-input class="col-6 wp-field" dense outlined v-model="form.squadNumber" label="Squad Number" />
             </div>
             <div class="row q-col-gutter-sm">
-              <q-input class="col-6 wp-field" dense outlined v-model="form.nameOnBack" label="Name On Back" />
+              <q-input class="col-6 wp-field" dense outlined v-model="form.nameOnBack" label="Name On Back" input-class="text-uppercase" />
               <q-select class="col-6 wp-field" dense outlined v-model="form.sleeveLength" label="Sleeves" :options="sleeveOptions"
                 emit-value map-options clearable />
             </div>

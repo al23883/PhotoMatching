@@ -82,6 +82,8 @@ public partial class InvestigationRunner(
             run.ScanKey = run.Economy
                 ? Key("scan", "economy-no-landmarks", Opts.EconomyScanModel, Opts.EconomyScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge))
                 : Key("scan", model, Opts.ScanEffort, Prompts.Scan, Schemas.Scan, Describe(scanPrefix), Edge(Opts.ScanImageEdge));
+            // The writing style (Prompts.CompareInPlainEnglish) is left out on purpose: it changes no answer, so earlier
+            // comparisons stay reusable for free.
             run.CompareKey = Key("compare", model, Opts.CompareEffort, Prompts.Compare, Schemas.Compare, Describe(comparePrefix), Edge(Opts.CompareMatchImageEdge),
                 alignPlan is null ? "" : $"aligned edge {Opts.AlignedCropEdge} zooms {Opts.CompareMaxZoomsAligned}",
                 Opts.FineCheck ? $"finecheck {Opts.FineCheckMaxPhotos} {Opts.FineCheckMaxFeatures} {Opts.FineCheckEffort}" : "");
@@ -376,7 +378,7 @@ public partial class InvestigationRunner(
         FeatureAnswer.CantSee => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Unverifiable, set by the examiner.", ByExaminer: true, SetByExaminer: true),
         _ when f.Rejected => new ScoredFinding(feature, FindingResult.NotVisible, "Low", "Removed by the examiner."),
         // A clear reading stands as confirmed until the examiner unticks it on the results page (confirmed by default).
-        _ => new ScoredFinding(feature, f.Result, f.Certainty, f.Observation, ByExaminer: FeatureAreas.IsConfirmed(f, FeatureAreas.Of(feature))),
+        _ => new ScoredFinding(feature, f.Result, f.Certainty, FindingWording.Of(f), ByExaminer: FeatureAreas.IsConfirmed(f, FeatureAreas.Of(feature))),
     };
 
     private static Sighting CopySighting(Sighting old, int runId, int sourceImageId, bool withComparison) => new()
@@ -723,7 +725,7 @@ public partial class InvestigationRunner(
                 var callId = Guid.Empty;
                 try
                 {
-                    var result = await GatedAsync(() => vision.RequestAsync<CompareResult>("compare", Prompts.Compare, parts, Schemas.Compare, Opts.CompareEffort,
+                    var result = await GatedAsync(() => vision.RequestAsync<CompareResult>("compare", Prompts.CompareInPlainEnglish, parts, Schemas.Compare, Opts.CompareEffort,
                         zoomable, aligned.Count > 0 ? Math.Min(Opts.CompareMaxZooms, Opts.CompareMaxZoomsAligned) : Opts.CompareMaxZooms, token), token);
                     tin = result.InputTokens; tout = result.OutputTokens; tcost = result.CostUsd; callId = result.CallId;
                     comparison = BuildComparison(sighting.Id, result.Value, set.Features.ToDictionary(f => f.Id), shirtSleeve, Boxes.Parse(sighting.ShirtBox),

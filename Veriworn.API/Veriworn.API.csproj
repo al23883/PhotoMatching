@@ -20,4 +20,34 @@
     <ProjectReference Include="..\Veriworn.Services\Veriworn.Services.csproj" />
   </ItemGroup>
 
+  <!--
+    The web pages (Veriworn.App) are built into wwwroot along with the API: always from Visual Studio, and in Debug from
+    the command line. Skipped when no page has changed since the last time. Turn it on or off with -p:BuildWebPages=true/false.
+  -->
+  <PropertyGroup>
+    <BuildWebPages Condition="'$(BuildWebPages)' == '' And ('$(BuildingInsideVisualStudio)' == 'true' Or '$(Configuration)' == 'Debug')">true</BuildWebPages>
+    <WebAppFolder>$(MSBuildProjectDirectory)\..\Veriworn.App\</WebAppFolder>
+    <!-- Visual Studio otherwise skips the build when only web pages have changed, as it doesn't know about them. -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <WebAppFile Include="$(WebAppFolder)src\**;$(WebAppFolder)public\**;$(WebAppFolder)index.html;$(WebAppFolder)package.json;$(WebAppFolder)package-lock.json;$(WebAppFolder)vite.config.js" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="InstallWebPackages" Condition="'$(BuildWebPages)' == 'true' And '$(DesignTimeBuild)' != 'true'"
+          Inputs="$(WebAppFolder)package-lock.json" Outputs="$(WebAppFolder)node_modules\.package-lock.json">
+    <Message Importance="high" Text="Installing the web app's packages..." />
+    <Exec Command="npm install --no-audit --no-fund" WorkingDirectory="$(WebAppFolder)" />
+    <Touch Files="$(WebAppFolder)node_modules\.package-lock.json" />
+  </Target>
+
+  <!-- After the API's own build, which lists what is in wwwroot at its start: the page files get new names every time. -->
+  <Target Name="BuildWebPages" AfterTargets="Build" DependsOnTargets="InstallWebPackages"
+          Condition="'$(BuildWebPages)' == 'true' And '$(DesignTimeBuild)' != 'true'"
+          Inputs="@(WebAppFile)" Outputs="$(MSBuildProjectDirectory)\wwwroot\index.html">
+    <Message Importance="high" Text="Building the web pages..." />
+    <Exec Command="npm run build" WorkingDirectory="$(WebAppFolder)" StandardOutputImportance="low" />
+  </Target>
+
 </Project>

@@ -29,7 +29,8 @@ The provider projects (Claude, Getty, Mws) depend on Services and implement its 
    the company's **Settings > AI** and pastes the key. It is stored encrypted on the company (ASP.NET Core Data Protection)
    and every AI request for that company's shirts and reports uses it.
 2. SQL Server on `localhost`, database `Wornprint` (development only: the server's is `Veriworn`). Migrations are applied automatically when the API starts.
-3. Build the frontend once: `cd Veriworn.App && npm install && npm run build` (outputs to the API's `wwwroot`).
+3. The frontend is built into the API's `wwwroot` by every run in Visual Studio and every Debug build, when it has changed (needs Node.js).
+   For `-c Release` on the command line, add `-p:BuildWebPages=true`, or run `npm install && npm run build` in `Veriworn.App`.
 4. Run `Veriworn.API` (Visual Studio, or `dotnet run -c Release --project Veriworn.API`) and open http://localhost:5090.
    For frontend work run `npm run dev` in `Veriworn.App` and use http://localhost:5174.
 
