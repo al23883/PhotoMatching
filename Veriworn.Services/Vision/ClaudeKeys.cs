@@ -18,6 +18,10 @@ public class ClaudeKeys(VeriwornDbContext db, IDataProtectionProvider protection
     private const string Purpose = "Wornprint.Company.ClaudeApiKey.v1";
     private readonly IDataProtector _protector = protection.CreateProtector(Purpose);
 
+    /// <summary>Where the encryption keys of the old names are.</summary>
+    internal DirectoryInfo OldKeys { get; init; } = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ASP.NET", "DataProtection-Keys"));
+
     /// <summary>Encrypts a key for storing, and the short hint shown in Company Settings (e.g. "…xAAA").</summary>
     public (string Protected, string Hint) Protect(string apiKey)
     {
@@ -76,7 +80,7 @@ public class ClaudeKeys(VeriwornDbContext db, IDataProtectionProvider protection
     {
         foreach (var name in LegacyNames())
         {
-            var protector = Legacy.GetOrAdd(name, CreateLegacyProtector);
+            var protector = Legacy.GetOrAdd($"{OldKeys.FullName}|{name}", _ => CreateLegacyProtector(name));
             if (protector is null) continue;
             try { return protector.Unprotect(stored); }
             catch (CryptographicException) { }
@@ -98,13 +102,11 @@ public class ClaudeKeys(VeriwornDbContext db, IDataProtectionProvider protection
 
     /// <summary>A protector on the same key ring (the per-user default folder) under an old application name. Never
     /// generates keys of its own.</summary>
-    private static IDataProtector? CreateLegacyProtector(string applicationName)
+    private IDataProtector? CreateLegacyProtector(string applicationName)
     {
-        var dir = new DirectoryInfo(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ASP.NET", "DataProtection-Keys"));
-        if (!dir.Exists) return null;
+        if (!OldKeys.Exists) return null;
         return DataProtectionProvider
-            .Create(dir, b => b.SetApplicationName(applicationName).DisableAutomaticKeyGeneration())
+            .Create(OldKeys, b => b.SetApplicationName(applicationName).DisableAutomaticKeyGeneration())
             .CreateProtector(Purpose);
     }
 }

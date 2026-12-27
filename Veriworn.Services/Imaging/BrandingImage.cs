@@ -16,6 +16,7 @@ public static class BrandingImage
         // SkiaSharp throws (rather than returning null) for data it has no decoder for, so check first.
         using var codec = bytes.Length == 0 ? null : SKCodec.Create(new SKMemoryStream(bytes));
         if (codec is null) return (null, notAnImage);
+        if (!ImageLoader.IsPhoto(bytes)) return (null, "That image has too many pixels. Please use a smaller one.");
         if (SKBitmap.Decode(codec) is not { } check) return (null, notAnImage);
         check.Dispose();
         // Upright, as people see it: phone photos are often stored sideways with an EXIF orientation tag.

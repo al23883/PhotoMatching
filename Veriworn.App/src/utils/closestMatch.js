@@ -141,7 +141,7 @@ export function rankGames(comparisons) {
     const otherShirt = otherShirtPhotos(listed)
     const photos = listed.filter((c) => !otherShirt.has(c.id))
     const areas = Object.fromEntries(CHECKLIST.map((x) => [x.area, { matchIn: 0, partialIn: 0, noMatchIn: 0, seen: false }]))
-    const details = new Map() // feature id -> { description, area, photos, observation }
+    const details = new Map() // mark (one mark recorded as several details counts once) -> { description, area, photos, observation }
     let photosWithMatch = 0, photosWithEvidence = 0, confirmedPhotos = 0
     for (const c of photos) {
       const matchedHere = new Set(), partialHere = new Set(), noMatchHere = new Set()
@@ -150,10 +150,10 @@ export function rankGames(comparisons) {
         if (!a || f.rejected) continue
         if (f.answer === 'Match') {
           matchedHere.add(f.area)
-          const d = details.get(f.shirtFeatureId) || { id: f.shirtFeatureId, area: f.area, alignment: !!f.alignment, description: f.featureDescription, observation: f.observation, photos: 0, best: f.certainty }
+          const d = details.get(f.mark ?? f.shirtFeatureId) || { id: f.shirtFeatureId, area: f.area, alignment: !!f.alignment, description: f.featureDescription, observation: f.observation, photos: 0, best: f.certainty }
           d.photos++
           if (f.certainty === 'High') { d.best = 'High'; d.observation = f.observation }
-          details.set(f.shirtFeatureId, d)
+          details.set(f.mark ?? f.shirtFeatureId, d)
         } else if (f.answer === 'NoMatch') noMatchHere.add(f.area)
         else if (f.answer === 'Partial') partialHere.add(f.area)
       }

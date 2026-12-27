@@ -23,7 +23,9 @@ public sealed class LibraryService(
     public async Task<List<ApiLibrarySummaryResponse>> ListAsync()
     {
         var cid = currentCompany.Id;
-        return await db.Libraries.Where(l => l.CompanyId == cid).OrderBy(l => l.Name).Select(LibraryMapper.ToSummary).ToListAsync();
+        var list = await db.Libraries.Where(l => l.CompanyId == cid).OrderBy(l => l.Name).Select(LibraryMapper.ToSummary).ToListAsync();
+        // Where a linked folder is on the server is only a site admin's business.
+        return currentUser.IsSiteAdmin ? list : [.. list.Select(l => l with { Location = "" })];
     }
 
     public async Task<ServiceResult<ApiLibraryCreatedResponse>> CreateAsync(ApiCreateLibraryRequest request, CancellationToken ct)
@@ -46,6 +48,7 @@ public sealed class LibraryService(
         if (request.Files.Count == 0) return ServiceError.BadRequest("Add at least one photo.");
         if (request.Files.Any(f => !ImageLoader.IsSupported(f.FileName)))
             return ServiceError.BadRequest("Only image files (JPEG, PNG, WebP) are supported.");
+        if (request.Files.FirstOrDefault(f => f.Length > ImageLoader.MaxFileBytes) is { } big) return ServiceError.BadRequest(ImageLoader.TooBig(big.FileName));
         if (currentCompany.Id is not int cid) return ServiceError.NoCompany();
 
         var lib = new ImageLibrary { Name = UploadName(request.Name), Kind = LibraryKind.Uploaded, Location = "", OwnerId = currentUser.Id, CompanyId = cid };
@@ -88,8 +91,10 @@ public sealed class LibraryService(
         foreach (var (file, path, view) in uploads)
         {
             if (!ImageLoader.IsSupported(file.FileName)) continue;
+            if (file.Length > ImageLoader.MaxFileBytes) continue;
             byte[] bytes;
             await using (var s = file.OpenReadStream()) bytes = await FileStore.ReadAllAsync(s, ct);
+            if (!ImageLoader.IsPhoto(bytes)) continue;   // only named like one, or too large to open safely
             var key = UniqueKey(SafePaths.RelativePath(path, file.FileName).Replace('\\', '/'), keys);
             var (eventName, eventDate) = FolderImageSourceProvider.EventFromRelativePath(key);
             db.SourceImages.Add(new SourceImage

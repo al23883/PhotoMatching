@@ -21,8 +21,6 @@ public sealed class FakeFileStore(byte[] data) : IFileStore
 
     public Task<StoredFile?> InfoAsync(int id, CancellationToken ct = default) => throw new NotSupportedException();
 
-    public Task<StoredFileData?> GetAsync(int id, CancellationToken ct = default) => throw new NotSupportedException();
-
     public Task<List<StoredFile>> ListForShirtAsync(int shirtId, StoredFileKind kind, CancellationToken ct = default) => throw new NotSupportedException();
 
     public Task DeleteAsync(IEnumerable<int?> ids, CancellationToken ct = default) => throw new NotSupportedException();

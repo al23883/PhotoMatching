@@ -212,6 +212,23 @@ server: behind a proxy or load balancer that is the proxy's, unless forwarded he
 - The same thing done again within 10 minutes, with nothing else in between, counts on the same entry (pages save as you type).
 - Entries are never changed otherwise or deleted, and outlive the shirts, companies and accounts they name.
 
+## Security
+
+- **Who sees what**: every shirt, photo, result and report belongs to a company, and the server checks the company and the
+  role on every request (see Companies and branding). `IsolationTests` and `SiteProtectionTests` sign in as ordinary users
+  and try other companies' and Administration's addresses.
+- **`Veriworn.API/Security`**: the content policy and other security headers, refusing changes sent from other sites,
+  request size limits, and limits on how often someone can sign in, look up a report or use the site.
+- **Photos** are checked by content, not name, and refused over 50 MB or 120 million pixels. Spreadsheet exports can't carry
+  formulas, and links in reports can only be http or https.
+- **HTTPS**: secure cookies and the move from http to https only work once the site has an HTTPS address, so give it one
+  before opening it to the internet.
+
+## Tests
+
+`dotnet test Veriworn.Tests` tests the server. In `Veriworn.App`, `npm test` tests the web app and `npm run test:coverage`
+also measures how much of it the tests reach. Neither needs a database or calls Claude, and both run on every push.
+
 ## Accuracy
 
 The verdict logic is tested, but how well the vision model reads fine detail has not been measured on real shirts yet.

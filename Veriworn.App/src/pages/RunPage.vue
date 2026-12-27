@@ -88,7 +88,7 @@
     <q-card v-if="run.status === 'Completed'" class="wp-hero-report no-print q-mb-md">
       <div class="wp-hero-main">
         <div class="wp-hero-top">
-          <span class="wp-pill wp-pill--probable">{{ candidateLabel }}</span>
+          <span class="wp-pill wp-pill--candidate">{{ candidateLabel }}</span>
           <span class="wp-ref">Results #{{ run.id }}</span>
           <span>·</span>
           <span>{{ fmtDate(run.finishedUtc || run.createdUtc) }}</span>
@@ -154,6 +154,10 @@
       </q-card-section>
     </q-card>
 
+    <!-- Closest match: the games ranked by matching attributes, with the checklist behind each. Shown from the first
+         comparison on; while the analysis runs it can be read but not answered. -->
+    <ClosestMatch v-if="run.comparisons?.length" :live="!finished" :comparisons="run.comparisons" :reference-images="run.referenceImages || []" :shirt-landmarks="run.shirtLandmarks" />
+
     <!-- Live candidate processing: each sighting as it is compared -->
     <q-card v-if="!finished && run.candidates && run.candidates.length" class="q-mb-md no-print">
       <q-card-section>
@@ -179,7 +183,7 @@
                 <!-- Being compared: a spinner over the photo until its result comes in -->
                 <div v-if="!c.compared && run.status === 'Comparing'" class="wp-cand-busy"><q-spinner color="white" size="26px" /></div>
               </div>
-              <q-tooltip>Click to view full size</q-tooltip>
+              <q-tooltip>{{ c.compared ? 'Click to compare with your shirt' : 'Click to view full size' }}</q-tooltip>
               <div class="wp-cand-foot">
                 <template v-if="c.compared">
                   <span class="text-caption text-grey-6">Compared</span>
@@ -197,9 +201,6 @@
         </div>
       </q-card-section>
     </q-card>
-
-    <!-- Closest match: the games ranked by matching attributes, with the checklist behind each -->
-    <ClosestMatch v-if="finished && run.comparisons.length" :comparisons="run.comparisons" :reference-images="run.referenceImages || []" :shirt-landmarks="run.shirtLandmarks" />
 
     <!-- Photos the run scanned but never compared, and why, so none silently disappear -->
     <q-card v-if="finished && notComparedGroups.length" class="q-mb-md no-print">
@@ -230,10 +231,8 @@
       </q-expansion-item>
     </q-card>
 
-
-
     <!-- Evidence: each game's photos in full. Hidden for now: the games list above, with Details, is the results. -->
-    <div v-if="SHOW_EVIDENCE" class="wp-evidence">
+    <div v-if="EVIDENCE_ENABLED" class="wp-evidence">
     <div class="row items-center q-mb-sm q-mt-lg" v-if="reportable.length">
       <div class="wp-sec-head">
         <span class="wp-sec-icon"><q-icon name="photo_library" /></span>
@@ -258,7 +257,7 @@
           <q-tooltip>{{ gameOff(g.game) ? 'Put this game back in the report' : 'Leave this game out of the summary, the report builder and the final report' }}</q-tooltip>
         </q-btn>
         <div v-if="!gameOff(g.game)" class="wp-game-ring">
-          <span v-if="g.game === candidate?.game" class="wp-pill wp-pill--probable">Candidate match</span>
+          <span v-if="g.game === candidate?.game" class="wp-pill wp-pill--candidate">Candidate match</span>
           <span class="wp-ai-chip" v-if="aiGameConf(g)"><q-icon name="smart_toy" />AI confidence: {{ aiGameConf(g) }}<q-tooltip max-width="280px">The AI's own confidence across this game's photos. Advisory only.</q-tooltip></span>
         </div>
       </div>
@@ -364,10 +363,9 @@
 
     </div><!-- /.wp-evidence -->
 
-
     <PhotoViewer :photos="viewerPhotos" v-model:index="zoom" />
     <PhotoViewer :photos="candidatePhotos" v-model:index="candZoom" />
-    <MatchCompare :comparison="compare.c" :initial-feature="compare.featureId" :reference-images="run.referenceImages || []" :shirt-landmarks="run.shirtLandmarks"
+    <MatchCompare :comparison="compare.c" :initial-feature="compare.featureId" :reference-images="run.referenceImages || []" :shirt-landmarks="run.shirtLandmarks" :readonly="!finished"
                   @close="compare = { c: null, featureId: null }" />
     <AiLogDialog class="no-print" :filter="aiLog.filter" :title="aiLog.title" @close="aiLog = { filter: null, title: '' }" />
   </div>
@@ -396,15 +394,13 @@ import { rankGames, photoEvidence } from '../utils/closestMatch.js'
 import { answerOf, aiAnswer } from '../utils/findingAnswer.js'
 import { checkPhotosBeforeRun } from '../utils/shirtPhotos.js'
 import GradingEvidence from '../components/GradingEvidence.vue'
-import { REPORT_ENABLED } from '../constants/features.js'
+import { REPORT_ENABLED, EVIDENCE_ENABLED } from '../constants/features.js'
 import { api } from '../services/api.js'
-import { verdictColor, verdictLabel, resultColor, confidenceColor, eventResult, splitWords, fmtDate, dialogButtons, toPoints, featureNo, numberFeatures, runFeatureIds, areaLabel, isUniqueMatch, isStandardArea, answerLabel, answerColor } from '../utils/lib.js'
+import { verdictLabel, splitWords, fmtDate, dialogButtons, toPoints, featureNo, numberFeatures, runFeatureIds, areaLabel, isUniqueMatch, isStandardArea, answerLabel, answerColor } from '../utils/lib.js'
 import PointList from '../components/PointList.vue'
-import { loadBuilder, saveBuilder, groupByGame, isGameExcluded, eventExcluded, setGameExcluded, refreshScores, refreshFromReport, UNKNOWN_GAME } from '../utils/reportDoc.js'
+import { loadBuilder, saveBuilder, groupByGame, isGameExcluded, setGameExcluded, refreshFromReport, UNKNOWN_GAME } from '../utils/reportDoc.js'
 
 const props = defineProps({ id: String, embedded: Boolean })
-// The photo-by-photo evidence under the games list. Off for now: the results show as games, with Details on each.
-const SHOW_EVIDENCE = false
 const emit = defineEmits(['restarted'])
 const router = useRouter()
 const $q = useQuasar()
@@ -434,12 +430,10 @@ const shirtLine = computed(() => {
 })
 
 // ---- Verdict hero: overall verdict, best game score, counts ----
-const RANK = { Match: 0, ProbableMatch: 1, Inconclusive: 2, NotMatch: 3 }
 // Games the examiner excluded from the report are left out of the headline verdict, the dial and the counts.
 // (Excluding games is a report decision, so it only applies while the report is shown.)
 const gameOff = (game) => REPORT_ENABLED && isGameExcluded(builder.value, game)
 const games = computed(() => (run.value?.games || []).filter((g) => !gameOff(g.game)))
-const toneClass = (v) => ({ Match: 'wp-pill--match', ProbableMatch: 'wp-pill--probable', Inconclusive: 'wp-pill--inconc', NotMatch: 'wp-pill--notmatch' }[v] || 'wp-pill--inconc')
 // The candidate match: the game the grade is set by, when the shirt has been graded on these results, so it is always
 // the game the report names. Otherwise the closest game: the most confirmed photos, then the most matching features.
 // It stays a candidate until a user confirms it, which never happens on this page: the results only compile evidence.
@@ -460,8 +454,6 @@ const candidateHeadline = computed(() => !candidate.value ? 'No candidate match:
   : `${candidateLabel.value}: ${candidate.value.game}${candidate.value.attributesMatched ? '' : ' (no feature matches clearly)'}`)
 // The run's result for a game (the grading variables the server counted from the AI's readings).
 const gameResult = (game) => (run.value?.games || []).find((g) => g.game === game) || null
-// The candidate game's photos meeting the photo rule, against the 3 a full photo match needs (no scores out of 100).
-const overallScore = computed(() => candidate.value ? gameResult(candidate.value.game)?.photosCombined ?? 0 : null)
 // While the analysis runs: the candidates grouped by match (game), the match with the most candidates first.
 // Photos scanned but never compared, grouped by game (most first), each with the reason.
 const notComparedGroups = computed(() => {
@@ -483,9 +475,6 @@ const liveGroups = computed(() => {
   return [...groups].map(([game, items]) => ({ game, items, compared: items.filter((c) => c.compared).length }))
     .sort((a, b) => b.items.length - a.items.length || a.game.localeCompare(b.game))
 })
-const DIAL_C = 2 * Math.PI * 62
-const dialColor = '#0B7A46'
-const dialOffset = computed(() => DIAL_C * (1 - Math.min(1, (overallScore.value ?? 0) / 3)))
 
 // Index into the evidence photos currently shown (null = viewer closed); previous/next steps through them in order.
 const zoom = ref(null)
@@ -496,8 +485,6 @@ const viewerPhotos = computed(() => (run.value ? shown.value : []).map((c) => ({
 })))
 
 // ---- Bullet points (PointList) ----
-// Newer reports come with bullet points; older ones are split into points from their paragraphs.
-const summaryPoints = computed(() => run.value?.report?.summary?.length ? run.value.report.summary : toPoints(run.value?.report?.conclusion).slice(0, 6))
 // Every checked detail on a photo (except generic kit-level ones), as one chip per category: green = agrees,
 // red = doesn't, grey = couldn't be seen. A category with several features takes its strongest signal
 // (a clear mismatch outranks an agreement), so the same detail never shows as both a tick and a cross.
@@ -524,24 +511,9 @@ const aiGameNum = (g) => {
   return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0
 }
 const aiGameConf = (g) => AI_LABEL[aiGameNum(g)] || ''
-// Direction each side leans: +1 "is the shirt", -1 "isn't", 0 neutral. Flag only when they point opposite ways,
-// so Inconclusive/Medium cases never raise a flag — it lights up only when a second look is genuinely warranted.
-const ruleDir = (v) => (v === 'Match' || v === 'ProbableMatch' ? 1 : v === 'NotMatch' ? -1 : 0)
-const aiDirNum = (n) => (n >= 4 ? 1 : n > 0 && n <= 2 ? -1 : 0)
-const photoDisagrees = (c) => ruleDir(c.verdict) * aiDirNum(AI_CONF[c.modelConfidence] || 0) < 0
-const gameDisagrees = (g) => ruleDir(g.verdict) * aiDirNum(aiGameNum(g)) < 0
-const AI_TIP = 'The AI’s own confidence that this is your shirt. The verdict and score are set by fixed rules — this is a second opinion.'
-// Which way the clash runs, for the tooltip when AI and rules disagree.
-const clashTip = (leansMatch) => leansMatch
-  ? 'The AI is confident this is your shirt, but the fixed rules were not. The verdict stays rule-based — worth a closer look.'
-  : 'The fixed rules lean towards a match, but the AI is not confident. The verdict stays rule-based — worth a closer look.'
-const photoAiTip = (c) => (photoDisagrees(c) ? clashTip(aiDirNum(AI_CONF[c.modelConfidence] || 0) > 0) : AI_TIP)
-const gameAiTip = (g) => (gameDisagrees(g) ? clashTip(aiDirNum(aiGameNum(g)) > 0) : AI_TIP)
 // Whether a photo has any close-up pairs to show beside it (located matching details, or matched pattern landmarks).
 const hasCloseups = (c) => c.findings.some((f) => isUniqueMatch(f) && f.matchBox && f.refBox && f.refImageId)
   || !!((c.landmarkRegions?.length) && run.value?.shirtLandmarks)
-// First key point of a report event, for the event row's one-liner.
-const firstKey = (e) => e.keyPoints?.[0]?.point || ''
 // The extra per-photo explanations, each behind a click.
 function photoMore(c) {
   return [
@@ -567,40 +539,15 @@ function toggleDetail(id) {
   s.has(id) ? s.delete(id) : s.add(id)
   expanded.value = s
 }
-// Per-event reasoning, collapsed on screen (always printed).
-const expEvents = ref(new Set())
-function toggleEvent(i) {
-  const s = new Set(expEvents.value)
-  s.has(i) ? s.delete(i) : s.add(i)
-  expEvents.value = s
-}
-// The three-step "how this works" strip; the full method stays available below it.
-const methodStrip = [
-  'We study your photos to list what makes your shirt one of a kind.',
-  'Every library photo is searched for a player in your kit and number.',
-  'Each sighting is scored by fixed rules — not an AI opinion — detail by detail.',
-]
-const methodFoot = 'Have a person check the findings before you rely on them. You can confirm or reject each photo above.'
-const methodPoints = [
-  { point: 'We studied your photos to find what makes your shirt one of a kind.',
-    detail: 'Your reference photos were used to list the details that set your shirt apart from every other copy of the same kit, such as marks and stains, damage, printing flaws and where the fabric pattern falls, starting with what you asked the AI to look for. Each detail is rated on how permanent and how unusual it is.' },
-  { point: 'Every photo was searched for a player wearing your kit and number.',
-    detail: 'Each photo in the set was scanned for players in the same kit, and the possible sightings were kept for a closer look.' },
-  { point: 'Each possible sighting was checked detail by detail.',
-    detail: 'An AI vision model (Claude) compared every sighting with your shirt one detail at a time, taking the camera angle, movement and photo quality into account.' },
-  { point: "Scores come from fixed rules, not the AI's opinion.",
-    detail: 'The verdict and score for each photo are worked out by set rules from those findings. Marks, damage, printing flaws and where a random pattern falls count the most, and a clear mismatch on one of those rules a photo out. Where the badge, sponsor, name or number sits counts for much less, because it is nearly the same on every shirt.' },
-  { point: "Mud and stains never count against a match.",
-    detail: "They change from game to game, so a clean shirt in one photo and a muddy one in another can still be the same shirt. They're used to link photos from the same match together instead." },
-  { point: 'Have a person check the findings before you rely on them.',
-    detail: 'The AI can be wrong. You can confirm or reject each photo above, and those decisions are shown on the report.' },
-]
 
 // The live candidate grid (while a run is in progress) has its own viewer, stepping through the candidates in order.
 // The grid re-sorts as scores arrive, so the order is frozen when a photo is opened; verdicts still update live.
 const candZoom = ref(null)
 const candOrder = ref([]) // sightingIds, in the order they were shown when opened
 function openCandidate(i) {
+  // Already compared: show the comparison itself.
+  const done = run.value.comparisons?.find((c) => c.id === run.value.candidates[i].comparisonId)
+  if (done) { openCompare(done); return }
   candOrder.value = run.value.candidates.map((c) => c.sightingId)
   candZoom.value = i
 }
@@ -641,11 +588,6 @@ const shownGroups = computed(() => {
 })
 // Jump from the closest-match list to a game's photos.
 const gameAnchor = (game) => `game-${String(game).replace(/[^a-z0-9]+/gi, '-')}`
-function showGame(game) {
-  if (!shownGroups.value.some((g) => g.game === game)) showAll.value = true
-  setTimeout(() => document.getElementById(gameAnchor(game))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
-}
-const matchEvents = computed(() => (run.value.report?.events ?? []).filter((e) => e.confidence !== 'Excluded' && e.supportingImageIds.length && !eventExcluded(builder.value, run.value, e)))
 // Only fine details are shown: design-level features (the kit has a sponsor, badge, patch) prove nothing.
 const isDesignLevel = (f) => isStandardArea(f.area)
 const visibleFindings = (c) => c.findings.filter((f) => !isDesignLevel(f) && (showUnseen.value.has(c.id) || f.result !== 'NotVisible' || f.examinerAnswer || f.rejected))
@@ -663,6 +605,14 @@ async function load() {
   if (finished.value) clearInterval(timer)
   if (run.value.status === 'Completed' && !builder.value) builder.value = (await loadBuilder(run.value)).b
   if (run.value.status === 'Completed' && run.value.shirt?.id) await loadGradeGame()
+}
+
+// While the analysis runs: one request at a time, and a missed one is simply asked for again next time.
+let refreshing = false
+async function refresh() {
+  if (refreshing) return
+  refreshing = true
+  try { await load() } catch { /* tried again in a moment */ } finally { refreshing = false }
 }
 
 // ---- Choosing photos and close-ups for the final report (saved to the report builder) ----
@@ -693,66 +643,6 @@ function excludeGame(game, excluded) {
   queueSave()
   $q.notify({ color: 'primary', textColor: 'white', icon: excluded ? 'block' : 'undo',
     message: excluded ? `${game} excluded from the report.` : `${game} put back in the report.` })
-}
-
-function scrollTo(imageId) {
-  if (!run.value.comparisons.find((c) => c.image.id === imageId && strong(c))) showAll.value = true
-  setTimeout(() => document.getElementById(`img-${imageId}`)?.scrollIntoView({ behavior: 'smooth' }), 50)
-}
-
-function review(c, status) {
-  if (status === 'Unreviewed') return save(c, status, null)
-  $q.dialog({ title: status === 'Confirmed' ? 'Count This Photo As A Match' : 'Mark This Photo Not A Match',
-    message: (status === 'Confirmed' ? 'This overrides the AI and the rules for this photo.' : 'This photo will be left out of its game.') + ' Note (optional):', prompt: { model: c.reviewNote || '' }, ...(status === 'Confirmed' ? dialogButtons('Confirm', 'check_circle', 'positive') : dialogButtons('Reject', 'cancel', 'negative')) })
-    .onOk((note) => save(c, status, note))
-}
-async function save(c, status, note) {
-  await api.put(`/api/comparisons/${c.id}/review`, { review: status, note })
-  c.review = status
-  c.reviewNote = note
-  c.reviewedBy = status === 'Unreviewed' ? null : 'you'
-  c.reviewedUtc = status === 'Unreviewed' ? null : new Date().toISOString()
-  const fresh = await api.get(`/api/runs/${props.id}`)
-  const fc = fresh.comparisons.find((x) => x.id === c.id)
-  if (fc) { c.verdict = fc.verdict; c.score = fc.score; c.scoringExplanation = fc.scoringExplanation }
-  const changed = await rescored(c, fresh)
-  // Only tell the user the game rescored when it actually did; otherwise just confirm the action.
-  if (!changed) {
-    const msg = { Confirmed: 'Counted as a match.', Rejected: 'Marked not a match.', Unreviewed: 'Back to the rules\' verdict.' }[status]
-    if (msg) $q.notify({ color: 'primary', textColor: 'white', icon: status === 'Confirmed' ? 'check_circle' : status === 'Rejected' ? 'block' : 'undo', message: msg })
-  }
-}
-async function setAnswer(c, f, answer) {
-  const r = await api.put(`/api/comparisons/${c.id}/findings/${f.shirtFeatureId}/review`, { rejected: false, answer })
-  await afterFindingReview(c, f.shirtFeatureId, r, `${featureNo(f.shirtFeatureId)} ${answer ? 'set to ' + answerLabel(answer) : 'back to the AI\'s answer'}.`)
-}
-async function rejectDetail(c, featureId, rejected) {
-  const r = await api.put(`/api/comparisons/${c.id}/findings/${featureId}/review`, { rejected })
-  await afterFindingReview(c, featureId, r, `${featureNo(featureId)} ${rejected ? 'removed' : 'restored'}.`)
-}
-async function afterFindingReview(c, featureId, r, lead) {
-  c.verdict = r.verdict
-  c.score = r.score
-  c.scoringExplanation = r.scoringExplanation
-  const fresh = await api.get(`/api/runs/${props.id}`)
-  const fc = fresh.comparisons.find((x) => x.id === c.id)
-  if (fc) c.findings = fc.findings
-  // The report builder copies each photo's score: keep it in step with the rescore.
-  if (builder.value) { refreshScores(builder.value, run.value); queueSave() }
-  await rescored(c, fresh, `${lead} This photo: ${verdictLabel(r.verdict)} · ${r.score} unique feature(s) matching.`)
-}
-// Refreshes the games/report after a review and returns whether this photo's game actually changed. Only notifies when
-// it did (or when given a lead line, e.g. a finding was removed), so confirming a match no longer claims a rescore.
-async function rescored(c, fresh = null, lead = '') {
-  const prev = (run.value.games || []).find((x) => x.game === c.image.event)
-  fresh ??= await api.get(`/api/runs/${props.id}`)
-  run.value.games = fresh.games
-  run.value.report = fresh.report
-  const g = (fresh.games || []).find((x) => x.game === c.image.event)
-  const changed = !!g && (!prev || prev.score !== g.score || prev.verdict !== g.verdict)
-  if (g && (changed || lead))
-    $q.notify({ color: 'primary', textColor: 'white', icon: 'calculate', message: `${lead ? lead + ' ' : ''}${c.image.event} ${changed ? 'rescored' : 'unchanged'}: ${verdictLabel(g.verdict)} · ${g.photosCombined} matching photo${g.photosCombined === 1 ? "" : "s"}, ${g.score} unique feature${g.score === 1 ? "" : "s"}` })
-  return changed
 }
 
 function print() {
@@ -808,6 +698,6 @@ function remove() {
     + ' Any report builder edits and signature go too. Your shirt and its photos, and the photo library, are not affected. This cannot be undone. You can run a new analysis at any time, but it will cost again.', ...dialogButtons('Delete', 'delete', 'negative') }).onOk(async () => { await api.del(`/api/runs/${props.id}`); router.push(companyPath('/results')) })
 }
 
-onMounted(async () => { await load(); if (!finished.value) timer = setInterval(load, 3000) })
+onMounted(async () => { await load(); if (!finished.value) timer = setInterval(refresh, 3000) })
 onUnmounted(() => clearInterval(timer))
 </script>

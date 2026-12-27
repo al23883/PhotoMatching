@@ -67,11 +67,8 @@ public partial class FolderImageSourceProvider : IImageSourceProvider
     private static async Task<Meta?> ReadMetaAsync(string path, CancellationToken ct)
     {
         if (!File.Exists(path)) return null;
-        try
-        {
-            await using var s = File.OpenRead(path);
-            return await JsonSerializer.DeserializeAsync<Meta>(s, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, ct);
-        }
+        var json = await File.ReadAllTextAsync(path, ct);
+        try { return JsonSerializer.Deserialize<Meta>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }); }
         catch (JsonException) { return null; }
     }
 

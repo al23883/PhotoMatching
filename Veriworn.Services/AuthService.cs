@@ -45,7 +45,12 @@ public sealed class AuthService(
     public async Task<ServiceResult<ApiMeResponse>> LoginAsync(ApiLoginRequest request)
     {
         var user = await users.FindByEmailAsync(request.Email?.Trim() ?? "");
-        if (user is null) return ServiceError.Unauthorized();
+        if (user is null || await users.IsLockedOutAsync(user))
+        {
+            // Takes as long as checking a real password, so the wait doesn't give away which emails have an account.
+            users.PasswordHasher.HashPassword(new AppUser(), request.Password ?? "");
+            return ServiceError.Unauthorized();
+        }
         var result = await signIn.PasswordSignInAsync(user, request.Password ?? "", isPersistent: request.RememberMe, lockoutOnFailure: true);
         if (!result.Succeeded) return ServiceError.Unauthorized();
         return await MeAsync(user);

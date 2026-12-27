@@ -341,7 +341,7 @@ public static class GradingReportBuilder
     private static List<EvidenceMark> Marks(Comparison c, GradingReportInput i, bool matches)
     {
         var list = new List<EvidenceMark>();
-        foreach (var f in c.Findings)
+        foreach (var f in c.Findings.Where(f => f.SameMarkAs is null))
         {
             if (f.ShirtFeatureId is not { } fid || !i.Features.TryGetValue(fid, out var feature)) continue;
             var area = FeatureAreas.Of(feature);

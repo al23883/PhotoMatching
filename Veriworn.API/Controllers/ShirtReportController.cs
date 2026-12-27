@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Veriworn.API.Filters;
+using Veriworn.API.Security;
 using Veriworn.Core.Enum;
 using Veriworn.Services.Interfaces;
 using Veriworn.Services.Models.Reports;
@@ -16,7 +17,7 @@ public sealed class ShirtReportController(IShirtReportService reports) : Company
     [Audit(AuditArea.Reports, "Report issued", Subject = AuditSubject.Shirt, Id = "shirtId", KeepRequest = true)]
     [HttpPost("issue")]
     public async Task<ActionResult<ApiShirtReportResponse>> Issue(int shirtId, ApiIssueReportRequest request) =>
-        FromResult(await reports.IssueAsync(shirtId, request));
+        FromResult(await reports.IssueAsync(shirtId, request with { BaseUrl = SiteAddress.Of(Request, request.BaseUrl) }));
 
     [Audit(AuditArea.Reports, "Report options changed", Subject = AuditSubject.Shirt, Id = "shirtId", KeepRequest = true)]
     [HttpPut("options")]

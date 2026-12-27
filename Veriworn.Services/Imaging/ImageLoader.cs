@@ -19,6 +19,22 @@ public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader fil
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
+    /// <summary>The largest photo file taken: well above any camera's, and small enough to hold in memory.</summary>
+    public const long MaxFileBytes = 50 * 1024 * 1024;
+
+    /// <summary>
+    /// The most pixels opened (a 108-megapixel phone photo fits). A tiny file can claim to be enormous and use up the
+    /// server's memory as it is decoded, so the size in its header is checked first.
+    /// </summary>
+    public const long MaxPixels = 120_000_000;
+
+    public static string TooBig(string fileName) => $"{fileName} is too large. Please keep photos under {MaxFileBytes / 1024 / 1024} MB.";
+
+    /// <summary>True for a real image of a size that is safe to open.</summary>
+    public static bool IsPhoto(byte[] bytes) => SizeOf(bytes) is { } s && (long)s.Width * s.Height <= MaxPixels;
+
+    private static bool IsTooLarge(SKCodec codec) => (long)codec.Info.Width * codec.Info.Height > MaxPixels;
+
     public static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
     /// <summary>The stored file's bytes; throws <see cref="StoredFileMissingException"/> if it isn't there.</summary>
@@ -169,6 +185,7 @@ public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader fil
     public static SKBitmap DecodeUpright(byte[] bytes, out bool rotated)
     {
         using var codec = SKCodec.Create(new SKMemoryStream(bytes)) ?? throw new InvalidOperationException("Could not decode the image.");
+        if (IsTooLarge(codec)) throw new InvalidOperationException("The image has too many pixels to open.");
         var origin = codec.EncodedOrigin;
         var bitmap = SKBitmap.Decode(codec) ?? throw new InvalidOperationException("Could not decode the image.");
         rotated = origin != SKEncodedOrigin.TopLeft;
@@ -184,17 +201,13 @@ public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader fil
     /// </summary>
     public static long? PictureHash(byte[] bytes)
     {
-        try
-        {
-            using var codec = SKCodec.Create(new SKMemoryStream(bytes));
-            if (codec is null) return null;
-            var size = codec.GetScaledDimensions(1f / 8);
-            using var bmp = new SKBitmap(new SKImageInfo(Math.Max(1, size.Width), Math.Max(1, size.Height)));
-            if (codec.GetPixels(bmp.Info, bmp.GetPixels()) is not (SKCodecResult.Success or SKCodecResult.IncompleteInput)) return null;
-            using var upright = codec.EncodedOrigin == SKEncodedOrigin.TopLeft ? bmp.Copy() : ApplyOrigin(bmp, codec.EncodedOrigin);
-            return PictureHash(upright);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        using var codec = SKCodec.Create(new SKMemoryStream(bytes));
+        if (codec is null || IsTooLarge(codec)) return null;
+        var size = codec.GetScaledDimensions(1f / 8);
+        using var bmp = new SKBitmap(new SKImageInfo(Math.Max(1, size.Width), Math.Max(1, size.Height)));
+        if (codec.GetPixels(bmp.Info, bmp.GetPixels()) is not (SKCodecResult.Success or SKCodecResult.IncompleteInput)) return null;
+        using var upright = codec.EncodedOrigin == SKEncodedOrigin.TopLeft ? bmp.Copy() : ApplyOrigin(bmp, codec.EncodedOrigin);
+        return PictureHash(upright);
     }
 
     public static long PictureHash(SKBitmap bitmap)
@@ -223,14 +236,10 @@ public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader fil
     public static (int Width, int Height)? SizeOf(byte[]? bytes)
     {
         if (bytes is null) return null;
-        try
-        {
-            using var codec = SKCodec.Create(new SKMemoryStream(bytes));
-            if (codec is null || codec.Info.Height == 0) return null;
-            var sideways = codec.EncodedOrigin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
-            return sideways ? (codec.Info.Height, codec.Info.Width) : (codec.Info.Width, codec.Info.Height);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        using var codec = SKCodec.Create(new SKMemoryStream(bytes));
+        if (codec is null || codec.Info.Height == 0) return null;
+        var sideways = codec.EncodedOrigin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        return sideways ? (codec.Info.Height, codec.Info.Width) : (codec.Info.Width, codec.Info.Height);
     }
 
     /// <summary>The stored file's upright width / height, or null if it is missing or unreadable.</summary>
@@ -333,8 +342,7 @@ public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader fil
         int w = rect.Width, h = rect.Height;
 
         using var cropped = new SKBitmap(w, h);
-        if (!bitmap.ExtractSubset(cropped, rect))
-            throw new InvalidOperationException("Could not crop the image.");
+        bitmap.ExtractSubset(cropped, rect);   // always inside the photo (PixelRect)
 
         var (size, scale) = CropSize(w, h, minLongEdge);
         var info = new SKImageInfo(size.Width, size.Height);
@@ -364,12 +372,13 @@ public class ImageLoader(IOptions<ClaudeOptions> options, IFileContentReader fil
         using var resized = bitmap.Resize(info, new SKSamplingOptions(SKCubicResampler.Mitchell)) ?? bitmap;
         using var image = SKImage.FromBitmap(resized);
 
+        byte[] jpeg = [];
         foreach (var quality in new[] { 92, 85, 75, 65 })
         {
             using var data = image.Encode(SKEncodedImageFormat.Jpeg, quality);
-            if (data.Size <= opts.MaxImageBytes || quality == 65)
-                return new PreparedImage(Convert.ToBase64String(data.ToArray()), "image/jpeg", info.Width, info.Height);
+            jpeg = data.ToArray();
+            if (jpeg.Length <= opts.MaxImageBytes) break;
         }
-        throw new InvalidOperationException("unreachable");
+        return new PreparedImage(Convert.ToBase64String(jpeg), "image/jpeg", info.Width, info.Height);
     }
 }

@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Veriworn.API.Security;
 using Veriworn.Services.Interfaces;
 using Veriworn.Services.Models.Reports;
 
@@ -13,6 +15,7 @@ namespace Veriworn.API.Controllers;
 [Route("api/verify/{reference}")]
 public sealed class VerifyController(IShirtReportService reports) : BaseController
 {
+    [EnableRateLimiting(RateLimits.Verify)]
     [HttpGet]
     public async Task<ActionResult<ApiVerifyResponse>> Get(string reference) => FromResult(await reports.VerifyAsync(reference));
 

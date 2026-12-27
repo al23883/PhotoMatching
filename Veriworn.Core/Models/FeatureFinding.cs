@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 using Veriworn.Core.Enum;
 
@@ -36,4 +37,9 @@ public class FeatureFinding
     /// replaces the AI's reading, and the grading rules run on it. Null = the AI's answer stands.
     /// </summary>
     public FeatureAnswer? ExaminerAnswer { get; set; }
+    /// <summary>
+    /// Set when another finding in this photo speaks for the same mark (its feature id): this one is then neither shown nor
+    /// counted. Worked out by <c>SameMarks</c>, never saved.
+    /// </summary>
+    [NotMapped, JsonIgnore] public int? SameMarkAs { get; set; }
 }

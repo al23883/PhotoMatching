@@ -38,7 +38,7 @@
           <q-tooltip>Compare side by side</q-tooltip>
         </div>
 
-        <div v-if="d.finding" class="wp-pd-foot">
+        <div v-if="d.finding && !readonly" class="wp-pd-foot">
           <div class="wp-pd-answers" role="group" aria-label="Your answer">
             <button v-for="a in ANSWERS" :key="a.value" type="button" class="wp-pd-ans" :class="answerOf(d.finding) === a.value && `is-on is-${a.tone}`"
                     :aria-label="a.label" :aria-pressed="answerOf(d.finding) === a.value" :disabled="busy === d.key" @click="choose(d, a.value)">
@@ -48,7 +48,7 @@
           <q-spinner v-if="busy === d.key" size="14px" color="grey-6" />
           <span v-else-if="d.finding.examinerAnswer" class="wp-pd-you">your answer</span>
         </div>
-        <div v-else class="wp-pd-foot wp-pd-foot--info">Pattern area, for reference</div>
+        <div v-else-if="!d.finding" class="wp-pd-foot wp-pd-foot--info">Pattern area, for reference</div>
       </div>
     </div>
 
@@ -59,13 +59,15 @@
 import { apiUrl } from '../stores/companyAddress.js'
 import { computed, ref } from 'vue'
 import BoxOverlay from './BoxOverlay.vue'
+import { photoShape } from '../utils/photoShape.js'
 import { featureNo, areaLabel, splitWords } from '../utils/lib.js'
 import { ANSWERS, answerOf, answerInfo, setAnswer, photoDetails, tallyOf, tallyRest, shirtPhotoFor } from '../utils/findingAnswer.js'
 
+// readonly: the answers are shown but can't be changed (the analysis is still running).
 // referenceImages: your shirt's photos, for a detail whose place on your shirt wasn't recorded.
 // comparison: one checked photo (with its findings). shirtLandmarks: your shirt's pattern areas, for the pattern cards.
 const props = defineProps({ comparison: { type: Object, required: true }, shirtLandmarks: { type: Object, default: null },
-  referenceImages: { type: Array, default: () => [] } })
+  referenceImages: { type: Array, default: () => [] }, readonly: Boolean })
 const emit = defineEmits(['open'])
 const busy = ref(null)
 
@@ -76,25 +78,27 @@ const parse = (s) => (Array.isArray(s) ? s : String(s).split(',').map(Number))
 const details = computed(() => photoDetails(props.comparison))
 const tally = computed(() => tallyOf([props.comparison]))
 
-// A square-ish window around a feature box with some context, and the feature's ring inside it.
-function around(b) {
-  const size = Math.min(1000, Math.max(b[2], b[3]) + 90)
-  const cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2
-  const x = Math.min(Math.max(0, cx - size / 2), 1000 - size), y = Math.min(Math.max(0, cy - size / 2), 1000 - size)
-  return [x, y, size, size]
+// A square window on the photo, zoomed so the mark always fills about the same part of it: the ring round it (1.3 times
+// the mark, see BoxOverlay) comes out the same size on every card and holds the mark, not what is beside it.
+// shape: the photo's width / height, as boxes are in thousandths of each side.
+const ZOOM = 1.7
+function around(b, shape) {
+  const w = Math.min(Math.max(b[2], b[3] / shape, 12) * ZOOM, 1000, 1000 / shape), h = w * shape
+  return [Math.min(Math.max(0, b[0] + b[2] / 2 - w / 2), 1000 - w), Math.min(Math.max(0, b[1] + b[3] / 2 - h / 2), 1000 - h), w, h]
 }
+const shapeOf = (kind, id) => photoShape(apiUrl(`/api/${kind}-images/${id}/file`)) ?? 1
 const inside = (b, [rx, ry, rw, rh]) => [(b[0] - rx) / rw * 1000, (b[1] - ry) / rh * 1000, b[2] / rw * 1000, b[3] / rh * 1000]
 
 const cards = computed(() => {
   const wholeShirt = shirtPhotoFor(props.comparison, props.referenceImages, props.shirtLandmarks)
   const out = details.value.filter((f) => f.refBox || wholeShirt).map((f) => {
     const { tone, label, help } = answerInfo(f)
-    const ring = (b, w) => [{ key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), tone, shape: 'circle', box: inside(b, w) }]
+    const ring = (b, w) => [{ key: f.shirtFeatureId, tone, shape: 'circle', box: inside(b, w) }]
     // Your shirt: the detail where it was recorded. The match photo: the detail where the AI found it, else the
     // player's shirt (or the whole photo) to look at.
     const rb = f.refBox ? parse(f.refBox) : null
     const mb = f.matchBox ? parse(f.matchBox) : null
-    const rw = rb && around(rb), mw = mb && around(mb)
+    const rw = rb && around(rb, shapeOf('shirt', f.refImageId)), mw = mb && around(mb, shapeOf('source', props.comparison.image.id))
     const shirt = props.comparison.sighting?.shirtBox ? parse(props.comparison.sighting.shirtBox) : [0, 0, 1000, 1000]
     return {
       key: `f-${f.shirtFeatureId}`, finding: f, featureId: f.shirtFeatureId, no: featureNo(f.shirtFeatureId),

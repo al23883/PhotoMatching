@@ -28,7 +28,8 @@
             <div><b>{{ nf.format(lib.imageCount) }}</b><span>Photos</span></div>
             <div><b>{{ nf.format(lib.eventCount) }}</b><span>{{ lib.eventCount === 1 ? 'Game' : 'Games' }}</span></div>
           </div>
-          <div v-if="!isUploaded(lib)" class="wp-lib-path ellipsis">
+          <!-- Only site admins are told where the folder is. -->
+          <div v-if="lib.location" class="wp-lib-path ellipsis">
             <q-icon name="folder" class="q-mr-xs" />{{ lib.location }}<q-tooltip>{{ lib.location }}</q-tooltip>
           </div>
           <div class="wp-lib-indexed">{{ lib.lastIndexedUtc ? `Indexed ${fmtDate(lib.lastIndexedUtc)}` : 'Not indexed yet' }}</div>

@@ -302,7 +302,7 @@ function confirmAll(g) {
 .wp-nomatch.is-on { border-style: solid; border-color: #2E9E5B; background: #F1FAF4; color: #1F7A43; }
 .wp-nomatch-text { flex: 1; font-size: 13.5px; }
 .wp-pc-name { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.wp-pc-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--wp-chip); color: #fff; }
+.wp-pc-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fff; color: #0E1512; border: 1px solid var(--wp-line-strong); }
 /* Finished analysing: outlined, so it isn't mistaken for the solid green Confirmed match. */
 .wp-pc-analysed { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #0B7A46; }
 .wp-pc-meta { font-size: 12.5px; color: var(--wp-muted); }
@@ -326,7 +326,7 @@ function confirmAll(g) {
   background: #0B7A46; color: #fff; font-size: 12.5px; font-weight: 700; }
 /* A confirmed game: green all round, with the badge in green. */
 .wp-pc-game.is-confirmed { border: 2px solid #0B7A46; background: #F4FBF7; }
-.wp-pc-badge.is-confirmed { background: #0B7A46; color: #fff; display: inline-flex; align-items: center; gap: 4px; }
+.wp-pc-badge.is-confirmed { background: #0B7A46; color: #fff; border-color: transparent; display: inline-flex; align-items: center; gap: 4px; }
 /* The confirmed match summary at the top */
 .wp-pc-summary { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 12px; border-radius: 12px;
   background: #0B7A46; color: #fff; box-shadow: 0 6px 18px rgba(11, 122, 70, .25); }

@@ -224,7 +224,6 @@
         :signature="b.signature" :image-id="certificateImageId(run)" :report-ref="reportRef(run, b)" :version="reportProps.version" />
     </div>
 
-    <PhotoViewer :photos="viewerPhotos" v-model:index="viewerIndex" />
 
     <!-- Fixed action bar: save status, start over, generate -->
     <div class="wp-builder-foot no-print">
@@ -255,17 +254,13 @@ import { useQuasar } from 'quasar'
 import { loadPdf, pdfFailed } from '../utils/loadPdf.js'
 import { api } from '../services/api.js'
 import { certificateDownloaded, reportDownloaded } from '../services/activity.js'
-import { viewLabel, verdictColor, verdictLabel, confidenceColor, eventResult, splitWords, dialogButtons, numberFeatures, runFeatureIds } from '../utils/lib.js'
-import { on, uid, item, reportHelpers, reportRef, certificateImageId, validateBuilder, builderFromReport, loadBuilder, saveBuilder, groupByGame,
-  loadProfile, applyNewReportDefaults, applyCompanyBranding, applySavedSignature, loadRunCompany, templateContext,
-  photoExcluded, eventExcluded, DEFAULT_CIRCLE_COLOR } from '../utils/reportDoc.js'
-import { fill, brandStamp, syncCompanyLogo } from '../utils/branding.js'
-import BuilderItem from '../components/BuilderItem.vue'
+import { dialogButtons, numberFeatures, runFeatureIds } from '../utils/lib.js'
+import { reportRef, certificateImageId, validateBuilder, builderFromReport, loadBuilder, saveBuilder,
+  loadProfile, applyNewReportDefaults, applyCompanyBranding, applySavedSignature, loadRunCompany } from '../utils/reportDoc.js'
+import { brandStamp, syncCompanyLogo } from '../utils/branding.js'
 import SignaturePad from '../components/SignaturePad.vue'
 import AuthenticationReport from '../components/AuthenticationReport.vue'
 import CertificateOfAuthenticity from '../components/CertificateOfAuthenticity.vue'
-import PhotoViewer from '../components/PhotoViewer.vue'
-import CloseUpGallery from '../components/CloseUpGallery.vue'
 
 const props = defineProps({ id: String, embedded: Boolean })
 const $q = useQuasar()
@@ -273,57 +268,6 @@ const run = ref(null)
 const b = ref(null) // the builder document (saved as JSON on the run)
 const tab = ref('build')
 const saveState = ref('idle')
-
-const h = computed(() => reportHelpers(run.value))
-const count = (list) => `${on(list).length} of ${list.length}`
-function addTo(list, { title, text }) { list.push(item(title, text)) }
-
-// The shirt section: which reference photos are shown (photoIds null = all of them).
-const shirtPhotoOn = (id) => { const ids = b.value?.shirtSection?.photoIds; return !Array.isArray(ids) || ids.includes(id) }
-function toggleShirtPhoto(id) {
-  const all = (run.value?.referenceImages || []).map((r) => r.id)
-  const cur = Array.isArray(b.value.shirtSection.photoIds) ? b.value.shirtSection.photoIds : all
-  b.value.shirtSection.photoIds = cur.includes(id) ? cur.filter((x) => x !== id) : all.filter((x) => x === id || cur.includes(x))
-}
-
-// The comparison behind a photo item, and picking its close-up pairs (your shirt next to the match photo).
-const comp = (it) => run.value?.comparisons?.find((c) => c.id === it.comparisonId)
-function toggleCloseup(it, key, on) {
-  // "on" is what is ticked right now (the default picks, the first time); flip this one in it.
-  const cur = it.closeups ?? on ?? []
-  it.closeups = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]
-}
-// A circle dragged to a new spot (centre in thousandths of its picture), or put back (null). Saved with the report.
-function moveCircle(it, key, centre) {
-  const moves = { ...(it.circleMoves || {}) }
-  if (centre) moves[key] = centre
-  else delete moves[key]
-  it.circleMoves = moves
-}
-
-// The circle colour choices: the usual green, the company's own colours, and a few that stand out on most kits.
-const sameColour = (a, c) => (a || '').toUpperCase() === (c || '').toUpperCase()
-const circleColours = computed(() => {
-  const list = [{ value: DEFAULT_CIRCLE_COLOR, label: 'Green (Default)' }]
-  const add = (value, label) => { if (/^#[0-9a-f]{6}$/i.test(value || '') && !list.some((c) => sameColour(c.value, value))) list.push({ value, label }) }
-  add(b.value?.branding?.primary, 'Company Primary Colour')
-  add(b.value?.branding?.secondary, 'Company Secondary Colour')
-  for (const [value, label] of [['#E5484D', 'Red'], ['#2B59FF', 'Blue'], ['#F5B400', 'Yellow'], ['#FF6B00', 'Orange'], ['#D946EF', 'Pink'], ['#FFFFFF', 'White'], ['#0E1012', 'Black']]) add(value, label)
-  return list
-})
-
-// The photos grouped by game, each game rated from all of its photos.
-// Games excluded on the evidence page are not offered here at all.
-const events = computed(() => (b.value?.events || []).filter((e) => !eventExcluded(b.value, run.value, e)))
-const photos = computed(() => (b.value?.photos || []).filter((p) => !photoExcluded(b.value, run.value, p)))
-const photoGroups = computed(() => groupByGame(photos.value, (it) => comp(it)?.image.event, run.value))
-
-// ---- Photo viewer (thumbnail click) ----
-const viewerIndex = ref(null)
-const viewerPhotos = computed(() => (b.value?.photos || []).map((p) => ({
-  src: apiUrl(`/api/source-images/${p.imageId}/file`), title: p.title, subtitle: verdictLabel(p.verdict),
-})))
-function viewPhoto(it) { viewerIndex.value = b.value.photos.indexOf(it) }
 
 // ---- Checks ----
 // The shirt's authentication report from the fixed grading template: it carries the grade, the summary box, the
@@ -413,14 +357,6 @@ async function reloadBranding() {
     $q.notify({ type: 'positive', icon: 'check', message: `Branding updated from ${company.name}` })
   } finally { reloadingBrand.value = false }
 }
-// The line at the foot of every PDF page: the template's footer, then the company website (unless the footer
-// already has it, e.g. through {website}).
-function pdfFooter() {
-  const text = fill(b.value.branding.report.footerText, templateContext(run.value, b.value)).replace(/^\s*·\s*/, '').trim()
-  const site = (b.value.branding.website || '').trim()
-  return site && !text.includes(site) ? [text, site].filter(Boolean).join(' · ') : text
-}
-
 // A logo picked for this report only. It is stored inside the report (like the company logo it replaces), so it is
 // scaled down to keep the saved report small; "Reload From Company" puts the company's logo back.
 const logoInput = ref(null)

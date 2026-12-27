@@ -4,7 +4,8 @@ namespace Veriworn.Services.Models.Runs;
 
 /// <summary>One feature checked on a match photo, with the feature details and both boxes (match photo and reference photo).
 /// Observation always agrees with the answer (see FindingWording); AiObservation is the AI's own text when that isn't what is shown.
-/// Alignment: it only shows where a badge or print sits, so it counts for less (see FeatureAreas.IsAlignment).</summary>
+/// Alignment: it only shows where a badge or print sits, so it counts for less (see FeatureAreas.IsAlignment).
+/// Mark: the same for details that record one mark (see SameMarks); each photo lists that mark once.</summary>
 public sealed record ApiFindingResponse(
     int? ShirtFeatureId,
     FindingResult Result,
@@ -24,4 +25,5 @@ public sealed record ApiFindingResponse(
     FeatureAnswer Answer = FeatureAnswer.CantSee,
     FeatureAnswer? ExaminerAnswer = null,
     string? AiObservation = null,
-    bool Alignment = false);
+    bool Alignment = false,
+    int? Mark = null);

@@ -55,6 +55,7 @@ public partial class InvestigationRunner
             .Include(c => c.Sighting!).ThenInclude(s => s.SourceImage)
             .Include(c => c.Findings)
             .Where(c => c.Sighting!.RunId == run.Id).ToListAsync(ct);
+        SameMarks.Link(comparisons, byId);
         var shortlist = FineCheckShortlist(comparisons, byId, shirt.PatternVaries, comparisons.Count)
             .Where(c => SetOf(c).Features.Count > 0).Take(Opts.FineCheckMaxPhotos).ToList();
 
@@ -142,8 +143,7 @@ public partial class InvestigationRunner
         {
             GameMatchLevel.Full => 0,
             GameMatchLevel.SinglePhoto => 1,
-            GameMatchLevel.None => 2,
-            _ => 3,
+            _ => 2,
         };
         return comparisons
             .Where(c => c.SightingConfirmed && c.Review != ReviewStatus.Rejected && c.Verdict != MatchVerdict.NotMatch

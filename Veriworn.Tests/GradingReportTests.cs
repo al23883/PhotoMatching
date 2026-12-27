@@ -355,4 +355,69 @@ public class GradingReportTests
         var words = string.Join(' ', Enumerable.Repeat("word", 80));
         Assert.Equal("W" + words[1..], GradingReportBuilder.Detail(words));
     }
+
+    // ---- the wording of every other answer ------------------------------------------------------
+
+    private static string Row(GradingReport r, string label) => r.Summary.Single(x => x.Label == label).Value;
+
+    [Theory]
+    [InlineData("Away", "Away")]
+    [InlineData("third kit", "Third")]
+    [InlineData("GK", "Goalkeeper")]
+    [InlineData("Centenary", "Special")]
+    [InlineData(null, "Not confirmed")]
+    public void The_kit_is_one_of_a_few_words(string? kit, string printed)
+    {
+        var shirt = Shirt();
+        shirt.KitType = kit;
+        Assert.Equal(printed, Row(Build(shirt, Answers(), [], []), "Kit"));
+    }
+
+    [Theory]
+    [InlineData(ProvenanceDocument.ClubOrKitStaffRecord, true, "Club source, with game documents")]
+    [InlineData(ProvenanceDocument.ClubOrKitStaffRecord, false, "Club source, documented")]
+    [InlineData(ProvenanceDocument.AuctionRecordWithHistory, false, "Auction record, documented")]
+    [InlineData(ProvenanceDocument.SignedStatement, true, "Private collection, with game documents")]
+    [InlineData(ProvenanceDocument.Letter, false, "Private collection, documented")]
+    public void Provenance_says_where_it_came_from(ProvenanceDocument document, bool game, string printed)
+    {
+        var r = Build(Shirt(), Answers() with { NoProvenanceDocuments = false, ProvenanceDocuments = [document], ProvenanceLinksGame = game, ProvenanceGame = "Arsenal v Everton" }, [], []);
+        Assert.Equal(printed, Row(r, "Provenance"));
+        Assert.Equal(game, r.ProvenanceNotes.Contains("The documents link your shirt to Arsenal v Everton."));
+    }
+
+    [Fact]
+    public void Every_document_and_quick_opinion_has_a_name()
+    {
+        Assert.Equal(Enum.GetValues<ProvenanceDocument>().Length, Enum.GetValues<ProvenanceDocument>().Select(GradingReportBuilder.DocumentLabel).Distinct().Count());
+        Assert.Equal("Not confirmed", GradingReportBuilder.QuickOpinionLabel(null));
+        Assert.Equal("No opinion has been given yet.", GradingReportBuilder.QuickOpinionSentence(new(), Shirt()));
+    }
+
+    [Theory]
+    [InlineData(SignatureResult.AuthenticPhotoMatched, "Signature photo-matched to the player signing this shirt, checked by Jo.")]
+    [InlineData(SignatureResult.NotAuthentic, "The signature was checked by Jo and did not pass.")]
+    public void A_signature_only_report_says_what_was_found(SignatureResult result, string evidence) =>
+        Assert.Contains(evidence, Build(Shirt(), new GradingAnswers { Service = ReportService.SignatureOnly, Size = "M", Signed = true, SignatureResult = result, SignatureAuthenticator = "Jo" }, [], []).KeyEvidence);
+
+    [Fact]
+    public void Shots_from_one_burst_are_shown_once_and_repeated_captions_are_told_apart()
+    {
+        ShirtFeature[] f = [Feature(FeatureArea.RipsPullsAndHoles), Feature(FeatureArea.RipsPullsAndHoles), Feature(FeatureArea.CrestPlacement), Feature(FeatureArea.FabricPattern)];
+        foreach (var x in f) x.Region = "left sleeve";
+        (ShirtFeature, FindingResult, string, string)[] all = [.. f.Select(x => (x, FindingResult.Consistent, "High", "same"))];
+        var photos = new[] { Photo(1, "Arsenal v Everton", 0, all), Photo(2, "Arsenal v Everton", 1, all), Photo(3, "Arsenal v Everton", -1, all) };
+        var r = Build(Shirt(), Answers(), [.. photos], [.. f]);
+        // On a shirt that failed, photos taken a moment apart show the same contradiction once.
+        (ShirtFeature, FindingResult, string, string)[] differ = [.. f.Select(x => (x, FindingResult.Inconsistent, "Medium", "differs"))];
+        var bad = Build(Shirt(), Answers() with { Genuine = YesNoCantTell.No }, [Photo(1, "Arsenal v Everton", 0, differ), Photo(2, "Arsenal v Everton", 1, differ), Photo(3, "Arsenal v Everton", -1, differ), Photo(4, "Arsenal v Everton", null, differ)], [.. f]);
+        Assert.Equal([101, 103, 104], bad.Evidence.Select(e => e.SourceImageId));
+        Assert.Equal([101], Build(Shirt(), Answers() with { Genuine = YesNoCantTell.No }, [Photo(1, "Arsenal v Everton", 0, differ), Photo(2, "Arsenal v Everton", 1, differ)], [.. f]).Evidence.Select(e => e.SourceImageId));
+        Assert.Contains(r.Evidence[0].Marks, m => m.Caption.Contains("(2)"));
+        Assert.Equal(4, r.Evidence[0].Marks.Select(m => m.Caption).Distinct().Count());
+        // The ones left out of the evidence are still listed once the examiner confirms them, whatever they were read as.
+        var verdicts = new[] { MatchVerdict.Match, MatchVerdict.ProbableMatch, MatchVerdict.Inconclusive, MatchVerdict.NotMatch };
+        var confirmed = verdicts.Select((v, n) => { var p = Photo(10 + n, $"Game {n}", null, all[0]); p.Verdict = v; p.Review = ReviewStatus.Confirmed; return p; }).ToList();
+        Assert.Superset(new HashSet<string?> { "Match", "Probable match", "Inconclusive", "Not a match" }, Build(Shirt(), Answers(), confirmed, [.. f]).Evidence.Select(e => e.Result).ToHashSet());
+    }
 }

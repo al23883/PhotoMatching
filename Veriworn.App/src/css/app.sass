@@ -1674,6 +1674,11 @@ body
 .wp-pill--match, .wp-pill--probable
   background: var(--wp-chip)
   color: #FFFFFF
+// The candidate match: white, as it isn't confirmed yet (green is for a match).
+.wp-pill--candidate
+  background: #FFFFFF
+  color: #0E1512
+  border: 1px solid var(--wp-line-strong)
 .wp-pill--inconc
   background: var(--wp-chip-neutral)
   color: #FFFFFF
@@ -2385,6 +2390,10 @@ body
     background: var(--wp-chip-warn)
   &.is-gold
     background: var(--wp-chip-gold)
+  &.is-white
+    background: #FFFFFF
+    color: #0E1512
+    border-color: var(--wp-line-strong)
 .wp-gf-cand
   font: inherit
   font-size: 11.5px

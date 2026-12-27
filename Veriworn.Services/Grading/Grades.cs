@@ -38,16 +38,6 @@ public static class Grades
     /// <summary>A grade set by hand, as in the Result table: "10 · Manually graded", "Authentic · Manually graded".</summary>
     public static string ManualFull(Grade g) => $"{(g == Grade.Authentic ? "Authentic" : Label(g))} · {ManualName}";
 
-    /// <summary>What the grade needs, in one line, as on the grading scale.</summary>
-    public static string Meaning(Grade g) => g switch
-    {
-        Grade.Iconic => "Photo-matched in 3 or more match images, and unwashed.",
-        Grade.Proven => "Photo-matched in 1 or 2 match images, and unwashed.",
-        Grade.Matched => "Match worn and photo-matched, but has since been washed.",
-        Grade.Issued => "Match issued or player issue: made for the player or a named game, not proven worn.",
-        _ => "A genuine shirt, checked and confirmed, with no player or match link proven.",
-    };
-
     /// <summary>Every grade from the top of the scale down.</summary>
     public static IReadOnlyList<Grade> Scale { get; } = [Grade.Iconic, Grade.Proven, Grade.Matched, Grade.Issued, Grade.Authentic];
 

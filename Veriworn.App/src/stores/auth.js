@@ -41,6 +41,7 @@ async function post(url, body) {
     throw new AuthError('offline', OFFLINE)
   }
   if (res.status >= 500) throw new AuthError('server', SERVER)
+  if (res.status === 429) throw new AuthError('busy', 'Too many attempts. Wait a minute, then try again.')
   if (!res.ok) throw new AuthError(res.status === 401 ? 'credentials' : 'invalid', await errorText(res))
   return res.json()
 }

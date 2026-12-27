@@ -70,6 +70,7 @@ import { PRODUCT } from '../constants/product.js'
 import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { login, isEmail } from '../stores/auth.js'
+import { safeRedirect } from '../utils/safeRedirect.js'
 import BrandLogo from '../components/BrandLogo.vue'
 import CopyrightLine from '../components/CopyrightLine.vue'
 import BrandMark from '../components/BrandMark.vue'
@@ -103,7 +104,7 @@ async function submit() {
     if (rememberMe.value) localStorage.setItem(REMEMBER_KEY, email.value.trim())
     else localStorage.removeItem(REMEMBER_KEY)
     localStorage.setItem('wp_remember_me', rememberMe.value ? '1' : '0')
-    router.push(route.query.redirect || '/')
+    router.push(safeRedirect(route.query.redirect))
   } catch (e) {
     error.value = e.message
     // Wrong details: clear the password and put the cursor back there, ready for another go.

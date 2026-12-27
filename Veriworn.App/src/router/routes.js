@@ -37,6 +37,7 @@ export const routes = [
   { path: '/data/:kind?', redirect: (to) => `/admin/data/${to.params.kind || ''}` },
   { path: '/shirt-sizes/:view?', redirect: (to) => `/admin/shirt-sizes/${to.params.view === 'sizes' ? 'records' : to.params.view || ''}` },
   // Old addresses (bookmarks, links in emails) from before the company was part of them: the guard adds it.
+  { path: '/:area(shirts|results|runs|libraries|accuracy)', component: CompaniesPage, meta: { noCompany: true } },
   { path: '/:area(shirts|results|runs|libraries|accuracy)/:rest(.*)*', component: CompaniesPage, meta: { noCompany: true } },
   { path: '/company/:id', component: CompaniesPage, meta: { noCompany: true } },
 

@@ -346,7 +346,8 @@ public partial class InvestigationRunner(
     /// </summary>
     public static void Rescore(Comparison c, IReadOnlyDictionary<int, ShirtFeature> features, bool patternVaries = true)
     {
-        var findings = c.Findings.Where(f => f.ShirtFeatureId is { } id && features.ContainsKey(id)).ToList();
+        foreach (var f in c.Findings.Where(f => f.SameMarkAs is not null)) f.Weight = 0;
+        var findings = c.Findings.Where(f => f.SameMarkAs is null && f.ShirtFeatureId is { } id && features.ContainsKey(id)).ToList();
         var scored = findings.Select(f => ToScored(f, features[f.ShirtFeatureId!.Value])).ToList();
         var sleeveMismatch = EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength);
         var outcome = EvidenceScorer.Score(scored, c.SightingConfirmed, sleeveMismatch, patternVaries, poppyMismatch: Poppies.Mismatch(c));
@@ -359,13 +360,15 @@ public partial class InvestigationRunner(
     }
 
     /// <summary>
-    /// Results saved before the poppy and alignment rules keep their old verdict: this scores the ones those rules can
-    /// change again as they are read. No AI is used.
+    /// Results saved before the poppy, alignment and same-mark rules keep their old verdict: this scores the ones those
+    /// rules can change again as they are read. Give it every photo of the run. No AI is used.
     /// </summary>
     internal static void ApplyCurrentRules(IEnumerable<Comparison> comparisons, IReadOnlyDictionary<int, ShirtFeature> features)
     {
-        foreach (var c in comparisons.Where(c => Poppies.Mismatch(c) || c.Findings.Any(f =>
-                     f.ShirtFeatureId is { } id && features.TryGetValue(id, out var feature) && FeatureAreas.IsAlignment(feature)
+        var all = comparisons.ToList();
+        SameMarks.Link(all, features);
+        foreach (var c in all.Where(c => Poppies.Mismatch(c) || c.Findings.Any(f => f.SameMarkAs is not null
+                     || f.ShirtFeatureId is { } id && features.TryGetValue(id, out var feature) && FeatureAreas.IsAlignment(feature)
                      && FeatureAreas.AnswerOf(f) is FeatureAnswer.Match or FeatureAnswer.NoMatch)))
             Rescore(c, features);
     }
@@ -903,7 +906,7 @@ public partial class InvestigationRunner(
                 if (!string.IsNullOrWhiteSpace(img.Caption)) sb.AppendLine($"  Caption: {img.Caption}");
                 if (!string.IsNullOrWhiteSpace(c.Sighting.ContextClues)) sb.AppendLine($"  Photo context: {c.Sighting.ContextClues}");
                 sb.AppendLine($"  Assessment: {c.Assessment}");
-                foreach (var f in c.Findings.Where(f => f.Result != FindingResult.NotVisible && !f.Rejected).OrderByDescending(f => Math.Abs(f.Weight)).Take(8))
+                foreach (var f in c.Findings.Where(f => f.Result != FindingResult.NotVisible && !f.Rejected && f.SameMarkAs is null).OrderByDescending(f => Math.Abs(f.Weight)).Take(8))
                     sb.AppendLine($"  Feature #{f.ShirtFeatureId} [{(f.ShirtFeature is { } sf ? FeatureAreas.Label(FeatureAreas.Of(sf)) : "")}] {(f.ExaminerAnswer is { } set ? $"{set} (set by the examiner)" : $"{f.Result} ({f.Certainty})")}: {Cut(FindingWording.Of(f), 300)}");
                 if (c.AdditionalObservationsJson != "[]")
                     sb.AppendLine($"  Other marks seen: {Cut(c.AdditionalObservationsJson, 600)}");
@@ -1073,7 +1076,7 @@ public partial class InvestigationRunner(
             {
                 var image = g.First().Sighting!.SourceImage!;
                 return GameScorer.Score(g.Key, g.Select(c => new GamePhoto(c.Id, c.Review,
-                        c.Findings.Where(f => f.ShirtFeatureId is int fid && features.ContainsKey(fid))
+                        c.Findings.Where(f => f.SameMarkAs is null && f.ShirtFeatureId is int fid && features.ContainsKey(fid))
                             .Select(f => ToScored(f, features[f.ShirtFeatureId!.Value])).ToList(),
                         c.Sighting!.SourceImage!.PictureHash, c.SightingConfirmed,
                         EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength),

@@ -66,7 +66,7 @@
           <div class="wp-gf-chips">
             <!-- The candidate match from the results (fades to the new game when it changes); opens the results. -->
             <Transition name="wp-swap" mode="out-in">
-              <button v-if="candidate && !manual" :key="candidate.game || 'none'" type="button" class="wp-gf-chip wp-gf-cand" :class="candidate.game ? 'is-gold' : ''"
+              <button v-if="candidate && !manual" :key="candidate.game || 'none'" type="button" class="wp-gf-chip wp-gf-cand" :class="candidate.game ? 'is-white' : ''"
                       @click="go('result')">
                 <q-icon :name="candidate.game ? 'emoji_events' : 'help_outline'" />
                 <template v-if="candidate.game">Candidate: <b>{{ candidate.game }}</b><span class="wp-gf-cand-n">{{ candidate.matched }} of {{ candidate.checked }} features match</span></template>

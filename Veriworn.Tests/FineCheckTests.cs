@@ -112,6 +112,20 @@ public class FineCheckTests
     }
 
     [Fact]
+    public void Shortlist_puts_a_game_with_a_full_match_before_one_with_a_single_photo()
+    {
+        var features = Enumerable.Range(0, 5).Select(_ => new ShirtFeature { Id = ++_id, Area = FeatureArea.FabricPattern, Permanence = Permanence.Permanent, Distinctiveness = 4 })
+            .ToDictionary(f => f.Id);
+        var single = Photo("Leeds v Everton", features, certainty: "High");
+        var full = Enumerable.Range(0, 3).Select(_ => Photo("Roma v Everton", features, certainty: "High")).ToList();
+        foreach (var c in full) c.Review = ReviewStatus.Confirmed;
+
+        var list = InvestigationRunner.FineCheckShortlist([single, .. full], features, patternVaries: true, max: 8);
+
+        Assert.Equal([.. full.Select(c => c.Id), single.Id], list.Select(c => c.Id));
+    }
+
+    [Fact]
     public void Only_unique_placement_and_pattern_features_are_fine_checked()
     {
         var features = new[]

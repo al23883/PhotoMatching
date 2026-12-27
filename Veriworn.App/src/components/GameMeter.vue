@@ -8,7 +8,7 @@
       <q-icon :name="icon" class="wp-gm-icon" />
       <div class="wp-gm-title ellipsis">{{ game.game }}</div>
       <span class="wp-gm-level">{{ levelLabel }}</span>
-      <q-icon name="info_outline" size="16px" class="wp-gm-info">
+      <q-icon v-if="game.explanation" name="info_outline" size="16px" class="wp-gm-info">
         <q-tooltip max-width="360px" class="pre-wrap">{{ game.explanation }}</q-tooltip>
       </q-icon>
     </div>

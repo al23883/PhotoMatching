@@ -26,6 +26,12 @@ public class ClaudeVisionClient : IClaudeVisionClient
     // One Anthropic client per API key, shared by every request made with that key (each company has its own key).
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, AnthropicClient> Clients = new();
 
+    /// <summary>Makes the client for a key; tests give one that answers from memory.</summary>
+    internal Func<string, AnthropicClient> NewClient { get; init; } = key => new AnthropicClient { ApiKey = key, MaxRetries = 4 };
+
+    /// <summary>How to wait between looks at a batch; tests don't.</summary>
+    internal Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
+
     private readonly AnthropicClient? _client;
     private readonly ClaudeOptions _options;
     private readonly ImageLoader _images;
@@ -48,6 +54,8 @@ public class ClaudeVisionClient : IClaudeVisionClient
         _callLog = shared._callLog;
         _client = client;
         _model = model ?? shared._model;
+        NewClient = shared.NewClient;
+        Delay = shared.Delay;
     }
 
     // The main model for this client's requests when a call doesn't name one; null = the configured Claude:Model.
@@ -66,7 +74,7 @@ public class ClaudeVisionClient : IClaudeVisionClient
         if (string.IsNullOrWhiteSpace(apiKey)) throw new InvalidOperationException(ClaudeKeys.NoKeyMessage);
         // Runs send many requests at once (scans and comparisons overlap), so a burst can meet the account's rate
         // limit; the client waits and retries those (and overloaded / server errors) a few more times than its default 2.
-        var client = Clients.GetOrAdd(apiKey.Trim(), k => new AnthropicClient { ApiKey = k, MaxRetries = 4 });
+        var client = Clients.GetOrAdd(apiKey.Trim(), NewClient);
         return new ClaudeVisionClient(this, client);
     }
 
@@ -225,9 +233,9 @@ public class ClaudeVisionClient : IClaudeVisionClient
             if (ex is Anthropic.Exceptions.AnthropicUnauthorizedException)
                 throw new InvalidOperationException(
                     "The company's Claude API key was refused. A Company Admin can check or replace it under Company Settings > AI.");
+            if (ex is not Anthropic.Exceptions.AnthropicException) throw;
             // The services only know the provider-neutral exception.
-            if (ex is Anthropic.Exceptions.AnthropicException) throw new VisionRequestException(ex.Message, ex);
-            throw;
+            throw new VisionRequestException(ex.Message, ex);
         }
         var usage = response.Usage;
         var ms = (int)(DateTime.UtcNow - started).TotalMilliseconds;
@@ -376,7 +384,7 @@ public class ClaudeVisionClient : IClaudeVisionClient
 
         while (batch.ProcessingStatus.ToString().Trim('"') != "ended")
         {
-            await Task.Delay(TimeSpan.FromSeconds(Math.Max(5, _options.BatchPollSeconds)), ct);
+            await Delay(TimeSpan.FromSeconds(Math.Max(5, _options.BatchPollSeconds)), ct);
             batch = await Client.Beta.Messages.Batches.Retrieve(batch.ID, cancellationToken: ct);
             if (progress is not null) await progress(results.Count, total);
         }

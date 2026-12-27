@@ -45,7 +45,8 @@ public class ShirtPhotosChangedTests
     {
         var (db, user, company) = await SeedAsync();
         using var _ = db;
-        var file = new FormFile(new MemoryStream([1, 2, 3]), 0, 3, "files", "back.jpg");
+        var photo = Support.TestPhoto.Jpeg();
+        var file = new FormFile(new MemoryStream(photo), 0, photo.Length, "files", "back.jpg");
         var shirts = new ShirtService(db, new FileStore(db), null!, user, company);
         await shirts.UploadImagesAsync(10, new ApiUploadShirtImagesRequest("Back", null, [file]));
         Assert.Equal(2, await db.ShirtImages.CountAsync(i => i.ShirtId == 10));

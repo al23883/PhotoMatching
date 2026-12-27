@@ -19,9 +19,12 @@ public static class RunMapper
         r.Id, r.ShirtId, r.Shirt!.Title, r.LibraryId, r.Library!.Name,
         // The shirt's thumbnail: the photo picked as default, otherwise the first one (as on the shirts list).
         r.Shirt.Images.OrderByDescending(i => i.IsDefault).ThenBy(i => i.View).ThenBy(i => i.Id).Select(i => (int?)i.Id).FirstOrDefault(),
-        string.Join(" · ", new[] { r.Shirt.Club, r.Shirt.Season, r.Shirt.KitType }.Where(x => x != null && x != "")),
+        Details(r.Shirt.Club, r.Shirt.Season, r.Shirt.KitType),
         r.Status, r.StatusMessage, r.CreatedUtc, r.FinishedUtc, r.TotalImages, r.CandidateCount, r.Economy, r.CostUsd,
         r.Sightings.Count(s => s.Comparison != null && (s.Comparison.Verdict == MatchVerdict.Match || s.Comparison.Verdict == MatchVerdict.ProbableMatch)), r.Model);
+
+    /// <summary>"Leeds · 1974/75 · Home", without what isn't known. Put together here rather than by the database.</summary>
+    private static string Details(params string?[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
 
     /// <summary>Database projection for the run page's reference photos.</summary>
     public static readonly Expression<Func<ShirtImage, ApiRunReferenceImageResponse>> ToReferenceImage = i => new ApiRunReferenceImageResponse(
@@ -52,7 +55,7 @@ public static class RunMapper
                 Boxes.Parse(c.Sighting.ShirtBox)),
             // Landmark areas on the match shirt, paired with the same areas on the reference shirt.
             LandmarkSet.Parse(c.Sighting.LandmarksJson)?.ToRegions(),
-            c.Findings.OrderByDescending(f => Math.Abs(f.Weight)).Select(f => f.ToResponse(features)).ToList(),
+            c.Findings.Where(f => f.SameMarkAs is null).OrderByDescending(f => Math.Abs(f.Weight)).Select(f => f.ToResponse(features)).ToList(),
             c.ReviewedBy, c.ReviewedUtc, MissingMarks.Of(c));
     }
 
@@ -64,7 +67,7 @@ public static class RunMapper
             feat?.Category, feat?.Permanence, feat?.Distinctiveness, feat?.Description, feat?.Region,
             Boxes.Parse(f.MatchBox), feat?.RefImageId, Boxes.Parse(feat?.RefBox), f.Rejected,
             feat is null ? null : FeatureAreas.Of(feat), FeatureAreas.AnswerOf(f), f.ExaminerAnswer,
-            FindingWording.HiddenAiText(f), feat is not null && FeatureAreas.IsAlignment(feat));
+            FindingWording.HiddenAiText(f), feat is not null && FeatureAreas.IsAlignment(feat), feat?.Mark);
     }
 
     /// <summary>A candidate sighting with its comparison, if it has been compared yet.</summary>

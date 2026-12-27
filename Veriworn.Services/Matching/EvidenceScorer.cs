@@ -26,13 +26,6 @@ namespace Veriworn.Services.Matching;
 /// </summary>
 public static class EvidenceScorer
 {
-    public static double CertaintyFactor(string certainty) => certainty switch
-    {
-        "High" => 1.0,
-        "Medium" => 0.7,
-        _ => 0.4,
-    };
-
     /// <summary>True when the reference and photographed shirts are plainly different sleeve lengths.</summary>
     public static bool SleeveLengthMismatch(string? reference, string? observed) => Sleeves.Mismatch(reference, observed);
 

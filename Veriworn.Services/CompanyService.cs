@@ -22,6 +22,7 @@ public sealed partial class CompanyService(
     private const int MaxLogoEdge = 1200;
     private const int MaxTemplateChars = 200_000;
     private const int MaxAppStyleChars = 4_000;
+    private const string UnknownRole = "Choose a role from the list.";
     private const string NeedsAdmin = "A company needs at least one Company Admin. Make someone else one first.";
 
     // ------------------------------------------------------------------ the user's companies
@@ -199,6 +200,7 @@ public sealed partial class CompanyService(
     public async Task<ServiceResult<List<ApiCompanyMemberResponse>>> AddMemberAsync(int id, ApiAddMemberRequest request)
     {
         if (!CompanyMapper.CanManage(await AccessAsync(id))) return ServiceError.Forbidden();
+        if (!Enum.IsDefined(request.Role)) return ServiceError.BadRequest(UnknownRole);
         var target = await users.FindByEmailAsync(request.Email?.Trim() ?? "");
         if (target is null) return ServiceError.BadRequest("There's no account with that email. Ask an administrator to create one first, then add them here.");
         if (await db.IsMemberAsync(target.Id, id)) return ServiceError.BadRequest("They're already a member of this company.");
@@ -212,6 +214,7 @@ public sealed partial class CompanyService(
         if (!CompanyMapper.CanManage(await AccessAsync(id))) return ServiceError.Forbidden();
         var m = await db.CompanyMembers.FirstOrDefaultAsync(x => x.CompanyId == id && x.UserId == userId);
         if (m is null) return ServiceError.NotFound();
+        if (!Enum.IsDefined(request.Role)) return ServiceError.BadRequest(UnknownRole);
         if (m.Role == CompanyRole.CompanyAdmin && request.Role != CompanyRole.CompanyAdmin && await AdminCountAsync(id) <= 1)
             return ServiceError.BadRequest(NeedsAdmin);
         m.Role = request.Role;

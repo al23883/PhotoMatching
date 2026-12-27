@@ -1,10 +1,13 @@
-# Builds the API, runs the tests and builds the web app on every push and pull request.
+# Builds the API and the web app, and runs both sets of tests, on every push and pull request.
 # Nothing here needs secrets: the tests don't call Claude or a database.
 name: CI
 
 on:
   push:
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -27,6 +30,10 @@ jobs:
         run: |
           npm ci
           npm run build
+
+      - name: Test the web app
+        working-directory: Veriworn.App
+        run: npm run test:coverage
 
       - name: Build the solution
         run: dotnet build Veriworn.slnx -c Release

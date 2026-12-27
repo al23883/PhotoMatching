@@ -79,7 +79,7 @@ public sealed class FileService(VeriwornDbContext db, IFileStore files, ICurrent
             if (f.Length > MaxDocument) return ServiceError.BadRequest($"{f.FileName} is too large. Please keep photos under 25 MB.");
             await using var s = f.OpenReadStream();
             var bytes = await FileStore.ReadAllAsync(s);
-            if (!ImageLoader.IsSupported(f.FileName) || ImageLoader.SizeOf(bytes) is null)
+            if (!ImageLoader.IsSupported(f.FileName) || !ImageLoader.IsPhoto(bytes))
                 return ServiceError.BadRequest($"{f.FileName}: use a photo (JPEG, PNG, WebP or GIF).");
             photos.Add((f.FileName, bytes));
         }

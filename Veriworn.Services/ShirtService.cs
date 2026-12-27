@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
 using Veriworn.Core.Enum;
@@ -151,13 +152,21 @@ public sealed class ShirtService(
             return ServiceError.BadRequest("view is required (Front, Back, Left, Right, Collar, ClubBadge, ManufacturerLogo, Sponsor, LeftSleeve, RightSleeve).");
         if (request.Files.FirstOrDefault(f => !ImageLoader.IsSupported(f.FileName)) is { } bad)
             return ServiceError.BadRequest($"{bad.FileName}: unsupported file type.");
-        var added = new List<int>();
+        if (request.Files.FirstOrDefault(f => f.Length > ImageLoader.MaxFileBytes) is { } big) return ServiceError.BadRequest(ImageLoader.TooBig(big.FileName));
+        // Every photo is checked before any is kept: a name ending in .jpg doesn't make a file a photo.
+        var photos = new List<(IFormFile File, byte[] Bytes)>();
         foreach (var file in request.Files)
         {
-            byte[] bytes;
-            await using (var s = file.OpenReadStream()) bytes = await FileStore.ReadAllAsync(s);
+            await using var s = file.OpenReadStream();
+            var bytes = await FileStore.ReadAllAsync(s);
+            if (!ImageLoader.IsPhoto(bytes)) return ServiceError.BadRequest($"{file.FileName} isn't a photo we can read.");
+            photos.Add((file, bytes));
+        }
+        var added = new List<int>();
+        foreach (var (file, bytes) in photos)
+        {
             // Stored under the shirt and its company, and the person who uploaded it.
-            var stored = files.Add(bytes, file.FileName, ImageLoader.MediaTypeFor(file.FileName), StoredFileKind.ShirtPhoto,
+            var stored = files.Add(bytes, file.FileName, ImageLoader.MediaTypeOf(bytes), StoredFileKind.ShirtPhoto,
                 shirt.CompanyId, shirtId: id, ownerId: uid);
             var img = new ShirtImage { ShirtId = id, File = stored, OriginalFileName = file.FileName, View = view, Notes = request.Notes };
             db.ShirtImages.Add(img);

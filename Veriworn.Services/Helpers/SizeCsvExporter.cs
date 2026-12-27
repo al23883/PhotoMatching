@@ -41,7 +41,7 @@ public static class SizeCsvExporter
     private static string Escape(string? v)
     {
         if (string.IsNullOrEmpty(v)) return "";
-        if (v[0] is '=' or '+' or '-' or '@') v = "'" + v;
+        v = CsvText.NoFormula(v);
         return v.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{v.Replace("\"", "\"\"")}\"" : v;
     }
 }

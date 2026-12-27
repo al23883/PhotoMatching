@@ -7,9 +7,14 @@
     <q-card-section>
       <div class="wp-sec-head" style="margin-bottom: 4px">
         <span class="wp-sec-icon wp-sec-icon--sm"><q-icon name="leaderboard" /></span>
-        <div class="wp-sec-title">Closest Match</div>
+        <div class="wp-sec-title">{{ live ? 'Closest Match So Far' : 'Closest Match' }}</div>
+        <span v-if="live" class="wp-cm-live"><q-spinner-dots size="16px" />{{ photos(comparisons.length) }} compared</span>
       </div>
-      <div class="text-caption text-grey-6 q-mb-md">
+      <div v-if="live" class="text-caption text-grey-6 q-mb-md">
+        Comparisons appear here as they come in, and the order can change until the analysis finishes. Open a game to look at its photos.
+        You can change answers once it's finished.
+      </div>
+      <div v-else class="text-caption text-grey-6 q-mb-md">
         The games ranked by how many of your shirt's features match in their photos, closest first. Only clear readings count
         (the AI at medium or high certainty, or your own answer). Every game is listed; games whose photos you marked not a match come last.
       </div>
@@ -18,13 +23,13 @@
 
       <!-- The games slide into their new places when the ranking changes (a detail unticked, a photo rejected). -->
       <TransitionGroup name="wp-cm-move" tag="div" class="wp-cm-games">
-      <div v-for="(g, i) in shownGames" :key="g.game" class="wp-cm-game" :class="{ 'is-top': i === 0 }">
+      <div v-for="g in shownGames" :key="g.game" class="wp-cm-game" :class="{ 'is-top': placeOf(g) === 1 }">
         <div class="wp-cm-head" @click="toggle(g.game)">
-          <span class="wp-cm-rank">{{ i + 1 }}</span>
+          <span class="wp-cm-rank">{{ placeOf(g) }}</span>
           <div style="min-width: 0; flex: 1">
             <div class="wp-cm-name">
               {{ g.game }}
-              <span v-if="i === 0" class="wp-cm-badge"><q-icon name="emoji_events" size="13px" />{{ g.attributesMatched ? 'Candidate match' : 'Closest game' }}</span>
+              <span v-if="placeOf(g) === 1 && (!live || g.attributesMatched)" class="wp-cm-badge"><q-icon name="emoji_events" size="13px" />{{ live ? 'Closest so far' : g.attributesMatched ? 'Candidate match' : 'Closest game' }}</span>
             </div>
             <div class="wp-cm-meta">
               <b>{{ g.attributesMatched }} of {{ g.attributesChecked }}</b> features match {{ inPhotos(g) }}
@@ -71,7 +76,7 @@
               <q-btn unelevated dense no-caps size="sm" color="primary" icon="compare" label="Compare with my shirt" class="wp-cm-compare"
                      @click.stop="compare = { c, featureId: null }" />
             </div>
-            <PhotoDetails :comparison="c" :shirt-landmarks="shirtLandmarks" :reference-images="referenceImages" @open="(id) => (compare = { c, featureId: id })" />
+            <PhotoDetails :comparison="c" :shirt-landmarks="shirtLandmarks" :reference-images="referenceImages" :readonly="live" @open="(id) => (compare = { c, featureId: id })" />
           </div>
         </div>
 
@@ -87,7 +92,7 @@
 
     <PhotoViewer :photos="viewing" v-model:index="viewIndex" />
     <!-- Side by side: the match photo next to your shirt's photos, feature by feature -->
-    <MatchCompare :comparison="compare?.c ?? null" :initial-feature="compare?.featureId ?? null" :reference-images="referenceImages" :shirt-landmarks="shirtLandmarks" @close="compare = null" />
+    <MatchCompare :comparison="compare?.c ?? null" :initial-feature="compare?.featureId ?? null" :reference-images="referenceImages" :shirt-landmarks="shirtLandmarks" :readonly="live" @close="compare = null" />
     <!-- Details: the details of the shirt that matched in one game's photos, with what the AI saw -->
     <q-dialog :model-value="!!info" @update:model-value="(v) => !v && (info = null)">
       <q-card v-if="info" class="wp-cm-info">
@@ -134,11 +139,22 @@ import { featureNo, splitWords, isUniqueMatch } from '../utils/lib.js'
 // comparisons: the run's checked photos (with findings).
 // referenceImages: your shirt's photos, for the side-by-side compare.
 // shirtLandmarks: your shirt's landmark regions, for the close-ups.
-const props = defineProps({ comparisons: { type: Array, default: () => [] }, referenceImages: { type: Array, default: () => [] }, shirtLandmarks: { type: Object, default: null } })
-const emit = defineEmits([])
+// live: the analysis is still running, so more photos are on their way and nothing can be answered yet.
+const props = defineProps({ comparisons: { type: Array, default: () => [] }, referenceImages: { type: Array, default: () => [] }, shirtLandmarks: { type: Object, default: null },
+  live: Boolean })
 
 const LIMIT = 5
-const allGames = computed(() => rankGames(props.comparisons))
+const open = ref(new Set()) // the games opened
+const ranked = computed(() => rankGames(props.comparisons))
+const placeOf = (g) => ranked.value.indexOf(g) + 1
+// While results are still coming in, the games stay where they are for as long as one is open, so the photo you are
+// looking at doesn't move. New games join at the end; the numbers always show the true order.
+const held = ref([])
+const allGames = computed(() => {
+  if (!props.live || !open.value.size) return ranked.value
+  const at = (g) => { const i = held.value.indexOf(g.game); return i < 0 ? Infinity : i }
+  return [...ranked.value].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)))
+})
 const all = ref(false)
 const info = ref(null) // the game whose details are open in the Details window
 const compare = ref(null) // { c, featureId }: the photo open side by side with your shirt
@@ -150,12 +166,6 @@ const circles = (c) => (c.findings || []).filter((f) => f.matchBox && isUniqueMa
   key: f.shirtFeatureId, label: featureNo(f.shirtFeatureId), box: f.matchBox,
   tone: 'match', shape: 'circle', tooltip: `${splitWords(f.category)}: ${f.observation}`,
 }))
-function view(g, i) {
-  viewing.value = g.photos.map((c) => ({ src: apiUrl(`/api/source-images/${c.image.id}/file`),
-    title: `${photoEvidence(c).uniqueMatched} unique features matching · ${photoEvidence(c).contradictions} not matching`,
-    subtitle: [c.image.event, c.image.externalKey].filter(Boolean).join(' · '), boxes: circles(c) }))
-  viewIndex.value = i
-}
 // One photo in words: how many unique features match in it, and how many clearly don't.
 const features = (n) => `${n} unique feature${n === 1 ? '' : 's'}`
 function photoSummary(c) {
@@ -170,8 +180,7 @@ const PHOTO_ICON = { match: 'check_circle', mixed: 'rule', nomatch: 'cancel', un
 const shownGames = computed(() => (all.value ? allGames.value : allGames.value.slice(0, LIMIT)))
 
 // Every game starts closed: open one to see its photos.
-const open = ref(new Set())
-function toggle(game) { const s = new Set(open.value); s.has(game) ? s.delete(game) : s.add(game); open.value = s }
+function toggle(game) { if (!open.value.size) held.value = ranked.value.map((g) => g.game); const s = new Set(open.value); s.has(game) ? s.delete(game) : s.add(game); open.value = s }
 
 const ICON = { match: 'check', mixed: 'rule', nomatch: 'close', partial: 'contrast', unseen: 'visibility_off', none: 'remove' }
 const areaName = (a) => CHECKLIST.find((x) => x.area === a)?.label || a
@@ -210,7 +219,8 @@ function tip(x) {
 .is-top .wp-cm-rank { background: var(--wp-fill); color: var(--wp-ink); border-color: var(--wp-fill); }
 .wp-cm-name { font-weight: 600; color: var(--wp-text); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wp-cm-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 2px 8px;
-  border-radius: 999px; background: var(--wp-chip); color: #fff; }
+  border-radius: 999px; background: #fff; color: #0E1512; border: 1px solid var(--wp-line-strong); }
+.wp-cm-live { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--wp-muted); }
 .wp-cm-meta { font-size: 12.5px; color: var(--wp-muted); }
 .wp-cm-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .wp-cm-item { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px;

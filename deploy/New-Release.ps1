@@ -69,6 +69,9 @@ try {
     else {
         Write-Step 'Tests'
         Invoke-Checked 'The tests' { dotnet test Veriworn.Tests --configuration Release --nologo --verbosity quiet }
+        Push-Location (Join-Path $root 'Veriworn.App')
+        try { Invoke-Checked 'The web app tests' { npm test } }
+        finally { Pop-Location }
         Write-Ok 'All passed.'
     }
 

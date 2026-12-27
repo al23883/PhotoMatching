@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 using Veriworn.Core.Enum;
 
@@ -34,4 +35,8 @@ public class ShirtFeature
     /// existed: <c>FeatureAreas.Of</c> then derives it from the category.
     /// </summary>
     public FeatureArea? Area { get; set; }
+    /// <summary>The first of the details that record this same mark, when several do (worked out by <c>SameMarks</c>, never saved).</summary>
+    [NotMapped, JsonIgnore] public int? MarkId { get; set; }
+    /// <summary>What this detail counts as: details of one mark share it, so they count once.</summary>
+    [NotMapped, JsonIgnore] public int Mark => MarkId ?? Id;
 }

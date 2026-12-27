@@ -174,7 +174,7 @@
             <span class="wp-ar-fno">{{ it.no }}</span>
             <div>
               <div class="wp-ar-ft">Match photo<template v-if="creditLine(it.e)">: {{ creditLine(it.e) }}</template><span v-if="it.e.result" class="wp-ar-linkres"> · {{ it.e.result }}</span></div>
-              <a v-if="it.e.url" :href="it.e.url" target="_blank" rel="noopener noreferrer" class="wp-ar-linkurl">{{ it.e.url }}</a>
+              <a v-if="isLink(it.e.url)" :href="it.e.url" target="_blank" rel="noopener noreferrer" class="wp-ar-linkurl">{{ it.e.url }}</a>
               <div v-else class="wp-ar-fd">No link entered for this photo.</div>
             </div>
           </div>
@@ -267,7 +267,7 @@ import { apiUrl } from '../stores/companyAddress.js'
 import { ref, reactive, computed, watch } from 'vue'
 import QRCode from 'qrcode'
 import { GRADE_MEANINGS, SCALE_INTRO, SIGNED_SHIRTS, gradeRow } from '../constants/gradingGuide.js'
-import { coverBackground, readableOn, isColour, reportTemplate, fill, bareUrl, gradedTones, brandContext } from '../utils/branding.js'
+import { coverBackground, readableOn, reportTemplate, fill, bareUrl, gradedTones, brandContext } from '../utils/branding.js'
 import { evidencePairs, closeUp, onPhoto, within, ringStyle } from '../utils/evidencePairs.js'
 import RichText from './RichText.vue'
 

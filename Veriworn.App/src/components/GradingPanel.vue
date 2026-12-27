@@ -100,7 +100,6 @@
           <div v-if="result.missing.length" class="gp-missing">
             <span class="gp-missing-label">Still to answer</span>
             <span v-for="m in result.missing" :key="m" class="gp-missing-item">{{ m.replace(/^Pre-check: /, '') }}</span>
-            <q-btn v-if="part === 'grading'" flat dense no-caps size="sm" color="primary" icon="quiz" label="Answer in the Questionnaire" @click="emit('questions')" />
           </div>
 
           <q-expansion-item v-if="!isQuick" dense dense-toggle switch-toggle-side label="How this grade was reached" class="q-mt-sm gp-how">

@@ -2,16 +2,12 @@
 // Shared by the questionnaire (asterisks, red highlights, section ticks), the grading panel and the setup stepper, so
 // they always agree. The server's GradeEngine holds back the grade until the same answers are in.
 
+import { PRE_CHECKS_REQUIRED } from '../constants/features.js'
+
 export const PRE_CHECK_KEYS = [
   'ClubOrCountry', 'SeasonAndKit', 'ManufacturerAndDesign', 'SleeveLength',
   'NameAndNumber', 'CompetitionPatches', 'OneOffPrints',
 ]
-
-/**
- * Whether the pre-checks are part of the questionnaire. Off for now: a person does them at human review, so the
- * grade doesn't wait for them (the server's GradeEngine.PreChecksRequired says the same).
- */
-export const PRE_CHECKS_REQUIRED = false
 
 const blank = (v) => v == null || String(v).trim() === ''
 

@@ -121,7 +121,8 @@ public sealed class RunService(
             run.ReusedScans, run.ReusedComparisons, run.Economy, run.PrescreenedOut, run.CostUsd, run.FailedScans,
             run.Shirt!.ToRunShirt(),
             RunMapper.ToShirtLandmarks(run.Shirt!.LandmarksJson),
-            run.Library!.ToRunLibrary(),
+            // Where a linked folder is on the server is only a site admin's business.
+            run.Library!.ToRunLibrary() with { Location = currentUser.IsSiteAdmin ? run.Library!.Location : "" },
             features.Values.Count(f => !f.Archived && !f.Disabled),
             referenceImages,
             run.ReportJson is null || JsonSerializer.Deserialize<ReportResult>(run.ReportJson) is not { } report ? null
@@ -229,7 +230,7 @@ public sealed class RunService(
 
             Text("findings.csv", Csv(
                 ["Image id", "Feature", "Category", "Permanence", "Distinctiveness", "Result", "Certainty", "Weight", "Observation", "Box on match photo (thousandths x,y,w,h)"],
-                comparisons.SelectMany(c => c.Findings.Where(f => f.Result != FindingResult.NotVisible).OrderByDescending(f => Math.Abs(f.Weight)).Select(f =>
+                comparisons.SelectMany(c => c.Findings.Where(f => f.Result != FindingResult.NotVisible && f.SameMarkAs is null).OrderByDescending(f => Math.Abs(f.Weight)).Select(f =>
                 {
                     var feat = f.ShirtFeatureId is { } fid ? features.GetValueOrDefault(fid) : null;
                     return new[]
@@ -264,7 +265,7 @@ public sealed class RunService(
     /// <summary>A CSV file (Excel-friendly): every value quoted, quotes doubled, one line per row.</summary>
     internal static string Csv(string[] header, IEnumerable<string[]> rows)
     {
-        static string Cell(string s) => "\"" + s.Replace("\"", "\"\"").Replace("\r", " ").Replace("\n", " ") + "\"";
+        static string Cell(string s) => "\"" + CsvText.NoFormula(s).Replace("\"", "\"\"").Replace("\r", " ").Replace("\n", " ") + "\"";
         return string.Join("\r\n", new[] { header }.Concat(rows).Select(r => string.Join(",", r.Select(Cell)))) + "\r\n";
     }
 

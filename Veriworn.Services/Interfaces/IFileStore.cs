@@ -18,9 +18,6 @@ public interface IFileStore
     /// <summary>A file's details, without its bytes.</summary>
     Task<StoredFile?> InfoAsync(int id, CancellationToken ct = default);
 
-    /// <summary>A file's details and bytes, or null if there is no such file.</summary>
-    Task<StoredFileData?> GetAsync(int id, CancellationToken ct = default);
-
     Task<byte[]?> ReadAsync(int id, CancellationToken ct = default);
 
     /// <summary>Synchronous read, for the image pipeline.</summary>

@@ -113,7 +113,8 @@ public static class Prompts
           referencePhoto with its box drawn on the close-up, because that is where the detail is clearest. Record
           nothing from a close-up that shows no mark, damage, flaw or random pattern.
         - Aim for 12 to 30 features, but fewer good ones beat padding. Record each separate mark as its own feature: size,
-          shape, colour, direction and exact place. Where there is a random pattern, record at least 5 different places
+          shape, colour, direction and exact place. One mark is ONE feature: never record the same smear, stain or tear
+          again as its top, its lower end or the whole patch, or because it also shows in another reference photo. Where there is a random pattern, record at least 5 different places
           in it, spread out over the front and the back. Start with what the examiner asked you to look for, then marks, damage and print
           flaws, then where the pattern falls. Each feature should be specific enough to check in a photo, e.g. "A
           thumb-sized brown stain 3 cm below the left foot of the 'E' in the sponsor, with a paler tail to the right".
@@ -294,8 +295,8 @@ public static class Prompts
           picture is labelled [view "..."] just before it. The box is [x, y, width, height] in thousandths of THAT
           picture's own width and height from its top-left corner ([0,0,1000,1000] is the whole picture). Do not
           convert a close-up's position to the whole photograph yourself: it is done for you. These are NOT pixels:
-          x = 500 means halfway across the picture, and no value exceeds 1000. Draw it tight around the feature and
-          its landmarks. Use an empty array (and boxIn "match") when the result is NotVisible. People use these
+          x = 500 means halfway across the picture, and no value exceeds 1000. Draw it tight around the mark
+          or detail itself and nothing else: leave out the crest, letters and clean fabric beside it. Use an empty array (and boxIn "match") when the result is NotVisible. People use these
           boxes to see the feature highlighted on the match photo next to the reference photo.
         - additionalObservations: marks on the shirt in the match photo that are not in the fingerprint (fresh
           mud, grass stains, tears, creases), up to 20 words each. These help link photos from the same match.

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Veriworn.API.Filters;
+using Veriworn.API.Security;
 using Veriworn.Core.Enum;
 using Veriworn.Services.Interfaces;
 using Veriworn.Services.Models.Auth;
@@ -14,10 +16,12 @@ public sealed class AuthController(IAuthService auth) : BaseController
     public Task<ApiSetupResponse> Setup() => auth.GetSetupAsync();
 
     [Audit(AuditArea.SignIn, "First account created")]
+    [EnableRateLimiting(RateLimits.SignIn)]
     [HttpPost("register")]
     public async Task<ActionResult<ApiMeResponse>> Register(ApiRegisterRequest request) => FromResult(await auth.RegisterAsync(request));
 
     [Audit(AuditArea.SignIn, "Signed in")]
+    [EnableRateLimiting(RateLimits.SignIn)]
     [HttpPost("login")]
     public async Task<ActionResult<ApiMeResponse>> Login(ApiLoginRequest request) => FromResult(await auth.LoginAsync(request));
 
@@ -31,6 +35,7 @@ public sealed class AuthController(IAuthService auth) : BaseController
 
     [Audit(AuditArea.SignIn, "Password changed")]
     [Authorize]
+    [EnableRateLimiting(RateLimits.SignIn)]
     [HttpPost("password")]
     public async Task<ActionResult> ChangePassword(ApiChangePasswordRequest request) => FromResult(await auth.ChangePasswordAsync(request));
 

@@ -78,12 +78,12 @@ public static class FeatureAreas
     public const int AlignmentGroup = 2;
 
     /// <summary>
-    /// How many unique features these make: each different mark, flaw, damage or pattern detail counts as one; all the
+    /// How many unique features these make (one mark recorded as several details is one, see <see cref="SameMarks"/>): each different mark, flaw, damage or pattern detail counts as one; all the
     /// alignment details together count as one at most, and only when at least <see cref="AlignmentGroup"/> of them agree.
     /// </summary>
     public static int CountUnique(IEnumerable<ShirtFeature> features, bool patternVaries = true)
     {
-        var different = features.DistinctBy(f => f.Id).ToList();
+        var different = features.DistinctBy(f => f.Mark).ToList();
         var alignment = different.Count(f => IsAlignment(f, patternVaries));
         return different.Count - alignment + (alignment >= AlignmentGroup ? 1 : 0);
     }

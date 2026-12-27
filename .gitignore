@@ -7,3 +7,5 @@ Veriworn.API/App_Data/
 .vs/
 appsettings.Local.json
 release/
+coverage/
+TestResults/

@@ -45,11 +45,12 @@ public sealed class AdminDataService(VeriwornDbContext db, ISpiderJob spider, IO
         {
             p.PlayerId, p.Name, p.CreatedUtc,
             Records = sizes.Count(s => s.PlayerId == p.PlayerId),
-            Sizes = sizes.Where(s => s.PlayerId == p.PlayerId).Select(s => s.Size).Distinct().ToList(),
-            Teams = sizes.Where(s => s.PlayerId == p.PlayerId && s.Team != null).Select(s => s.Team!.Value).Distinct().ToList(),
-        }).AsSplitQuery().ToListAsync();
-        return new(rows.Select(r => new ApiPlayerResponse(r.PlayerId, r.Name, r.Records, r.Sizes.Order().ToList(), r.Teams.Order().ToList(), r.CreatedUtc)).ToList(),
-            total, page, size);
+        }).ToListAsync();
+        var ids = rows.Select(r => r.PlayerId).ToList();
+        var worn = (await sizes.Where(s => ids.Contains(s.PlayerId)).Select(s => new { s.PlayerId, s.Size, Team = s.Team != null ? s.Team.Value : null })
+            .Distinct().ToListAsync()).ToLookup(s => s.PlayerId);
+        return new(rows.Select(r => new ApiPlayerResponse(r.PlayerId, r.Name, r.Records, worn[r.PlayerId].Select(s => s.Size).Distinct().Order().ToList(),
+            worn[r.PlayerId].Select(s => s.Team).OfType<string>().Distinct().Order().ToList(), r.CreatedUtc)).ToList(), total, page, size);
     }
 
     public async Task<ServiceResult<ApiIdResponse>> CreatePlayerAsync(ApiPlayerRequest request)

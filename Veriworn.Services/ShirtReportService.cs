@@ -194,7 +194,7 @@ public sealed class ShirtReportService(
             if (heroFile is not int hf) return ServiceError.NotFound();
             PreparedImage hero;
             try { hero = images.Crop(hf, [0, 0, 1000, 1000], enhance: false, minLongEdge: 900); }
-            catch (StoredFileMissingException) { return ServiceError.NotFound(); }
+            catch (Exception ex) when (ex is StoredFileMissingException or InvalidOperationException) { return ServiceError.NotFound(); }
             return new ApiFileResponse(hero.MediaType, Content: Convert.FromBase64String(hero.Base64));
         }
         // A photo the examiner added to a shirt graded by hand: only those in the issued report.
@@ -204,7 +204,7 @@ public sealed class ShirtReportService(
             if (!await db.StoredFiles.AnyAsync(f => f.Id == addedId && f.ShirtId == r.ShirtId && f.Kind == StoredFileKind.ReportEvidence)) return ServiceError.NotFound();
             PreparedImage added;
             try { added = images.Crop(addedId, [0, 0, 1000, 1000], enhance: false, minLongEdge: 900); }
-            catch (StoredFileMissingException) { return ServiceError.NotFound(); }
+            catch (Exception ex) when (ex is StoredFileMissingException or InvalidOperationException) { return ServiceError.NotFound(); }
             return new ApiFileResponse(added.MediaType, Content: Convert.FromBase64String(added.Base64));
         }
         if (n < 0 || n >= report.Evidence.Count) return ServiceError.NotFound();
@@ -244,7 +244,7 @@ public sealed class ShirtReportService(
         }
         PreparedImage img;
         try { img = images.Crop(file, box, enhance: false, minLongEdge: 900); }
-        catch (StoredFileMissingException) { return ServiceError.NotFound(); }
+        catch (Exception ex) when (ex is StoredFileMissingException or InvalidOperationException) { return ServiceError.NotFound(); }
         return new ApiFileResponse(img.MediaType, Content: Convert.FromBase64String(img.Base64));
     }
 

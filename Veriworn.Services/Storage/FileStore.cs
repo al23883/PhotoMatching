@@ -63,15 +63,6 @@ public class FileStore(VeriwornDbContext db) : IFileStore
     public Task<StoredFile?> InfoAsync(int id, CancellationToken ct = default) =>
         db.StoredFiles.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id, ct);
 
-    /// <summary>A file's details and bytes, or null if there is no such file.</summary>
-    public async Task<StoredFileData?> GetAsync(int id, CancellationToken ct = default)
-    {
-        var info = await InfoAsync(id, ct);
-        if (info is null) return null;
-        var data = await ReadAsync(id, ct);
-        return data is null ? null : new StoredFileData(info, data);
-    }
-
     public Task<byte[]?> ReadAsync(int id, CancellationToken ct = default) =>
         db.StoredFileContents.AsNoTracking().Where(c => c.FileId == id).Select(c => c.Data).FirstOrDefaultAsync(ct);
 

@@ -511,7 +511,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useQuasar, QBtn, QIcon, QBanner, QChip } from 'quasar'
 import { api } from '../services/api.js'
 import { alphabetical, dialogButtons } from '../utils/lib.js'
-import { auth, refreshMe, currentCompany, myRoleLabel } from '../stores/auth.js'
+import { auth, refreshMe, myRoleLabel } from '../stores/auth.js'
 import { sampleDocuments, samplePhoto } from '../utils/sampleShirt.js'
 import { reportTemplate, certificateTemplate, reportDefaults, certificateDefaults, changedOnly, documentFonts, placeholders, contactOf, bareUrl, richText, brandContext,
   docPrimary, isColour, contrast } from '../utils/branding.js'

@@ -26,6 +26,10 @@ public sealed partial class SizeSpider(VeriwornDbContext db, SpiderOptions optio
     /// which can take several minutes when a page is tried again.</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(10);
 
+    /// <summary>For tests: what answers the requests instead of the site, and how to wait between them.</summary>
+    internal HttpMessageHandler? Handler { get; init; }
+    internal Func<TimeSpan, CancellationToken, Task>? Delay { get; init; }
+
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     [GeneratedRegex(@"/sitemap-products-(live|archive)\.xml$", RegexOptions.IgnoreCase)]
@@ -68,7 +72,7 @@ public sealed partial class SizeSpider(VeriwornDbContext db, SpiderOptions optio
 
     private async Task<ScrapeRun> CrawlAsync(ScrapeRun run, RunLog log, CancellationToken ct)
     {
-        using var http = new SpiderHttp(options, log);
+        using var http = new SpiderHttp(options, log, Handler, Delay);
         var baseUri = new Uri(options.BaseUrl);
         try
         {

@@ -21,11 +21,16 @@ public sealed class SpiderHttp : IDisposable
     private readonly Random _random = new();
     private DateTime _nextRequestUtc = DateTime.MinValue;
 
-    public SpiderHttp(SpiderOptions options, RunLog log)
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+
+    /// <param name="handler">Answers the requests instead of the site, for tests.</param>
+    /// <param name="delay">How to wait; tests don't.</param>
+    public SpiderHttp(SpiderOptions options, RunLog log, HttpMessageHandler? handler = null, Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
+        _delay = delay ?? Task.Delay;
         _options = options;
         _log = log;
-        var handler = new SocketsHttpHandler
+        handler ??= new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
             AllowAutoRedirect = true,
@@ -103,7 +108,7 @@ public sealed class SpiderHttp : IDisposable
         var min = Math.Max(_options.MinDelaySeconds, Robots.CrawlDelaySeconds ?? 0);
         var max = Math.Max(min, _options.MaxDelaySeconds);
         var wait = _nextRequestUtc - DateTime.UtcNow;
-        if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+        if (wait > TimeSpan.Zero) await _delay(wait, ct);
         _nextRequestUtc = DateTime.UtcNow + TimeSpan.FromSeconds(min + _random.NextDouble() * (max - min));
     }
 
@@ -111,7 +116,7 @@ public sealed class SpiderHttp : IDisposable
     {
         if (wait > TimeSpan.FromHours(1)) wait = TimeSpan.FromHours(1);
         _log.Add($"Backing off for {wait.TotalSeconds:0}s: {why}.");
-        await Task.Delay(wait, ct);
+        await _delay(wait, ct);
     }
 
     private static TimeSpan? RetryAfter(HttpResponseMessage res)

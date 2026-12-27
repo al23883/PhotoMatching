@@ -124,14 +124,6 @@
             <q-btn flat dense size="sm" icon="delete" color="negative" @click="deleteSize(p.row)"><q-tooltip>Delete record</q-tooltip></q-btn>
           </q-td>
         </template>
-        <template #body-cell-sizes="p">
-          <q-td :props="p">
-            <q-badge v-for="s in p.row.sizes" :key="s" color="grey-7" text-color="white" class="q-mr-xs text-weight-bold">{{ s }}</q-badge>
-          </q-td>
-        </template>
-        <template #body-cell-teams="p">
-          <q-td :props="p" class="text-caption">{{ p.row.teams.join(', ') || '—' }}</q-td>
-        </template>
         <!-- sources -->
         <template #body-cell-sourceName="p">
           <q-td :props="p">

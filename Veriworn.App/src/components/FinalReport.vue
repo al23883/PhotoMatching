@@ -186,7 +186,7 @@
 <script setup>
 import { apiUrl } from '../stores/companyAddress.js'
 import { ref, computed } from 'vue'
-import { viewLabel, fmtDate, verdictColor, verdictLabel, confidenceColor, eventResult, splitWords } from '../utils/lib.js'
+import { viewLabel, fmtDate, verdictColor, verdictLabel, eventResult, splitWords } from '../utils/lib.js'
 import { on, reportHelpers, reportRef, groupByGame, templateContext, shirtFacts, shirtPhotos, eventExcluded, photoExcluded } from '../utils/reportDoc.js'
 import { normalizeBranding, reportStyle, contactLines, fill, brandTone } from '../utils/branding.js'
 import BrandLogo from './BrandLogo.vue'

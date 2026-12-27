@@ -1,4 +1,5 @@
 using Veriworn.API.Extensions;
+using Veriworn.API.Security;
 using Veriworn.Data;
 using Veriworn.Services.Storage;
 
@@ -11,6 +12,9 @@ builder.Services.AddAndConfigureDatabase(builder.Configuration);
 builder.Services.AddAndConfigureAuthentication();
 builder.Services.AddAndConfigureServices(builder.Configuration);
 builder.Services.AddAndConfigureControllers();
+builder.Services.AddAndConfigureRateLimits(builder.Configuration);
+// Don't tell visitors which server software this is.
+builder.WebHost.ConfigureKestrel(k => k.AddServerHeader = false);
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 200_000_000);
 // The same 200 MB limit when hosted in IIS / Azure App Service on Windows (see web.config for IIS's own limit).
 builder.Services.Configure<Microsoft.AspNetCore.Builder.IISServerOptions>(o => o.MaxRequestBodySize = 200_000_000);
@@ -35,6 +39,7 @@ var staticFiles = new StaticFileOptions
         else if (ctx.Context.Request.Path.StartsWithSegments("/assets")) h.CacheControl = "public, max-age=31536000, immutable";
     },
 };
+app.UseSecurityHeaders();
 // On the server, always use HTTPS. The redirect does nothing until the IIS site has an HTTPS binding.
 if (!app.Environment.IsDevelopment())
 {
@@ -45,7 +50,10 @@ if (!app.Environment.IsDevelopment())
 app.UseDefaultFiles();
 app.UseStaticFiles(staticFiles);
 
+app.UseSameSiteRequests();
+app.UseRequestSizeLimit();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();

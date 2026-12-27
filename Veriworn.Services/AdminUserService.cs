@@ -53,6 +53,7 @@ public sealed class AdminUserService(VeriwornDbContext db, UserManager<AppUser> 
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
             return ServiceError.BadRequest("Email and password are required.");
         if (request.CompanyId is int pick && !await db.Companies.AnyAsync(c => c.Id == pick)) return ServiceError.BadRequest("That company doesn't exist.");
+        if (!Enum.IsDefined(request.CompanyRole)) return ServiceError.BadRequest("Choose a role from the list.");
         var email = request.Email.Trim();
         if (await users.FindByEmailAsync(email) is not null) return ServiceError.BadRequest(EmailTaken);
         var user = new AppUser { UserName = email, Email = email, DisplayName = Text.Clean(request.DisplayName) };
@@ -105,7 +106,7 @@ public sealed class AdminUserService(VeriwornDbContext db, UserManager<AppUser> 
         var user = await users.FindByIdAsync(id);
         if (user is null) return ServiceError.NotFound();
         var token = await users.GeneratePasswordResetTokenAsync(user);
-        var result = await users.ResetPasswordAsync(user, token, request.NewPassword);
+        var result = await users.ResetPasswordAsync(user, token, request.NewPassword ?? "");
         return result.Succeeded ? ServiceResult.Success() : ServiceError.BadRequest(Text.Errors(result));
     }
 

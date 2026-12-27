@@ -158,8 +158,6 @@ function applyAspect() {
   const cx = b.x + b.w / 2, cy = b.y + b.h / 2
   let w = b.w, h = w / fr
   if (h > b.h) { h = b.h; w = h * fr }
-  if (w > 1) { w = 1; h = w / fr }
-  if (h > 1) { h = 1; w = h * fr }
   box.value = clampMove({ x: cx - w / 2, y: cy - h / 2, w, h })
 }
 const clampMove = (b) => ({ ...b, x: Math.min(Math.max(0, b.x), 1 - b.w), y: Math.min(Math.max(0, b.y), 1 - b.h) })

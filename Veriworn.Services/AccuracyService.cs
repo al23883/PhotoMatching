@@ -31,9 +31,10 @@ public sealed class AccuracyService(VeriwornDbContext db, ICurrentCompany curren
         // Re-score each one from its stored findings with today's rules: free, and shows whether a rule change helps.
         var shirtIds = unique.Select(c => c.Sighting!.Run!.ShirtId).Distinct().ToList();
         var features = await db.ShirtFeatures.AsNoTracking().Where(f => shirtIds.Contains(f.ShirtId)).ToDictionaryAsync(f => f.Id);
+        foreach (var run in reviewed.GroupBy(c => c.Sighting!.RunId)) SameMarks.Link(run, features);
         MatchVerdict Today(Comparison c)
         {
-            var scored = c.Findings.Where(f => f.ShirtFeatureId is { } id && features.ContainsKey(id))
+            var scored = c.Findings.Where(f => f.SameMarkAs is null && f.ShirtFeatureId is { } id && features.ContainsKey(id))
                 .Select(f => InvestigationRunner.ToScored(f, features[f.ShirtFeatureId!.Value])).ToList();
             return EvidenceScorer.Score(scored, c.SightingConfirmed,
                 EvidenceScorer.SleeveLengthMismatch(c.ReferenceSleeveLength, c.ObservedSleeveLength),

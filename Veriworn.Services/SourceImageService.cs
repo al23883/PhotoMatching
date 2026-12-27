@@ -47,7 +47,7 @@ public sealed class SourceImageService(VeriwornDbContext db, ImageLoader images,
                 _ => images.Crop(file, b, enhance: false, minLongEdge: 900),
             };
         }
-        catch (StoredFileMissingException) { return ServiceError.NotFound(); }
+        catch (Exception ex) when (ex is StoredFileMissingException or InvalidOperationException) { return ServiceError.NotFound(); }
         return new ApiFileResponse(img.MediaType, Content: Convert.FromBase64String(img.Base64));
     }
 }

@@ -33,19 +33,19 @@
             <div class="col-12 col-md-6">
               <div class="wp-compare-top">
                 <div class="wp-compare-label">Match Photo</div>
-                <q-btn class="no-print wp-compare-draw" :outline="!drawing" unelevated dense no-caps color="primary" :icon="drawing ? 'close' : 'add_circle_outline'"
+                <q-btn v-if="!readonly" class="no-print wp-compare-draw" :outline="!drawing" unelevated dense no-caps color="primary" :icon="drawing ? 'close' : 'add_circle_outline'"
                        :label="drawing ? 'Cancel' : selectedFinding?.matchBox ? 'Redraw Circle' : 'Draw Circle'" :disable="!selectedFinding" @click="drawing = !drawing" />
               </div>
               <div class="wp-compare-stage" :class="{ 'is-drawing': drawing }">
                 <ZoomPane ref="matchPane" :focus-box="matchFocus">
                   <BoxOverlay :src="apiUrl(`/api/source-images/${comparison.image.id}/file`)" :boxes="drawing ? [] : matchBoxes" :dimmed="selected !== null" @select="toggle"
                               :ring-width="ringStyle.width" :ring-scale="ringStyle.size / 100" :min-ring="15"
-                              movable resizable @change="(k, box) => saveBox('match', k, box)"
+                              :movable="!readonly" :resizable="!readonly" @change="(k, box) => saveBox('match', k, box)"
                               :drawing="drawing" :draw-tone="selectedFinding ? tone(selectedFinding) : 'neutral'" @draw="onDrawn"
                               @load="matchPane?.focusOn(matchFocus)" />
                 </ZoomPane>
               </div>
-              <div class="text-caption text-grey-5 q-mt-xs no-print">
+              <div v-if="!readonly" class="text-caption text-grey-5 q-mt-xs no-print">
                 <template v-if="drawing">Press on the middle of detail {{ featureNo(selected) }} and drag outwards. Scroll to zoom in first. Esc cancels.</template>
                 <template v-else-if="!selectedFinding">Pick a detail on the right to draw its circle.</template>
                 <template v-else-if="!selectedFinding.matchBox">Detail {{ featureNo(selected) }} has no circle on this photo yet. Use Draw Circle to mark where it is.</template>
@@ -58,14 +58,14 @@
                 <ZoomPane v-if="refId" ref="refPane" :focus-box="refFocus">
                   <BoxOverlay :key="refId" :src="apiUrl(`/api/shirt-images/${refId}/file`)" :boxes="refBoxes" :dimmed="selected !== null" @select="toggle"
                               :ring-width="ringStyle.width" :ring-scale="ringStyle.size / 100" :min-ring="15"
-                              movable resizable @change="(k, box) => saveBox('shirt', k, box)"
+                              :movable="!readonly" :resizable="!readonly" @change="(k, box) => saveBox('shirt', k, box)"
                               @load="refPane?.focusOn(refFocus)" />
                 </ZoomPane>
                 <div v-else class="text-grey-5 q-pa-lg">No reference photos.</div>
               </div>
               <div v-if="refId && selectedFinding && !selectedFinding.refBox" class="text-caption text-orange-9 q-mt-xs">
                 Where detail {{ featureNo(selected) }} is on your shirt wasn't recorded, so there's no circle here. The whole photo is shown.</div>
-              <div class="text-caption text-grey-5 q-mt-xs no-print">Scroll to zoom, drag to move, double-click to zoom in or out. Drag a circle to move it, or its edge to resize it.</div>
+              <div class="text-caption text-grey-5 q-mt-xs no-print">Scroll to zoom, drag to move, double-click to zoom in or out.<template v-if="!readonly"> Drag a circle to move it, or its edge to resize it.</template></div>
             </div>
           </div>
 
@@ -78,8 +78,8 @@
                   <template v-if="changed(selectedFinding)">you changed it (AI read: {{ answerLabel(aiAnswer(selectedFinding)).toLowerCase() }})</template>
                   <template v-else-if="selectedFinding.examinerAnswer">confirmed by you</template>
                   <template v-else>{{ selectedFinding.certainty }} certainty</template></span>
-                <q-btn v-if="!edit" class="no-print q-ml-sm" flat dense no-caps size="sm" color="primary" icon="edit" label="Edit Text" @click="startEdit" />
-                <q-btn v-if="!edit && !unproven(selectedFinding)" class="no-print q-ml-xs" flat dense no-caps size="sm" color="primary" icon="auto_awesome"
+                <q-btn v-if="!edit && !readonly" class="no-print q-ml-sm" flat dense no-caps size="sm" color="primary" icon="edit" label="Edit Text" @click="startEdit" />
+                <q-btn v-if="!edit && !readonly && !unproven(selectedFinding)" class="no-print q-ml-xs" flat dense no-caps size="sm" color="primary" icon="auto_awesome"
                        label="Rewrite With AI" :loading="drafting === draftKey(selectedFinding)" :disable="!!busy || !!drafting" @click="rewrite">
                   <q-tooltip max-width="260px">The AI looks at both close-ups again and writes what was seen to fit your decision. You check it before it's saved. Costs about a cent.</q-tooltip>
                 </q-btn></div>
@@ -104,13 +104,15 @@
                   <q-icon name="info" size="14px" /> {{ selectedFinding.examinerAnswer ? 'You marked it unverifiable' : selectedFinding.rejected ? 'You took it out' : 'The AI couldn’t see it clearly' }}, so it counts neither for nor against the shirt and isn't shown on the report.</div>
                 <div v-else-if="answerOf(selectedFinding) === 'Partial'" class="text-caption text-grey-7 q-mt-xs">
                   <q-icon name="info" size="14px" /> A partial match counts neither for nor against the shirt and isn't shown on the report.</div>
+                <div v-else-if="readonly" class="text-caption text-grey-7 q-mt-xs">
+                  <q-icon name="info" size="14px" /> This is the AI's reading so far. You can change it once the analysis finishes.</div>
                 <div v-else-if="!selectedFinding.examinerAnswer && answerOf(selectedFinding) === 'NoMatch'" class="text-caption text-grey-7 q-mt-xs">
                   <q-icon name="info" size="14px" /> This is the AI's reading. Click No match to confirm it, or Match if the AI is wrong.</div>
                 <div v-else-if="!selectedFinding.examinerAnswer && selectedFinding.area === 'MudAndStains'" class="text-caption text-grey-7 q-mt-xs">
                   <q-icon name="info" size="14px" /> This is the AI's reading. Click Match to confirm this mark: mud and stains only count once you confirm them.</div>
               </template>
             </div>
-            <div class="wp-compare-answer no-print">
+            <div v-if="!readonly" class="wp-compare-answer no-print">
               <q-btn v-for="a in ANSWERS" :key="a.value" unelevated dense no-caps size="sm" :icon="a.icon" :label="a.label"
                      :loading="busy === `${selectedFinding.shirtFeatureId}:${a.value}`" :aria-pressed="answerOf(selectedFinding) === a.value"
                      :class="['wp-ca-btn', answerOf(selectedFinding) === a.value && `is-on is-${a.tone}`]" @click="answer(selectedFinding, a.value)">
@@ -164,6 +166,8 @@ const props = defineProps({
   // Your shirt's landmark areas: says which of its photos shows the front most squarely.
   shirtLandmarks: { type: Object, default: null },
   initialFeature: { type: Number, default: null },
+  // Look only: no answers, words or circles can be changed (the analysis is still running).
+  readonly: Boolean,
 })
 defineEmits(['close'])
 
@@ -296,7 +300,7 @@ const onEsc = (e) => {
 }
 const listen = (on) => ['keydown', 'keyup'].forEach((t) => window[on ? 'addEventListener' : 'removeEventListener'](t, onEsc, true))
 watch(drawing, (on) => listen(on))
-watch([selected, () => props.comparison], () => { drawing.value = false; edit.value = null })
+watch([selected, () => props.comparison, () => props.readonly], () => { drawing.value = false; edit.value = null })
 onBeforeUnmount(() => listen(false))
 
 function select(id) {

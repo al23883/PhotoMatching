@@ -21,9 +21,11 @@ public sealed class ComparisonService(VeriwornDbContext db, ICurrentUser current
     {
         var c = await db.Comparisons.Include(x => x.Findings).Include(x => x.Sighting!).ThenInclude(s => s.Run).FirstOrDefaultAsync(x => x.Id == id);
         if (c is null || c.Sighting!.Run!.CompanyId != currentCompany.Id) return ServiceError.NotFound();
+        if (!Enum.IsDefined(request.Review)) return ServiceError.BadRequest("Choose a decision from the list.");
         c.Review = request.Review;
         // The photo's shown verdict follows the decision (a confirmed photo shows as a match).
         var features = await db.ShirtFeatures.AsNoTracking().Where(f => f.ShirtId == c.Sighting.Run.ShirtId).ToDictionaryAsync(f => f.Id);
+        await LinkMarksAsync(c, features);
         InvestigationRunner.Rescore(c, features);
         c.ReviewNote = request.Note;
         // Who decided, and when: shown beside the decision and in the accuracy page.
@@ -45,9 +47,18 @@ public sealed class ComparisonService(VeriwornDbContext db, ICurrentUser current
         finding.Rejected = request.Rejected;
         finding.ExaminerAnswer = request.Rejected ? null : request.Answer;
         var features = await db.ShirtFeatures.AsNoTracking().Where(f => f.ShirtId == c.Sighting.Run.ShirtId).ToDictionaryAsync(f => f.Id);
+        await LinkMarksAsync(c, features);
         InvestigationRunner.Rescore(c, features);
         await db.SaveChangesAsync();
         return new ApiFindingReviewResponse(c.Verdict, c.Score, PlainEnglish.Of(c.ScoringExplanation), FindingWording.Of(finding), FindingWording.HiddenAiText(finding));
+    }
+
+    /// <summary>Which details are one mark is decided over every photo of the run, so the score here agrees with the results page.</summary>
+    private async Task LinkMarksAsync(Comparison c, IReadOnlyDictionary<int, ShirtFeature> features)
+    {
+        var others = await db.Comparisons.AsNoTracking().Include(x => x.Findings)
+            .Where(x => x.Sighting!.RunId == c.Sighting!.RunId && x.Id != c.Id).ToListAsync();
+        SameMarks.Link([c, .. others], features);
     }
 
     public async Task<ServiceResult<ApiFindingTextResponse>> SetFindingTextAsync(int id, int featureId, ApiFindingTextRequest request)
